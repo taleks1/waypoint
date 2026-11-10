@@ -18,8 +18,18 @@ class TripCreationCalendar extends StatelessWidget {
 
   String _monthLabel(DateTime date) {
     const months = [
-      'January', 'February', 'March', 'April', 'May', 'June',
-      'July', 'August', 'September', 'October', 'November', 'December',
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December',
     ];
     return '${months[date.month - 1]} ${date.year}';
   }
@@ -30,10 +40,7 @@ class TripCreationCalendar extends StatelessWidget {
       first.day == second.day;
 
   Widget _month(DateTime firstDay, DateTime today) {
-    final dayCount = DateUtils.getDaysInMonth(
-      firstDay.year,
-      firstDay.month,
-    );
+    final dayCount = DateUtils.getDaysInMonth(firstDay.year, firstDay.month);
     final leading = firstDay.weekday % 7;
 
     return Column(
@@ -54,7 +61,13 @@ class TripCreationCalendar extends StatelessWidget {
         Row(
           children: [
             for (final label in [
-              'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat',
+              'Sun',
+              'Mon',
+              'Tue',
+              'Wed',
+              'Thu',
+              'Fri',
+              'Sat',
             ])
               Expanded(
                 child: Center(
@@ -84,10 +97,10 @@ class TripCreationCalendar extends StatelessWidget {
               index - leading + 1,
             );
             final isPast = date.isBefore(today);
-            final isStart =
-                startDate != null && _sameDay(date, startDate!);
+            final isStart = startDate != null && _sameDay(date, startDate!);
             final isEnd = endDate != null && _sameDay(date, endDate!);
-            final isInRange = startDate != null &&
+            final isInRange =
+                startDate != null &&
                 endDate != null &&
                 date.isAfter(startDate!) &&
                 date.isBefore(endDate!);
@@ -105,8 +118,8 @@ class TripCreationCalendar extends StatelessWidget {
                     color: selected
                         ? teal
                         : isInRange
-                            ? teal.withValues(alpha: 0.13)
-                            : Colors.transparent,
+                        ? teal.withValues(alpha: 0.13)
+                        : Colors.transparent,
                     borderRadius: BorderRadius.circular(24),
                     border: _sameDay(date, today) && !selected
                         ? Border.all(color: teal, width: 1.2)
@@ -118,11 +131,9 @@ class TripCreationCalendar extends StatelessWidget {
                       color: isPast
                           ? const Color(0xFFB8C0BD)
                           : selected
-                              ? Colors.white
-                              : darkTeal,
-                      fontWeight: selected
-                          ? FontWeight.w800
-                          : FontWeight.w500,
+                          ? Colors.white
+                          : darkTeal,
+                      fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
                       fontSize: 14,
                     ),
                   ),
