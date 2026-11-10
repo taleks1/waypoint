@@ -599,9 +599,16 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
                     ),
                     onPressed: () {
                       setState(() {
+                        final wasPrimary = _destinations.isNotEmpty &&
+                            identical(_destinations.first, destination);
                         _destinations.remove(destination);
                         _addingDestination = _destinations.isEmpty;
                         _loadedPlaceKey = null;
+                        if (wasPrimary) {
+                          _selectedPlaces.clear();
+                          _recommendations.clear();
+                          _imageUrls.clear();
+                        }
                       });
                     },
                     icon: const Icon(Icons.close_rounded),
