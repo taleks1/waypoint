@@ -90,7 +90,7 @@ class SmartItineraryService {
           final walkingMinutes = (closestDistance / 4.5 * 60).ceil();
           currentMinutes += math.max(5, walkingMinutes) + 5;
         }
-        currentMinutes = currentMinutes.clamp(0, 23 * 60 + 59);
+        currentMinutes = currentMinutes.clamp(0, 23 * 60 + 59).toInt();
 
         final day = DateTime(
           startDate.year,
@@ -218,7 +218,18 @@ class SmartItineraryService {
 
     for (final activity in activities) {
       final ref = tripRef.collection('activities').doc();
-      batch.set(ref, activity.toMap());
+      batch.set(ref, {
+        ...activity.toMap(),
+        'visitDurationMinutes': _visitDuration(
+          ExplorePlace(
+            id: activity.placeId ?? activity.title,
+            name: activity.title,
+            category: activity.category ?? 'Attraction',
+            latitude: activity.latitude ?? 0,
+            longitude: activity.longitude ?? 0,
+          ),
+        ),
+      });
     }
 
     await batch.commit();
