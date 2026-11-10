@@ -1,0 +1,159 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
+import '../models/trip.dart';
+
+class TripService {
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final FirebaseAuth _auth = FirebaseAuth.instance;
+
+  CollectionReference<Map<String, dynamic>> get _tripsCollection =>
+      _firestore.collection('trips');
+
+  String get _currentUserId {
+    final user = _auth.currentUser;
+
+    if (user == null) {
+      throw Exception('You must be logged in to manage trips.');
+    }
+
+    return user.uid;
+  }
+
+  Future<String> createTrip({
+    required String destination,
+    required DateTime startDate,
+    required DateTime endDate,
+    required int travelers,
+    required List<String> interests,
+    int? geocodingId,
+    String? city,
+    String? country,
+    String? countryCode,
+    double? latitude,
+    double? longitude,
+  }) async {
+    final userId = _currentUserId;
+
+    _validateTrip(
+      destination: destination,
+      startDate: startDate,
+      endDate: endDate,
+      travelers: travelers,
+    );
+
+    final document = _tripsCollection.doc();
+
+    final trip = Trip(
+      id: document.id,
+      userId: userId,
+      destination: destination.trim(),
+      startDate: startDate,
+      endDate: endDate,
+      travelers: travelers,
+      interests: interests,
+      geocodingId: geocodingId,
+      city: city,
+      country: country,
+      countryCode: countryCode,
+      latitude: latitude,
+      longitude: longitude,
+    );
+
+    await document.set(trip.toMap());
+
+    return document.id;
+  }
+
+  Stream<List<Trip>> getMyTrips() {
+    final userId = _currentUserId;
+
+    return _tripsCollection.where('userId', isEqualTo: userId).snapshots().map((
+      snapshot,
+    ) {
+      final trips = snapshot.docs.map((document) {
+        return Trip.fromMap(document.id, document.data());
+      }).toList();
+
+      trips.sort((a, b) => a.startDate.compareTo(b.startDate));
+
+      return trips;
+    });
+  }
+
+  Future<void> deleteTrip(String tripId) async {
+    final userId = _currentUserId;
+    final document = await _tripsCollection.doc(tripId).get();
+
+    if (!document.exists || document.data()?['userId'] != userId) {
+      throw Exception('Trip not found or access denied.');
+    }
+
+    await document.reference.delete();
+  }
+
+  Future<void> updateTrip({
+    required String tripId,
+    required String destination,
+    required DateTime startDate,
+    required DateTime endDate,
+    required int travelers,
+    required List<String> interests,
+    int? geocodingId,
+    String? city,
+    String? country,
+    String? countryCode,
+    double? latitude,
+    double? longitude,
+  }) async {
+    final userId = _currentUserId;
+
+    _validateTrip(
+      destination: destination,
+      startDate: startDate,
+      endDate: endDate,
+      travelers: travelers,
+    );
+
+    final document = await _tripsCollection.doc(tripId).get();
+
+    if (!document.exists || document.data()?['userId'] != userId) {
+      throw Exception('Trip not found or access denied.');
+    }
+
+    await document.reference.update({
+      'destination': destination.trim(),
+      'startDate': Timestamp.fromDate(startDate),
+      'endDate': Timestamp.fromDate(endDate),
+      'travelers': travelers,
+      'interests': interests,
+      'geocodingId': geocodingId,
+      'city': city,
+      'country': country,
+      'countryCode': countryCode,
+      'latitude': latitude,
+      'longitude': longitude,
+    });
+  }
+
+  void _validateTrip({
+    required String destination,
+    required DateTime startDate,
+    required DateTime endDate,
+    required int travelers,
+  }) {
+    if (destination.trim().isEmpty) {
+      throw ArgumentError('Destination cannot be empty.');
+    }
+
+    if (endDate.isBefore(startDate)) {
+      throw ArgumentError(
+        'The return date cannot be before the departure date.',
+      );
+    }
+
+    if (travelers < 1) {
+      throw ArgumentError('There must be at least one traveler.');
+    }
+  }
+}

@@ -1,0 +1,226 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../services/destination_search_service.dart';
+
+class DestinationSearchField extends StatefulWidget {
+  final TextEditingController controller;
+  final InputDecoration decoration;
+  final String? Function(String?)? validator;
+  final ValueChanged<Destination>? onDestinationSelected;
+  final VoidCallback? onDestinationCleared;
+
+  const DestinationSearchField({
+    super.key,
+    required this.controller,
+    required this.decoration,
+    this.validator,
+    this.onDestinationSelected,
+    this.onDestinationCleared,
+  });
+
+  @override
+  State<DestinationSearchField> createState() => _DestinationSearchFieldState();
+}
+
+class _DestinationSearchFieldState extends State<DestinationSearchField> {
+  final DestinationSearchService _searchService = DestinationSearchService();
+
+  Timer? _debounce;
+
+  List<Destination> _results = [];
+
+  bool _isLoading = false;
+  bool _hasSearched = false;
+
+  String? _errorMessage;
+  int _requestId = 0;
+
+  void _onSearchChanged(String query) {
+    widget.onDestinationCleared?.call();
+    _debounce?.cancel();
+
+    if (query.trim().length < 2) {
+      _requestId++;
+
+      setState(() {
+        _results = [];
+        _isLoading = false;
+        _hasSearched = false;
+        _errorMessage = null;
+      });
+
+      return;
+    }
+
+    setState(() {
+      _isLoading = true;
+      _hasSearched = false;
+      _errorMessage = null;
+    });
+
+    _debounce = Timer(
+      const Duration(milliseconds: 500),
+      () => _searchDestinations(query),
+    );
+  }
+
+  Future<void> _searchDestinations(String query) async {
+    final currentRequestId = ++_requestId;
+
+    try {
+      final results = await _searchService.search(query);
+
+      if (!mounted || currentRequestId != _requestId) {
+        return;
+      }
+
+      setState(() {
+        _results = results;
+        _isLoading = false;
+        _hasSearched = true;
+        _errorMessage = null;
+      });
+    } catch (error) {
+      if (!mounted || currentRequestId != _requestId) {
+        return;
+      }
+
+      setState(() {
+        _results = [];
+        _isLoading = false;
+        _hasSearched = true;
+        _errorMessage = 'Unable to search destinations. Please try again.';
+      });
+    }
+  }
+
+  void _selectDestination(Destination destination) {
+    widget.controller.text = destination.displayName;
+
+    widget.onDestinationSelected?.call(destination);
+
+    setState(() {
+      _results = [];
+      _isLoading = false;
+      _hasSearched = false;
+      _errorMessage = null;
+    });
+
+    _debounce?.cancel();
+    _requestId++;
+
+    FocusScope.of(context).unfocus();
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _searchService.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextFormField(
+          controller: widget.controller,
+          decoration: widget.decoration.copyWith(
+            suffixIcon: _isLoading
+                ? const Padding(
+                    padding: EdgeInsets.all(14),
+                    child: SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Color(0xFF176873),
+                      ),
+                    ),
+                  )
+                : widget.decoration.suffixIcon,
+          ),
+          textCapitalization: TextCapitalization.words,
+          validator: widget.validator,
+          onChanged: _onSearchChanged,
+        ),
+
+        if (_results.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Container(
+            constraints: const BoxConstraints(maxHeight: 260),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: const Color(0xFF176873).withValues(alpha: 0.15),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.06),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: ListView.separated(
+              shrinkWrap: true,
+              padding: EdgeInsets.zero,
+              itemCount: _results.length,
+              separatorBuilder: (context, index) =>
+                  Divider(height: 1, color: Colors.grey.shade200),
+              itemBuilder: (context, index) {
+                final destination = _results[index];
+
+                return ListTile(
+                  dense: true,
+                  leading: const Icon(
+                    Icons.location_on_outlined,
+                    color: Color(0xFF176873),
+                  ),
+                  title: Text(
+                    destination.city,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF123F46),
+                    ),
+                  ),
+                  subtitle: Text(
+                    destination.admin1 == null
+                        ? destination.country
+                        : '${destination.admin1}, ${destination.country}',
+                  ),
+                  trailing: const Icon(
+                    Icons.arrow_outward,
+                    size: 17,
+                    color: Color(0xFF718080),
+                  ),
+                  onTap: () => _selectDestination(destination),
+                );
+              },
+            ),
+          ),
+        ],
+
+        if (_hasSearched && _results.isEmpty && !_isLoading) ...[
+          const SizedBox(height: 10),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Text(
+              _errorMessage ?? 'No destinations found. Try another city name.',
+              style: TextStyle(
+                fontSize: 13,
+                color: _errorMessage != null
+                    ? Colors.redAccent
+                    : const Color(0xFF718080),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
