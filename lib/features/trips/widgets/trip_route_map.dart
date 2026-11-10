@@ -1250,7 +1250,7 @@ class _TripRouteMapState extends State<TripRouteMap> {
             ];
 
             final visiblePoints = <LatLng>[
-              if (origin != null) origin,
+              ?origin,
 
               for (final activity in activities)
                 LatLng(activity.latitude!, activity.longitude!),

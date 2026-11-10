@@ -1,265 +1,290 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import '../models/trip.dart';
 import '../services/trip_service.dart';
+import '../widgets/trip_preview_card.dart';
+import 'create_trip_screen.dart';
 import 'trip_details_screen.dart';
 
-class MyTripsScreen extends StatelessWidget {
-  MyTripsScreen({super.key});
+class MyTripsScreen extends StatefulWidget {
+  const MyTripsScreen({super.key, this.embedded = false});
 
-  final TripService _tripService = TripService();
+  final bool embedded;
 
+  @override
+  State<MyTripsScreen> createState() => _MyTripsScreenState();
+}
+
+class _MyTripsScreenState extends State<MyTripsScreen> {
   static const Color teal = Color(0xFF176873);
   static const Color darkTeal = Color(0xFF123F46);
   static const Color cream = Color(0xFFF8F5EC);
 
-  String _formatDate(DateTime date) {
-    const months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
-    ];
+  final TripService _tripService = TripService();
+  late final Stream<List<Trip>> _tripsStream;
+  int _filter = 0;
 
-    return '${date.day} ${months[date.month - 1]}';
+  @override
+  void initState() {
+    super.initState();
+    _tripsStream = _tripService.getMyTrips();
+  }
+
+  Future<void> _createTrip() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const CreateTripScreen()),
+    );
+  }
+
+  void _openTrip(Trip trip) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => TripDetailsScreen(trip: trip)),
+    );
+  }
+
+  Future<void> _deleteTrip(Trip trip) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete this trip?'),
+        content: Text(
+          'Your trip to ${trip.destination} will be removed. '
+          'This cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    try {
+      await _tripService.deleteTrip(trip.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Trip deleted.')));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Could not delete trip: $error')));
+    }
+  }
+
+  List<Trip> _filteredTrips(List<Trip> trips) {
+    final today = DateUtils.dateOnly(DateTime.now());
+
+    final filtered = trips.where((trip) {
+      if (_filter == 1) {
+        return !DateUtils.dateOnly(trip.endDate).isBefore(today);
+      }
+      if (_filter == 2) {
+        return DateUtils.dateOnly(trip.endDate).isBefore(today);
+      }
+      return true;
+    }).toList();
+
+    filtered.sort((a, b) {
+      final aPast = DateUtils.dateOnly(a.endDate).isBefore(today);
+      final bPast = DateUtils.dateOnly(b.endDate).isBefore(today);
+
+      if (_filter == 0 && aPast != bPast) return aPast ? 1 : -1;
+      if (_filter == 2 || (aPast && bPast)) {
+        return b.startDate.compareTo(a.startDate);
+      }
+      return a.startDate.compareTo(b.startDate);
+    });
+
+    return filtered;
+  }
+
+  Widget _emptyState(bool allEmpty) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 45),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 82,
+              height: 82,
+              decoration: BoxDecoration(
+                color: teal.withValues(alpha: 0.10),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.luggage_outlined, size: 40, color: teal),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              allEmpty ? 'Your adventures start here' : 'No trips in this list',
+              style: const TextStyle(
+                fontSize: 21,
+                fontWeight: FontWeight.w800,
+                color: darkTeal,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              allEmpty
+                  ? 'Create your first trip and keep all your plans together.'
+                  : 'Try another filter or plan a new adventure.',
+              style: const TextStyle(fontSize: 13, color: Color(0xFF657575)),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 22),
+            FilledButton.icon(
+              onPressed: _createTrip,
+              icon: const Icon(Icons.add),
+              label: const Text('Plan a trip'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: cream,
-      appBar: AppBar(
-        backgroundColor: cream,
-        foregroundColor: darkTeal,
-        elevation: 0,
-        title: const Text(
-          'My Trips',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-      ),
+      appBar: widget.embedded
+          ? null
+          : AppBar(
+              title: const Text(
+                'My trips',
+                style: TextStyle(fontWeight: FontWeight.w800),
+              ),
+            ),
       body: StreamBuilder<List<Trip>>(
-        stream: _tripService.getMyTrips(),
+        stream: _tripsStream,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return const Center(
               child: Padding(
                 padding: EdgeInsets.all(24),
-                child: Text(
-                  'Could not load your trips. Please try again.',
-                  textAlign: TextAlign.center,
-                ),
+                child: Text('Could not load your trips. Please try again.'),
               ),
             );
           }
 
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator(color: teal));
+          if (!snapshot.hasData) {
+            return const Center(child: CircularProgressIndicator());
           }
 
-          final trips = snapshot.data ?? [];
+          final allTrips = snapshot.data!;
+          final trips = _filteredTrips(allTrips);
 
-          if (trips.isEmpty) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(28),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(20, 22, 20, 32),
+            children: [
+              Row(
+                children: [
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Your trips',
+                          style: TextStyle(
+                            color: darkTeal,
+                            fontSize: 28,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        SizedBox(height: 4),
+                        Text(
+                          'Every adventure, all in one place.',
+                          style: TextStyle(
+                            color: Color(0xFF657575),
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton.filled(
+                    tooltip: 'New trip',
+                    onPressed: _createTrip,
+                    icon: const Icon(Icons.add),
+                    style: IconButton.styleFrom(
+                      backgroundColor: teal,
+                      foregroundColor: Colors.white,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 23),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
                   children: [
-                    Icon(
-                      Icons.luggage_outlined,
-                      size: 64,
-                      color: teal.withValues(alpha: 0.65),
-                    ),
-                    const SizedBox(height: 16),
-                    const Text(
-                      'No trips yet',
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: darkTeal,
+                    for (final entry in const [
+                      (0, 'All trips'),
+                      (1, 'Upcoming'),
+                      (2, 'Past'),
+                    ])
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ChoiceChip(
+                          showCheckmark: false,
+                          label: Text(entry.$2),
+                          selected: _filter == entry.$1,
+                          selectedColor: teal,
+                          backgroundColor: Colors.white,
+                          labelStyle: TextStyle(
+                            color: _filter == entry.$1
+                                ? Colors.white
+                                : darkTeal,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          side: BorderSide(
+                            color: _filter == entry.$1
+                                ? teal
+                                : const Color(0xFFE5EAE7),
+                          ),
+                          onSelected: (_) {
+                            setState(() => _filter = entry.$1);
+                          },
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Your next adventure starts with a plan.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.black54),
-                    ),
-                    const SizedBox(height: 20),
-                    FilledButton.icon(
-                      onPressed: () async {
-                        await Navigator.pushNamed(context, '/create-trip');
-                      },
-                      style: FilledButton.styleFrom(
-                        backgroundColor: teal,
-                        foregroundColor: Colors.white,
-                      ),
-                      icon: const Icon(Icons.add),
-                      label: const Text('Create a trip'),
-                    ),
                   ],
                 ),
               ),
-            );
-          }
-
-          return ListView.separated(
-            padding: const EdgeInsets.all(20),
-            itemCount: trips.length,
-            separatorBuilder: (_, index) => const SizedBox(height: 14),
-            itemBuilder: (context, index) {
-              final trip = trips[index];
-
-              return InkWell(
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => TripDetailsScreen(trip: trip),
-                    ),
-                  );
-                },
-                borderRadius: BorderRadius.circular(20),
-                child: Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: Colors.black12),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 58,
-                        height: 58,
-                        decoration: BoxDecoration(
-                          color: teal.withValues(alpha: 0.10),
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: const Icon(
-                          Icons.flight_takeoff_rounded,
-                          color: teal,
-                          size: 28,
-                        ),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              trip.destination,
-                              style: const TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.bold,
-                                color: darkTeal,
-                              ),
-                            ),
-                            const SizedBox(height: 5),
-                            Text(
-                              '${_formatDate(trip.startDate)} – '
-                              '${_formatDate(trip.endDate)}',
-                              style: const TextStyle(
-                                color: Colors.black54,
-                                fontSize: 13,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              '${trip.durationInDays} days · '
-                              '${trip.travelers} travelers',
-                              style: const TextStyle(
-                                color: Colors.black54,
-                                fontSize: 12,
-                              ),
-                            ),
-                            if (trip.interests.isNotEmpty) ...[
-                              const SizedBox(height: 6),
-                              Text(
-                                trip.interests.join(' · '),
-                                style: const TextStyle(
-                                  color: teal,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Delete trip',
-                        onPressed: () async {
-                          final confirmed = await showDialog<bool>(
-                            context: context,
-                            builder: (dialogContext) => AlertDialog(
-                              title: const Text('Delete trip?'),
-                              content: Text(
-                                'Do you want to delete ${trip.destination}?',
-                              ),
-                              actions: [
-                                TextButton(
-                                  onPressed: () =>
-                                      Navigator.pop(dialogContext, false),
-                                  child: const Text('Cancel'),
-                                ),
-                                FilledButton(
-                                  onPressed: () =>
-                                      Navigator.pop(dialogContext, true),
-                                  child: const Text('Delete'),
-                                ),
-                              ],
-                            ),
-                          );
-
-                          if (confirmed != true || !context.mounted) return;
-
-                          try {
-                            await _tripService.deleteTrip(trip.id);
-
-                            if (!context.mounted) return;
-
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Trip deleted.')),
-                            );
-                          } on FirebaseException catch (e) {
-                            if (!context.mounted) return;
-
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  'Could not delete trip: ${e.message}',
-                                ),
-                              ),
-                            );
-                          } catch (e) {
-                            if (!context.mounted) return;
-
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text('Could not delete trip: $e'),
-                              ),
-                            );
-                          }
-                        },
-                        icon: const Icon(
-                          Icons.delete_outline_rounded,
-                          color: Colors.redAccent,
-                        ),
-                      ),
-                    ],
+              const SizedBox(height: 18),
+              if (trips.isEmpty)
+                _emptyState(allTrips.isEmpty)
+              else ...[
+                Text(
+                  '${trips.length} ${trips.length == 1 ? 'trip' : 'trips'}',
+                  style: const TextStyle(
+                    color: Color(0xFF657575),
+                    fontWeight: FontWeight.w600,
+                    fontSize: 12,
                   ),
                 ),
-              );
-            },
+                const SizedBox(height: 12),
+                for (final trip in trips) ...[
+                  TripPreviewCard(
+                    trip: trip,
+                    height: 230,
+                    onTap: () => _openTrip(trip),
+                    onDelete: () => _deleteTrip(trip),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+              ],
+            ],
           );
         },
       ),
