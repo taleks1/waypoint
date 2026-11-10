@@ -254,8 +254,8 @@ class TripBudgetTab extends StatelessWidget {
             final expenses = expensesSnapshot.data!.docs;
             final spent = expenses.fold<double>(
               0,
-              (sum, item) =>
-                  sum + ((item.data()['amountEUR'] as num?)?.toDouble() ?? 0),
+              (total, item) =>
+                  total + ((item.data()['amountEUR'] as num?)?.toDouble() ?? 0),
             );
 
             return ListView(
