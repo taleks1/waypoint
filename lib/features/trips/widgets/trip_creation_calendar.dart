@@ -51,7 +51,7 @@ class TripCreationCalendar extends StatelessWidget {
             ),
           ),
         ),
-        const Row(
+        Row(
           children: [
             for (final label in [
               'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat',
