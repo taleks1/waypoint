@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../explore/models/explore_place.dart';
 import '../../explore/services/explore_place_service.dart';
 import '../models/trip.dart';
+import '../models/itinerary_activity.dart';
 import '../services/destination_search_service.dart';
 import '../services/smart_itinerary_service.dart';
 import '../services/trip_service.dart';
@@ -230,8 +231,8 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
     if (_destinations.isEmpty || _loadingPlaces) return;
 
     final city = _destinations.first;
-    final key =
-        '${city.latitude},${city.longitude}:${_interests.toList()..sort()}';
+    final sortedInterests = _interests.toList()..sort();
+    final key = '${city.latitude},${city.longitude}:${sortedInterests.join(',')}';
     if (_loadedPlaceKey == key) return;
 
     setState(() {
@@ -525,7 +526,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
 
   Widget _title(String text, {String? description}) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(22, 36, 22, 22),
+      padding: const EdgeInsets.fromLTRB(0, 36, 0, 22),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -711,7 +712,10 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
   Widget _datesPage() {
     return Column(
       children: [
-        _title('Select dates'),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 22),
+          child: _title('Select dates'),
+        ),
         if (_startDate != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(22, 0, 22, 14),
