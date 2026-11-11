@@ -34,7 +34,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
   final FocusNode _searchFocus = FocusNode();
   final TextEditingController _placeSearchController = TextEditingController();
   String _placeQuery = '';
-  bool _showAllCategories = false;
+  List<String>? _customCategories;
+  String? _customCategoryLabel;
 
   ExplorePlaceCategory _selectedCategory = ExplorePlaceCategory.attractions;
 
@@ -248,6 +249,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
         longitude: longitude,
         category: _selectedCategory,
         attractionFilter: _selectedAttractionFilter,
+        overrideCategories: _customCategories,
+        displayCategory: _customCategoryLabel,
       );
 
       if (!mounted) return;
@@ -311,26 +314,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
       latitude: destination.latitude,
       longitude: destination.longitude,
     );
-  }
-
-  Future<void> _changeCategory(ExplorePlaceCategory category) async {
-    setState(() {
-      _selectedCategory = category;
-    });
-
-    if (_selectedDestination != null) {
-      _loadPlaces(
-        latitude: _selectedDestination!.latitude,
-        longitude: _selectedDestination!.longitude,
-      );
-      return;
-    }
-
-    final trip = widget.trip;
-
-    if (trip?.latitude != null && trip?.longitude != null) {
-      _loadPlaces(latitude: trip!.latitude!, longitude: trip.longitude!);
-    }
   }
 
   Future<void> _changeAttractionFilter(AttractionFilter filter) async {
@@ -424,7 +407,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   _buildExploreCategoryGrid(),
                   const SizedBox(height: 16),
                   _buildTopSearches(),
-                  if (_selectedCategory == ExplorePlaceCategory.attractions)
+                  if (_selectedCategory == ExplorePlaceCategory.attractions &&
+                      _customCategories == null)
                     _buildAttractionFilters(),
                   const SizedBox(height: 12),
                   _buildPlaceSearchField(),
@@ -592,6 +576,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
     setState(() {
       _selectedCategory = category;
       _selectedAttractionFilter = filter;
+      _customCategories = null;
+      _customCategoryLabel = null;
       _placeQuery = '';
       _placeSearchController.clear();
     });
@@ -608,6 +594,174 @@ class _ExploreScreenState extends State<ExploreScreen> {
         latitude: widget.trip!.latitude!,
         longitude: widget.trip!.longitude!,
       );
+    }
+  }
+
+  Future<void> _chooseDetailedCategory(
+    String label,
+    List<String> keys,
+  ) async {
+    setState(() {
+      _selectedCategory = ExplorePlaceCategory.attractions;
+      _selectedAttractionFilter = AttractionFilter.all;
+      _customCategories = keys;
+      _customCategoryLabel = label;
+      _placeQuery = '';
+      _placeSearchController.clear();
+    });
+
+    final destination = _selectedDestination;
+    if (destination != null) {
+      await _loadPlaces(
+        latitude: destination.latitude,
+        longitude: destination.longitude,
+      );
+    } else if (widget.trip?.latitude != null &&
+        widget.trip?.longitude != null) {
+      await _loadPlaces(
+        latitude: widget.trip!.latitude!,
+        longitude: widget.trip!.longitude!,
+      );
+    }
+  }
+
+  Future<void> _browseCategories() async {
+    const choices = <(String, String, List<String>)>[
+      ('🍕', 'Pizza', ['catering.fast_food.pizza',
+          'catering.restaurant.pizza']),
+      ('🍝', 'Italian restaurants', ['catering.restaurant.italian']),
+      ('🥢', 'Japanese restaurants', ['catering.restaurant.japanese']),
+      ('🥡', 'Chinese restaurants', ['catering.restaurant.chinese']),
+      ('🥙', 'Greek restaurants', ['catering.restaurant.greek']),
+      ('🥖', 'French restaurants', ['catering.restaurant.french']),
+      ('🍣', 'Sushi', ['catering.restaurant.sushi']),
+      ('🍲', 'Food courts', ['catering.food_court']),
+      ('☕', 'Coffee shops', ['catering.cafe.coffee_shop']),
+      ('🍰', 'Desserts', ['catering.cafe.dessert']),
+      ('🍦', 'Ice cream', ['catering.ice_cream',
+          'catering.cafe.ice_cream']),
+      ('🧁', 'Bakeries', ['commercial.food_and_drink.bakery']),
+      ('🍸', 'Bars & pubs', ['catering.bar', 'catering.pub']),
+      ('🎵', 'Nightclubs', ['adult.nightclub']),
+      ('🏨', 'Hotels', ['accommodation.hotel']),
+      ('🏡', 'Guest houses', ['accommodation.guest_house']),
+      ('🛍️', 'Shopping malls', ['commercial.shopping_mall']),
+      ('🏬', 'Markets', ['commercial.marketplace']),
+      ('👕', 'Clothing stores', ['commercial.clothing']),
+      ('🎁', 'Souvenirs', ['commercial.gift_and_souvenir']),
+      ('🎨', 'Art galleries', ['entertainment.culture.gallery']),
+      ('🏛️', 'Art museums', ['entertainment.museum']),
+      ('🗺️', 'Sights', ['tourism.sights']),
+      ('🏰', 'Castles', ['tourism.sights.castle']),
+      ('🗿', 'Monuments', ['tourism.sights.memorial.monument']),
+      ('🏺', 'Archaeological sites',
+          ['tourism.sights.archaeological_site']),
+      ('🌉', 'Bridges', ['man_made.bridge']),
+      ('📷', 'Viewpoints', ['tourism.attraction.viewpoint']),
+      ('🌳', 'Parks', ['leisure.park']),
+      ('🏖️', 'Beaches', ['beach']),
+      ('🎢', 'Theme parks', ['entertainment.theme_park']),
+      ('🦁', 'Zoos', ['entertainment.zoo']),
+      ('🐠', 'Aquariums', ['entertainment.aquarium']),
+      ('🎭', 'Theatres', ['entertainment.culture.theatre']),
+      ('🎬', 'Cinemas', ['entertainment.cinema']),
+      ('🛝', 'Playgrounds', ['leisure.playground']),
+      ('⛪', 'Churches', ['tourism.sights.place_of_worship.church']),
+      ('🕌', 'Mosques', ['tourism.sights.place_of_worship.mosque']),
+      ('📚', 'Libraries', ['education.library']),
+      ('🧖', 'Spas', ['leisure.spa']),
+    ];
+
+    String query = '';
+
+    final selected = await showModalBottomSheet<(String, String, List<String>)>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      useSafeArea: true,
+      backgroundColor: Colors.white,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheetState) {
+          final visible = choices.where(
+            (item) => item.$2.toLowerCase().contains(query.toLowerCase()),
+          ).toList();
+
+          return Padding(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
+            ),
+            child: SizedBox(
+              height: MediaQuery.sizeOf(sheetContext).height * 0.75,
+              child: Column(
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(20, 13, 20, 17),
+                    child: Text(
+                      'Browse categories',
+                      style: TextStyle(
+                        color: darkTeal,
+                        fontSize: 21,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 18),
+                    child: TextField(
+                      autofocus: false,
+                      onChanged: (value) =>
+                          setSheetState(() => query = value),
+                      decoration: const InputDecoration(
+                        hintText: 'Search pizza, museums, bridges...',
+                        prefixIcon: Icon(Icons.search, color: teal),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Expanded(
+                    child: visible.isEmpty
+                        ? const Center(
+                            child: Text('No matching categories.'),
+                          )
+                        : ListView.separated(
+                            padding: const EdgeInsets.only(
+                              left: 14,
+                              right: 14,
+                              bottom: 24,
+                            ),
+                            itemCount: visible.length,
+                            separatorBuilder: (_, _) =>
+                                const Divider(height: 1),
+                            itemBuilder: (context, index) {
+                              final item = visible[index];
+                              return ListTile(
+                                leading: Text(
+                                  item.$1,
+                                  style: const TextStyle(fontSize: 23),
+                                ),
+                                title: Text(
+                                  item.$2,
+                                  style: const TextStyle(
+                                    color: darkTeal,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                onTap: () =>
+                                    Navigator.pop(sheetContext, item),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+
+    if (selected != null && mounted) {
+      await _chooseDetailedCategory(selected.$2, selected.$3);
     }
   }
 
@@ -637,9 +791,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
           AttractionFilter.entertainment),
     ];
 
-    final visible = _showAllCategories
-        ? categories
-        : categories.take(4).toList();
+    final visible = categories.take(4).toList();
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -657,11 +809,14 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   ),
                 ),
               ),
+              IconButton(
+                tooltip: 'Open destination map',
+                onPressed: _openDestinationInMaps,
+                icon: const Icon(Icons.map_outlined, color: teal),
+              ),
               TextButton(
-                onPressed: () => setState(
-                  () => _showAllCategories = !_showAllCategories,
-                ),
-                child: Text(_showAllCategories ? 'Show less' : 'See all'),
+                onPressed: _browseCategories,
+                child: const Text('See all'),
               ),
             ],
           ),
@@ -827,45 +982,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
     try {
       await launchUrl(url, mode: LaunchMode.externalApplication);
     } catch (_) {}
-  }
-
-  Widget _buildCategories() {
-    return SizedBox(
-      height: 70,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(20, 15, 20, 0),
-        itemCount: ExplorePlaceCategory.values.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
-        itemBuilder: (context, index) {
-          final category = ExplorePlaceCategory.values[index];
-
-          final selected = _selectedCategory == category;
-
-          return GestureDetector(
-            onTap: () => _changeCategory(category),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              alignment: Alignment.center,
-              padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 11),
-              decoration: BoxDecoration(
-                color: selected ? teal : Colors.white,
-                borderRadius: BorderRadius.circular(13),
-              ),
-              child: Text(
-                category.label,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: selected ? Colors.white : darkTeal,
-                ),
-              ),
-            ),
-          );
-        },
-      ),
-    );
   }
 
   Widget _buildPlaces() {
