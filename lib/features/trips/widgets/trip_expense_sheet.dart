@@ -31,6 +31,7 @@ Future<bool> showTripExpenseSheet(
   required Trip trip,
   ItineraryActivity? activity,
   String? preferredCurrency,
+  DocumentSnapshot<Map<String, dynamic>>? expense,
 }) async {
   return await showModalBottomSheet<bool>(
         context: context,
@@ -42,6 +43,7 @@ Future<bool> showTripExpenseSheet(
           trip: trip,
           activity: activity,
           preferredCurrency: preferredCurrency,
+          expense: expense,
         ),
       ) ??
       false;
@@ -53,11 +55,13 @@ class TripExpenseSheet extends StatefulWidget {
     required this.trip,
     this.activity,
     this.preferredCurrency,
+    this.expense,
   });
 
   final Trip trip;
   final ItineraryActivity? activity;
   final String? preferredCurrency;
+  final DocumentSnapshot<Map<String, dynamic>>? expense;
 
   @override
   State<TripExpenseSheet> createState() => _TripExpenseSheetState();
@@ -87,6 +91,9 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
   String _category = 'Sightseeing';
   String _splitMode = 'dont_split';
   String? _paidByMemberId;
+  String? _legacyPayerName;
+  String? _legacyPayerUid;
+  bool _hasLegacySplit = false;
   final Set<String> _individualIds = {};
   late DateTime _date;
   bool _saving = false;
@@ -105,6 +112,48 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
       _category = 'Stay';
     }
     _currency = widget.preferredCurrency ?? 'EUR';
+
+    final existing = widget.expense?.data();
+    if (existing != null) {
+      final previousAmount = tripExpenseAmount(existing);
+      _amount.text = previousAmount > 0
+          ? previousAmount.toStringAsFixed(2)
+          : '';
+      _title.text = existing['title']?.toString() ?? '';
+      _note.text = existing['note']?.toString() ?? '';
+      _currency = tripExpenseCurrency(existing);
+
+      final previousCategory = existing['category'] as String?;
+      if (previousCategory != null && categories.containsKey(previousCategory)) {
+        _category = previousCategory;
+      }
+
+      final previousDate = existing['date'];
+      if (previousDate is Timestamp) {
+        _date = DateUtils.dateOnly(previousDate.toDate());
+      }
+
+      final mode = existing['splitMode'] as String?;
+      if (mode == 'everyone' ||
+          mode == 'individuals' ||
+          mode == 'dont_split') {
+        _splitMode = mode!;
+      }
+      _paidByMemberId = existing['paidByMemberId'] as String?;
+      _legacyPayerName = existing['paidByName'] as String?;
+      _legacyPayerUid = existing['paidByUid'] as String?;
+
+      final savedIds = existing['splitMemberIds'];
+      if (savedIds is List) {
+        _individualIds.addAll(savedIds.whereType<String>());
+      } else {
+        _hasLegacySplit = true;
+        if (_splitMode == 'individuals') {
+          _individualIds.clear();
+        }
+      }
+    }
+
     _tripStream = FirebaseFirestore.instance
         .collection('trips')
         .doc(widget.trip.id)
@@ -126,6 +175,17 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
     final requested = _paidByMemberId;
     if (requested != null && members.any((member) => member.id == requested)) {
       return requested;
+    }
+
+    final oldUid = _legacyPayerUid;
+    if (oldUid != null && members.any((member) => member.id == oldUid)) {
+      return oldUid;
+    }
+    final oldName = _legacyPayerName?.trim().toLowerCase();
+    if (oldName != null && oldName.isNotEmpty) {
+      for (final member in members) {
+        if (member.name.toLowerCase() == oldName) return member.id;
+      }
     }
     return members.first.id;
   }
@@ -356,11 +416,19 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
   }
 
   Future<void> _pickDate() async {
+    final firstDate = DateUtils.dateOnly(widget.trip.startDate);
+    final lastDate = DateUtils.dateOnly(widget.trip.endDate);
+    final safeInitialDate = _date.isBefore(firstDate)
+        ? firstDate
+        : _date.isAfter(lastDate)
+            ? lastDate
+            : _date;
+
     final picked = await showDatePicker(
       context: context,
-      initialDate: _date,
-      firstDate: DateUtils.dateOnly(widget.trip.startDate),
-      lastDate: DateUtils.dateOnly(widget.trip.endDate),
+      initialDate: safeInitialDate,
+      firstDate: firstDate,
+      lastDate: lastDate,
     );
     if (picked != null && mounted) setState(() => _date = picked);
   }
@@ -411,22 +479,66 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
         },
         'splitCount': selectedIds.length,
         'date': Timestamp.fromDate(_date),
-        'activityId': widget.activity?.id,
-        'activityTitle': widget.activity?.title,
-        'createdAt': FieldValue.serverTimestamp(),
       };
 
-      await FirebaseFirestore.instance
-          .collection('trips')
-          .doc(widget.trip.id)
-          .collection('expenses')
-          .add(data);
+      if (widget.expense == null) {
+        data['activityId'] = widget.activity?.id;
+        data['activityTitle'] = widget.activity?.title;
+        data['createdAt'] = FieldValue.serverTimestamp();
+
+        await FirebaseFirestore.instance
+            .collection('trips')
+            .doc(widget.trip.id)
+            .collection('expenses')
+            .add(data);
+      } else {
+        data['updatedAt'] = FieldValue.serverTimestamp();
+        await widget.expense!.reference.update(data);
+      }
 
       if (mounted) Navigator.pop(context, true);
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Could not save expense: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _deleteExpense() async {
+    final expense = widget.expense;
+    if (expense == null || _saving) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete expense?'),
+        content: const Text('This expense will be removed from your trip.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _saving = true);
+    try {
+      await expense.reference.delete();
+      if (mounted) Navigator.pop(context, true);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not delete expense: $error')),
       );
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -485,8 +597,10 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
                     children: [
                       const Expanded(
                         child: Text(
-                          'Add expense',
-                          style: TextStyle(
+                          widget.expense == null
+                              ? 'Add expense'
+                              : 'Edit expense',
+                          style: const TextStyle(
                             color: darkTeal,
                             fontSize: 22,
                             fontWeight: FontWeight.w800,
@@ -536,7 +650,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
                           Expanded(
                             child: TextField(
                               controller: _amount,
-                              autofocus: true,
+                              autofocus: widget.expense == null,
                               onChanged: (_) => setState(() {}),
                               keyboardType:
                                   const TextInputType.numberWithOptions(
@@ -639,6 +753,32 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
                         icon: const Icon(Icons.person_add_alt_1_rounded),
                         label: const Text('Manage tripmates'),
                       ),
+                      if (widget.expense != null && _hasLegacySplit)
+                        const Padding(
+                          padding: EdgeInsets.fromLTRB(0, 8, 0, 12),
+                          child: Text(
+                            'This older expense was saved without individual '
+                            'participant details. Review Paid by and Split '
+                            'before saving changes.',
+                            style: TextStyle(
+                              color: Color(0xFF956317),
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                      if (widget.expense != null) ...[
+                        const Divider(),
+                        Center(
+                          child: TextButton.icon(
+                            onPressed: _saving ? null : _deleteExpense,
+                            icon: const Icon(Icons.delete_outline_rounded),
+                            label: const Text('Delete expense'),
+                            style: TextButton.styleFrom(
+                              foregroundColor: Colors.redAccent,
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -657,7 +797,11 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
                                 strokeWidth: 2,
                               ),
                             )
-                          : const Text('Save expense'),
+                          : Text(
+                              widget.expense == null
+                                  ? 'Save expense'
+                                  : 'Save changes',
+                            ),
                     ),
                   ),
                 ),
