@@ -23,6 +23,8 @@ class ExplorePlaceService {
     required double longitude,
     required ExplorePlaceCategory category,
     AttractionFilter attractionFilter = AttractionFilter.all,
+    List<String>? overrideCategories,
+    String? displayCategory,
     int? radius,
   }) async {
     final apiKey = ApiKeys.geoapify;
@@ -31,7 +33,7 @@ class ExplorePlaceService {
       throw Exception('Geoapify API key is missing.');
     }
 
-    final categories = _getFilters(category, attractionFilter);
+    final categories = overrideCategories ?? _getFilters(category, attractionFilter);
 
     final searchRadius =
         radius ?? (category == ExplorePlaceCategory.attractions ? 12000 : 5000);
@@ -66,7 +68,12 @@ class ExplorePlaceService {
       final placesById = <String, ExplorePlace>{};
 
       for (final feature in features) {
-        final place = _parsePlace(feature, category, attractionFilter);
+        final place = _parsePlace(
+          feature,
+          category,
+          attractionFilter,
+          displayCategory,
+        );
 
         if (place != null) {
           placesById[place.id] = place;
@@ -210,6 +217,7 @@ class ExplorePlaceService {
     dynamic feature,
     ExplorePlaceCategory category,
     AttractionFilter attractionFilter,
+    String? displayCategory,
   ) {
     if (feature is! Map<String, dynamic>) {
       return null;
@@ -246,7 +254,8 @@ class ExplorePlaceService {
         properties['address_line1']?.toString() ??
         '';
 
-    final categoryName = _getCategoryName(category, attractionFilter);
+    final categoryName = displayCategory ??
+        _getCategoryName(category, attractionFilter);
 
     return ExplorePlace(
       id: placeId,
