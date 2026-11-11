@@ -2,39 +2,84 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import '../models/trip.dart';
+import '../services/trip_members_service.dart';
+import 'trip_expense_sheet.dart';
+import 'trip_members_sheet.dart';
 
-class TripBudgetTab extends StatelessWidget {
+class TripBudgetTab extends StatefulWidget {
   const TripBudgetTab({super.key, required this.trip});
 
   final Trip trip;
 
+  @override
+  State<TripBudgetTab> createState() => _TripBudgetTabState();
+}
+
+class _TripBudgetTabState extends State<TripBudgetTab> {
   static const teal = Color(0xFF176873);
   static const darkTeal = Color(0xFF123F46);
   static const muted = Color(0xFF657575);
   static const cream = Color(0xFFF8F5EC);
 
+  final _membersService = TripMembersService();
+  late final Stream<DocumentSnapshot<Map<String, dynamic>>> _tripStream;
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _expenseStream;
+
+  String _currency = 'EUR';
+  bool _currencyInitialized = false;
+  bool _showBreakdown = false;
+  bool _sortNewest = true;
+
   DocumentReference<Map<String, dynamic>> get _tripDocument =>
-      FirebaseFirestore.instance.collection('trips').doc(trip.id);
+      FirebaseFirestore.instance.collection('trips').doc(widget.trip.id);
 
-  CollectionReference<Map<String, dynamic>> get _expenses =>
-      _tripDocument.collection('expenses');
+  @override
+  void initState() {
+    super.initState();
+    _tripStream = _tripDocument.snapshots();
+    _expenseStream = _tripDocument
+        .collection('expenses')
+        .orderBy('createdAt', descending: true)
+        .snapshots();
+  }
 
-  Future<void> _editBudget(BuildContext context, double current) async {
+  double _budget(Map<String, dynamic> data) {
+    final budgets = data['budgetTargets'];
+    if (budgets is Map && budgets[_currency] is num) {
+      return (budgets[_currency] as num).toDouble();
+    }
+    if (_currency == 'EUR') {
+      return (data['budgetTargetEUR'] as num?)?.toDouble() ?? 0;
+    }
+    return 0;
+  }
+
+  Future<void> _changeCurrency(String currency) async {
+    setState(() => _currency = currency);
+    try {
+      await _tripDocument.update({'budgetCurrency': currency});
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not update the currency.')),
+      );
+    }
+  }
+
+  Future<void> _editBudget(double current) async {
     final controller = TextEditingController(
       text: current > 0 ? current.toStringAsFixed(2) : '',
     );
-
-    final value = await showDialog<double>(
+    final result = await showDialog<double>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Trip budget'),
+        title: const Text('Planned trip budget'),
         content: TextField(
           controller: controller,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
           autofocus: true,
-          decoration: const InputDecoration(
-            labelText: 'Total planned budget (EUR)',
-            prefixText: '€ ',
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(
+            labelText: 'Budget ($_currency)',
           ),
         ),
         actions: [
@@ -44,8 +89,9 @@ class TripBudgetTab extends StatelessWidget {
           ),
           FilledButton(
             onPressed: () {
-              final amount =
-                  double.tryParse(controller.text.trim().replaceAll(',', '.'));
+              final amount = double.tryParse(
+                controller.text.trim().replaceAll(',', '.'),
+              );
               if (amount == null || amount < 0 || !amount.isFinite) {
                 ScaffoldMessenger.of(dialogContext).showSnackBar(
                   const SnackBar(content: Text('Enter a valid amount.')),
@@ -61,136 +107,28 @@ class TripBudgetTab extends StatelessWidget {
     );
     controller.dispose();
 
-    if (value == null || !context.mounted) return;
+    if (result == null || !mounted) return;
     try {
-      await _tripDocument.update({'budgetTargetEUR': value});
+      await _tripDocument.update({
+        'budgetTargets.$_currency': result,
+        'budgetCurrency': _currency,
+      });
     } catch (error) {
-      if (!context.mounted) return;
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Could not save budget: $error')),
       );
     }
   }
 
-  Future<void> _addExpense(BuildContext context) async {
-    final titleController = TextEditingController();
-    final amountController = TextEditingController();
-    String category = 'Food';
-
-    final result = await showDialog<({String title, double amount, String category})>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setDialogState) => AlertDialog(
-          title: const Text('Add expense'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: titleController,
-                  autofocus: true,
-                  textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(labelText: 'What was it for?'),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: amountController,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(
-                    labelText: 'Amount (EUR)',
-                    prefixText: '€ ',
-                  ),
-                ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  initialValue: category,
-                  decoration: const InputDecoration(labelText: 'Category'),
-                  items: const [
-                    DropdownMenuItem(value: 'Food', child: Text('Food')),
-                    DropdownMenuItem(
-                      value: 'Transport',
-                      child: Text('Transport'),
-                    ),
-                    DropdownMenuItem(value: 'Stay', child: Text('Stay')),
-                    DropdownMenuItem(
-                      value: 'Activities',
-                      child: Text('Activities'),
-                    ),
-                    DropdownMenuItem(value: 'Other', child: Text('Other')),
-                  ],
-                  onChanged: (value) {
-                    if (value != null) {
-                      setDialogState(() => category = value);
-                    }
-                  },
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () {
-                final title = titleController.text.trim();
-                final amount = double.tryParse(
-                  amountController.text.trim().replaceAll(',', '.'),
-                );
-                if (title.isEmpty ||
-                    amount == null ||
-                    amount <= 0 ||
-                    !amount.isFinite) {
-                  ScaffoldMessenger.of(dialogContext).showSnackBar(
-                    const SnackBar(
-                      content: Text('Enter a description and valid amount.'),
-                    ),
-                  );
-                  return;
-                }
-                Navigator.pop(
-                  dialogContext,
-                  (title: title, amount: amount, category: category),
-                );
-              },
-              child: const Text('Add'),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    titleController.dispose();
-    amountController.dispose();
-
-    if (result == null || !context.mounted) return;
-
-    try {
-      await _expenses.add({
-        'title': result.title,
-        'amountEUR': result.amount,
-        'category': result.category,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
-    } catch (error) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not save expense: $error')),
-      );
-    }
-  }
-
   Future<void> _deleteExpense(
-    BuildContext context,
     QueryDocumentSnapshot<Map<String, dynamic>> expense,
   ) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Delete expense?'),
-        content: const Text('This expense will be removed from the budget.'),
+        content: const Text('Remove this expense from the trip?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
@@ -203,242 +141,580 @@ class TripBudgetTab extends StatelessWidget {
         ],
       ),
     );
-
-    if (confirmed != true || !context.mounted) return;
-
+    if (confirmed != true || !mounted) return;
     try {
       await expense.reference.delete();
     } catch (error) {
-      if (!context.mounted) return;
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Could not delete expense: $error')),
       );
     }
   }
 
-  String _money(num amount) => '€${amount.toStringAsFixed(2)}';
+  void _groupBalances(
+    Map<String, dynamic> tripData,
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> expenses,
+  ) {
+    final members = _membersService.fromTripData(tripData);
+    final net = {for (final member in members) member.id: 0.0};
+    var legacyCount = 0;
+
+    for (final expense in expenses) {
+      final data = expense.data();
+      if (tripExpenseCurrency(data) != _currency) continue;
+      final amount = tripExpenseAmount(data);
+      final payerId = data['paidByMemberId'] as String?;
+      final rawIds = data['splitMemberIds'];
+      if (payerId == null || rawIds is! List) {
+        legacyCount++;
+        continue;
+      }
+
+      final splitIds = rawIds
+          .whereType<String>()
+          .where(net.containsKey)
+          .toSet()
+          .toList();
+      if (!net.containsKey(payerId) || splitIds.isEmpty) {
+        legacyCount++;
+        continue;
+      }
+
+      net[payerId] = net[payerId]! + amount;
+      final share = amount / splitIds.length;
+      for (final id in splitIds) {
+        net[id] = net[id]! - share;
+      }
+    }
+
+    showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      showDragHandle: true,
+      backgroundColor: Colors.white,
+      isScrollControlled: true,
+      builder: (sheetContext) => SizedBox(
+        height: MediaQuery.sizeOf(sheetContext).height * 0.66,
+        child: Column(
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(20),
+              child: Text(
+                'Group balances',
+                style: TextStyle(
+                  color: darkTeal,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 21,
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 13),
+              child: Text(
+                'Who paid more or less than their share ($_currency).',
+                style: const TextStyle(color: muted, fontSize: 12),
+              ),
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: ListView(
+                children: [
+                  for (final member in members)
+                    ListTile(
+                      leading: CircleAvatar(
+                        backgroundColor: teal.withValues(alpha: 0.12),
+                        child: Text(
+                          member.name.substring(0, 1).toUpperCase(),
+                          style: const TextStyle(color: teal),
+                        ),
+                      ),
+                      title: Text(
+                        member.name + (member.isOwner ? ' (You)' : ''),
+                        style: const TextStyle(
+                          color: darkTeal,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      subtitle: Text(
+                        net[member.id]! > 0.005
+                            ? 'Should receive'
+                            : net[member.id]! < -0.005
+                                ? 'Owes'
+                                : 'Settled',
+                      ),
+                      trailing: Text(
+                        formatTripMoney(
+                          net[member.id]!.abs(),
+                          _currency,
+                        ),
+                        style: TextStyle(
+                          color: net[member.id]! < -0.005
+                              ? Colors.deepOrange
+                              : teal,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  if (legacyCount > 0)
+                    Padding(
+                      padding: const EdgeInsets.all(18),
+                      child: Text(
+                        '$legacyCount older expense(s) have no saved '
+                        'member allocation, so they are not included '
+                        'in balances.',
+                        style: const TextStyle(color: muted, fontSize: 12),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 4, 20, 22),
+              child: Text(
+                'Balances are calculated from recorded shared expenses. '
+                'Payments between friends are not yet tracked.',
+                style: TextStyle(color: muted, fontSize: 11),
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _expenseRow(QueryDocumentSnapshot<Map<String, dynamic>> expense) {
+    final data = expense.data();
+    final date = data['date'];
+    final dateText = date is Timestamp
+        ? '${date.toDate().day}/${date.toDate().month}'
+        : 'Trip expense';
+    final payer = data['paidByName'] as String?;
+    final category = data['category'] as String? ?? 'Other';
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 7),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: ListTile(
+        contentPadding: const EdgeInsets.fromLTRB(14, 6, 4, 6),
+        leading: CircleAvatar(
+          backgroundColor: teal.withValues(alpha: 0.10),
+          child: const Icon(Icons.receipt_long_outlined, color: teal),
+        ),
+        title: Text(
+          data['title'] as String? ?? 'Expense',
+          style: const TextStyle(
+            color: darkTeal,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        subtitle: Text(
+          '$dateText · $category' +
+              (payer == null || payer.isEmpty ? '' : ' · Paid by $payer'),
+          maxLines: 2,
+          style: const TextStyle(fontSize: 11, color: muted),
+        ),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              formatTripMoney(
+                tripExpenseAmount(data),
+                tripExpenseCurrency(data),
+              ),
+              style: const TextStyle(
+                color: darkTeal,
+                fontWeight: FontWeight.w800,
+                fontSize: 12,
+              ),
+            ),
+            PopupMenuButton<String>(
+              tooltip: 'Expense options',
+              onSelected: (value) {
+                if (value == 'delete') _deleteExpense(expense);
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: 'delete',
+                  child: Text('Delete'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-      stream: _tripDocument.snapshots(),
+      stream: _tripStream,
       builder: (context, tripSnapshot) {
         if (tripSnapshot.hasError) {
           return const Center(child: Text('Could not load trip budget.'));
         }
 
-        final budget =
-            (tripSnapshot.data?.data()?['budgetTargetEUR'] as num?)
-                    ?.toDouble() ??
-                0;
-
         return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-          stream: _expenses.orderBy('createdAt', descending: true).snapshots(),
-          builder: (context, expensesSnapshot) {
-            if (expensesSnapshot.hasError) {
+          stream: _expenseStream,
+          builder: (context, expenseSnapshot) {
+            if (expenseSnapshot.hasError) {
               return const Center(
-                child: Padding(
-                  padding: EdgeInsets.all(25),
-                  child: Text(
-                    'Could not load expenses. Check Firestore access rules.',
-                    textAlign: TextAlign.center,
-                  ),
+                child: Text(
+                  'Could not load expenses. Check Firestore permissions.',
+                  textAlign: TextAlign.center,
                 ),
               );
             }
-
-            if (!expensesSnapshot.hasData || !tripSnapshot.hasData) {
+            if (!tripSnapshot.hasData || !expenseSnapshot.hasData) {
               return const Center(child: CircularProgressIndicator());
             }
 
-            final expenses = expensesSnapshot.data!.docs;
-            final spent = expenses.fold<double>(
-              0,
-              (total, item) =>
-                  total + ((item.data()['amountEUR'] as num?)?.toDouble() ?? 0),
-            );
+            final tripData = tripSnapshot.data!.data() ?? {};
+            if (!_currencyInitialized) {
+              final saved = tripData['budgetCurrency'] as String?;
+              if (['EUR', 'MKD', 'USD', 'GBP'].contains(saved)) {
+                _currency = saved!;
+              }
+              _currencyInitialized = true;
+            }
 
-            return ListView(
-              padding: const EdgeInsets.fromLTRB(19, 22, 19, 35),
+            final expenses = expenseSnapshot.data!.docs;
+            final budget = _budget(tripData);
+            final currentExpenses = expenses.where(
+              (expense) =>
+                  tripExpenseCurrency(expense.data()) == _currency,
+            );
+            final spent = currentExpenses.fold<double>(
+              0,
+              (total, expense) =>
+                  total + tripExpenseAmount(expense.data()),
+            );
+            final byCategory = <String, double>{};
+            for (final expense in currentExpenses) {
+              final data = expense.data();
+              final category = data['category'] as String? ?? 'Other';
+              byCategory.update(
+                category,
+                (existing) => existing + tripExpenseAmount(data),
+                ifAbsent: () => tripExpenseAmount(data),
+              );
+            }
+
+            final ordered = [...expenses];
+            if (!_sortNewest) {
+              ordered.sort((a, b) =>
+                  tripExpenseAmount(b.data()).compareTo(
+                    tripExpenseAmount(a.data()),
+                  ));
+            }
+
+            return Stack(
               children: [
-                const Text(
-                  'Trip budget',
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
-                    color: darkTeal,
-                  ),
-                ),
-                const SizedBox(height: 5),
-                const Text(
-                  'Track expenses for this trip. Amounts are in EUR.',
-                  style: TextStyle(color: muted, fontSize: 12),
-                ),
-                const SizedBox(height: 18),
-                Container(
-                  padding: const EdgeInsets.all(19),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: const Color(0xFFE7ECE9)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('Planned budget',
-                          style: TextStyle(color: muted, fontSize: 12)),
-                      const SizedBox(height: 6),
-                      Row(
+                ListView(
+                  padding: const EdgeInsets.only(bottom: 115),
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(21, 20, 21, 24),
+                      decoration: const BoxDecoration(
+                        color: darkTeal,
+                        borderRadius: BorderRadius.vertical(
+                          bottom: Radius.circular(23),
+                        ),
+                      ),
+                      child: Column(
                         children: [
-                          Expanded(
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              DropdownButton<String>(
+                                value: _currency,
+                                dropdownColor: darkTeal,
+                                underline: const SizedBox.shrink(),
+                                iconEnabledColor: Colors.white,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                                items: const [
+                                  DropdownMenuItem(
+                                    value: 'MKD', child: Text('MKD')),
+                                  DropdownMenuItem(
+                                    value: 'EUR', child: Text('EUR')),
+                                  DropdownMenuItem(
+                                    value: 'USD', child: Text('USD')),
+                                  DropdownMenuItem(
+                                    value: 'GBP', child: Text('GBP')),
+                                ],
+                                onChanged: (value) {
+                                  if (value != null) _changeCurrency(value);
+                                },
+                              ),
+                            ],
+                          ),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
                             child: Text(
-                              _money(budget),
+                              formatTripMoney(spent, _currency),
                               style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 35,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 15),
+                          SizedBox(
+                            width: 260,
+                            child: LinearProgressIndicator(
+                              value: budget > 0
+                                  ? (spent / budget).clamp(0.0, 1.0)
+                                  : 0,
+                              minHeight: 7,
+                              backgroundColor: Colors.white24,
+                              color: const Color(0xFF7ED9C0),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                          ),
+                          const SizedBox(height: 13),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                'Budget: ${formatTripMoney(budget, _currency)}',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 13,
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: 'Edit budget',
+                                onPressed: () => _editBudget(budget),
+                                icon: const Icon(Icons.edit_outlined,
+                                    color: Colors.white, size: 18),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            alignment: WrapAlignment.center,
+                            spacing: 9,
+                            runSpacing: 8,
+                            children: [
+                              OutlinedButton.icon(
+                                onPressed: () =>
+                                    showTripMembersSheet(context, widget.trip),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: Colors.white,
+                                  side: const BorderSide(color: Colors.white60),
+                                ),
+                                icon: const Icon(Icons.person_add_alt_1_rounded,
+                                    size: 17),
+                                label: const Text('Tripmates'),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: () =>
+                                    _groupBalances(tripData, expenses),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: Colors.white,
+                                  side: const BorderSide(color: Colors.white60),
+                                ),
+                                icon: const Icon(Icons.groups_rounded,
+                                    size: 18),
+                                label: const Text('Group balances'),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: () => setState(
+                                  () => _showBreakdown = !_showBreakdown,
+                                ),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: Colors.white,
+                                  side: const BorderSide(color: Colors.white60),
+                                ),
+                                icon: const Icon(Icons.bar_chart_rounded,
+                                    size: 18),
+                                label: Text(
+                                  _showBreakdown
+                                      ? 'Hide breakdown'
+                                      : 'Breakdown',
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (_showBreakdown)
+                      Container(
+                        padding: const EdgeInsets.all(20),
+                        margin: const EdgeInsets.all(17),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(17),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Spending by category',
+                              style: TextStyle(
                                 color: darkTeal,
-                                fontSize: 28,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 17,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            for (final entry in byCategory.entries)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: Column(
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Expanded(child: Text(entry.key)),
+                                        Text(
+                                          formatTripMoney(
+                                            entry.value,
+                                            _currency,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 6),
+                                    LinearProgressIndicator(
+                                      value: spent > 0
+                                          ? (entry.value / spent)
+                                              .clamp(0.0, 1.0)
+                                          : 0,
+                                      color: teal,
+                                      minHeight: 5,
+                                      backgroundColor:
+                                          const Color(0xFFE7ECE9),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            if (byCategory.isEmpty)
+                              const Text(
+                                'No expenses in this currency yet.',
+                                style: TextStyle(color: muted),
+                              ),
+                          ],
+                        ),
+                      ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 23, 20, 17),
+                      child: Row(
+                        children: [
+                          const Expanded(
+                            child: Text(
+                              'Expenses',
+                              style: TextStyle(
+                                color: darkTeal,
+                                fontSize: 23,
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
                           ),
-                          IconButton.outlined(
-                            tooltip: 'Edit budget',
-                            onPressed: () => _editBudget(context, budget),
-                            icon: const Icon(Icons.edit_outlined, color: teal),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      LinearProgressIndicator(
-                        value: budget > 0
-                            ? (spent / budget).clamp(0.0, 1.0)
-                            : 0,
-                        backgroundColor: const Color(0xFFE8EFEC),
-                        color: spent > budget && budget > 0
-                            ? Colors.deepOrange
-                            : teal,
-                        minHeight: 7,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      const SizedBox(height: 15),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _budgetMetric('Spent', _money(spent)),
-                          ),
-                          Expanded(
-                            child: _budgetMetric(
-                              budget > 0 ? 'Remaining' : 'Set a budget',
-                              budget > 0 ? _money(budget - spent) : '—',
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 24),
-                Row(
-                  children: [
-                    const Expanded(
-                      child: Text(
-                        'Expenses',
-                        style: TextStyle(
-                          color: darkTeal,
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    FilledButton.icon(
-                      onPressed: () => _addExpense(context),
-                      icon: const Icon(Icons.add, size: 18),
-                      label: const Text('Add expense'),
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(0, 40),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                if (expenses.isEmpty)
-                  Container(
-                    padding: const EdgeInsets.all(28),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: const Column(
-                      children: [
-                        Icon(Icons.receipt_long_outlined,
-                            color: teal, size: 38),
-                        SizedBox(height: 12),
-                        Text(
-                          'No expenses yet',
-                          style: TextStyle(
-                            color: darkTeal,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        SizedBox(height: 5),
-                        Text(
-                          'Add your first expense to track the total.',
-                          style: TextStyle(color: muted, fontSize: 12),
-                        ),
-                      ],
-                    ),
-                  )
-                else
-                  for (final expense in expenses)
-                    Card(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      child: ListTile(
-                        leading: CircleAvatar(
-                          backgroundColor: teal.withValues(alpha: 0.10),
-                          child: const Icon(
-                            Icons.receipt_outlined,
-                            color: teal,
-                          ),
-                        ),
-                        title: Text(
-                          expense.data()['title'] as String? ?? 'Expense',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: darkTeal,
-                          ),
-                        ),
-                        subtitle: Text(
-                          expense.data()['category'] as String? ?? 'Other',
-                        ),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              _money(
-                                (expense.data()['amountEUR'] as num?) ?? 0,
-                              ),
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                                color: darkTeal,
-                              ),
-                            ),
-                            PopupMenuButton<String>(
-                              tooltip: 'Expense options',
-                              onSelected: (value) {
-                                if (value == 'delete') {
-                                  _deleteExpense(context, expense);
-                                }
-                              },
-                              itemBuilder: (_) => const [
-                                PopupMenuItem(
-                                  value: 'delete',
-                                  child: Text('Delete'),
+                          DropdownButton<bool>(
+                            value: _sortNewest,
+                            underline: const SizedBox.shrink(),
+                            items: const [
+                              DropdownMenuItem(
+                                value: true,
+                                child: Text(
+                                  'Newest',
+                                  style: TextStyle(fontSize: 12),
                                 ),
-                              ],
+                              ),
+                              DropdownMenuItem(
+                                value: false,
+                                child: Text(
+                                  'Amount',
+                                  style: TextStyle(fontSize: 12),
+                                ),
+                              ),
+                            ],
+                            onChanged: (value) {
+                              if (value != null) {
+                                setState(() => _sortNewest = value);
+                              }
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (ordered.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.fromLTRB(22, 42, 22, 20),
+                        child: Column(
+                          children: [
+                            Icon(Icons.receipt_long_outlined,
+                                color: teal, size: 42),
+                            SizedBox(height: 12),
+                            Text(
+                              'No expenses yet',
+                              style: TextStyle(
+                                color: darkTeal,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            SizedBox(height: 8),
+                            Text(
+                              'Add expenses from Budget or your itinerary.',
+                              style: TextStyle(color: muted),
                             ),
                           ],
                         ),
+                      )
+                    else
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Column(
+                          children: [
+                            for (final expense in ordered)
+                              _expenseRow(expense),
+                          ],
+                        ),
                       ),
+                    if (ordered.any(
+                      (expense) =>
+                          tripExpenseCurrency(expense.data()) != _currency,
+                    ))
+                      const Padding(
+                        padding: EdgeInsets.fromLTRB(22, 12, 22, 20),
+                        child: Text(
+                          'Different currencies are listed here, but '
+                          'they are not combined without exchange rates.',
+                          style: TextStyle(color: muted, fontSize: 11),
+                        ),
+                      ),
+                  ],
+                ),
+                Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 19),
+                    child: FilledButton.icon(
+                      onPressed: () => showTripExpenseSheet(
+                        context,
+                        trip: widget.trip,
+                        preferredCurrency: _currency,
+                      ),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 53),
+                        padding: const EdgeInsets.symmetric(horizontal: 23),
+                        backgroundColor: teal,
+                      ),
+                      icon: const Icon(Icons.add),
+                      label: const Text('Add expense'),
                     ),
+                  ),
+                ),
               ],
             );
           },
@@ -446,20 +722,4 @@ class TripBudgetTab extends StatelessWidget {
       },
     );
   }
-
-  Widget _budgetMetric(String title, String value) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: const TextStyle(color: muted, fontSize: 12)),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            style: const TextStyle(
-              color: darkTeal,
-              fontWeight: FontWeight.w800,
-              fontSize: 17,
-            ),
-          ),
-        ],
-      );
 }
