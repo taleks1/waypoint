@@ -5,7 +5,7 @@ import '../../explore/screens/explore_screen.dart';
 import '../models/trip.dart';
 import '../services/trip_service.dart';
 import '../widgets/trip_budget_tab.dart';
-import '../widgets/trip_itinerary_map_view.dart';
+import '../widgets/trip_itinerary_tab.dart';
 import '../widgets/trip_route_map.dart';
 import 'edit_trip_screen.dart';
 
@@ -417,12 +417,11 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
         actions: [
-          if (_tab != 1)
-            IconButton(
-              tooltip: 'Route planner',
-              onPressed: _openMap,
-              icon: const Icon(Icons.map_outlined),
-            ),
+          IconButton(
+            tooltip: 'Trip map',
+            onPressed: _openMap,
+            icon: const Icon(Icons.map_outlined),
+          ),
           PopupMenuButton<String>(
             tooltip: 'Trip options',
             onSelected: (value) {
@@ -438,16 +437,14 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
       ),
       body: Column(
         children: [
-          if (_tab == 0) _tripHeader(),
+          _tripHeader(),
           _tabs(),
           Expanded(
             child: IndexedStack(
               index: _tab,
               children: [
                 _overview(),
-                _tab == 1
-                    ? TripItineraryMapView(trip: trip)
-                    : const SizedBox.shrink(),
+                TripItineraryTab(trip: trip),
                 ExploreScreen(trip: trip),
                 TripBudgetTab(trip: trip),
               ],
