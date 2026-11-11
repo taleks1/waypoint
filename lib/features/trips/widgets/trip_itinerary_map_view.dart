@@ -599,39 +599,41 @@ class _TripItineraryMapViewState extends State<TripItineraryMapView> {
                               children: [
                                 Column(
                                   children: [
-                                const SizedBox(height: 8),
-                                Container(
-                                  width: 47,
-                                  height: 5,
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFD6DADD),
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    const Icon(
-                                      Icons.route_rounded,
-                                      color: teal,
-                                      size: 19,
-                                    ),
-                                    const SizedBox(width: 9),
-                                    Text(
-                                      'Itinerary · ${activities.length} places',
-                                      style: const TextStyle(
-                                        color: darkTeal,
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w800,
+                                    const SizedBox(height: 8),
+                                    Container(
+                                      width: 47,
+                                      height: 5,
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFD6DADD),
+                                        borderRadius: BorderRadius.circular(12),
                                       ),
                                     ),
-                                    const SizedBox(width: 8),
-                                    Icon(
-                                      showList
-                                          ? Icons.keyboard_arrow_down_rounded
-                                          : Icons.keyboard_arrow_up_rounded,
-                                      color: darkTeal,
+                                    const SizedBox(height: 8),
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        const Icon(
+                                          Icons.route_rounded,
+                                          color: teal,
+                                          size: 19,
+                                        ),
+                                        const SizedBox(width: 9),
+                                        Text(
+                                          'Itinerary · ${activities.length} places',
+                                          style: const TextStyle(
+                                            color: darkTeal,
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Icon(
+                                          showList
+                                              ? Icons.keyboard_arrow_down_rounded
+                                              : Icons.keyboard_arrow_up_rounded,
+                                          color: darkTeal,
+                                        ),
+                                      ],
                                     ),
                                   ],
                                 ),
