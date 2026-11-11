@@ -19,9 +19,9 @@ String formatTripMoney(num amount, String currency) {
     'EUR' => '€',
     'USD' => 'USD ',
     'GBP' => '£',
-    _ => currency + ' ',
+    _ => '$currency ',
   };
-  return prefix + amount.toStringAsFixed(2);
+  return '$prefix${amount.toStringAsFixed(2)}';
 }
 
 Future<bool> showTripExpenseSheet(
@@ -356,9 +356,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
                         color: teal),
                     title: const Text('Date'),
                     subtitle: Text(
-                      _date.day.toString() + '/' +
-                          _date.month.toString() + '/' +
-                          _date.year.toString(),
+                      '${_date.day}/${_date.month}/${_date.year}',
                     ),
                     trailing: const Icon(Icons.chevron_right),
                   ),
@@ -414,9 +412,8 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
                   const SizedBox(height: 8),
                   Text(
                     parsedAmount == null || parsedAmount <= 0
-                        ? count.toString() + ' traveler(s)'
-                        : formatTripMoney(parsedAmount / count, _currency) +
-                            ' per person · ' + count.toString() + ' travelers',
+                        ? '$count traveler(s)'
+                        : '${formatTripMoney(parsedAmount / count, _currency)} per person · $count travelers',
                     style: const TextStyle(
                       color: teal,
                       fontWeight: FontWeight.w700,
