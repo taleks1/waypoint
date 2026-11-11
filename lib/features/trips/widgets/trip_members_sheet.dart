@@ -173,7 +173,7 @@ class TripMembersSheet extends StatelessWidget {
                         ),
                       ),
                       title: Text(
-                        member.name + (member.isOwner ? ' (You)' : ''),
+                        '${member.name}${member.isOwner ? ' (You)' : ''}',
                         style: const TextStyle(
                           color: darkTeal,
                           fontWeight: FontWeight.w700,
