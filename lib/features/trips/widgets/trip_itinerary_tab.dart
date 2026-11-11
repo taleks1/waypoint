@@ -275,10 +275,8 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
 
     final url = Uri.https('www.google.com', '/maps/dir/', {
       'api': '1',
-      'origin': from.latitude.toString() + ',' +
-          from.longitude.toString(),
-      'destination': to.latitude.toString() + ',' +
-          to.longitude.toString(),
+      'origin': '${from.latitude},${from.longitude}',
+      'destination': '${to.latitude},${to.longitude}',
       'travelmode': travelMode,
     });
 
