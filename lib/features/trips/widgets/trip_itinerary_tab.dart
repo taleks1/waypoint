@@ -5,27 +5,16 @@ import 'package:latlong2/latlong.dart';
 
 import '../models/itinerary_activity.dart';
 import '../models/trip.dart';
-import '../../explore/services/explore_place_service.dart';
 import '../screens/itinerary_screen.dart';
 import '../services/itinerary_service.dart';
 import '../services/route_service.dart';
 import 'trip_route_map.dart';
 import 'trip_expense_sheet.dart';
-import 'place_opening_hours_label.dart';
 
 class TripItineraryTab extends StatefulWidget {
-  const TripItineraryTab({
-    super.key,
-    required this.trip,
-    this.initialDate,
-    this.onDayChanged,
-    this.showHeaderActions = true,
-  });
+  const TripItineraryTab({super.key, required this.trip});
 
   final Trip trip;
-  final DateTime? initialDate;
-  final ValueChanged<DateTime>? onDayChanged;
-  final bool showHeaderActions;
 
   @override
   State<TripItineraryTab> createState() => _TripItineraryTabState();
@@ -39,7 +28,6 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
 
   final _itineraryService = ItineraryService();
   final _routeService = RouteService();
-  final _placesService = ExplorePlaceService();
   final Map<String, RouteLegInfo> _routeLegs = {};
   final Map<String, String> _routeErrors = {};
   final Set<String> _loadingLegs = {};
@@ -61,24 +49,11 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
         .doc(widget.trip.id)
         .collection('expenses')
         .snapshots();
-    _selectedDate = DateUtils.dateOnly(
-      widget.initialDate ?? widget.trip.startDate,
-    );
-  }
-
-  @override
-  void didUpdateWidget(covariant TripItineraryTab oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    final newDate = widget.initialDate;
-    if (newDate != null &&
-        !DateUtils.isSameDay(_selectedDate, newDate)) {
-      _selectedDate = DateUtils.dateOnly(newDate);
-    }
+    _selectedDate = DateUtils.dateOnly(widget.trip.startDate);
   }
 
   @override
   void dispose() {
-    _placesService.dispose();
     _routeService.dispose();
     super.dispose();
   }
@@ -662,19 +637,20 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                             ),
                             const SizedBox(height: 7),
                             Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 const Icon(
-                                  Icons.access_time_outlined,
+                                  Icons.schedule_outlined,
                                   size: 15,
                                   color: muted,
                                 ),
                                 const SizedBox(width: 5),
-                                Expanded(
-                                  child: PlaceOpeningHoursLabel(
-                                    placeId: activity.placeId,
-                                    date: activity.date,
-                                    service: _placesService,
+                                Text(
+                                  activity.time.isEmpty
+                                      ? 'Add time'
+                                      : activity.time,
+                                  style: const TextStyle(
+                                    color: muted,
+                                    fontSize: 12,
                                   ),
                                 ),
                               ],
@@ -1012,47 +988,42 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                   fontWeight: FontWeight.w700,
                 ),
                 label: Text('Day ${index + 1}  ·  ${_dayLabel(date)}'),
-                onSelected: (_) {
-                  setState(() => _selectedDate = date);
-                  widget.onDayChanged?.call(date);
-                },
+                onSelected: (_) => setState(() => _selectedDate = date),
               );
             },
           ),
         ),
-        if (widget.showHeaderActions)
-          Padding(
-                    padding: const EdgeInsets.fromLTRB(19, 8, 19, 10),
-                    child: Row(
-                      children: [
-                        const Expanded(
-                          child: Text(
-                            'Daily itinerary',
-                            style: TextStyle(
-                              color: darkTeal,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 19,
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'Map and route optimization',
-                          onPressed: _openRouteMap,
-                          icon: const Icon(Icons.map_outlined, color: teal),
-                        ),
-                        FilledButton.icon(
-                          onPressed: _openPlanner,
-                          icon: const Icon(Icons.add, size: 17),
-                          label: const Text('Add'),
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size(0, 40),
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                          ),
-                        ),
-                      ],
-                    ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(19, 8, 19, 10),
+          child: Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Daily itinerary',
+                  style: TextStyle(
+                    color: darkTeal,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 19,
                   ),
-
+                ),
+              ),
+              IconButton(
+                tooltip: 'Map and route optimization',
+                onPressed: _openRouteMap,
+                icon: const Icon(Icons.map_outlined, color: teal),
+              ),
+              FilledButton.icon(
+                onPressed: _openPlanner,
+                icon: const Icon(Icons.add, size: 17),
+                label: const Text('Add'),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 40),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                ),
+              ),
+            ],
+          ),
+        ),
         Expanded(
           child: StreamBuilder<List<ItineraryActivity>>(
             stream: _activitiesStream,
