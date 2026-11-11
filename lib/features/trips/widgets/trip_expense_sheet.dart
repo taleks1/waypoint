@@ -124,7 +124,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
       _currency = tripExpenseCurrency(existing);
 
       final previousCategory = existing['category'] as String?;
-      if (previousCategory != null && categories.containsKey(previousCategory)) {
+      if (previousCategory != null && previousCategory.trim().isNotEmpty) {
         _category = previousCategory;
       }
 
@@ -678,6 +678,11 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
                         initialValue: _category,
                         decoration: const InputDecoration(labelText: 'Category'),
                         items: [
+                          if (!categories.containsKey(_category))
+                            DropdownMenuItem(
+                              value: _category,
+                              child: Text(_category),
+                            ),
                           for (final entry in categories.entries)
                             DropdownMenuItem(
                               value: entry.key,
