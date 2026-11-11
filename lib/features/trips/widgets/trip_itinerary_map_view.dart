@@ -123,6 +123,7 @@ class _TripItineraryMapViewState extends State<TripItineraryMapView> {
     if (_locating) return;
 
     if (_followingLocation && _position != null) {
+      setState(() => _panelFraction = 0.10);
       _mapController.move(
         LatLng(_position!.latitude, _position!.longitude),
         15,
@@ -159,6 +160,7 @@ class _TripItineraryMapViewState extends State<TripItineraryMapView> {
       setState(() {
         _followingLocation = true;
         _position = initial;
+        _panelFraction = 0.10;
       });
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
@@ -220,7 +222,7 @@ class _TripItineraryMapViewState extends State<TripItineraryMapView> {
         .map((item) => LatLng(item.latitude!, item.longitude!))
         .toList();
 
-    if (positions.length < 2) {
+    if (positions.toSet().length < 2) {
       final latitude = widget.trip.latitude;
       final longitude = widget.trip.longitude;
       if (positions.isNotEmpty) {
@@ -272,6 +274,8 @@ class _TripItineraryMapViewState extends State<TripItineraryMapView> {
         .map((item) => LatLng(item.latitude!, item.longitude!))
         .toList();
 
+    final hasDistinctMapPoints = mapPositions.toSet().length > 1;
+
     final mapKey = mapped
         .map((item) =>
             '${item.id}:${item.latitude}:${item.longitude}')
@@ -291,7 +295,7 @@ class _TripItineraryMapViewState extends State<TripItineraryMapView> {
       options: MapOptions(
         initialCenter: initialCenter,
         initialZoom: 12,
-        initialCameraFit: mapPositions.length >= 2
+        initialCameraFit: hasDistinctMapPoints
             ? CameraFit.coordinates(
                 coordinates: mapPositions,
                 padding: EdgeInsets.only(
