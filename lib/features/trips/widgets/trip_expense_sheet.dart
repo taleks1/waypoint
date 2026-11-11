@@ -326,8 +326,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
                             value: activeIds.contains(member.id),
                             controlAffinity: ListTileControlAffinity.trailing,
                             title: Text(
-                              member.name +
-                                  (member.isOwner ? ' (You)' : ''),
+                              '${member.name}${member.isOwner ? ' (You)' : ''}',
                             ),
                             secondary: CircleAvatar(
                               backgroundColor: teal.withValues(alpha: 0.10),
@@ -562,7 +561,8 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
         final tripData = snapshot.data?.data() ?? {};
         final members = _members(tripData);
         final preferred = tripData['budgetCurrency'] as String?;
-        if (widget.preferredCurrency == null &&
+        if (widget.expense == null &&
+            widget.preferredCurrency == null &&
             preferred != null &&
             !_currencyInitialized) {
           _currency = ['EUR', 'MKD', 'USD', 'GBP'].contains(preferred)
@@ -595,7 +595,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
                   padding: const EdgeInsets.fromLTRB(20, 7, 15, 12),
                   child: Row(
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: Text(
                           widget.expense == null
                               ? 'Add expense'
