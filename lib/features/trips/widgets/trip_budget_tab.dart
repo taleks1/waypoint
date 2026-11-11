@@ -283,6 +283,24 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
     );
   }
 
+  Future<void> _openExpense(
+    QueryDocumentSnapshot<Map<String, dynamic>> expense,
+  ) async {
+    await showTripExpenseSheet(
+      context,
+      trip: widget.trip,
+      expense: expense,
+    );
+  }
+
+  Future<void> _addExpense() async {
+    await showTripExpenseSheet(
+      context,
+      trip: widget.trip,
+      preferredCurrency: _currency,
+    );
+  }
+
   Widget _expenseRow(QueryDocumentSnapshot<Map<String, dynamic>> expense) {
     final data = expense.data();
     final date = data['date'];
@@ -299,6 +317,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
         borderRadius: BorderRadius.circular(12),
       ),
       child: ListTile(
+        onTap: () => _openExpense(expense),
         contentPadding: const EdgeInsets.fromLTRB(14, 6, 4, 6),
         leading: CircleAvatar(
           backgroundColor: teal.withValues(alpha: 0.10),
@@ -333,12 +352,17 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
             PopupMenuButton<String>(
               tooltip: 'Expense options',
               onSelected: (value) {
+                if (value == 'edit') _openExpense(expense);
                 if (value == 'delete') _deleteExpense(expense);
               },
               itemBuilder: (_) => const [
                 PopupMenuItem(
+                  value: 'edit',
+                  child: Text('Edit expense'),
+                ),
+                PopupMenuItem(
                   value: 'delete',
-                  child: Text('Delete'),
+                  child: Text('Delete expense'),
                 ),
               ],
             ),
@@ -698,11 +722,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 19),
                     child: FilledButton.icon(
-                      onPressed: () => showTripExpenseSheet(
-                        context,
-                        trip: widget.trip,
-                        preferredCurrency: _currency,
-                      ),
+                      onPressed: _addExpense,
                       style: FilledButton.styleFrom(
                         minimumSize: const Size(0, 53),
                         padding: const EdgeInsets.symmetric(horizontal: 23),
