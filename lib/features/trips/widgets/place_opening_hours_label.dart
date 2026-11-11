@@ -40,14 +40,14 @@ String formatPlaceOpeningHours(String? rawHours, DateTime date) {
     final hour = int.parse(parts.first);
     final minute = int.parse(parts.last);
     final hour12 = hour % 12 == 0 ? 12 : hour % 12;
-    final mins = minute == 0 ? '' : ':\${minute.toString().padLeft(2, '0')}';
-    return '\$hour12\$mins\${hour < 12 ? 'AM' : 'PM'}';
+    final mins = minute == 0 ? '' : ':${minute.toString().padLeft(2, '0')}';
+    return '$hour12$mins${hour < 12 ? 'AM' : 'PM'}';
   }
 
   final rule = RegExp(
-    r'^(?:(Mo|Tu|We|Th|Fr|Sa|Su)(?:[-,](?:Mo|Tu|We|Th|Fr|Sa|Su))*\\s+)?(.*)$',
+    r'^(?:(Mo|Tu|We|Th|Fr|Sa|Su)(?:[-,](?:Mo|Tu|We|Th|Fr|Sa|Su))*\s+)?(.*)$',
   );
-  final times = RegExp(r'([01]\\d|2[0-4]):([0-5]\\d)\\s*-\\s*([01]\\d|2[0-4]):([0-5]\\d)');
+  final times = RegExp(r'([01]\d|2[0-4]):([0-5]\d)\s*-\s*([01]\d|2[0-4]):([0-5]\d)');
   final clauses = raw.split(';');
   String? matched;
 
@@ -81,11 +81,12 @@ String formatPlaceOpeningHours(String? rawHours, DateTime date) {
   final remaining = matched.replaceAll(times, '').replaceAll(',', '').trim();
   if (remaining.isNotEmpty) return 'Hours vary; check venue';
 
-  return 'Usually ' + ranges.map((range) {
-    final start = '\${range.group(1)}:\${range.group(2)}';
-    final end = '\${range.group(3)}:\${range.group(4)}';
-    return '\${readableTime(start)}–\${readableTime(end)}';
+  final readableRanges = ranges.map((range) {
+    final start = '${range.group(1)}:${range.group(2)}';
+    final end = '${range.group(3)}:${range.group(4)}';
+    return '${readableTime(start)}–${readableTime(end)}';
   }).join(', ');
+  return 'Usually $readableRanges';
 }
 
 class PlaceOpeningHoursLabel extends StatelessWidget {
