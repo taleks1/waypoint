@@ -52,6 +52,7 @@ class _TripItineraryMapViewState extends State<TripItineraryMapView> {
   bool _followingLocation = false;
   bool _locating = false;
   double _panelFraction = 0.44;
+  double _visibleMapHeight = 560;
   late DateTime _selectedDate;
 
   @override
@@ -230,13 +231,21 @@ class _TripItineraryMapViewState extends State<TripItineraryMapView> {
     _mapController.fitCamera(
       CameraFit.coordinates(
         coordinates: positions,
-        padding: const EdgeInsets.all(65),
+        padding: EdgeInsets.only(
+          top: 40,
+          bottom: math.min(_visibleMapHeight * _panelFraction + 35, _visibleMapHeight * 0.74),
+          left: 40,
+          right: 40,
+        ),
         maxZoom: 15,
       ),
     );
   }
 
-  Widget _mapView(List<ItineraryActivity> allActivities) {
+  Widget _mapView(
+    List<ItineraryActivity> allActivities,
+    double mapHeight,
+  ) {
     final mapped = allActivities.where(_isMapped).toList();
     final grouped = <int, List<ItineraryActivity>>{};
     for (final activity in mapped) {
@@ -252,7 +261,9 @@ class _TripItineraryMapViewState extends State<TripItineraryMapView> {
         ? LatLng(widget.trip.latitude!, widget.trip.longitude!)
         : mapped.isNotEmpty
             ? LatLng(mapped.first.latitude!, mapped.first.longitude!)
-            : const LatLng(41.9981, 21.4254);
+            : _position != null
+                ? LatLng(_position!.latitude, _position!.longitude)
+                : const LatLng(0, 0);
 
     final mapPositions = mapped
         .map((item) => LatLng(item.latitude!, item.longitude!))
@@ -264,7 +275,8 @@ class _TripItineraryMapViewState extends State<TripItineraryMapView> {
         .join('|');
 
     if (mapped.isEmpty &&
-        (widget.trip.latitude == null || widget.trip.longitude == null)) {
+        (widget.trip.latitude == null || widget.trip.longitude == null) &&
+        _position == null) {
       return const Center(
         child: Text('Add places to show them on the map.'),
       );
@@ -279,7 +291,15 @@ class _TripItineraryMapViewState extends State<TripItineraryMapView> {
         initialCameraFit: mapPositions.length >= 2
             ? CameraFit.coordinates(
                 coordinates: mapPositions,
-                padding: const EdgeInsets.all(60),
+                padding: EdgeInsets.only(
+                  top: 40,
+                  bottom: math.min(
+                    mapHeight * _panelFraction + 30,
+                    mapHeight * 0.74,
+                  ),
+                  left: 40,
+                  right: 40,
+                ),
                 maxZoom: 14,
               )
             : null,
@@ -488,6 +508,7 @@ class _TripItineraryMapViewState extends State<TripItineraryMapView> {
         final activities = snapshot.data!;
         return LayoutBuilder(
           builder: (context, constraints) {
+            _visibleMapHeight = constraints.maxHeight;
             final panelHeight = math.max(
               69.0,
               _panelFraction * constraints.maxHeight,
@@ -497,7 +518,7 @@ class _TripItineraryMapViewState extends State<TripItineraryMapView> {
             return Stack(
               children: [
                 Positioned.fill(
-                  child: _mapView(activities),
+                  child: _mapView(activities, constraints.maxHeight),
                 ),
                 Positioned(
                   top: 14,
