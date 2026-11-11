@@ -544,12 +544,6 @@ class _TripItineraryMapViewState extends State<TripItineraryMapView> {
                       ),
                       const SizedBox(height: 12),
                       _circleButton(
-                        tooltip: 'Optimize route',
-                        icon: Icons.alt_route_rounded,
-                        onPressed: _openRoutePlanner,
-                      ),
-                      const SizedBox(height: 12),
-                      _circleButton(
                         tooltip: 'Add place',
                         icon: Icons.add_rounded,
                         primary: true,
@@ -601,8 +595,10 @@ class _TripItineraryMapViewState extends State<TripItineraryMapView> {
                           ),
                           child: SizedBox(
                             height: 65,
-                            child: Column(
+                            child: Stack(
                               children: [
+                                Column(
+                                  children: [
                                 const SizedBox(height: 8),
                                 Container(
                                   width: 47,
@@ -638,6 +634,19 @@ class _TripItineraryMapViewState extends State<TripItineraryMapView> {
                                       color: darkTeal,
                                     ),
                                   ],
+                                ),
+                                Positioned(
+                                  top: 9,
+                                  right: 13,
+                                  child: IconButton(
+                                    tooltip: 'Optimize route',
+                                    onPressed: _openRoutePlanner,
+                                    icon: const Icon(
+                                      Icons.alt_route_rounded,
+                                      color: teal,
+                                      size: 21,
+                                    ),
+                                  ),
                                 ),
                               ],
                             ),
