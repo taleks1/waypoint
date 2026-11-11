@@ -33,6 +33,8 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
   final Set<String> _loadingLegs = {};
   final Set<String> _requestedDayRoutes = {};
   final Map<String, RouteTransportMode> _transportForLeg = {};
+  final Set<String> _expandedActivities = {};
+  final Set<String> _updatingActivities = {};
 
   late final Stream<List<ItineraryActivity>> _activitiesStream;
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _expensesStream;
@@ -468,94 +470,273 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
     }
   }
 
+  Future<void> _updateActivityField(
+    ItineraryActivity activity,
+    Map<String, dynamic> fields,
+  ) async {
+    if (_updatingActivities.contains(activity.id)) return;
+    setState(() => _updatingActivities.add(activity.id));
+    try {
+      await FirebaseFirestore.instance
+          .collection('trips')
+          .doc(widget.trip.id)
+          .collection('activities')
+          .doc(activity.id)
+          .update(fields);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not update place: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _updatingActivities.remove(activity.id));
+    }
+  }
+
+  Future<void> _openGooglePlace(ItineraryActivity activity) async {
+    final address = activity.address?.trim() ?? '';
+    final query = [
+      activity.title,
+      if (address.isNotEmpty) address,
+      if (widget.trip.city?.isNotEmpty == true) widget.trip.city!,
+    ].join(', ');
+
+    final uri = Uri.https('www.google.com', '/maps/search/', {
+      'api': '1',
+      'query': query,
+    });
+
+    try {
+      final opened = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!opened && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not open Google Maps.')),
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open Google Maps.')),
+      );
+    }
+  }
+
+  Widget _reactionButton(
+    ItineraryActivity activity,
+    String value,
+    IconData icon,
+    String tooltip,
+  ) {
+    final selected = activity.reaction == value;
+
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: _updatingActivities.contains(activity.id)
+          ? null
+          : () => _updateActivityField(
+                activity,
+                {'reaction': selected ? null : value},
+              ),
+      style: IconButton.styleFrom(
+        backgroundColor: selected
+            ? teal.withValues(alpha: 0.16)
+            : const Color(0xFFF0F4F2),
+      ),
+      icon: Icon(
+        icon,
+        color: selected ? teal : muted,
+        size: 20,
+      ),
+    );
+  }
+
   Widget _activityCard(
     ItineraryActivity activity,
     int index,
     String? cost,
   ) {
     final imageUrl = activity.imageUrl?.trim() ?? '';
+    final expanded = _expandedActivities.contains(activity.id);
+    final busy = _updatingActivities.contains(activity.id);
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 18, vertical: 5),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE8EBE8)),
+        borderRadius: BorderRadius.circular(21),
+        border: Border.all(
+          color: activity.visited
+              ? const Color(0xFFB9DAD0)
+              : const Color(0xFFE8EBE8),
+        ),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x08000000),
+            color: Color(0x09000000),
             offset: Offset(0, 3),
             blurRadius: 12,
           ),
         ],
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                CircleAvatar(
-                  radius: 15,
-                  backgroundColor: teal,
-                  child: Text(
-                    '${index + 1}',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
+      child: AnimatedSize(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeInOut,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              InkWell(
+                borderRadius: BorderRadius.circular(13),
+                onTap: () => setState(() {
+                  if (expanded) {
+                    _expandedActivities.remove(activity.id);
+                  } else {
+                    _expandedActivities.add(activity.id);
+                  }
+                }),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        activity.title,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          color: darkTeal,
+                      CircleAvatar(
+                        radius: 17,
+                        backgroundColor: activity.visited
+                            ? const Color(0xFFE6ECEA)
+                            : teal,
+                        child: activity.visited
+                            ? const Icon(
+                                Icons.check_rounded,
+                                color: darkTeal,
+                                size: 20,
+                              )
+                            : Text(
+                                '${index + 1}',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                      ),
+                      const SizedBox(width: 11),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              activity.title,
+                              style: const TextStyle(
+                                color: darkTeal,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: 7),
+                            Row(
+                              children: [
+                                const Icon(
+                                  Icons.schedule_outlined,
+                                  size: 15,
+                                  color: muted,
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  activity.time.isEmpty
+                                      ? 'Add time'
+                                      : activity.time,
+                                  style: const TextStyle(
+                                    color: muted,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (activity.category?.isNotEmpty == true) ...[
+                              const SizedBox(height: 7),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFEDF1F0),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  activity.category!,
+                                  style: const TextStyle(
+                                    color: muted,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                            if (cost != null) ...[
+                              const SizedBox(height: 6),
+                              Text(
+                                cost,
+                                maxLines: 2,
+                                style: const TextStyle(
+                                  color: teal,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
                       ),
-                      const SizedBox(height: 5),
-                      if (activity.category?.isNotEmpty == true)
-                        Text(
-                          activity.category!,
-                          style: const TextStyle(
-                            color: muted,
-                            fontSize: 12,
-                          ),
-                        ),
-                      if (activity.address?.isNotEmpty == true) ...[
-                        const SizedBox(height: 5),
-                        Text(
-                          activity.address!,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: muted,
-                            fontSize: 11,
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 7),
-                      Row(
+                      const SizedBox(width: 8),
+                      Stack(
                         children: [
-                          const Icon(Icons.schedule_rounded,
-                              size: 14, color: teal),
-                          const SizedBox(width: 5),
-                          Text(
-                            activity.time.isEmpty
-                                ? 'Add time'
-                                : activity.time,
-                            style: const TextStyle(
-                              color: teal,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(13),
+                            child: SizedBox(
+                              width: 88,
+                              height: 97,
+                              child: imageUrl.isEmpty
+                                  ? const ColoredBox(
+                                      color: Color(0xFFEAF2EF),
+                                      child: Icon(
+                                        Icons.place_outlined,
+                                        size: 32,
+                                        color: teal,
+                                      ),
+                                    )
+                                  : Image.network(
+                                      imageUrl,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, _, _) =>
+                                          const ColoredBox(
+                                        color: Color(0xFFEAF2EF),
+                                        child: Icon(
+                                          Icons.place_outlined,
+                                          color: teal,
+                                        ),
+                                      ),
+                                    ),
+                            ),
+                          ),
+                          Positioned(
+                            right: 2,
+                            top: 2,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.9),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                expanded
+                                    ? Icons.keyboard_arrow_up_rounded
+                                    : Icons.keyboard_arrow_down_rounded,
+                                color: darkTeal,
+                                size: 22,
+                              ),
                             ),
                           ),
                         ],
@@ -563,106 +744,155 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: SizedBox(
-                    width: 82,
-                    height: 88,
-                    child: imageUrl.isEmpty
-                        ? const ColoredBox(
-                            color: Color(0xFFEAF2EF),
-                            child: Icon(
-                              Icons.place_outlined,
-                              color: teal,
-                              size: 34,
-                            ),
-                          )
-                        : Image.network(
-                            imageUrl,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => const ColoredBox(
-                              color: Color(0xFFEAF2EF),
-                              child: Icon(Icons.place_outlined, color: teal),
+              ),
+              if (expanded) ...[
+                const SizedBox(height: 14),
+                if (activity.address?.isNotEmpty == true)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.location_on_outlined,
+                          color: muted,
+                          size: 16,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            activity.address!,
+                            style: const TextStyle(
+                              color: muted,
+                              fontSize: 12,
                             ),
                           ),
-                  ),
-                ),
-              ],
-            ),
-            if (activity.description.trim().isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  activity.description,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: muted,
-                    fontSize: 12,
-                    height: 1.4,
-                  ),
-                ),
-              ),
-            ],
-            if (cost != null) ...[
-              const SizedBox(height: 10),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  cost,
-                  style: const TextStyle(
-                    color: teal,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 12,
-                  ),
-                ),
-              ),
-            ],
-            const SizedBox(height: 12),
-            const Divider(height: 1, color: Color(0xFFE9ECEA)),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 4,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                TextButton.icon(
-                  onPressed: () => _editNote(activity),
-                  icon: const Icon(Icons.edit_note_rounded, size: 18),
-                  label: const Text('Notes'),
-                ),
-                TextButton.icon(
-                  onPressed: () => _editTime(activity),
-                  icon: const Icon(Icons.access_time_rounded, size: 16),
-                  label: const Text('Time'),
-                ),
-                TextButton.icon(
-                  onPressed: () => _addCost(activity),
-                  icon: const Icon(Icons.attach_money_rounded, size: 18),
-                  label: const Text('Add cost'),
-                ),
-                PopupMenuButton<String>(
-                  tooltip: 'Place actions',
-                  icon: const Icon(Icons.more_horiz_rounded, color: darkTeal),
-                  onSelected: (value) {
-                    if (value == 'delete') _deleteActivity(activity);
-                    if (value == 'edit') _openPlanner();
-                  },
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(
-                      value: 'edit',
-                      child: Text('Edit in planner'),
+                        ),
+                      ],
                     ),
-                    PopupMenuItem(
-                      value: 'delete',
-                      child: Text('Remove place'),
+                  ),
+                InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () => _editNote(activity),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 9),
+                    child: Text(
+                      activity.description.trim().isEmpty
+                          ? 'Add notes, links, etc.'
+                          : activity.description,
+                      style: TextStyle(
+                        color: activity.description.trim().isEmpty
+                            ? muted
+                            : darkTeal,
+                        fontSize: 13,
+                        height: 1.45,
+                      ),
+                    ),
+                  ),
+                ),
+                const Divider(height: 15),
+                Wrap(
+                  spacing: 5,
+                  runSpacing: 1,
+                  children: [
+                    TextButton.icon(
+                      onPressed: busy
+                          ? null
+                          : () => _updateActivityField(
+                                activity,
+                                {'visited': !activity.visited},
+                              ),
+                      icon: Icon(
+                        activity.visited
+                            ? Icons.close_rounded
+                            : Icons.check_rounded,
+                        size: 17,
+                      ),
+                      label: Text(
+                        activity.visited
+                            ? 'Mark as not visited'
+                            : 'Mark as visited',
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed: () => _editTime(activity),
+                      icon: const Icon(
+                        Icons.schedule_outlined,
+                        size: 17,
+                      ),
+                      label: const Text('Add time'),
+                    ),
+                    TextButton.icon(
+                      onPressed: () => _editNote(activity),
+                      icon: const Icon(Icons.edit_note_rounded, size: 18),
+                      label: const Text('Notes'),
+                    ),
+                    TextButton.icon(
+                      onPressed: () => _addCost(activity),
+                      icon: const Icon(Icons.attach_money_rounded, size: 18),
+                      label: const Text('Add cost'),
+                    ),
+                    TextButton.icon(
+                      onPressed: () => _openGooglePlace(activity),
+                      icon: const Icon(Icons.star_outline_rounded, size: 18),
+                      label: const Text('Google reviews'),
+                    ),
+                    PopupMenuButton<String>(
+                      tooltip: 'Place actions',
+                      icon: const Icon(
+                        Icons.more_horiz_rounded,
+                        color: darkTeal,
+                      ),
+                      onSelected: (value) {
+                        if (value == 'delete') _deleteActivity(activity);
+                        if (value == 'edit') _openPlanner();
+                      },
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(
+                          value: 'edit',
+                          child: Text('Edit in planner'),
+                        ),
+                        PopupMenuItem(
+                          value: 'delete',
+                          child: Text('Remove place'),
+                        ),
+                      ],
                     ),
                   ],
                 ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    _reactionButton(
+                      activity,
+                      'like',
+                      Icons.thumb_up_alt_rounded,
+                      'Like this place',
+                    ),
+                    const SizedBox(width: 5),
+                    _reactionButton(
+                      activity,
+                      'dislike',
+                      Icons.thumb_down_alt_rounded,
+                      'Dislike this place',
+                    ),
+                    const SizedBox(width: 5),
+                    _reactionButton(
+                      activity,
+                      'love',
+                      Icons.favorite_rounded,
+                      'Love this place',
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Google reviews open in Google Maps. '
+                  'Google ratings are not yet imported into Waypoint.',
+                  style: TextStyle(color: muted, fontSize: 10),
+                ),
               ],
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
