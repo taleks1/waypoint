@@ -375,18 +375,19 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
                     ('everyone', 'Everyone'),
                     ('individuals', 'Selected travelers'),
                   ])
-                    RadioListTile<String>(
+                    ListTile(
                       dense: true,
                       contentPadding: EdgeInsets.zero,
                       title: Text(option.$2),
-                      value: option.$1,
-                      groupValue: _splitMode,
-                      activeColor: teal,
-                      onChanged: (value) {
-                        if (value != null) {
-                          setState(() => _splitMode = value);
-                        }
-                      },
+                      trailing: Icon(
+                        _splitMode == option.$1
+                            ? Icons.check_circle_rounded
+                            : Icons.radio_button_unchecked_rounded,
+                        color: _splitMode == option.$1 ? teal : muted,
+                      ),
+                      onTap: () => setState(
+                        () => _splitMode = option.$1,
+                      ),
                     ),
                   if (_splitMode == 'individuals')
                     Row(
