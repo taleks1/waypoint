@@ -418,10 +418,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       children: [
                         Expanded(
                           child: Text(
-                            'Places in ' +
-                                (_selectedDestination?.city ??
-                                    widget.trip?.city ??
-                                    'your destination'),
+                            'Places in ${_selectedDestination?.city ?? widget.trip?.city ?? 'your destination'}',
                             style: const TextStyle(
                               fontSize: 19,
                               fontWeight: FontWeight.w800,
@@ -970,7 +967,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   Future<void> _openDestinationInMaps() async {
     final destination = _selectedDestination;
     final center = destination != null
-        ? destination.city + ', ' + destination.country
+        ? '${destination.city}, ${destination.country}'
         : widget.trip?.destination;
     if (center == null) return;
 
@@ -998,7 +995,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         ? _places
         : _places.where((place) {
             final value = (
-              place.name + ' ' + place.category + ' ' + place.address
+              '${place.name} ${place.category} ${place.address}'
             ).toLowerCase();
             return value.contains(search);
           }).toList();
