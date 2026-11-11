@@ -293,60 +293,6 @@ class ExplorePlaceService {
     }
   }
 
-  final Map<String, Future<String?>> _hoursCache = {};
-
-  Future<String?> getPlaceOpeningHours(String placeId) {
-    return _hoursCache.putIfAbsent(
-      placeId,
-      () => _fetchOpeningHours(placeId),
-    );
-  }
-
-  Future<String?> _fetchOpeningHours(String placeId) async {
-    final apiKey = ApiKeys.geoapify;
-    if (apiKey.isEmpty || placeId.isEmpty) return null;
-
-    try {
-      final uri = Uri.parse(_detailsUrl).replace(
-        queryParameters: {
-          'id': placeId,
-          'features': 'details',
-          'lang': 'en',
-          'apiKey': apiKey,
-        },
-      );
-      final response = await _client
-          .get(uri)
-          .timeout(const Duration(seconds: 18));
-      if (response.statusCode != 200) return null;
-
-      final data = jsonDecode(response.body) as Map<String, dynamic>;
-      final features = data['features'] as List<dynamic>? ?? [];
-      for (final feature in features) {
-        if (feature is! Map<String, dynamic>) continue;
-        final properties = feature['properties'];
-        if (properties is! Map<String, dynamic>) continue;
-
-        final hours = properties['opening_hours']?.toString().trim();
-        if (hours != null && hours.isNotEmpty) return hours;
-
-        final datasource = properties['datasource'];
-        if (datasource is Map<String, dynamic>) {
-          final raw = datasource['raw'];
-          if (raw is Map<String, dynamic>) {
-            final sourceHours = raw['opening_hours']?.toString().trim();
-            if (sourceHours != null && sourceHours.isNotEmpty) {
-              return sourceHours;
-            }
-          }
-        }
-      }
-    } catch (error) {
-      debugPrint('GEOAPIFY HOURS: $error');
-    }
-    return null;
-  }
-
   Future<String?> getPlaceImage(String placeId) {
     return _imageCache.putIfAbsent(placeId, () => _fetchPlaceImage(placeId));
   }
@@ -422,7 +368,6 @@ class ExplorePlaceService {
 
   void dispose() {
     _imageCache.clear();
-    _hoursCache.clear();
     _client.close();
   }
 }
