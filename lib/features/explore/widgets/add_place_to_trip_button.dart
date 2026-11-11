@@ -4,6 +4,7 @@ import '../../trips/models/trip.dart';
 import '../../trips/services/itinerary_service.dart';
 import '../../trips/services/trip_service.dart';
 import '../models/explore_place.dart';
+import '../services/explore_place_service.dart';
 
 class AddPlaceToTripButton extends StatefulWidget {
   final ExplorePlace place;
@@ -132,7 +133,21 @@ class _AddPlaceToTripButtonState extends State<AddPlaceToTripButton> {
           '${selectedTime.hour.toString().padLeft(2, '0')}:'
           '${selectedTime.minute.toString().padLeft(2, '0')}';
 
-      // Зачувување во Firestore.
+      var imageUrl = widget.place.imageUrl;
+      if (imageUrl.isEmpty) {
+        final placeService = ExplorePlaceService();
+        try {
+          imageUrl =
+              await placeService.getPlaceImage(widget.place.id) ?? '';
+        } catch (_) {
+          imageUrl = '';
+        } finally {
+          placeService.dispose();
+        }
+      }
+
+      if (!mounted) return;
+
       await _itineraryService.addPlaceToItinerary(
         tripId: trip.id,
         date: selectedDate,
@@ -143,7 +158,7 @@ class _AddPlaceToTripButtonState extends State<AddPlaceToTripButton> {
         address: widget.place.address,
         latitude: widget.place.latitude,
         longitude: widget.place.longitude,
-        imageUrl: widget.place.imageUrl,
+        imageUrl: imageUrl,
       );
 
       if (!mounted) return;
