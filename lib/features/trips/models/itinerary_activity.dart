@@ -14,6 +14,8 @@ class ItineraryActivity {
   final String? category;
   final String? address;
   final String? imageUrl;
+  final bool visited;
+  final String? reaction;
 
   const ItineraryActivity({
     required this.id,
@@ -27,6 +29,8 @@ class ItineraryActivity {
     this.category,
     this.address,
     this.imageUrl,
+    this.visited = false,
+    this.reaction,
   });
 
   Map<String, dynamic> toMap() {
@@ -41,6 +45,8 @@ class ItineraryActivity {
       'category': category,
       'address': address,
       'imageUrl': imageUrl,
+      'visited': visited,
+      'reaction': reaction,
     };
   }
 
@@ -57,6 +63,8 @@ class ItineraryActivity {
       category: map['category'] as String?,
       address: map['address'] as String?,
       imageUrl: map['imageUrl'] as String?,
+      visited: map['visited'] == true,
+      reaction: map['reaction'] as String?,
     );
   }
 }
