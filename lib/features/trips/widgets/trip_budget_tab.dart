@@ -19,7 +19,6 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
   static const teal = Color(0xFF176873);
   static const darkTeal = Color(0xFF123F46);
   static const muted = Color(0xFF657575);
-  static const cream = Color(0xFFF8F5EC);
 
   final _membersService = TripMembersService();
   late final Stream<DocumentSnapshot<Map<String, dynamic>>> _tripStream;
@@ -230,7 +229,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                         ),
                       ),
                       title: Text(
-                        member.name + (member.isOwner ? ' (You)' : ''),
+                        '${member.name}${member.isOwner ? ' (You)' : ''}',
                         style: const TextStyle(
                           color: darkTeal,
                           fontWeight: FontWeight.w700,
@@ -313,8 +312,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
           ),
         ),
         subtitle: Text(
-          '$dateText · $category' +
-              (payer == null || payer.isEmpty ? '' : ' · Paid by $payer'),
+          '$dateText · $category${payer == null || payer.isEmpty ? '' : ' · Paid by $payer'}',
           maxLines: 2,
           style: const TextStyle(fontSize: 11, color: muted),
         ),
