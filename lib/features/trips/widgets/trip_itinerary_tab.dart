@@ -1,4 +1,6 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../models/itinerary_activity.dart';
@@ -7,6 +9,7 @@ import '../screens/itinerary_screen.dart';
 import '../services/itinerary_service.dart';
 import '../services/route_service.dart';
 import 'trip_route_map.dart';
+import 'trip_expense_sheet.dart';
 
 class TripItineraryTab extends StatefulWidget {
   const TripItineraryTab({super.key, required this.trip});
@@ -32,12 +35,18 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
   final Map<String, RouteTransportMode> _transportForLeg = {};
 
   late final Stream<List<ItineraryActivity>> _activitiesStream;
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _expensesStream;
   late DateTime _selectedDate;
 
   @override
   void initState() {
     super.initState();
     _activitiesStream = _itineraryService.getActivities(widget.trip.id);
+    _expensesStream = FirebaseFirestore.instance
+        .collection('trips')
+        .doc(widget.trip.id)
+        .collection('expenses')
+        .snapshots();
     _selectedDate = DateUtils.dateOnly(widget.trip.startDate);
   }
 
@@ -245,6 +254,81 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
     }
   }
 
+  Future<void> _openGoogleDirections(
+    ItineraryActivity from,
+    ItineraryActivity to,
+    RouteTransportMode mode,
+  ) async {
+    if (from.latitude == null ||
+        from.longitude == null ||
+        to.latitude == null ||
+        to.longitude == null) {
+      return;
+    }
+
+    final travelMode = switch (mode) {
+      RouteTransportMode.walking => 'walking',
+      RouteTransportMode.driving => 'driving',
+      RouteTransportMode.cycling => 'bicycling',
+      RouteTransportMode.transit => 'transit',
+    };
+
+    final url = Uri.https('www.google.com', '/maps/dir/', {
+      'api': '1',
+      'origin': from.latitude.toString() + ',' +
+          from.longitude.toString(),
+      'destination': to.latitude.toString() + ',' +
+          to.longitude.toString(),
+      'travelmode': travelMode,
+    });
+
+    try {
+      final opened = await launchUrl(
+        url,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!opened && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not open Google Maps.')),
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open Google Maps.')),
+      );
+    }
+  }
+
+  String? _activityCost(
+    String activityId,
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> expenses,
+  ) {
+    final totals = <String, double>{};
+    for (final expense in expenses) {
+      final data = expense.data();
+      if (data['activityId'] != activityId) continue;
+      final currency = tripExpenseCurrency(data);
+      totals.update(
+        currency,
+        (previous) => previous + tripExpenseAmount(data),
+        ifAbsent: () => tripExpenseAmount(data),
+      );
+    }
+    if (totals.isEmpty) return null;
+    return totals.entries.map(
+      (entry) => formatTripMoney(entry.value, entry.key),
+    ).join(' · ');
+  }
+
+  Future<void> _addCost(ItineraryActivity activity) async {
+    await showTripExpenseSheet(
+      context,
+      trip: widget.trip,
+      activity: activity,
+    );
+  }
+
   Future<void> _openPlanner() async {
     await Navigator.push(
       context,
@@ -386,7 +470,11 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
     }
   }
 
-  Widget _activityCard(ItineraryActivity activity, int index) {
+  Widget _activityCard(
+    ItineraryActivity activity,
+    int index,
+    String? cost,
+  ) {
     final imageUrl = activity.imageUrl?.trim() ?? '';
 
     return Container(
@@ -520,10 +608,26 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                 ),
               ),
             ],
+            if (cost != null) ...[
+              const SizedBox(height: 10),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  cost,
+                  style: const TextStyle(
+                    color: teal,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 12),
             const Divider(height: 1, color: Color(0xFFE9ECEA)),
             const SizedBox(height: 6),
-            Row(
+            Wrap(
+              spacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 TextButton.icon(
                   onPressed: () => _editNote(activity),
@@ -535,7 +639,11 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                   icon: const Icon(Icons.access_time_rounded, size: 16),
                   label: const Text('Time'),
                 ),
-                const Spacer(),
+                TextButton.icon(
+                  onPressed: () => _addCost(activity),
+                  icon: const Icon(Icons.attach_money_rounded, size: 18),
+                  label: const Text('Add cost'),
+                ),
                 PopupMenuButton<String>(
                   tooltip: 'Place actions',
                   icon: const Icon(Icons.more_horiz_rounded, color: darkTeal),
@@ -603,8 +711,21 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                   ),
                 ),
               ),
-              if (!missingCoordinates)
-                const Icon(Icons.keyboard_arrow_down_rounded, color: teal),
+              if (!missingCoordinates) ...[
+                const Icon(Icons.keyboard_arrow_down_rounded,
+                    color: teal, size: 18),
+                TextButton(
+                  onPressed: () => _openGoogleDirections(from, to, mode),
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 5),
+                    minimumSize: const Size(0, 34),
+                  ),
+                  child: const Text(
+                    'Directions',
+                    style: TextStyle(fontSize: 11),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -735,17 +856,29 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                 );
               }
 
-              return ListView.builder(
-                padding: const EdgeInsets.only(bottom: 28),
-                itemCount: activities.length * 2 - 1,
-                itemBuilder: (context, index) {
-                  final activityIndex = index ~/ 2;
-                  if (index.isEven) {
-                    return _activityCard(activities[activityIndex], activityIndex);
-                  }
-                  return _travelRow(
-                    activities[activityIndex],
-                    activities[activityIndex + 1],
+              return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                stream: _expensesStream,
+                builder: (context, expenseSnapshot) {
+                  final expenses = expenseSnapshot.data?.docs ??
+                      <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+                  return ListView.builder(
+                    padding: const EdgeInsets.only(bottom: 28),
+                    itemCount: activities.length * 2 - 1,
+                    itemBuilder: (context, index) {
+                      final activityIndex = index ~/ 2;
+                      if (index.isEven) {
+                        final activity = activities[activityIndex];
+                        return _activityCard(
+                          activity,
+                          activityIndex,
+                          _activityCost(activity.id, expenses),
+                        );
+                      }
+                      return _travelRow(
+                        activities[activityIndex],
+                        activities[activityIndex + 1],
+                      );
+                    },
                   );
                 },
               );
