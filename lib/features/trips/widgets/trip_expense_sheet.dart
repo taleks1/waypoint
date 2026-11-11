@@ -252,6 +252,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
                       SizedBox(
                         width: 105,
                         child: DropdownButtonFormField<String>(
+                          key: ValueKey(_currency),
                           initialValue: _currency,
                           items: const [
                             DropdownMenuItem(value: 'EUR', child: Text('EUR')),
