@@ -160,10 +160,13 @@ class _TripItineraryMapViewState extends State<TripItineraryMapView> {
         _followingLocation = true;
         _position = initial;
       });
-      _mapController.move(
-        LatLng(initial.latitude, initial.longitude),
-        15,
-      );
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _mapController.move(
+          LatLng(initial.latitude, initial.longitude),
+          15,
+        );
+      });
 
       await _positionSubscription?.cancel();
       _positionSubscription = Geolocator.getPositionStream(
