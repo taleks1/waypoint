@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -74,7 +75,7 @@ class _TripItineraryMapViewState extends State<TripItineraryMapView> {
   }
 
   Color _colorForDay(int day) {
-    return dayColors[(day - 1).clamp(0, 100000) % dayColors.length];
+    return dayColors[((day - 1) % dayColors.length + dayColors.length) % dayColors.length];
   }
 
   bool _isMapped(ItineraryActivity activity) {
@@ -261,6 +262,13 @@ class _TripItineraryMapViewState extends State<TripItineraryMapView> {
         .map((item) =>
             '${item.id}:${item.latitude}:${item.longitude}')
         .join('|');
+
+    if (mapped.isEmpty &&
+        (widget.trip.latitude == null || widget.trip.longitude == null)) {
+      return const Center(
+        child: Text('Add places to show them on the map.'),
+      );
+    }
 
     return FlutterMap(
       key: ValueKey(mapKey),
@@ -480,7 +488,10 @@ class _TripItineraryMapViewState extends State<TripItineraryMapView> {
         final activities = snapshot.data!;
         return LayoutBuilder(
           builder: (context, constraints) {
-            final panelHeight = _panelFraction * constraints.maxHeight;
+            final panelHeight = math.max(
+              69.0,
+              _panelFraction * constraints.maxHeight,
+            );
             final showList = _panelFraction > 0.20;
 
             return Stack(
@@ -520,7 +531,7 @@ class _TripItineraryMapViewState extends State<TripItineraryMapView> {
                 ),
                 Positioned(
                   right: 16,
-                  bottom: panelHeight + 15,
+                  bottom: _panelFraction > 0.75 ? 15 : panelHeight + 15,
                   child: Column(
                     children: [
                       _circleButton(
