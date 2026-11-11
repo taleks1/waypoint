@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../saved/models/saved_place.dart';
 import '../../saved/services/saved_place_service.dart';
@@ -31,6 +32,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
+  final TextEditingController _placeSearchController = TextEditingController();
+  String _placeQuery = '';
+  bool _showAllCategories = false;
 
   ExplorePlaceCategory _selectedCategory = ExplorePlaceCategory.attractions;
 
@@ -394,6 +398,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   @override
   void dispose() {
     _searchController.dispose();
+    _placeSearchController.dispose();
     _searchFocus.dispose();
     _placeService.dispose();
     _destinationService.dispose();
@@ -405,40 +410,53 @@ class _ExploreScreenState extends State<ExploreScreen> {
     return Scaffold(
       backgroundColor: cream,
       body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildHeader(),
-            _buildSearchField(),
-            if (_suggestions.isNotEmpty) _buildSuggestions(),
-            _buildCategories(),
-            if (_selectedCategory == ExplorePlaceCategory.attractions)
-              _buildAttractionFilters(),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
-              child: Row(
+        child: NestedScrollView(
+          headerSliverBuilder: (context, innerBoxIsScrolled) => [
+            SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Text(
-                      _selectedDestination?.city ??
-                          widget.trip?.city ??
-                          'Explore places',
-                      style: const TextStyle(
-                        fontSize: 21,
-                        fontWeight: FontWeight.w700,
-                        color: darkTeal,
-                      ),
+                  if (widget.trip == null) _buildHeader(),
+                  const SizedBox(height: 16),
+                  _buildSearchField(),
+                  if (_suggestions.isNotEmpty) _buildSuggestions(),
+                  const SizedBox(height: 18),
+                  _buildExploreCategoryGrid(),
+                  const SizedBox(height: 16),
+                  _buildTopSearches(),
+                  if (_selectedCategory == ExplorePlaceCategory.attractions)
+                    _buildAttractionFilters(),
+                  const SizedBox(height: 12),
+                  _buildPlaceSearchField(),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Places in ' +
+                                (_selectedDestination?.city ??
+                                    widget.trip?.city ??
+                                    'your destination'),
+                            style: const TextStyle(
+                              fontSize: 19,
+                              fontWeight: FontWeight.w800,
+                              color: darkTeal,
+                            ),
+                          ),
+                        ),
+                        const Text(
+                          'Geoapify · OSM',
+                          style: TextStyle(fontSize: 10, color: Colors.black45),
+                        ),
+                      ],
                     ),
-                  ),
-                  const Text(
-                    'Powered by OpenStreetMap',
-                    style: TextStyle(fontSize: 10, color: Colors.black45),
                   ),
                 ],
               ),
             ),
-            Expanded(child: _buildPlaces()),
           ],
+          body: _buildPlaces(),
         ),
       ),
     );
@@ -479,7 +497,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
             focusNode: _searchFocus,
             onChanged: _searchDestinations,
             decoration: InputDecoration(
-              hintText: 'Search a city...',
+              hintText: 'Search city or destination...',
               prefixIcon: const Icon(Icons.search_rounded, color: teal),
               suffixIcon: _isSearching
                   ? const Padding(
@@ -567,6 +585,250 @@ class _ExploreScreenState extends State<ExploreScreen> {
     );
   }
 
+  Future<void> _chooseExploreFilter(
+    ExplorePlaceCategory category, {
+    AttractionFilter filter = AttractionFilter.all,
+  }) async {
+    setState(() {
+      _selectedCategory = category;
+      _selectedAttractionFilter = filter;
+      _placeQuery = '';
+      _placeSearchController.clear();
+    });
+
+    final destination = _selectedDestination;
+    if (destination != null) {
+      await _loadPlaces(
+        latitude: destination.latitude,
+        longitude: destination.longitude,
+      );
+    } else if (widget.trip?.latitude != null &&
+        widget.trip?.longitude != null) {
+      await _loadPlaces(
+        latitude: widget.trip!.latitude!,
+        longitude: widget.trip!.longitude!,
+      );
+    }
+  }
+
+  Widget _buildExploreCategoryGrid() {
+    const categories = [
+      ('🍽️', 'Restaurants', ExplorePlaceCategory.restaurants,
+          AttractionFilter.all),
+      ('📍', 'Attractions', ExplorePlaceCategory.attractions,
+          AttractionFilter.all),
+      ('☕', 'Cafes', ExplorePlaceCategory.cafes,
+          AttractionFilter.all),
+      ('📷', 'Photo spots', ExplorePlaceCategory.attractions,
+          AttractionFilter.photoSpots),
+      ('🏛️', 'Museums & art', ExplorePlaceCategory.attractions,
+          AttractionFilter.museums),
+      ('🌲', 'Parks & nature', ExplorePlaceCategory.attractions,
+          AttractionFilter.nature),
+      ('🏰', 'Historical sights', ExplorePlaceCategory.attractions,
+          AttractionFilter.historical),
+      ('⛪', 'Religious sites', ExplorePlaceCategory.attractions,
+          AttractionFilter.religiousSites),
+      ('🍸', 'Bars', ExplorePlaceCategory.bars,
+          AttractionFilter.all),
+      ('🎵', 'Nightclubs', ExplorePlaceCategory.nightclubs,
+          AttractionFilter.all),
+      ('🎭', 'Entertainment', ExplorePlaceCategory.attractions,
+          AttractionFilter.entertainment),
+    ];
+
+    final visible = _showAllCategories
+        ? categories
+        : categories.take(4).toList();
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Categories',
+                  style: TextStyle(
+                    color: darkTeal,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: () => setState(
+                  () => _showAllCategories = !_showAllCategories,
+                ),
+                child: Text(_showAllCategories ? 'Show less' : 'See all'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: visible.length,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              childAspectRatio: 3.0,
+              mainAxisSpacing: 10,
+              crossAxisSpacing: 10,
+            ),
+            itemBuilder: (context, index) {
+              final entry = visible[index];
+              final selected = _selectedCategory == entry.$3 &&
+                  _selectedAttractionFilter == entry.$4;
+              return Material(
+                color: selected
+                    ? teal.withValues(alpha: 0.10)
+                    : const Color(0xFFEBEFEE),
+                borderRadius: BorderRadius.circular(14),
+                child: InkWell(
+                  onTap: () => _chooseExploreFilter(
+                    entry.$3,
+                    filter: entry.$4,
+                  ),
+                  borderRadius: BorderRadius.circular(14),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(14),
+                      border: selected ? Border.all(color: teal) : null,
+                    ),
+                    child: Row(
+                      children: [
+                        Text(entry.$1, style: const TextStyle(fontSize: 19)),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            entry.$2,
+                            maxLines: 2,
+                            style: TextStyle(
+                              color: darkTeal,
+                              fontSize: 12,
+                              fontWeight: selected
+                                  ? FontWeight.w800
+                                  : FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTopSearches() {
+    const items = [
+      ('Best attractions', ExplorePlaceCategory.attractions,
+          AttractionFilter.all),
+      ('Restaurants', ExplorePlaceCategory.restaurants,
+          AttractionFilter.all),
+      ('Photo spots', ExplorePlaceCategory.attractions,
+          AttractionFilter.photoSpots),
+      ('Museums', ExplorePlaceCategory.attractions,
+          AttractionFilter.museums),
+      ('Nature', ExplorePlaceCategory.attractions,
+          AttractionFilter.nature),
+      ('Nightlife', ExplorePlaceCategory.nightclubs,
+          AttractionFilter.all),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 20),
+          child: Text(
+            'Top searches',
+            style: TextStyle(
+              color: darkTeal,
+              fontWeight: FontWeight.w800,
+              fontSize: 18,
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 48,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            itemCount: items.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 8),
+            itemBuilder: (context, index) {
+              final item = items[index];
+              return ActionChip(
+                label: Text(item.$1),
+                onPressed: () => _chooseExploreFilter(
+                  item.$2,
+                  filter: item.$3,
+                ),
+                side: const BorderSide(color: Color(0xFFDCE6E2)),
+                backgroundColor: Colors.white,
+                labelStyle: const TextStyle(
+                  color: darkTeal,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPlaceSearchField() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: TextField(
+        controller: _placeSearchController,
+        onChanged: (value) => setState(() => _placeQuery = value),
+        decoration: InputDecoration(
+          hintText: 'Filter nearby places by name...',
+          prefixIcon: const Icon(Icons.search_rounded, color: teal),
+          suffixIcon: _placeQuery.isEmpty
+              ? null
+              : IconButton(
+                  onPressed: () => setState(() {
+                    _placeQuery = '';
+                    _placeSearchController.clear();
+                  }),
+                  icon: const Icon(Icons.close_rounded),
+                ),
+          filled: true,
+          fillColor: Colors.white,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openDestinationInMaps() async {
+    final destination = _selectedDestination;
+    final center = destination != null
+        ? destination.city + ', ' + destination.country
+        : widget.trip?.destination;
+    if (center == null) return;
+
+    final url = Uri.https('www.google.com', '/maps/search/', {
+      'api': '1',
+      'query': center,
+    });
+
+    try {
+      await launchUrl(url, mode: LaunchMode.externalApplication);
+    } catch (_) {}
+  }
+
   Widget _buildCategories() {
     return SizedBox(
       height: 70,
@@ -615,22 +877,33 @@ class _ExploreScreenState extends State<ExploreScreen> {
       return _buildMessage(Icons.cloud_off_rounded, _error!, showRetry: true);
     }
 
-    if (_places.isEmpty) {
+    final search = _placeQuery.trim().toLowerCase();
+    final matches = search.isEmpty
+        ? _places
+        : _places.where((place) {
+            final value = (
+              place.name + ' ' + place.category + ' ' + place.address
+            ).toLowerCase();
+            return value.contains(search);
+          }).toList();
+
+    if (matches.isEmpty) {
       return _buildMessage(
         Icons.travel_explore_rounded,
         _selectedDestination == null && widget.trip == null
             ? 'Search for a city to discover places.'
-            : 'No places found in this category.',
+            : search.isNotEmpty
+                ? 'No loaded places match this search. '
+                  'Try another category or search term.'
+                : 'No places found in this category.',
       );
     }
 
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 25),
-      itemCount: _places.length,
-      separatorBuilder: (_, index) => const SizedBox(height: 13),
-      itemBuilder: (context, index) {
-        return _buildPlaceCard(_places[index]);
-      },
+      itemCount: matches.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 13),
+      itemBuilder: (context, index) => _buildPlaceCard(matches[index]),
     );
   }
 
