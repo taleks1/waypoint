@@ -109,6 +109,21 @@ class TripService {
     return controller.stream;
   }
 
+  Future<void> renameTrip(String tripId, String title) async {
+    final name = title.trim();
+    if (name.isEmpty || name.length > 120) {
+      throw ArgumentError('Enter a trip name between 1 and 120 characters.');
+    }
+
+    final document = await _tripsCollection.doc(tripId).get();
+    if (!document.exists ||
+        !Trip.fromMap(document.id, document.data()!).canEdit) {
+      throw StateError('Trip not found or access denied.');
+    }
+
+    await document.reference.update({'title': name});
+  }
+
   Future<void> deleteTrip(String tripId) async {
     final userId = _currentUserId;
     final document = await _tripsCollection.doc(tripId).get();
