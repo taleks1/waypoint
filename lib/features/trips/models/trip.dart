@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 class Trip {
   final String id;
@@ -9,6 +10,16 @@ class Trip {
   final int travelers;
   final List<String> interests;
   final DateTime? createdAt;
+  final Map<String, dynamic> collaborators;
+  final String tripmateAccess;
+  final String expenseAccess;
+
+  String? get _uid => FirebaseAuth.instance.currentUser?.uid;
+  bool get isOwner => _uid == userId;
+  bool get canEdit => isOwner || (tripmateAccess == 'edit' &&
+      collaborators[_uid] is Map && collaborators[_uid]['role'] == 'edit');
+  bool get canReadExpenses => isOwner || (collaborators.containsKey(_uid) && expenseAccess != 'owner');
+  bool get canEditExpenses => isOwner || (canEdit && expenseAccess == 'edit');
 
   // Дополнителни информации за избраната дестинација.
   final int? geocodingId;
@@ -27,6 +38,9 @@ class Trip {
     required this.travelers,
     required this.interests,
     this.createdAt,
+    this.collaborators = const {},
+    this.tripmateAccess = 'edit',
+    this.expenseAccess = 'view',
     this.geocodingId,
     this.city,
     this.country,
@@ -62,6 +76,9 @@ class Trip {
       endDate: (map['endDate'] as Timestamp).toDate(),
       travelers: (map['travelers'] as num).toInt(),
       interests: List<String>.from(map['interests'] ?? <String>[]),
+      collaborators: Map<String, dynamic>.from(map['collaborators'] as Map? ?? {}),
+      tripmateAccess: map['tripmateAccess'] as String? ?? 'edit',
+      expenseAccess: map['expenseAccess'] as String? ?? 'view',
       createdAt: map['createdAt'] is Timestamp
           ? (map['createdAt'] as Timestamp).toDate()
           : null,
