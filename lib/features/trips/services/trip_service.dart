@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../models/trip.dart';
+import 'trip_collaboration_service.dart';
 
 class TripService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -67,18 +70,53 @@ class TripService {
 
   Stream<List<Trip>> getMyTrips() {
     final userId = _currentUserId;
+    final owned = _tripsCollection.where('userId', isEqualTo: userId);
+    if (!TripCollaborationService.isConfigured) {
+      return owned.snapshots().map((snapshot) => snapshot.docs
+          .map((doc) => Trip.fromMap(doc.id, doc.data())).toList()
+        ..sort((a, b) => a.startDate.compareTo(b.startDate)));
+    }
 
-    return _tripsCollection.where('userId', isEqualTo: userId).snapshots().map((
-      snapshot,
-    ) {
-      final trips = snapshot.docs.map((document) {
-        return Trip.fromMap(document.id, document.data());
-      }).toList();
-
-      trips.sort((a, b) => a.startDate.compareTo(b.startDate));
-
-      return trips;
-    });
+    final shared = _tripsCollection.where('collaboratorIds', arrayContains: userId);
+    late StreamController<List<Trip>> controller;
+    StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? ownerSub;
+    StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? sharedSub;
+    var ownerTrips = <Trip>[];
+    var sharedTrips = <Trip>[];
+    var ownerReady = false;
+    void emit() {
+      if (!ownerReady || controller.isClosed) return;
+      final combined = <String, Trip>{
+        for (final trip in ownerTrips) trip.id: trip,
+        for (final trip in sharedTrips) trip.id: trip,
+      }.values.toList()..sort((a, b) => a.startDate.compareTo(b.startDate));
+      controller.add(combined);
+    }
+    controller = StreamController<List<Trip>>.broadcast(
+      onListen: () {
+        ownerSub = owned.snapshots().listen((snapshot) {
+          ownerTrips = snapshot.docs.map((doc) => Trip.fromMap(doc.id, doc.data())).toList();
+          ownerReady = true;
+          emit();
+        }, onError: (Object error) => controller.addError(error));
+        sharedSub = shared.snapshots().listen((snapshot) {
+          sharedTrips = snapshot.docs.map((doc) => Trip.fromMap(doc.id, doc.data())).toList();
+          emit();
+        }, onError: (Object error) {
+          if (error is FirebaseException && error.code == 'permission-denied') {
+            sharedTrips = [];
+            emit();
+          } else {
+            controller.addError(error);
+          }
+        });
+      },
+      onCancel: () async {
+        await ownerSub?.cancel();
+        await sharedSub?.cancel();
+      },
+    );
+    return controller.stream;
   }
 
   Future<void> deleteTrip(String tripId) async {
