@@ -34,6 +34,8 @@ class GoogleTopPlace {
         priceLevel = json['priceLevel']?.toString() ?? '',
         photoUrl = json['photo'] is Map
             ? (json['photo'] as Map)['url']?.toString() ?? '' : '',
+        photoMapsUrl = json['photo'] is Map
+            ? (json['photo'] as Map)['mapsUrl']?.toString() ?? '' : '',
         photoAuthors = GoogleAttribution.read(json['photo'] is Map
             ? (json['photo'] as Map)['authors'] : null),
         attributions = GoogleAttribution.read(json['attributions']);
@@ -48,6 +50,7 @@ class GoogleTopPlace {
   final String businessStatus;
   final String priceLevel;
   final String photoUrl;
+  final String photoMapsUrl;
   final List<GoogleAttribution> photoAuthors;
   final List<GoogleAttribution> attributions;
 
@@ -84,10 +87,14 @@ class GooglePlaceHours {
     if (businessStatus == 'CLOSED_TEMPORARILY') return 'Temporarily closed';
     const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday',
       'Friday', 'Saturday', 'Sunday'];
-    final prefix = '${days[date.weekday - 1]}:';
+    final day = days[date.weekday - 1];
     for (final entry in weekdays) {
-      if (entry.startsWith(prefix)) {
-        final hours = entry.substring(prefix.length).trim();
+      final colon = entry.indexOf(':');
+      if (colon < 0) continue;
+      final weekday = entry.substring(0, colon).trim().toLowerCase();
+      if (weekday == day.toLowerCase() ||
+          weekday == day.substring(0, 3).toLowerCase()) {
+        final hours = entry.substring(colon + 1).trim();
         if (hours.isNotEmpty) return hours;
       }
     }
