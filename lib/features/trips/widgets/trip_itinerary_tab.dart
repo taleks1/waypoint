@@ -29,7 +29,6 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
   static const teal = Color(0xFF176873);
   static const darkTeal = Color(0xFF123F46);
   static const muted = Color(0xFF657575);
-  static const cream = Color(0xFFF8F5EC);
 
   final _itineraryService = ItineraryService();
   final _routeService = RouteService();
@@ -215,7 +214,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
     final selected = await showModalBottomSheet<RouteTransportMode>(
       context: context,
       showDragHandle: true,
-      backgroundColor: cream,
+      backgroundColor: Colors.white,
       builder: (sheetContext) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
@@ -355,7 +354,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
       context,
       MaterialPageRoute(
         builder: (_) => Scaffold(
-          backgroundColor: cream,
+          backgroundColor: Colors.transparent,
           appBar: AppBar(title: const Text('Trip map & route')),
           body: SingleChildScrollView(
             padding: const EdgeInsets.all(16),
