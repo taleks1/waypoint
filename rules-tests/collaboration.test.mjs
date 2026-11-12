@@ -186,3 +186,22 @@ test('owner can backfill missing sender email on legacy pending invite only', as
   await assertFails(updateDoc(invitation(db), { ...sender, senderName: 'New name' }));
   await assertSucceeds(accept(friendDb()));
 });
+
+test('owner can replace email fallback with full name, not another email', async () => {
+  const db = ownerDb();
+  await assertSucceeds(setDoc(invitation(db), {
+    ...inviteData(),
+    senderName: 'owner@example.test',
+    senderEmail: 'owner@example.test',
+  }));
+  await assertFails(updateDoc(invitation(friendDb()), { senderName: 'Fake name' }));
+  await assertFails(updateDoc(invitation(db), {
+    senderName: 'Full Name', senderEmail: 'other@example.test',
+  }));
+  await assertSucceeds(updateDoc(invitation(db), { senderName: 'Full Name' }));
+  const data = (await assertSucceeds(getDoc(invitation(friendDb())))).data();
+  if (data.senderName !== 'Full Name' || data.senderEmail !== 'owner@example.test') {
+    throw new Error('Full name repair failed');
+  }
+  await assertSucceeds(accept(friendDb()));
+});
