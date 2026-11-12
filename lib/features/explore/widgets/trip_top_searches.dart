@@ -25,9 +25,9 @@ class TripTopSearches extends StatefulWidget {
 }
 
 class _TripTopSearchesState extends State<TripTopSearches> {
-  static const teal = Color(0xFF64754A);
-  static const darkTeal = Color(0xFF283C32);
-  static const muted = Color(0xFF6A7665);
+  static const teal = Color(0xFF087E8B);
+  static const darkTeal = Color(0xFF16425B);
+  static const muted = Color(0xFF527487);
   static const choices = [
     ('attractions', 'Best places to visit', Icons.account_balance_outlined),
     ('restaurants', 'Best restaurants', Icons.restaurant_rounded),
@@ -142,7 +142,7 @@ class _TripTopSearchesState extends State<TripTopSearches> {
                     final url = snapshot.data;
                     if (url == null || url.isEmpty) {
                       return const ColoredBox(
-                        color: Color(0xFFEEF1E8),
+                        color: Color(0xFFE4F1F4),
                         child: Icon(Icons.place_outlined, color: teal, size: 34),
                       );
                     }
@@ -150,7 +150,7 @@ class _TripTopSearchesState extends State<TripTopSearches> {
                       url,
                       fit: BoxFit.cover,
                       errorBuilder: (_, _, _) => const ColoredBox(
-                        color: Color(0xFFEEF1E8),
+                        color: Color(0xFFE4F1F4),
                         child: Icon(Icons.place_outlined, color: teal, size: 34),
                       ),
                     );
@@ -224,7 +224,7 @@ class _TripTopSearchesState extends State<TripTopSearches> {
       width: 174,
       child: Card(
         elevation: 0,
-        color: const Color(0xFFF0F1EB),
+        color: const Color(0xFFEDF4F7),
         margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
@@ -253,12 +253,12 @@ class _TripTopSearchesState extends State<TripTopSearches> {
                         },
                         child: Image.network(place.photoUrl, fit: BoxFit.cover,
                           errorBuilder: (_, _, _) => ColoredBox(
-                            color: const Color(0xFFE4E9DC),
+                            color: const Color(0xFFDFEDF1),
                             child: Icon(choice.$3, color: teal, size: 40),
                           )),
                       )
                     : ColoredBox(
-                        color: const Color(0xFFE4E9DC),
+                        color: const Color(0xFFDFEDF1),
                         child: Icon(choice.$3, color: teal, size: 40),
                       ),
               ),

@@ -45,7 +45,7 @@ class TripPreviewCard extends StatelessWidget {
   final double? width;
   final double height;
 
-  static const Color darkTeal = Color(0xFF283C32);
+  static const Color darkTeal = Color(0xFF16425B);
 
   String _formatDate(DateTime date) {
     const months = [
@@ -108,7 +108,7 @@ class TripPreviewCard extends StatelessWidget {
                       colors: [
                         Color(0x22000000),
                         Color(0x33000000),
-                        Color(0xE5283C32),
+                        Color(0xE516425B),
                       ],
                       stops: [0, 0.38, 1],
                     ),

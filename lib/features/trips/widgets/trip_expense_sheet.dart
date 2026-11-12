@@ -69,8 +69,8 @@ class TripExpenseSheet extends StatefulWidget {
 }
 
 class _TripExpenseSheetState extends State<TripExpenseSheet> {
-  static const teal = Color(0xFF64754A);
-  static const darkTeal = Color(0xFF283C32);
+  static const teal = Color(0xFF087E8B);
+  static const darkTeal = Color(0xFF16425B);
 
   final _amount = TextEditingController();
   final _title = TextEditingController();

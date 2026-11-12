@@ -12,9 +12,9 @@ class TripCreationCalendar extends StatelessWidget {
   final DateTime? endDate;
   final ValueChanged<DateTime> onDateSelected;
 
-  static const teal = Color(0xFF64754A);
-  static const darkTeal = Color(0xFF283C32);
-  static const muted = Color(0xFF6A7665);
+  static const teal = Color(0xFF087E8B);
+  static const darkTeal = Color(0xFF16425B);
+  static const muted = Color(0xFF527487);
 
   String _monthLabel(DateTime date) {
     const months = [
@@ -129,7 +129,7 @@ class TripCreationCalendar extends StatelessWidget {
                     '${date.day}',
                     style: TextStyle(
                       color: isPast
-                          ? const Color(0xFFB9C0B2)
+                          ? const Color(0xFFB4C7D0)
                           : selected
                           ? Colors.white
                           : darkTeal,

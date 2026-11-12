@@ -22,9 +22,9 @@ class TripRouteMap extends StatefulWidget {
 }
 
 class _TripRouteMapState extends State<TripRouteMap> {
-  static const Color teal = Color(0xFF64754A);
-  static const Color darkTeal = Color(0xFF283C32);
-  static const Color cream = Color(0xFFF5F1E8);
+  static const Color teal = Color(0xFF087E8B);
+  static const Color darkTeal = Color(0xFF16425B);
+  static const Color cream = Color(0xFFF0F7FA);
   static const int defaultVisitMinutes = 20;
 
   final RouteService _routeService = RouteService();

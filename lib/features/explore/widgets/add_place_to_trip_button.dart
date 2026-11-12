@@ -17,9 +17,9 @@ class AddPlaceToTripButton extends StatefulWidget {
 }
 
 class _AddPlaceToTripButtonState extends State<AddPlaceToTripButton> {
-  static const Color teal = Color(0xFF64754A);
-  static const Color darkTeal = Color(0xFF283C32);
-  static const Color cream = Color(0xFFF5F1E8);
+  static const Color teal = Color(0xFF087E8B);
+  static const Color darkTeal = Color(0xFF16425B);
+  static const Color cream = Color(0xFFF0F7FA);
 
   final TripService _tripService = TripService();
   final ItineraryService _itineraryService = ItineraryService();

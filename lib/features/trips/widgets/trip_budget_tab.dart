@@ -19,9 +19,9 @@ class TripBudgetTab extends StatefulWidget {
 }
 
 class _TripBudgetTabState extends State<TripBudgetTab> {
-  static const teal = Color(0xFF64754A);
-  static const darkTeal = Color(0xFF283C32);
-  static const muted = Color(0xFF6A7665);
+  static const teal = Color(0xFF087E8B);
+  static const darkTeal = Color(0xFF16425B);
+  static const muted = Color(0xFF527487);
 
   final _membersService = TripMembersService();
   late final Stream<DocumentSnapshot<Map<String, dynamic>>> _tripStream;
@@ -526,7 +526,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                                   : 0,
                               minHeight: 7,
                               backgroundColor: Colors.white24,
-                              color: const Color(0xFFCCD9AF),
+                              color: const Color(0xFF9FE1E8),
                               borderRadius: BorderRadius.circular(20),
                             ),
                           ),
@@ -650,7 +650,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                                       color: teal,
                                       minHeight: 5,
                                       backgroundColor:
-                                          const Color(0xFFECEEE6),
+                                          const Color(0xFFE6EFF3),
                                     ),
                                   ],
                                 ),

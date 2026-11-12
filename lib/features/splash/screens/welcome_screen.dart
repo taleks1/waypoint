@@ -6,9 +6,9 @@ import 'onboarding_screen.dart';
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
 
-  static const Color teal = Color(0xFF64754A);
-  static const Color darkTeal = Color(0xFF283C32);
-  static const Color cream = Color(0xFFF5F1E8);
+  static const Color teal = Color(0xFF087E8B);
+  static const Color darkTeal = Color(0xFF16425B);
+  static const Color cream = Color(0xFFF0F7FA);
 
   void _openOnboarding(BuildContext context) {
     Navigator.push(
@@ -72,7 +72,7 @@ class WelcomeScreen extends StatelessWidget {
                                 colors: [
                                   Color(0x00000000),
                                   Color(0x30000000),
-                                  Color(0xDD283C32),
+                                  Color(0xDD16425B),
                                 ],
                                 stops: [0, 0.45, 1],
                               ),
@@ -126,7 +126,7 @@ class WelcomeScreen extends StatelessWidget {
                     'Your itinerary, map, saved places and travel details — organized your way.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: Color(0xFF6A7665),
+                      color: Color(0xFF527487),
                       fontSize: 13,
                       height: 1.45,
                     ),

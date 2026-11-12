@@ -14,11 +14,11 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  static const Color teal = Color(0xFF64754A);
-  static const Color darkTeal = Color(0xFF283C32);
-  static const Color cream = Color(0xFFF5F1E8);
-  static const Color gold = Color(0xFFD4A373);
-  static const Color muted = Color(0xFF6A7665);
+  static const Color teal = Color(0xFF087E8B);
+  static const Color darkTeal = Color(0xFF16425B);
+  static const Color cream = Color(0xFFF0F7FA);
+  static const Color gold = Color(0xFFFFB86B);
+  static const Color muted = Color(0xFF527487);
 
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
@@ -187,11 +187,11 @@ class _LoginScreenState extends State<LoginScreen> {
       contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: Color(0xFFE4E5DB)),
+        borderSide: const BorderSide(color: Color(0xFFDCE8ED)),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: Color(0xFFE4E5DB)),
+        borderSide: const BorderSide(color: Color(0xFFDCE8ED)),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
@@ -424,7 +424,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     Row(
                       children: [
                         const Expanded(
-                          child: Divider(color: Color(0xFFDADFD3)),
+                          child: Divider(color: Color(0xFFD4E3E9)),
                         ),
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -439,7 +439,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                         ),
                         const Expanded(
-                          child: Divider(color: Color(0xFFDADFD3)),
+                          child: Divider(color: Color(0xFFD4E3E9)),
                         ),
                       ],
                     ),
@@ -454,7 +454,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         style: OutlinedButton.styleFrom(
                           backgroundColor: Colors.white,
                           foregroundColor: darkTeal,
-                          side: const BorderSide(color: Color(0xFFE4E5DB)),
+                          side: const BorderSide(color: Color(0xFFDCE8ED)),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(16),
                           ),

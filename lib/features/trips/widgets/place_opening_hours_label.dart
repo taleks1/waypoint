@@ -162,7 +162,7 @@ class _PlaceOpeningHoursLabelState extends State<PlaceOpeningHoursLabel>
                   ? 'Checking opening hours…'
                   : result?.label ?? 'Opening hours unavailable',
               style: const TextStyle(
-                color: Color(0xFF6A7665),
+                color: Color(0xFF527487),
                 fontSize: 12,
               ),
               maxLines: 3,
@@ -177,7 +177,7 @@ class _PlaceOpeningHoursLabelState extends State<PlaceOpeningHoursLabel>
                     child: const Text(
                       'Google Maps · usual hours',
                       style: TextStyle(
-                        color: Color(0xFF6A7665),
+                        color: Color(0xFF527487),
                         fontSize: 10,
                       ),
                     ),
@@ -188,7 +188,7 @@ class _PlaceOpeningHoursLabelState extends State<PlaceOpeningHoursLabel>
                       child: Text(
                         item.name,
                         style: const TextStyle(
-                          color: Color(0xFF6A7665),
+                          color: Color(0xFF527487),
                           fontSize: 10,
                           decoration: TextDecoration.underline,
                         ),

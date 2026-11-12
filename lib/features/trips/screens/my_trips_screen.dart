@@ -17,9 +17,9 @@ class MyTripsScreen extends StatefulWidget {
 }
 
 class _MyTripsScreenState extends State<MyTripsScreen> {
-  static const Color teal = Color(0xFF64754A);
-  static const Color darkTeal = Color(0xFF283C32);
-  static const Color cream = Color(0xFFF5F1E8);
+  static const Color teal = Color(0xFF087E8B);
+  static const Color darkTeal = Color(0xFF16425B);
+  static const Color cream = Color(0xFFF0F7FA);
 
   final TripService _tripService = TripService();
   late final Stream<List<Trip>> _tripsStream;
@@ -140,7 +140,7 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
               allEmpty
                   ? 'Create your first trip and keep all your plans together.'
                   : 'Try another filter or plan a new adventure.',
-              style: const TextStyle(fontSize: 13, color: Color(0xFF6A7665)),
+              style: const TextStyle(fontSize: 13, color: Color(0xFF527487)),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 22),
@@ -209,7 +209,7 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
                         Text(
                           'Every adventure, all in one place.',
                           style: TextStyle(
-                            color: Color(0xFF6A7665),
+                            color: Color(0xFF527487),
                             fontSize: 13,
                           ),
                         ),
@@ -272,7 +272,7 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
                 Text(
                   '${trips.length} ${trips.length == 1 ? 'trip' : 'trips'}',
                   style: const TextStyle(
-                    color: Color(0xFF6A7665),
+                    color: Color(0xFF527487),
                     fontWeight: FontWeight.w600,
                     fontSize: 12,
                   ),

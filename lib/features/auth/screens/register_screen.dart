@@ -13,11 +13,11 @@ class RegisterScreen extends StatefulWidget {
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
-  static const Color teal = Color(0xFF64754A);
-  static const Color darkTeal = Color(0xFF283C32);
-  static const Color cream = Color(0xFFF5F1E8);
-  static const Color gold = Color(0xFFD4A373);
-  static const Color muted = Color(0xFF6A7665);
+  static const Color teal = Color(0xFF087E8B);
+  static const Color darkTeal = Color(0xFF16425B);
+  static const Color cream = Color(0xFFF0F7FA);
+  static const Color gold = Color(0xFFFFB86B);
+  static const Color muted = Color(0xFF527487);
 
   final _formKey = GlobalKey<FormState>();
 
@@ -125,11 +125,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
       contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: Color(0xFFE4E5DB)),
+        borderSide: const BorderSide(color: Color(0xFFDCE8ED)),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: Color(0xFFE4E5DB)),
+        borderSide: const BorderSide(color: Color(0xFFDCE8ED)),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),

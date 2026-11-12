@@ -23,9 +23,9 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  static const Color teal = Color(0xFF64754A);
-  static const Color darkTeal = Color(0xFF283C32);
-  static const Color cream = Color(0xFFF5F1E8);
+  static const Color teal = Color(0xFF087E8B);
+  static const Color darkTeal = Color(0xFF16425B);
+  static const Color cream = Color(0xFFF0F7FA);
 
   final TripService _tripService = TripService();
   late final Stream<List<Trip>> _tripsStream;
@@ -305,7 +305,7 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: 4),
               const Text(
                 'Let your next adventure begin.',
-                style: TextStyle(color: Color(0xFF6A7665), fontSize: 12),
+                style: TextStyle(color: Color(0xFF527487), fontSize: 12),
               ),
             ],
           ),
@@ -349,7 +349,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 gradient: LinearGradient(
                   begin: Alignment.centerLeft,
                   end: Alignment.centerRight,
-                  colors: [Color(0xEF283C32), Color(0x99283C32)],
+                  colors: [Color(0xEF16425B), Color(0x9916425B)],
                 ),
               ),
             ),
@@ -535,7 +535,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: place.photoUrl.startsWith('https://')
                               ? Image.network(place.photoUrl, fit: BoxFit.cover,
                                   errorBuilder: (_, _, _) => const Icon(Icons.place_outlined, size: 42))
-                              : const ColoredBox(color: Color(0xFFEEF1E8),
+                              : const ColoredBox(color: Color(0xFFE4F1F4),
                                   child: Icon(Icons.place_outlined, size: 42)),
                         ),
                       ),
@@ -629,7 +629,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               gradient: LinearGradient(
                                 begin: Alignment.topCenter,
                                 end: Alignment.bottomCenter,
-                                colors: [Color(0x00000000), Color(0xB5283C32)],
+                                colors: [Color(0x00000000), Color(0xB516425B)],
                               ),
                             ),
                           ),

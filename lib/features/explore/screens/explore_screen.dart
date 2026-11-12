@@ -38,10 +38,10 @@ class ExploreScreen extends StatefulWidget {
 }
 
 class _ExploreScreenState extends State<ExploreScreen> {
-  static const Color teal = Color(0xFF64754A);
-  static const Color darkTeal = Color(0xFF283C32);
-  static const Color cream = Color(0xFFF5F1E8);
-  static const Color gold = Color(0xFFD4A373);
+  static const Color teal = Color(0xFF087E8B);
+  static const Color darkTeal = Color(0xFF16425B);
+  static const Color cream = Color(0xFFF0F7FA);
+  static const Color gold = Color(0xFFFFB86B);
 
   final ExplorePlaceService _placeService = ExplorePlaceService();
   final DestinationSearchService _destinationService =
@@ -153,12 +153,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   vertical: 10,
                 ),
                 decoration: BoxDecoration(
-                  color: isSelected ? const Color(0xFF64754A) : Colors.white,
+                  color: isSelected ? const Color(0xFF087E8B) : Colors.white,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
                     color: isSelected
-                        ? const Color(0xFF64754A)
-                        : const Color(0xFFDDE3D4),
+                        ? const Color(0xFF087E8B)
+                        : const Color(0xFFD5E5EA),
                   ),
                 ),
                 child: Text(
@@ -166,7 +166,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: isSelected ? Colors.white : const Color(0xFF283C32),
+                    color: isSelected ? Colors.white : const Color(0xFF16425B),
                   ),
                 ),
               ),
@@ -915,7 +915,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
               return Material(
                 color: selected
                     ? teal.withValues(alpha: 0.10)
-                    : const Color(0xFFF0F1EB),
+                    : const Color(0xFFEDF4F7),
                 borderRadius: BorderRadius.circular(14),
                 child: InkWell(
                   onTap: () => _chooseExploreFilter(
@@ -1004,7 +1004,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   item.$2,
                   filter: item.$3,
                 ),
-                side: const BorderSide(color: Color(0xFFE1E6D9)),
+                side: const BorderSide(color: Color(0xFFDDEBF0)),
                 backgroundColor: Colors.white,
                 labelStyle: const TextStyle(
                   color: darkTeal,

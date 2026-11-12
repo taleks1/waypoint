@@ -25,10 +25,10 @@ class TripDetailsScreen extends StatefulWidget {
 }
 
 class _TripDetailsScreenState extends State<TripDetailsScreen> {
-  static const teal = Color(0xFF64754A);
-  static const darkTeal = Color(0xFF283C32);
-  static const cream = Color(0xFFF5F1E8);
-  static const muted = Color(0xFF6A7665);
+  static const teal = Color(0xFF087E8B);
+  static const darkTeal = Color(0xFF16425B);
+  static const cream = Color(0xFFF0F7FA);
+  static const muted = Color(0xFF527487);
 
   int _tab = 0;
   final _pageController = PageController();
