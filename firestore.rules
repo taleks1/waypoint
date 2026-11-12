@@ -174,7 +174,13 @@ service cloud.firestore {
         // Only the current trip owner can add their own Auth email.
         (signedIn() && resource.data.ownerId == request.auth.uid
           && owner(tripData(resource.data.tripId))
-          && resource.data.get('senderEmail', '') in ['', null]
+          && (
+            resource.data.get('senderEmail', '') in ['', null]
+            || (
+              resource.data.get('senderEmail', '') == request.auth.token.get('email', '').lower()
+              && resource.data.get('senderName', '') in ['', null, resource.data.get('senderEmail', '')]
+            )
+          )
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['senderName', 'senderEmail'])
           && validSender(request.resource.data))
         || (signedIn() && resource.data.ownerId == request.auth.uid
