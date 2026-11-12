@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../shared/widgets/waypoint_background.dart';
 import '../../auth/screens/login_screen.dart';
 import 'onboarding_screen.dart';
 
@@ -62,7 +63,7 @@ class WelcomeScreen extends StatelessWidget {
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
-                          Image.asset('assets/images/1.jpg', fit: BoxFit.cover),
+                          Image.asset(WaypointBackground.imageAsset, fit: BoxFit.cover),
                           const DecoratedBox(
                             decoration: BoxDecoration(
                               gradient: LinearGradient(
