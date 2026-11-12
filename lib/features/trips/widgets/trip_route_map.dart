@@ -203,6 +203,7 @@ class _TripRouteMapState extends State<TripRouteMap> {
     ItineraryActivity activity,
     int minutes,
   ) async {
+    if (!trip.canEdit) return;
     final previous = _visitDurations[activity.id];
 
     setState(() {
@@ -1420,7 +1421,7 @@ class _TripRouteMapState extends State<TripRouteMap> {
                         'Visit ${_visitMinutes(activities[i])} min',
                       ),
                       trailing: PopupMenuButton<int>(
-                        enabled: !_loadingDurations,
+                        enabled: !_loadingDurations && trip.canEdit,
                         tooltip: 'Visit duration',
                         icon: const Icon(Icons.timer_outlined, color: teal),
                         onSelected: (minutes) {
