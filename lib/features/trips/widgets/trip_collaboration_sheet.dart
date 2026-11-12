@@ -187,7 +187,7 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
   Future<void> _sendEmail(String email) async {
     final uri = Uri(scheme: 'mailto', path: email, query: [
       'subject=${Uri.encodeComponent('Join my Waypoint trip')}',
-      'body=${Uri.encodeComponent('You are invited to my trip to ${widget.trip.destination}. Sign in to Waypoint with this email address, verify your email, then open My Trips → Invitations and accept the invitation.')}',
+      'body=${Uri.encodeComponent('You are invited to my trip to ${widget.trip.destination}. Sign in to Waypoint with this email address, then open My Trips → Invitations and accept the invitation.')}',
     ].join('&'));
     try {
       final opened = await launchUrl(uri);
@@ -245,7 +245,7 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
             children: [
               Text('Invite tripmates', style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 8),
-              const Text('Invite a friend using the email on their Waypoint account. They will see the invitation in My Trips after verifying their email. You can optionally open an email message from the pending invitation menu.'),
+              const Text('Invite a friend using the email on their Waypoint account. They will see the invitation in My Trips when signed in with that email. You can optionally open an email message from the pending invitation menu.'),
               const SizedBox(height: 16),
               TextField(controller: _email, enabled: !_busy,
                   keyboardType: TextInputType.emailAddress,
@@ -363,7 +363,6 @@ class _TripInvitationEntryState extends State<TripInvitationEntry> {
       stream: _inbox,
       builder: (context, snapshot) {
         final count = (snapshot.data?['invitations'] as List? ?? []).length;
-        final verify = snapshot.data?['verificationRequired'] == true;
         return Card(
           margin: EdgeInsets.zero,
           color: count > 0 ? const Color(0xFFE0F0EA) : Colors.white,
@@ -373,11 +372,9 @@ class _TripInvitationEntryState extends State<TripInvitationEntry> {
               style: const TextStyle(fontWeight: FontWeight.w700)),
             subtitle: Text(snapshot.hasError
                 ? TripCollaborationService.errorMessage(snapshot.error!)
-                : verify
-                    ? 'Verify your email to receive invitations'
-                    : count > 0
-                        ? 'You have a new trip invitation. Tap to respond.'
-                        : 'See invitations from your friends'),
+                : count > 0
+                    ? 'You have a new trip invitation. Tap to respond.'
+                    : 'See invitations from your friends'),
             trailing: const Icon(Icons.chevron_right),
             onTap: _open,
           ),
@@ -444,27 +441,6 @@ class _InvitationInboxState extends State<_InvitationInbox> {
     }
   }
 
-  Future<void> _verify() async {
-    if (_busy) return;
-    setState(() { _busy = true; });
-    try {
-      final user = FirebaseAuth.instance.currentUser;
-      if (user == null) throw StateError('Sign in first.');
-      await user.sendEmailVerification();
-      if (mounted) {
-        setState(() {
-          _message = 'Verification email sent to ${user.email}. Open the link in your email, then tap Refresh.';
-        });
-      }
-    } catch (error) {
-      if (mounted) {
-        setState(() { _message = TripCollaborationService.errorMessage(error); });
-      }
-    } finally {
-      if (mounted) setState(() { _busy = false; });
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return SizedBox(
@@ -491,11 +467,7 @@ class _InvitationInboxState extends State<_InvitationInbox> {
                 const Center(child: CircularProgressIndicator())
               else if (snapshot.hasError)
                 Text(TripCollaborationService.errorMessage(snapshot.error!))
-              else if (snapshot.data?['verificationRequired'] == true) ...[
-                const Text('Your account email is not verified. For your security, invitations are visible only after verification.'),
-                TextButton(onPressed: _busy ? null : _verify, child: const Text('Send verification email')),
-                OutlinedButton(onPressed: _busy ? null : _reload, child: const Text('I verified my email — Refresh')),
-              ] else if (items.isEmpty)
+              else if (items.isEmpty)
                 const Text('No pending invitations for this email. Ask the trip owner to check Pending invitations and the exact email address.')
               else
                 for (final item in items)
