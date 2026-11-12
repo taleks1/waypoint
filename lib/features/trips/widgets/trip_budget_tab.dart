@@ -5,6 +5,9 @@ import '../models/trip.dart';
 import '../services/trip_members_service.dart';
 import 'trip_expense_sheet.dart';
 import 'trip_members_sheet.dart';
+import 'trip_currency_picker.dart';
+
+enum _ExpenseSort { newest, oldest, lowest, highest, category }
 
 class TripBudgetTab extends StatefulWidget {
   const TripBudgetTab({super.key, required this.trip});
@@ -27,7 +30,33 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
   String _currency = 'EUR';
   bool _currencyInitialized = false;
   bool _showBreakdown = false;
-  bool _sortNewest = true;
+  _ExpenseSort _sort = _ExpenseSort.newest;
+
+  DateTime _expenseDate(Map<String, dynamic> data) {
+    final value = data['date'] ?? data['createdAt'];
+    return value is Timestamp ? value.toDate() : DateTime.fromMillisecondsSinceEpoch(0);
+  }
+
+  int _compareExpenses(Map<String, dynamic> a, Map<String, dynamic> b) {
+    final dateOrder = _expenseDate(a).compareTo(_expenseDate(b));
+    switch (_sort) {
+      case _ExpenseSort.newest:
+        return -dateOrder;
+      case _ExpenseSort.oldest:
+        return dateOrder;
+      case _ExpenseSort.category:
+        final categoryOrder = (a['category']?.toString() ?? 'Other').toLowerCase().compareTo(
+          (b['category']?.toString() ?? 'Other').toLowerCase(),
+        );
+        return categoryOrder == 0 ? -dateOrder : categoryOrder;
+      case _ExpenseSort.lowest:
+      case _ExpenseSort.highest:
+        final currencyOrder = tripExpenseCurrency(a).compareTo(tripExpenseCurrency(b));
+        if (currencyOrder != 0) return currencyOrder;
+        final amountOrder = tripExpenseAmount(a).compareTo(tripExpenseAmount(b));
+        return _sort == _ExpenseSort.lowest ? amountOrder : -amountOrder;
+    }
+  }
 
   DocumentReference<Map<String, dynamic>> get _tripDocument =>
       FirebaseFirestore.instance.collection('trips').doc(widget.trip.id);
@@ -409,8 +438,8 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
             final tripData = tripSnapshot.data!.data() ?? {};
             if (!_currencyInitialized) {
               final saved = tripData['budgetCurrency'] as String?;
-              if (['EUR', 'MKD', 'USD', 'GBP'].contains(saved)) {
-                _currency = saved!;
+              if (saved != null && saved.isNotEmpty) {
+                _currency = saved;
               }
               _currencyInitialized = true;
             }
@@ -437,13 +466,9 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
               );
             }
 
-            final ordered = [...expenses];
-            if (!_sortNewest) {
-              ordered.sort((a, b) =>
-                  tripExpenseAmount(b.data()).compareTo(
-                    tripExpenseAmount(a.data()),
-                  ));
-            }
+            final ordered = [...expenses]..sort(
+              (a, b) => _compareExpenses(a.data(), b.data()),
+            );
 
             return Stack(
               children: [
@@ -451,7 +476,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                   padding: const EdgeInsets.only(bottom: 115),
                   children: [
                     Container(
-                      padding: const EdgeInsets.fromLTRB(21, 20, 21, 24),
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                       decoration: const BoxDecoration(
                         color: darkTeal,
                         borderRadius: BorderRadius.vertical(
@@ -461,45 +486,35 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                       child: Column(
                         children: [
                           Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
                             children: [
-                              DropdownButton<String>(
-                                value: _currency,
-                                dropdownColor: darkTeal,
-                                underline: const SizedBox.shrink(),
-                                iconEnabledColor: Colors.white,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w700,
+                              Expanded(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    formatTripMoney(spent, _currency),
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 29,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
                                 ),
-                                items: const [
-                                  DropdownMenuItem(
-                                    value: 'MKD', child: Text('MKD')),
-                                  DropdownMenuItem(
-                                    value: 'EUR', child: Text('EUR')),
-                                  DropdownMenuItem(
-                                    value: 'USD', child: Text('USD')),
-                                  DropdownMenuItem(
-                                    value: 'GBP', child: Text('GBP')),
-                                ],
-                                onChanged: (value) {
-                                  if (value != null) _changeCurrency(value);
+                              ),
+                              TextButton.icon(
+                                onPressed: () async {
+                                  final code = await showTripCurrencyPicker(context, _currency);
+                                  if (code != null && mounted) {
+                                    await _changeCurrency(code);
+                                  }
                                 },
+                                style: TextButton.styleFrom(foregroundColor: Colors.white),
+                                icon: const Icon(Icons.currency_exchange, size: 17),
+                                label: Text(_currency),
                               ),
                             ],
                           ),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              formatTripMoney(spent, _currency),
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 35,
-                                fontWeight: FontWeight.w900,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 15),
+                          const SizedBox(height: 6),
                           SizedBox(
                             width: 260,
                             child: LinearProgressIndicator(
@@ -512,7 +527,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                               borderRadius: BorderRadius.circular(20),
                             ),
                           ),
-                          const SizedBox(height: 13),
+                          const SizedBox(height: 3),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
@@ -531,17 +546,19 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                               ),
                             ],
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 2),
                           Wrap(
                             alignment: WrapAlignment.center,
-                            spacing: 9,
-                            runSpacing: 8,
+                            spacing: 6,
+                            runSpacing: 2,
                             children: [
                               OutlinedButton.icon(
                                 onPressed: () =>
                                     showTripMembersSheet(context, widget.trip),
                                 style: OutlinedButton.styleFrom(
                                   foregroundColor: Colors.white,
+                                  visualDensity: VisualDensity.compact,
+                                  padding: const EdgeInsets.symmetric(horizontal: 9),
                                   side: const BorderSide(color: Colors.white60),
                                 ),
                                 icon: const Icon(Icons.person_add_alt_1_rounded,
@@ -553,6 +570,8 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                                     _groupBalances(tripData, expenses),
                                 style: OutlinedButton.styleFrom(
                                   foregroundColor: Colors.white,
+                                  visualDensity: VisualDensity.compact,
+                                  padding: const EdgeInsets.symmetric(horizontal: 9),
                                   side: const BorderSide(color: Colors.white60),
                                 ),
                                 icon: const Icon(Icons.groups_rounded,
@@ -565,6 +584,8 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                                 ),
                                 style: OutlinedButton.styleFrom(
                                   foregroundColor: Colors.white,
+                                  visualDensity: VisualDensity.compact,
+                                  padding: const EdgeInsets.symmetric(horizontal: 9),
                                   side: const BorderSide(color: Colors.white60),
                                 ),
                                 icon: const Icon(Icons.bar_chart_rounded,
@@ -652,34 +673,31 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                               ),
                             ),
                           ),
-                          DropdownButton<bool>(
-                            value: _sortNewest,
+                          DropdownButton<_ExpenseSort>(
+                            value: _sort,
                             underline: const SizedBox.shrink(),
+                            style: const TextStyle(color: darkTeal, fontSize: 12),
                             items: const [
-                              DropdownMenuItem(
-                                value: true,
-                                child: Text(
-                                  'Newest',
-                                  style: TextStyle(fontSize: 12),
-                                ),
-                              ),
-                              DropdownMenuItem(
-                                value: false,
-                                child: Text(
-                                  'Amount',
-                                  style: TextStyle(fontSize: 12),
-                                ),
-                              ),
+                              DropdownMenuItem(value: _ExpenseSort.newest, child: Text('Date: newest')),
+                              DropdownMenuItem(value: _ExpenseSort.oldest, child: Text('Date: oldest')),
+                              DropdownMenuItem(value: _ExpenseSort.lowest, child: Text('Amount: lowest')),
+                              DropdownMenuItem(value: _ExpenseSort.highest, child: Text('Amount: highest')),
+                              DropdownMenuItem(value: _ExpenseSort.category, child: Text('Category')),
                             ],
                             onChanged: (value) {
-                              if (value != null) {
-                                setState(() => _sortNewest = value);
-                              }
+                              if (value != null) setState(() => _sort = value);
                             },
                           ),
                         ],
                       ),
                     ),
+                    if ((_sort == _ExpenseSort.lowest || _sort == _ExpenseSort.highest) &&
+                        ordered.map((e) => tripExpenseCurrency(e.data())).toSet().length > 1)
+                      const Padding(
+                        padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
+                        child: Text('Amounts are sorted within each currency.',
+                          style: TextStyle(color: muted, fontSize: 11)),
+                      ),
                     if (ordered.isEmpty)
                       const Padding(
                         padding: EdgeInsets.fromLTRB(22, 42, 22, 20),
