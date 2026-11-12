@@ -2,6 +2,34 @@ import 'package:flutter/material.dart';
 
 import '../models/trip.dart';
 
+String? tripDestinationPhotoUrl(Trip trip) {
+  final destination = '${trip.city ?? ''} ${trip.destination}'.toLowerCase();
+
+  if (destination.contains('santorini') || destination.contains('greece')) {
+    return 'https://images.unsplash.com/photo-1570077188670-e3a8d69ac5ff?w=1000';
+  }
+  if (destination.contains('london')) {
+    return 'https://images.unsplash.com/photo-1513635269975-59663e0ac1ad?w=1200&fit=crop';
+  }
+  if (destination.contains('tokyo')) {
+    return 'https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?w=1200&fit=crop';
+  }
+  if (destination.contains('barcelona')) {
+    return 'https://images.unsplash.com/photo-1583422409516-2895a77efded?w=1000';
+  }
+  if (destination.contains('new york')) {
+    return 'https://images.unsplash.com/photo-1485871981521-5b1fd3805eee?w=1000';
+  }
+  if (destination.contains('rome') || destination.contains('roma')) {
+    return 'https://images.unsplash.com/photo-1552832230-c0197dd311b5?w=1000';
+  }
+  if (destination.contains('paris')) {
+    return 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?w=1000';
+  }
+  return null;
+}
+
+
 class TripPreviewCard extends StatelessWidget {
   const TripPreviewCard({
     super.key,
@@ -19,27 +47,6 @@ class TripPreviewCard extends StatelessWidget {
   final double height;
 
   static const Color darkTeal = Color(0xFF123F46);
-
-  String? _photoUrl() {
-    final destination = '${trip.city ?? ''} ${trip.destination}'.toLowerCase();
-
-    if (destination.contains('santorini') || destination.contains('greece')) {
-      return 'https://images.unsplash.com/photo-1570077188670-e3a8d69ac5ff?w=1000';
-    }
-    if (destination.contains('barcelona')) {
-      return 'https://images.unsplash.com/photo-1583422409516-2895a77efded?w=1000';
-    }
-    if (destination.contains('new york')) {
-      return 'https://images.unsplash.com/photo-1485871981521-5b1fd3805eee?w=1000';
-    }
-    if (destination.contains('rome') || destination.contains('roma')) {
-      return 'https://images.unsplash.com/photo-1552832230-c0197dd311b5?w=1000';
-    }
-    if (destination.contains('paris')) {
-      return 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?w=1000';
-    }
-    return null;
-  }
 
   String _formatDate(DateTime date) {
     const months = [
@@ -70,7 +77,7 @@ class TripPreviewCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final photoUrl = _photoUrl();
+    final photoUrl = tripDestinationPhotoUrl(trip);
 
     return SizedBox(
       width: width,
