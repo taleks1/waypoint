@@ -313,6 +313,25 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     );
   }
 
+  String _localTransportUrl() {
+    final city = (trip.city ?? trip.destination.split(',').first)
+        .trim()
+        .toLowerCase();
+    switch (city) {
+      case 'rome':
+      case 'roma':
+        return 'https://www.atac.roma.it/en/tickets-and-passes/';
+      case 'paris':
+        return 'https://www.iledefrance-mobilites.fr/en/comment-et-ou-acheter-mon-titre-de-transport';
+      case 'london':
+        return 'https://tfl.gov.uk/fares/ways-to-pay/pay-as-you-go';
+      default:
+        return Uri.https('www.google.com', '/search', {
+          'q': '${trip.destination} official public transport metro tickets',
+        }).toString();
+    }
+  }
+
   Widget _overview() {
     return ListView(
       padding: const EdgeInsets.fromLTRB(19, 23, 19, 30),
@@ -385,11 +404,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
           icon: Icons.directions_transit_outlined,
           title: 'Metro & local transport',
           subtitle: 'Find local transit and ticket information',
-          onTap: () => _openExternal(
-            Uri.https('www.google.com', '/search', {
-              'q': '${trip.destination} official public transport metro tickets',
-            }).toString(),
-          ),
+          onTap: () => _openExternal(_localTransportUrl()),
         ),
         const SizedBox(height: 14),
         _sectionHeading('Trip information'),
