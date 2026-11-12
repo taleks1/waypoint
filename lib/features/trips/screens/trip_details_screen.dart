@@ -27,7 +27,6 @@ class TripDetailsScreen extends StatefulWidget {
 class _TripDetailsScreenState extends State<TripDetailsScreen> {
   static const teal = Color(0xFF176873);
   static const darkTeal = Color(0xFF123F46);
-  static const cream = Color(0xFFF8F5EC);
   static const muted = Color(0xFF657575);
 
   int _tab = 0;
@@ -151,7 +150,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
       context,
       MaterialPageRoute(
         builder: (_) => Scaffold(
-          backgroundColor: cream,
+          backgroundColor: Colors.transparent,
           appBar: AppBar(title: const Text('Trip map & route')),
           body: SingleChildScrollView(
             padding: const EdgeInsets.all(16),
@@ -489,7 +488,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     const labels = ['Overview', 'Itinerary', 'Explore', 'Budget'];
 
     return Container(
-      color: cream,
+      color: Colors.transparent,
       child: Row(
         children: [
           for (var index = 0; index < labels.length; index++)
@@ -781,7 +780,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
 
   Widget _buildWorkspace() {
     return Scaffold(
-      backgroundColor: cream,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: Text(
           _tripTitle,
