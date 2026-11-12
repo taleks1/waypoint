@@ -405,6 +405,25 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
     }
   }
 
+  Future<void> _chooseVisitTime(ItineraryActivity activity) async {
+    final parts = activity.time.split(':');
+    final hour = parts.length == 2 ? int.tryParse(parts.first) : null;
+    final minute = parts.length == 2 ? int.tryParse(parts.last) : null;
+    final initial = hour != null && minute != null &&
+            hour >= 0 && hour < 24 && minute >= 0 && minute < 60
+        ? TimeOfDay(hour: hour, minute: minute)
+        : TimeOfDay.now();
+    final picked = await showTimePicker(context: context, initialTime: initial);
+    if (!mounted || picked == null) return;
+    final time = '${picked.hour.toString().padLeft(2, '0')}:'
+        '${picked.minute.toString().padLeft(2, '0')}';
+    await _updateActivityField(activity, {
+      'time': time,
+      'hasManualTime': true,
+      'position': activity.position,
+    });
+  }
+
   Future<void> _deleteActivity(ItineraryActivity activity) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -622,6 +641,16 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                                 ),
                               ],
                             ),
+                            if (activity.time.isNotEmpty) ...[
+                              const SizedBox(height: 5),
+                              Text(
+                                'Visit at ${activity.time}',
+                                style: const TextStyle(
+                                  color: teal, fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
                             if (activity.category?.isNotEmpty == true) ...[
                               const SizedBox(height: 7),
                               Container(
@@ -780,6 +809,23 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                             : 'Mark as visited',
                       ),
                     ),
+                    TextButton.icon(
+                      onPressed: busy ? null : () => _chooseVisitTime(activity),
+                      icon: const Icon(Icons.schedule_outlined, size: 17),
+                      label: Text(activity.time.isEmpty
+                          ? 'Add time'
+                          : 'Visit at ${activity.time}'),
+                    ),
+                    if (activity.time.isNotEmpty)
+                      TextButton.icon(
+                        onPressed: busy ? null : () => _updateActivityField(
+                          activity,
+                          {'time': '', 'hasManualTime': false,
+                            'position': activity.position},
+                        ),
+                        icon: const Icon(Icons.close_rounded, size: 17),
+                        label: const Text('Remove time'),
+                      ),
                     TextButton.icon(
                       onPressed: () => _editNote(activity),
                       icon: const Icon(Icons.edit_note_rounded, size: 18),
@@ -991,7 +1037,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
         final activities = (snapshot.data ?? <ItineraryActivity>[])
             .where((item) => DateUtils.isSameDay(item.date, _selectedDate))
             .toList()
-          ..sort((a, b) => a.time.compareTo(b.time));
+          ..sort(ItineraryActivity.compareOrder);
 
         if (activities.length >= 2) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
