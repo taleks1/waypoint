@@ -14,9 +14,10 @@ import 'trip_expense_sheet.dart';
 import 'place_opening_hours_label.dart';
 
 class TripItineraryTab extends StatefulWidget {
-  const TripItineraryTab({super.key, required this.trip});
+  const TripItineraryTab({super.key, required this.trip, this.active = true});
 
   final Trip trip;
+  final bool active;
 
   @override
   State<TripItineraryTab> createState() => _TripItineraryTabState();
@@ -551,7 +552,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
     final busy = _updatingActivities.contains(activity.id);
 
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 18, vertical: 5),
+      margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(21),
@@ -572,7 +573,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
         duration: const Duration(milliseconds: 220),
         curve: Curves.easeInOut,
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -634,9 +635,13 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                                 const SizedBox(width: 5),
                                 Expanded(
                                   child: PlaceOpeningHoursLabel(
+                                    key: ValueKey(activity.id),
+                                    tripId: widget.trip.id,
+                                    activityId: activity.id,
                                     placeId: activity.placeId,
                                     date: activity.date,
                                     service: _placesService,
+                                    active: widget.active,
                                   ),
                                 ),
                               ],
@@ -915,12 +920,12 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
         to.longitude == null;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 0),
       child: InkWell(
         onTap: missingCoordinates ? null : () => _selectTransport(from, to),
         borderRadius: BorderRadius.circular(14),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 0),
           child: Row(
             children: [
               Icon(_modeIcon(mode), color: teal, size: 19),
@@ -951,7 +956,8 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                   onPressed: () => _openGoogleDirections(from, to, mode),
                   style: TextButton.styleFrom(
                     padding: const EdgeInsets.symmetric(horizontal: 5),
-                    minimumSize: const Size(0, 34),
+                    minimumSize: const Size(0, 28),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                   child: const Text(
                     'Directions',
