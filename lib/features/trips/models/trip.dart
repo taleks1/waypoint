@@ -5,6 +5,16 @@ class Trip {
   final String id;
   final String userId;
   final String destination;
+  final String? title;
+
+  String get displayTitle {
+    final custom = title?.trim() ?? '';
+    if (custom.isNotEmpty) return custom;
+    final place = city?.trim() ?? '';
+    return 'Trip to ${place.isEmpty ? destination : place}';
+  }
+
+  bool get hasCustomTitle => title?.trim().isNotEmpty == true;
   final DateTime startDate;
   final DateTime endDate;
   final int travelers;
@@ -33,6 +43,7 @@ class Trip {
     required this.id,
     required this.userId,
     required this.destination,
+    this.title,
     required this.startDate,
     required this.endDate,
     required this.travelers,
@@ -53,6 +64,7 @@ class Trip {
     return {
       'userId': userId,
       'destination': destination,
+      if (title != null) 'title': title,
       'startDate': Timestamp.fromDate(startDate),
       'endDate': Timestamp.fromDate(endDate),
       'travelers': travelers,
@@ -72,6 +84,7 @@ class Trip {
       id: id,
       userId: map['userId'] as String,
       destination: map['destination'] as String,
+      title: map['title'] as String?,
       startDate: (map['startDate'] as Timestamp).toDate(),
       endDate: (map['endDate'] as Timestamp).toDate(),
       travelers: (map['travelers'] as num).toInt(),
