@@ -275,11 +275,45 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
                 ),
                 const SizedBox(height: 12),
                 for (final trip in trips) ...[
-                  TripPreviewCard(
-                    trip: trip,
-                    height: 230,
-                    onTap: () => _openTrip(trip),
-                    onDelete: () => _deleteTrip(trip),
+                  Dismissible(
+                    key: ValueKey(trip.id),
+                    direction: DismissDirection.endToStart,
+                    dismissThresholds: const {
+                      DismissDirection.endToStart: 0.35,
+                    },
+                    background: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      alignment: Alignment.centerRight,
+                      decoration: BoxDecoration(
+                        color: Colors.red.shade600,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: const Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          Text(
+                            'Delete trip',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          SizedBox(width: 10),
+                          Icon(Icons.delete_outline_rounded,
+                              color: Colors.white, size: 28),
+                        ],
+                      ),
+                    ),
+                    confirmDismiss: (_) async {
+                      await _deleteTrip(trip);
+                      return false;
+                    },
+                    child: TripPreviewCard(
+                      trip: trip,
+                      height: 230,
+                      onTap: () => _openTrip(trip),
+                      onDelete: () => _deleteTrip(trip),
+                    ),
                   ),
                   const SizedBox(height: 16),
                 ],
