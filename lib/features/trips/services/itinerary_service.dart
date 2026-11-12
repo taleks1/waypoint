@@ -23,6 +23,21 @@ class ItineraryService {
     return _firestore.collection('trips').doc(tripId).collection('activities');
   }
 
+  Future<int> _nextPosition(String tripId, DateTime date) async {
+    final start = DateTime(date.year, date.month, date.day);
+    final end = DateTime(date.year, date.month, date.day + 1);
+    final snapshot = await _activitiesCollection(tripId)
+        .where('date', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
+        .where('date', isLessThan: Timestamp.fromDate(end))
+        .get();
+    var next = 0;
+    for (final doc in snapshot.docs) {
+      final activity = ItineraryActivity.fromMap(doc.id, doc.data());
+      if (activity.position >= next) next = activity.position + 1;
+    }
+    return next;
+  }
+
   Future<void> addActivity({
     required String tripId,
     required DateTime date,
@@ -42,6 +57,7 @@ class ItineraryService {
       id: '',
       title: title.trim(),
       time: time,
+      position: await _nextPosition(tripId, date),
       description: description.trim(),
       date: date,
     );
@@ -95,6 +111,7 @@ class ItineraryService {
       id: '',
       title: title.trim(),
       time: time,
+      position: await _nextPosition(tripId, selectedDate),
       description: [
         category,
         address,
@@ -126,9 +143,14 @@ class ItineraryService {
       throw Exception('Trip not found or access denied.');
     }
 
-    await _activitiesCollection(tripId).doc(activityId).update({
+    final ref = _activitiesCollection(tripId).doc(activityId);
+    final existing = await ref.get();
+    final activity = ItineraryActivity.fromMap(existing.id, existing.data()!);
+    await ref.update({
       'title': title.trim(),
       'time': time,
+      'hasManualTime': time.isNotEmpty,
+      'position': activity.position,
       'description': description.trim(),
     });
   }
@@ -151,7 +173,7 @@ class ItineraryService {
               return dateComparison;
             }
 
-            return a.time.compareTo(b.time);
+            return ItineraryActivity.compareOrder(a, b);
           });
 
           return activities;
