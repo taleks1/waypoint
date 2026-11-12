@@ -51,7 +51,7 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Delete this trip?'),
         content: Text(
-          'Your trip to ${trip.destination} will be removed. '
+          '${trip.displayTitle} will be removed. '
           'This cannot be undone.',
         ),
         actions: [
