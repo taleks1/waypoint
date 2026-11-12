@@ -225,42 +225,41 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
                 ],
               ),
               const SizedBox(height: 23),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    for (final entry in const [
-                      (0, 'All trips'),
-                      (1, 'Upcoming'),
-                      (2, 'Past'),
-                    ])
-                      Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: ChoiceChip(
-                          showCheckmark: false,
-                          label: Text(entry.$2),
-                          selected: _filter == entry.$1,
-                          selectedColor: teal,
-                          backgroundColor: Colors.white,
-                          labelStyle: TextStyle(
-                            color: _filter == entry.$1
-                                ? Colors.white
-                                : darkTeal,
-                            fontWeight: FontWeight.w600,
-                          ),
-                          side: BorderSide(
-                            color: _filter == entry.$1
-                                ? teal
-                                : const Color(0xFFE5EAE7),
-                          ),
-                          onSelected: (_) {
-                            setState(() => _filter = entry.$1);
-                          },
+              Row(
+                children: [
+                  for (final entry in const [
+                    (0, 'All trips'),
+                    (1, 'Upcoming'),
+                    (2, 'Past'),
+                  ])
+                    Expanded(
+                      child: InkWell(
+                        onTap: () => setState(() => _filter = entry.$1),
+                        child: Column(
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 13),
+                              child: Text(
+                                entry.$2,
+                                style: TextStyle(
+                                  color: _filter == entry.$1 ? teal : darkTeal,
+                                  fontWeight: _filter == entry.$1
+                                      ? FontWeight.w800 : FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                            Container(
+                              height: 3,
+                              color: _filter == entry.$1
+                                  ? teal : Colors.transparent,
+                            ),
+                          ],
                         ),
                       ),
-                  ],
-                ),
+                    ),
+                ],
               ),
+              const Divider(height: 1),
               const SizedBox(height: 18),
               if (trips.isEmpty)
                 _emptyState(allTrips.isEmpty)
