@@ -133,8 +133,22 @@ service cloud.firestore {
           'tripId', 'ownerId', 'email', 'role', 'title', 'status', 'createdAt'
         ])
         && request.resource.data.keys().hasOnly([
-          'tripId', 'ownerId', 'email', 'role', 'title', 'status', 'createdAt'
+          'tripId', 'ownerId', 'email', 'role', 'title', 'status', 'createdAt',
+          'senderName', 'senderEmail'
         ])
+        && (
+          !request.resource.data.keys().hasAny(['senderName', 'senderEmail'])
+          || (
+            request.resource.data.keys().hasAll(['senderName', 'senderEmail'])
+            && request.resource.data.senderName is string
+            && request.resource.data.senderName.size() > 0
+            && request.resource.data.senderName.size() <= 120
+            && request.resource.data.senderEmail is string
+            && request.resource.data.senderEmail.size() > 0
+            && request.resource.data.senderEmail.size() <= 254
+            && request.resource.data.senderEmail == request.auth.token.get('email', '').lower()
+          )
+        )
         && request.resource.data.tripId is string
         && request.resource.data.ownerId == request.auth.uid
         && owner(tripData(request.resource.data.tripId))
