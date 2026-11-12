@@ -57,8 +57,18 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     _tripsStream = _tripService.getMyTrips();
     _invitationStream = TripCollaborationService().watchInbox();
+    _repairSentInvitations();
     if (GoogleTopPlacesService.isConfigured) {
       _popularPlaces = GoogleTopPlacesService().popularDestinations();
+    }
+  }
+
+  Future<void> _repairSentInvitations() async {
+    try {
+      await TripCollaborationService().repairPendingSender();
+    } catch (error) {
+      // Do not interrupt Home if rules need updating or the network fails.
+      debugPrint('Could not update invitation sender details: ${error.runtimeType}');
     }
   }
 
