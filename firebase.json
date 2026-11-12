@@ -33,5 +33,8 @@
       ".env*",
       ".secret.local"
     ]
+  },
+  "firestore": {
+    "rules": "firestore.rules"
   }
 }
