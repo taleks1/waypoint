@@ -34,6 +34,11 @@ service cloud.firestore {
     }
     // Owner may change/remove existing collaborators, not grant membership
     // directly. Adding oneself requires the paired invitation acceptance.
+    function validTripTitle(data) {
+      return !data.keys().hasAny(['title']) || (
+        data.title is string && data.title.size() > 0 && data.title.size() <= 120
+      );
+    }
     function ownerUpdate(old, next) {
       return owner(old) && next.userId == old.userId
         && next.get('collaboratorIds', []).toSet()
@@ -103,18 +108,19 @@ service cloud.firestore {
     }
     match /trips/{tripId} {
       allow create: if owner(request.resource.data)
+        && validTripTitle(request.resource.data)
         && !request.resource.data.keys().hasAny([
           'collaboratorIds', 'collaborators', 'collaboratorBudgetMembers'
         ]);
       allow read: if owner(resource.data) || member(resource.data);
       allow delete: if owner(resource.data);
-      allow update: if ownerUpdate(resource.data, request.resource.data)
+      allow update: if validTripTitle(request.resource.data) && (ownerUpdate(resource.data, request.resource.data)
         || (editor(resource.data)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'destination', 'startDate', 'endDate', 'travelers', 'interests',
+            'title', 'destination', 'startDate', 'endDate', 'travelers', 'interests',
             'geocodingId', 'city', 'country', 'countryCode', 'latitude', 'longitude'
           ]))
-        || (signedIn() && acceptMembership(tripId, resource.data, request.resource.data));
+        || (signedIn() && acceptMembership(tripId, resource.data, request.resource.data)));
       match /activities/{activityId} {
         allow read: if owner(tripData(tripId)) || member(tripData(tripId));
         allow create, update, delete: if owner(tripData(tripId)) || editor(tripData(tripId));
