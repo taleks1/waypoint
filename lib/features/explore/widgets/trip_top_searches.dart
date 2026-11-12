@@ -240,11 +240,21 @@ class _TripTopSearchesState extends State<TripTopSearches> {
                 height: 155,
                 width: double.infinity,
                 child: place.photoUrl.startsWith('https://')
-                    ? Image.network(place.photoUrl, fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => ColoredBox(
-                          color: const Color(0xFFE3ECE8),
-                          child: Icon(choice.$3, color: teal, size: 40),
-                        ))
+                    ? InkWell(
+                        onTap: () {
+                          final uri = Uri.tryParse(place.photoMapsUrl);
+                          if (uri != null && uri.scheme == 'https') {
+                            _open(uri);
+                          } else {
+                            _open(_mapsSearch(place.name));
+                          }
+                        },
+                        child: Image.network(place.photoUrl, fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => ColoredBox(
+                            color: const Color(0xFFE3ECE8),
+                            child: Icon(choice.$3, color: teal, size: 40),
+                          )),
+                      )
                     : ColoredBox(
                         color: const Color(0xFFE3ECE8),
                         child: Icon(choice.$3, color: teal, size: 40),
@@ -287,7 +297,7 @@ class _TripTopSearchesState extends State<TripTopSearches> {
                           style: const TextStyle(color: darkTeal, fontSize: 11)),
                       const Spacer(),
                       const Text('Google Maps', style: TextStyle(
-                        color: muted, fontSize: 10, fontWeight: FontWeight.w600)),
+                        color: muted, fontSize: 12, fontWeight: FontWeight.w600)),
                       if (place.photoUrl.isNotEmpty && place.photoAuthors.isNotEmpty)
                         _photoCredit(place.photoAuthors.first),
                       if (place.photoAuthors.length > 1)
@@ -304,6 +314,9 @@ class _TripTopSearchesState extends State<TripTopSearches> {
                                   const SizedBox(height: 12),
                                   for (final author in place.photoAuthors)
                                     ListTile(
+                                      leading: author.avatar.startsWith('https://')
+                                          ? CircleAvatar(backgroundImage: NetworkImage(author.avatar))
+                                          : null,
                                       title: Text(author.name.isEmpty
                                           ? 'Photo contributor' : author.name),
                                       onTap: () => _openAttribution(author),
@@ -386,7 +399,7 @@ class _TripTopSearchesState extends State<TripTopSearches> {
             )
           else
             SizedBox(
-              height: 335,
+              height: 350,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 20),
