@@ -114,6 +114,7 @@ class _PlaceOpeningHoursLabelState extends State<PlaceOpeningHoursLabel>
           return (label: hours, google: result);
         }
       } catch (_) {
+        // Fall back to the available OpenStreetMap schedule.
       }
     }
 
@@ -141,6 +142,7 @@ class _PlaceOpeningHoursLabelState extends State<PlaceOpeningHoursLabel>
     try {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     } catch (_) {
+      return;
     }
   }
 
