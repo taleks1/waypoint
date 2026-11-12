@@ -129,20 +129,24 @@ class TripPreviewCard extends StatelessWidget {
                       color: Colors.white.withValues(alpha: 0.94),
                       borderRadius: BorderRadius.circular(20),
                     ),
-                    child: Text(
-                      _status,
-                      style: const TextStyle(
-                        color: darkTeal,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 11,
-                      ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          _status,
+                          style: const TextStyle(
+                            color: darkTeal,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 11,
+                          ),
+                        ),
+                        TripPaymentDot(
+                          trip: trip,
+                          padding: const EdgeInsets.only(left: 6),
+                        ),
+                      ],
                     ),
                   ),
-                ),
-                Positioned(
-                  right: 16,
-                  top: 56,
-                  child: TripPaymentDot(trip: trip),
                 ),
                 if (onDelete != null || onLeave != null)
                   Positioned(

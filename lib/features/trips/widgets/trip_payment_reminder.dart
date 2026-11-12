@@ -13,10 +13,12 @@ class TripPaymentDot extends StatefulWidget {
     super.key,
     required this.trip,
     this.onTap,
+    this.padding = EdgeInsets.zero,
   });
 
   final Trip trip;
   final VoidCallback? onTap;
+  final EdgeInsetsGeometry padding;
 
   @override
   State<TripPaymentDot> createState() => _TripPaymentDotState();
@@ -78,12 +80,15 @@ class _TripPaymentDotState extends State<TripPaymentDot> {
                 ),
               ),
             );
-            return Tooltip(
-              message: 'Payments need attention',
-              child: widget.onTap == null ? indicator : GestureDetector(
-                onTap: widget.onTap,
-                behavior: HitTestBehavior.opaque,
-                child: Padding(padding: const EdgeInsets.all(4), child: indicator),
+            return Padding(
+              padding: widget.padding,
+              child: Tooltip(
+                message: 'Payments need attention',
+                child: widget.onTap == null ? indicator : GestureDetector(
+                  onTap: widget.onTap,
+                  behavior: HitTestBehavior.opaque,
+                  child: Padding(padding: const EdgeInsets.all(4), child: indicator),
+                ),
               ),
             );
           },
