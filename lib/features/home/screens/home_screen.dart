@@ -193,11 +193,15 @@ class _HomeScreenState extends State<HomeScreen> {
       backgroundColor: cream,
       body: SafeArea(child: _pageForTab()),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedTab,
+        selectedIndex: _selectedTab >= 2 ? _selectedTab + 1 : _selectedTab,
         height: 76,
         elevation: 0,
         onDestinationSelected: (index) {
-          setState(() => _selectedTab = index);
+          if (index == 2) {
+            _createTrip();
+            return;
+          }
+          setState(() => _selectedTab = index > 2 ? index - 1 : index);
         },
         destinations: const [
           NavigationDestination(
@@ -209,6 +213,14 @@ class _HomeScreenState extends State<HomeScreen> {
             icon: Icon(Icons.luggage_outlined),
             selectedIcon: Icon(Icons.luggage_rounded),
             label: 'My trips',
+          ),
+          NavigationDestination(
+            icon: CircleAvatar(
+              radius: 24,
+              backgroundColor: teal,
+              child: Icon(Icons.add_rounded, color: Colors.white, size: 30),
+            ),
+            label: 'Create',
           ),
           NavigationDestination(
             icon: Icon(Icons.favorite_border_rounded),
@@ -231,8 +243,6 @@ class _HomeScreenState extends State<HomeScreen> {
       children: [
         _header(),
         const SizedBox(height: 25),
-        _searchBar(),
-        const SizedBox(height: 20),
         _hero(),
         const SizedBox(height: 25),
         _quickActions(),
@@ -312,38 +322,6 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
       ],
-    );
-  }
-
-  Widget _searchBar() {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () => _openExplore(),
-        child: Container(
-          height: 53,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFE4E9E5)),
-          ),
-          child: const Row(
-            children: [
-              Icon(Icons.search_rounded, color: teal),
-              SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  'Search places and destinations',
-                  style: TextStyle(color: Color(0xFF7D8A85), fontSize: 13),
-                ),
-              ),
-              Icon(Icons.arrow_forward_ios_rounded, color: teal, size: 15),
-            ],
-          ),
-        ),
-      ),
     );
   }
 
