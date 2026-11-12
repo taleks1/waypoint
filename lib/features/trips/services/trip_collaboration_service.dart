@@ -18,6 +18,44 @@ class TripCollaborationService {
     QueryDocumentSnapshot<Map<String, dynamic>> doc,
   ) => {'id': doc.id, ...doc.data()};
 
+  /// Live inbox for the signed-in, verified recipient. This is deliberately
+  /// scoped to their email, not a read of all invitation documents.
+  Stream<Map<String, dynamic>> watchInbox() async* {
+    final current = _auth.currentUser;
+    if (current == null) throw StateError('Sign in first.');
+    await current.reload();
+    final user = _auth.currentUser;
+    if (user == null || user.uid != current.uid) {
+      throw StateError('Sign in again.');
+    }
+    await user.getIdToken(true);
+    final address = _normalize(user.email);
+    if (!user.emailVerified || address.isEmpty) {
+      yield {'invitations': <Map<String, dynamic>>[], 'verificationRequired': true};
+      return;
+    }
+    yield* _invitations.where('email', isEqualTo: address).snapshots().map(
+      (snapshot) => {
+        'invitations': snapshot.docs
+            .where((doc) => doc.data()['status'] == 'pending')
+            .map(_serialize).toList(),
+      },
+    );
+  }
+
+  static String errorMessage(Object error) {
+    if (error is FirebaseException) {
+      if (error.code == 'permission-denied') {
+        return 'Firestore denied this operation. Publish the latest firestore.rules '
+            'in the Waypoint Firebase project and check your account permissions.';
+      }
+      if (error.code == 'unavailable' || error.code == 'deadline-exceeded') {
+        return 'Could not reach Firestore. Check your connection and try again.';
+      }
+    }
+    return error.toString();
+  }
+
   Future<Map<String, dynamic>> request(
     String operation, {
     String? tripId,
