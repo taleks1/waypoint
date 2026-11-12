@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../models/trip.dart';
 import '../services/trip_service.dart';
-import '../services/trip_collaboration_service.dart';
 import '../widgets/trip_collaboration_sheet.dart';
 import '../widgets/trip_preview_card.dart';
 import 'create_trip_screen.dart';
@@ -226,7 +225,6 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
                   ),
                 ],
               ),
-              if (TripCollaborationService.isConfigured)
                 TextButton.icon(
                   onPressed: () => showTripInvitations(context),
                   icon: const Icon(Icons.mail_outline),
