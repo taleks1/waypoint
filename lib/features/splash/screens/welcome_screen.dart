@@ -8,7 +8,6 @@ class WelcomeScreen extends StatelessWidget {
 
   static const Color teal = Color(0xFF176873);
   static const Color darkTeal = Color(0xFF123F46);
-  static const Color cream = Color(0xFFF8F5EC);
 
   void _openOnboarding(BuildContext context) {
     Navigator.push(
@@ -27,7 +26,7 @@ class WelcomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: cream,
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
