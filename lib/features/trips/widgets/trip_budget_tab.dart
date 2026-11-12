@@ -66,19 +66,35 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
   }
 
   Future<void> _editBudget(double current) async {
-    final controller = TextEditingController(
-      text: current > 0 ? current.toStringAsFixed(2) : '',
-    );
+    final currency = _currency;
+    final formKey = GlobalKey<FormState>();
+    final initialValue = current > 0 ? current.toStringAsFixed(2) : '';
+    var input = initialValue;
+
+    double? parseAmount(String value) =>
+        double.tryParse(value.trim().replaceAll(',', '.'));
+
     final result = await showDialog<double>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Planned trip budget'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: InputDecoration(
-            labelText: 'Budget ($_currency)',
+        content: Form(
+          key: formKey,
+          child: TextFormField(
+            initialValue: initialValue,
+            autofocus: true,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              labelText: 'Budget ($currency)',
+            ),
+            onChanged: (value) => input = value,
+            validator: (value) {
+              final amount = parseAmount(value ?? '');
+              if (amount == null || amount < 0 || !amount.isFinite) {
+                return 'Enter a valid amount.';
+              }
+              return null;
+            },
           ),
         ),
         actions: [
@@ -88,29 +104,23 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
           ),
           FilledButton(
             onPressed: () {
-              final amount = double.tryParse(
-                controller.text.trim().replaceAll(',', '.'),
-              );
-              if (amount == null || amount < 0 || !amount.isFinite) {
-                ScaffoldMessenger.of(dialogContext).showSnackBar(
-                  const SnackBar(content: Text('Enter a valid amount.')),
-                );
-                return;
+              if (formKey.currentState?.validate() != true) return;
+              final amount = parseAmount(input);
+              if (amount != null) {
+                Navigator.pop(dialogContext, amount);
               }
-              Navigator.pop(dialogContext, amount);
             },
             child: const Text('Save'),
           ),
         ],
       ),
     );
-    controller.dispose();
 
     if (result == null || !mounted) return;
     try {
       await _tripDocument.update({
-        'budgetTargets.$_currency': result,
-        'budgetCurrency': _currency,
+        'budgetTargets.$currency': result,
+        'budgetCurrency': currency,
       });
     } catch (error) {
       if (!mounted) return;
