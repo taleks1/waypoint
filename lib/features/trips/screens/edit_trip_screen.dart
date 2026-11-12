@@ -15,7 +15,6 @@ class EditTripScreen extends StatefulWidget {
 class _EditTripScreenState extends State<EditTripScreen> {
   static const Color teal = Color(0xFF176873);
   static const Color darkTeal = Color(0xFF123F46);
-  static const Color cream = Color(0xFFF8F5EC);
   static const Color gold = Color(0xFFC99A45);
 
   final _formKey = GlobalKey<FormState>();
@@ -88,7 +87,7 @@ class _EditTripScreenState extends State<EditTripScreen> {
             colorScheme: const ColorScheme.light(
               primary: teal,
               onPrimary: Colors.white,
-              surface: cream,
+              surface: Colors.white,
               onSurface: darkTeal,
             ),
           ),
@@ -173,9 +172,9 @@ class _EditTripScreenState extends State<EditTripScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: cream,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: cream,
+        backgroundColor: Colors.transparent,
         foregroundColor: darkTeal,
         elevation: 0,
         title: const Text(
