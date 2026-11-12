@@ -34,7 +34,9 @@ TripExpensePayment? expensePayment(
   final raw = data['splitMemberIds'];
   final amount = (data['amount'] as num? ?? data['amountEUR'] as num?)?.toDouble();
   if (payer == null || raw is! List || amount == null ||
-      !amount.isFinite || amount <= 0) return null;
+      !amount.isFinite || amount <= 0) {
+    return null;
+  }
   final ids = raw.whereType<String>().toSet().toList();
   if (ids.isEmpty) return null;
   final shares = <String, double>{};
