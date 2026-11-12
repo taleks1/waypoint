@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/trip.dart';
+import 'invitation_sender_details.dart';
 import '../services/trip_collaboration_service.dart';
 
 Future<void> showTripPreferences(BuildContext context, Trip trip, {bool expensesOnly = false}) {
@@ -184,17 +185,25 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
   }
 
   Future<void> _refresh() async {
+    String? repairError;
     try {
       await _service.repairPendingSender(widget.trip.id);
+    } catch (error) {
+      repairError = 'Could not update sender details: '
+          '${TripCollaborationService.errorMessage(error)}';
+    }
+    try {
       final data = await _service.request('list', tripId: widget.trip.id);
       if (!mounted) return;
       setState(() {
         _invitations = (data['invitations'] as List? ?? [])
             .whereType<Map<String, dynamic>>().toList();
-        _error = null;
+        _error = repairError;
       });
     } catch (error) {
-      if (mounted) setState(() => _error = TripCollaborationService.errorMessage(error));
+      if (mounted) setState(() {
+        _error = TripCollaborationService.errorMessage(error);
+      });
     }
   }
 
@@ -512,24 +521,11 @@ class _InvitationInboxState extends State<_InvitationInbox> {
                             ),
                           ),
                           const SizedBox(height: 8),
-                          if (item['senderEmail']?.toString().trim().isNotEmpty == true) ...[
-                            const Text(
-                              'Invited by',
-                              style: TextStyle(
-                                color: Color(0xFF657575),
-                                fontSize: 12,
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              item['senderEmail'].toString(),
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                                color: Color(0xFF123F46),
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                          ],
+                          InvitationSenderDetails(
+                            name: item['senderName']?.toString(),
+                            email: item['senderEmail']?.toString(),
+                          ),
+                          const SizedBox(height: 8),
                           Text(
                             item['role'] == 'edit' ? 'Can edit' : 'Can view',
                             style: const TextStyle(color: Color(0xFF176873)),
