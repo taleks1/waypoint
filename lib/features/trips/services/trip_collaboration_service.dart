@@ -167,7 +167,17 @@ class TripCollaborationService {
       }
       if (pending.length >= 25) throw StateError('Too many pending invitations.');
       final title = trip['destination']?.toString() ?? 'Trip';
+      final senderEmail = _normalize(user.email);
+      if (senderEmail.isEmpty) {
+        throw StateError('Your Waypoint account has no email address.');
+      }
+      final displayName = user.displayName?.trim() ?? '';
+      final senderName = displayName.isEmpty ? senderEmail : displayName;
       final created = await _invitations.add({
+        'senderName': senderName.length > 120
+            ? senderName.substring(0, 120)
+            : senderName,
+        'senderEmail': senderEmail,
         'tripId': tripId,
         'ownerId': user.uid,
         'email': address,
