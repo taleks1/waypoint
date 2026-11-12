@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -142,16 +144,41 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
   String _role = 'view';
   bool _busy = false;
   List<Map<String, dynamic>> _invitations = [];
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _sentSubscription;
   String? _error;
 
   @override
   void initState() {
     super.initState();
-    _refresh();
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) {
+      _error = 'Sign in first.';
+      return;
+    }
+    _sentSubscription = FirebaseFirestore.instance
+        .collection('tripInvitations')
+        .where('ownerId', isEqualTo: uid)
+        .snapshots()
+        .listen((snapshot) {
+          if (!mounted) return;
+          setState(() {
+            _invitations = snapshot.docs
+                .where((doc) => doc.data()['tripId'] == widget.trip.id)
+                .map((doc) => <String, dynamic>{'id': doc.id, ...doc.data()})
+                .toList();
+          });
+        }, onError: (Object error) {
+          if (mounted) {
+            setState(() {
+              _error = TripCollaborationService.errorMessage(error);
+            });
+          }
+        });
   }
 
   @override
   void dispose() {
+    _sentSubscription?.cancel();
     _email.dispose();
     super.dispose();
   }
