@@ -23,6 +23,16 @@ service cloud.firestore {
         && data.email == request.auth.token.get('email', '').lower();
     }
     function validRole(role) { return role in ['view', 'edit']; }
+    function validSender(data) {
+      return data.keys().hasAll(['senderName', 'senderEmail'])
+        && data.senderName is string
+        && data.senderName.size() > 0
+        && data.senderName.size() <= 120
+        && data.senderEmail is string
+        && data.senderEmail.size() > 0
+        && data.senderEmail.size() <= 254
+        && data.senderEmail == request.auth.token.get('email', '').lower();
+    }
     function invitePath(id) {
       return /databases/$(database)/documents/tripInvitations/$(id);
     }
@@ -144,16 +154,7 @@ service cloud.firestore {
         ])
         && (
           !request.resource.data.keys().hasAny(['senderName', 'senderEmail'])
-          || (
-            request.resource.data.keys().hasAll(['senderName', 'senderEmail'])
-            && request.resource.data.senderName is string
-            && request.resource.data.senderName.size() > 0
-            && request.resource.data.senderName.size() <= 120
-            && request.resource.data.senderEmail is string
-            && request.resource.data.senderEmail.size() > 0
-            && request.resource.data.senderEmail.size() <= 254
-            && request.resource.data.senderEmail == request.auth.token.get('email', '').lower()
-          )
+          || validSender(request.resource.data)
         )
         && request.resource.data.tripId is string
         && request.resource.data.ownerId == request.auth.uid
@@ -169,7 +170,14 @@ service cloud.firestore {
         && request.resource.data.status == 'pending'
         && request.resource.data.createdAt == request.time;
       allow update: if resource.data.status == 'pending' && (
+        // Backfill missing sender identity on legacy pending invitations.
+        // Only the current trip owner can add their own Auth email.
         (signedIn() && resource.data.ownerId == request.auth.uid
+          && owner(tripData(resource.data.tripId))
+          && resource.data.get('senderEmail', '') in ['', null]
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['senderName', 'senderEmail'])
+          && validSender(request.resource.data))
+        || (signedIn() && resource.data.ownerId == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'respondedAt'])
           && request.resource.data.status == 'cancelled'
           && request.resource.data.respondedAt == request.time)
