@@ -8,12 +8,28 @@ import '../../trips/services/destination_search_service.dart';
 import '../models/explore_place.dart';
 import '../services/explore_place_service.dart';
 import '../widgets/add_place_to_trip_button.dart';
+import '../widgets/trip_top_searches.dart';
 
 class ExploreScreen extends StatefulWidget {
   final Trip? trip;
   final String? initialSearch;
 
-  const ExploreScreen({super.key, this.trip, this.initialSearch});
+  final bool resultsOnly;
+  final ExplorePlaceCategory initialCategory;
+  final AttractionFilter initialFilter;
+  final List<String>? initialCustomCategories;
+  final String? initialCategoryLabel;
+
+  const ExploreScreen({
+    super.key,
+    this.trip,
+    this.initialSearch,
+    this.resultsOnly = false,
+    this.initialCategory = ExplorePlaceCategory.attractions,
+    this.initialFilter = AttractionFilter.all,
+    this.initialCustomCategories,
+    this.initialCategoryLabel,
+  });
 
   @override
   State<ExploreScreen> createState() => _ExploreScreenState();
@@ -162,6 +178,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
   @override
   void initState() {
     super.initState();
+    _selectedCategory = widget.initialCategory;
+    _selectedAttractionFilter = widget.initialFilter;
+    _customCategories = widget.initialCustomCategories;
+    _customCategoryLabel = widget.initialCategoryLabel;
 
     final trip = widget.trip;
 
@@ -390,8 +410,31 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final trip = widget.trip;
+    if (trip != null && !widget.resultsOnly) {
+      return ListView(
+        key: const PageStorageKey('trip-explore'),
+        padding: const EdgeInsets.only(top: 20, bottom: 24),
+        children: [
+          _buildExploreCategoryGrid(),
+          const SizedBox(height: 26),
+          TripTopSearches(
+            trip: trip,
+            nearbyPlaces: _places,
+            placeService: _placeService,
+          ),
+        ],
+      );
+    }
+
     return Scaffold(
       backgroundColor: cream,
+      appBar: widget.resultsOnly
+          ? AppBar(
+              title: Text(_customCategoryLabel ??
+                  _selectedCategory.label),
+            )
+          : null,
       body: SafeArea(
         child: NestedScrollView(
           headerSliverBuilder: (context, innerBoxIsScrolled) => [
@@ -399,14 +442,16 @@ class _ExploreScreenState extends State<ExploreScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (widget.trip == null) _buildHeader(),
-                  const SizedBox(height: 16),
-                  _buildSearchField(),
-                  if (_suggestions.isNotEmpty) _buildSuggestions(),
-                  const SizedBox(height: 18),
-                  _buildExploreCategoryGrid(),
-                  const SizedBox(height: 16),
-                  _buildTopSearches(),
+                  if (!widget.resultsOnly) ...[
+                    if (widget.trip == null) _buildHeader(),
+                    const SizedBox(height: 16),
+                    _buildSearchField(),
+                    if (_suggestions.isNotEmpty) _buildSuggestions(),
+                    const SizedBox(height: 18),
+                    _buildExploreCategoryGrid(),
+                    const SizedBox(height: 16),
+                    _buildTopSearches(),
+                  ],
                   if (_selectedCategory == ExplorePlaceCategory.attractions &&
                       _customCategories == null)
                     _buildAttractionFilters(),
@@ -570,6 +615,21 @@ class _ExploreScreenState extends State<ExploreScreen> {
     ExplorePlaceCategory category, {
     AttractionFilter filter = AttractionFilter.all,
   }) async {
+    final trip = widget.trip;
+    if (trip != null && !widget.resultsOnly) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ExploreScreen(
+            trip: trip,
+            resultsOnly: true,
+            initialCategory: category,
+            initialFilter: filter,
+          ),
+        ),
+      );
+      return;
+    }
     setState(() {
       _selectedCategory = category;
       _selectedAttractionFilter = filter;
@@ -598,6 +658,21 @@ class _ExploreScreenState extends State<ExploreScreen> {
     String label,
     List<String> keys,
   ) async {
+    final trip = widget.trip;
+    if (trip != null && !widget.resultsOnly) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ExploreScreen(
+            trip: trip,
+            resultsOnly: true,
+            initialCustomCategories: keys,
+            initialCategoryLabel: label,
+          ),
+        ),
+      );
+      return;
+    }
     setState(() {
       _selectedCategory = ExplorePlaceCategory.attractions;
       _selectedAttractionFilter = AttractionFilter.all;
@@ -806,11 +881,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   ),
                 ),
               ),
-              IconButton(
-                tooltip: 'Open destination map',
-                onPressed: _openDestinationInMaps,
-                icon: const Icon(Icons.map_outlined, color: teal),
-              ),
+              if (widget.trip == null)
+                IconButton(
+                  tooltip: 'Open destination map',
+                  onPressed: _openDestinationInMaps,
+                  icon: const Icon(Icons.map_outlined, color: teal),
+                ),
               TextButton(
                 onPressed: _browseCategories,
                 child: const Text('See all'),
@@ -830,7 +906,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
             ),
             itemBuilder: (context, index) {
               final entry = visible[index];
-              final selected = _selectedCategory == entry.$3 &&
+              final selected = widget.trip == null &&
+                  _selectedCategory == entry.$3 &&
                   _selectedAttractionFilter == entry.$4;
               return Material(
                 color: selected
