@@ -1,0 +1,119 @@
+import { after, before, beforeEach, test } from 'node:test';
+import { readFileSync } from 'node:fs';
+import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
+import { arrayUnion, collection, doc, getDoc, getDocs, query, serverTimestamp,
+  setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
+
+let env;
+const tripId = 'trip1';
+const inviteId = 'invite1';
+const uid = 'friend';
+const email = 'friend@example.test';
+const ownerUid = 'owner';
+const dbFor = (id, address, verified = true) => env.authenticatedContext(id, {
+  email: address, email_verified: verified,
+}).firestore();
+const ownerDb = () => dbFor(ownerUid, 'owner@example.test');
+const friendDb = () => dbFor(uid, email);
+const trip = (db) => doc(db, 'trips', tripId);
+const invitation = (db) => doc(db, 'tripInvitations', inviteId);
+const inviteData = (role = 'view') => ({
+  tripId, ownerId: ownerUid, email, role, title: 'Paris',
+  status: 'pending', createdAt: serverTimestamp(),
+});
+async function invite(role = 'view') {
+  await assertSucceeds(setDoc(invitation(ownerDb()), inviteData(role)));
+}
+function accept(db, role = 'view', id = uid, extra = {}) {
+  const batch = writeBatch(db);
+  batch.update(trip(db), {
+    collaboratorIds: arrayUnion(id),
+    ['collaborators.' + id]: { email, name: email, role, invitationId: inviteId },
+    ['collaboratorBudgetMembers.' + id]: { id, email, name: email },
+    ...extra,
+  });
+  batch.update(invitation(db), {
+    status: 'accepted', acceptedUid: id, respondedAt: serverTimestamp(),
+  });
+  return batch.commit();
+}
+before(async () => {
+  env = await initializeTestEnvironment({
+    projectId: 'demo-waypoint',
+    firestore: { rules: readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8') },
+  });
+});
+beforeEach(async () => {
+  await env.clearFirestore();
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(trip(db), { userId: ownerUid, destination: 'Paris' });
+    await setDoc(doc(db, 'trips', tripId, 'activities', 'a1'), { title: 'Museum' });
+    await setDoc(doc(db, 'trips', tripId, 'expenses', 'e1'), { amount: 10 });
+  });
+});
+after(async () => { await env?.cleanup(); });
+
+test('owner invites; only verified matching recipient can read pending inbox', async () => {
+  await invite();
+  await assertSucceeds(getDocs(query(collection(ownerDb(), 'tripInvitations'),
+    where('ownerId', '==', ownerUid))));
+  await assertSucceeds(getDocs(query(collection(friendDb(), 'tripInvitations'),
+    where('email', '==', email))));
+  await assertFails(getDoc(invitation(dbFor('other', 'other@example.test'))));
+  await assertFails(getDoc(invitation(dbFor(uid, email, false))));
+  await assertFails(getDoc(trip(friendDb())));
+  await assertFails(setDoc(doc(friendDb(), 'tripInvitations', 'fake'), inviteData()));
+});
+test('atomic accept creates shared membership and budget participant; viewer cannot write', async () => {
+  await invite();
+  await assertFails(updateDoc(invitation(friendDb()), {
+    status: 'accepted', acceptedUid: uid, respondedAt: serverTimestamp(),
+  }));
+  await assertSucceeds(accept(friendDb()));
+  const shared = await assertSucceeds(getDocs(query(collection(friendDb(), 'trips'),
+    where('collaboratorIds', 'array-contains', uid))));
+  if (shared.size !== 1) throw new Error('Shared trip missing');
+  await assertSucceeds(getDoc(trip(friendDb())));
+  await assertSucceeds(getDoc(doc(friendDb(), 'trips', tripId, 'expenses', 'e1')));
+  await assertFails(updateDoc(doc(friendDb(), 'trips', tripId, 'activities', 'a1'), { title: 'Changed' }));
+  await assertFails(updateDoc(trip(friendDb()), { ['collaborators.' + uid + '.role']: 'edit' }));
+  await assertFails(setDoc(doc(friendDb(), 'trips', tripId, 'expenses', 'e2'), { amount: 1 }));
+});
+test('cannot upgrade invited role, change trip data during acceptance, or join another UID', async () => {
+  await invite();
+  await assertFails(accept(friendDb(), 'edit'));
+  await assertFails(accept(friendDb(), 'view', uid, { destination: 'Changed' }));
+  await assertFails(accept(friendDb(), 'view', 'other'));
+  await assertFails(accept(dbFor('other', 'other@example.test'), 'view', 'other'));
+  await assertFails(accept(dbFor(uid, email, false)));
+  await assertSucceeds(accept(friendDb()));
+});
+test('editor respects global preferences, expense permissions, and revocation', async () => {
+  await invite('edit');
+  await assertSucceeds(accept(friendDb(), 'edit'));
+  const activity = doc(friendDb(), 'trips', tripId, 'activities', 'a1');
+  const expense = doc(friendDb(), 'trips', tripId, 'expenses', 'e1');
+  await assertSucceeds(updateDoc(activity, { title: 'New stop' }));
+  await assertFails(updateDoc(expense, { amount: 20 }));
+  await assertSucceeds(updateDoc(trip(ownerDb()), { expenseAccess: 'edit' }));
+  await assertSucceeds(updateDoc(expense, { amount: 20 }));
+  await assertSucceeds(updateDoc(trip(ownerDb()), { tripmateAccess: 'view' }));
+  await assertFails(updateDoc(activity, { title: 'Denied' }));
+  await assertFails(updateDoc(expense, { amount: 30 }));
+  await assertSucceeds(updateDoc(trip(ownerDb()), { expenseAccess: 'owner' }));
+  await assertFails(getDoc(expense));
+  await assertSucceeds(updateDoc(trip(ownerDb()), { collaboratorIds: [], collaborators: {} }));
+  await assertFails(getDoc(trip(friendDb())));
+  await assertFails(getDoc(activity));
+});
+test('cancelled invitation cannot be accepted; owner cannot bypass acceptance', async () => {
+  await invite();
+  await assertFails(updateDoc(trip(ownerDb()), {
+    collaboratorIds: [uid], collaborators: { [uid]: { role: 'edit' } },
+  }));
+  await assertSucceeds(updateDoc(invitation(ownerDb()), {
+    status: 'cancelled', respondedAt: serverTimestamp(),
+  }));
+  await assertFails(accept(friendDb()));
+});
