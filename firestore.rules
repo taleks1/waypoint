@@ -49,6 +49,9 @@ service cloud.firestore {
         data.title is string && data.title.size() > 0 && data.title.size() <= 120
       );
     }
+    function legacyBudgetFields() {
+      return ['budgetCurrency', 'budgetTargets', 'budgetTargetEUR', 'memberBudgetTargets'];
+    }
     function ownerUpdate(old, next) {
       return owner(old) && next.userId == old.userId
         && next.get('collaboratorIds', []).toSet()
@@ -57,7 +60,13 @@ service cloud.firestore {
         && next.get('collaborators', {}).keys().toSet() == next.get('collaboratorIds', []).toSet()
         && next.get('collaboratorBudgetMembers', {}) == old.get('collaboratorBudgetMembers', {})
         && next.get('tripmateAccess', 'edit') in ['view', 'edit']
-        && next.get('expenseAccess', 'view') in ['owner', 'view', 'edit'];
+        && next.get('expenseAccess', 'view') in ['owner', 'view', 'edit']
+        // Old fields may remain until migration, but cannot be written again.
+        && (!next.diff(old).affectedKeys().hasAny(legacyBudgetFields())
+            || !next.keys().hasAny(legacyBudgetFields()))
+        && (next.get('expenseAccess', 'view') != 'owner'
+            || old.get('expenseAccess', 'view') == 'owner'
+            || !next.keys().hasAny(legacyBudgetFields()));
     }
     function validAcceptance(tripId, old, next, uid, entry) {
       let beforeInvite = get(invitePath(entry.invitationId)).data;
@@ -72,10 +81,12 @@ service cloud.firestore {
         && afterInvite.respondedAt == request.time
         && entry == {
           'email': beforeInvite.email,
-          'name': beforeInvite.email,
+          'name': entry.name,
           'role': beforeInvite.role,
           'invitationId': entry.invitationId
         }
+        && entry.name is string
+        && entry.name.size() > 0 && entry.name.size() <= 120
         && !member(old) && !owner(old)
         && next.diff(old).affectedKeys().hasOnly([
           'collaboratorIds', 'collaborators', 'collaboratorBudgetMembers'
@@ -86,7 +97,7 @@ service cloud.firestore {
         && next.get('collaboratorBudgetMembers', {}).diff(old.get('collaboratorBudgetMembers', {}))
           .affectedKeys().hasOnly([uid])
         && next.get('collaboratorBudgetMembers', {}).get(uid, {}) == {
-          'id': uid, 'name': beforeInvite.email, 'email': beforeInvite.email
+          'id': uid, 'name': entry.name, 'email': beforeInvite.email
         };
     }
     function acceptMembership(tripId, old, next) {
@@ -121,7 +132,8 @@ service cloud.firestore {
         && validTripTitle(request.resource.data)
         && !request.resource.data.keys().hasAny([
           'collaboratorIds', 'collaborators', 'collaboratorBudgetMembers'
-        ]);
+        ])
+        && !request.resource.data.keys().hasAny(legacyBudgetFields());
       allow read: if owner(resource.data) || member(resource.data);
       allow delete: if owner(resource.data);
       allow update: if validTripTitle(request.resource.data) && (ownerUpdate(resource.data, request.resource.data)
@@ -134,6 +146,11 @@ service cloud.firestore {
       match /activities/{activityId} {
         allow read: if owner(tripData(tripId)) || member(tripData(tripId));
         allow create, update, delete: if owner(tripData(tripId)) || editor(tripData(tripId));
+      }
+      // Budget targets and currency are private when expense access is owner-only.
+      match /budget/{settingsId} {
+        allow read: if settingsId == 'settings' && expenseRead(tripData(tripId));
+        allow create, update, delete: if settingsId == 'settings' && owner(tripData(tripId));
       }
       match /expenses/{expenseId} {
         allow read: if expenseRead(tripData(tripId));

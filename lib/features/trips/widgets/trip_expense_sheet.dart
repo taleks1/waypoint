@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../models/itinerary_activity.dart';
 import '../models/trip.dart';
 import '../services/trip_members_service.dart';
+import '../services/trip_budget_settings_service.dart';
 import 'trip_members_sheet.dart';
 import 'trip_currency_picker.dart';
 
@@ -76,6 +77,8 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
   final _title = TextEditingController();
   final _note = TextEditingController();
   final _membersService = TripMembersService();
+  final _budgetSettings = TripBudgetSettingsService();
+  late final Stream<DocumentSnapshot<Map<String, dynamic>>> _settingsStream;
 
   static const categories = <String, IconData>{
     'Sightseeing': Icons.account_balance_rounded,
@@ -95,6 +98,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
   String? _legacyPayerName;
   String? _legacyPayerUid;
   bool _hasLegacySplit = false;
+  bool _preserveSavedEveryone = false;
   final Set<String> _individualIds = {};
   late DateTime _date;
   bool _saving = false;
@@ -147,6 +151,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
       final savedIds = existing['splitMemberIds'];
       if (savedIds is List) {
         _individualIds.addAll(savedIds.whereType<String>());
+        _preserveSavedEveryone = _splitMode == 'everyone';
       } else {
         _hasLegacySplit = true;
         if (_splitMode == 'individuals') {
@@ -155,6 +160,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
       }
     }
 
+    _settingsStream = _budgetSettings.watch(widget.trip.id);
     _tripStream = FirebaseFirestore.instance
         .collection('trips')
         .doc(widget.trip.id)
@@ -169,24 +175,32 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
     super.dispose();
   }
 
-  List<TripMember> _members(Map<String, dynamic> tripData) =>
-      _membersService.fromTripData(tripData);
+  String? get _currentUid => FirebaseAuth.instance.currentUser?.uid;
+
+  List<TripMember> _members(Map<String, dynamic> tripData) {
+    final roster = _membersService.fromTripData(tripData);
+    return roster.where((member) =>
+        member.isActive ||
+        (widget.expense != null &&
+            (member.matchesId(_paidByMemberId) ||
+                member.matchesId(_legacyPayerUid) ||
+                _individualIds.any(member.matchesId)))).toList();
+  }
 
   String _payerId(List<TripMember> members) {
-    final requested = _paidByMemberId;
-    if (requested != null && members.any((member) => member.id == requested)) {
-      return requested;
-    }
+    final requested = canonicalTripMemberId(members, _paidByMemberId);
+    if (requested != null) return requested;
 
-    final oldUid = _legacyPayerUid;
-    if (oldUid != null && members.any((member) => member.id == oldUid)) {
-      return oldUid;
-    }
+    final oldUid = canonicalTripMemberId(members, _legacyPayerUid);
+    if (oldUid != null) return oldUid;
     final oldName = _legacyPayerName?.trim().toLowerCase();
     if (oldName != null && oldName.isNotEmpty) {
       for (final member in members) {
         if (member.name.toLowerCase() == oldName) return member.id;
       }
+    }
+    for (final member in members) {
+      if (member.isCurrentUser(_currentUid)) return member.id;
     }
     return members.first.id;
   }
@@ -195,10 +209,15 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
     final payerId = _payerId(members);
     switch (_splitMode) {
       case 'everyone':
-        return members.map((member) => member.id).toList();
+        if (!_preserveSavedEveryone) {
+          return members.where((member) => member.isActive)
+              .map((member) => member.id).toList();
+        }
+        return members.where((member) => _individualIds.any(member.matchesId))
+            .map((member) => member.id).toList();
       case 'individuals':
         return members
-            .where((member) => _individualIds.contains(member.id))
+            .where((member) => _individualIds.any(member.matchesId))
             .map((member) => member.id)
             .toList();
       default:
@@ -211,10 +230,12 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
       context: context,
       showDragHandle: true,
       backgroundColor: Colors.white,
+      isScrollControlled: true,
       builder: (sheetContext) => SafeArea(
         top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+        child: SizedBox(
+          height: MediaQuery.sizeOf(sheetContext).height * 0.62,
+          child: Column(
           children: [
             const Padding(
               padding: EdgeInsets.all(16),
@@ -227,22 +248,28 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
                 ),
               ),
             ),
-            for (final member in members)
-              ListTile(
+            Expanded(
+              child: ListView(
+                children: [
+                  for (final member in members)
+                    ListTile(
                 leading: CircleAvatar(
                   backgroundColor: teal.withValues(alpha: 0.12),
                   child: Text(
-                    member.name.substring(0, 1).toUpperCase(),
+                    member.initial,
                     style: const TextStyle(color: teal),
                   ),
                 ),
-                title: Text(member.name),
-                subtitle: member.isOwner ? const Text('You') : null,
+                title: Text(member.labelFor(_currentUid)),
+                subtitle: member.email == null ? null : Text(member.email!),
                 trailing: _payerId(members) == member.id
                     ? const Icon(Icons.check_rounded, color: teal)
                     : null,
                 onTap: () => Navigator.pop(sheetContext, member.id),
+                    ),
+                ],
               ),
+            ),
             if (widget.trip.isOwner)
             TextButton.icon(
               onPressed: () async {
@@ -254,6 +281,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
             ),
             const SizedBox(height: 16),
           ],
+          ),
         ),
       ),
     );
@@ -264,9 +292,11 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
 
   Future<void> _chooseSplit(List<TripMember> members) async {
     String mode = _splitMode;
-    final selectedIds = Set<String>.from(_individualIds);
+    final selectedIds = _splitIds(members).toSet();
+    if (mode == 'dont_split') selectedIds.clear();
+    var preserveEveryone = _preserveSavedEveryone;
     final result = await showModalBottomSheet<
-        ({String mode, Set<String> selected})>(
+        ({String mode, Set<String> selected, bool preserveEveryone})>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
@@ -274,7 +304,8 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
       builder: (sheetContext) => StatefulBuilder(
         builder: (sheetContext, setSheetState) {
           final activeIds = mode == 'everyone'
-              ? members.map((member) => member.id).toSet()
+              ? (preserveEveryone ? selectedIds :
+                  members.where((member) => member.isActive).map((member) => member.id).toSet())
               : mode == 'dont_split'
                   ? {_payerId(members)}
                   : selectedIds;
@@ -313,6 +344,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
                       onTap: () {
                         setSheetState(() {
                           mode = option.$1;
+                          preserveEveryone = false;
                           if (mode == 'individuals' && selectedIds.isEmpty) {
                             selectedIds.add(_payerId(members));
                           }
@@ -328,12 +360,12 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
                             value: activeIds.contains(member.id),
                             controlAffinity: ListTileControlAffinity.trailing,
                             title: Text(
-                              '${member.name}${member.isOwner ? ' (You)' : ''}',
+                              member.labelFor(_currentUid),
                             ),
                             secondary: CircleAvatar(
                               backgroundColor: teal.withValues(alpha: 0.10),
                               child: Text(
-                                member.name.substring(0, 1).toUpperCase(),
+                                member.initial,
                                 style: const TextStyle(color: teal),
                               ),
                             ),
@@ -393,7 +425,8 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
                             ? null
                             : () => Navigator.pop(
                                   sheetContext,
-                                  (mode: mode, selected: selectedIds),
+                                  (mode: mode, selected: mode == 'everyone' ? activeIds : selectedIds,
+                                    preserveEveryone: preserveEveryone),
                                 ),
                         child: const Text('Done'),
                       ),
@@ -410,6 +443,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
     if (result != null && mounted) {
       setState(() {
         _splitMode = result.mode;
+        _preserveSavedEveryone = result.preserveEveryone;
         _individualIds
           ..clear()
           ..addAll(result.selected);
@@ -472,7 +506,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
         'note': _note.text.trim(),
         'paidByMemberId': payerId,
         'paidByName': payer.name,
-        'paidByUid': payer.isOwner ? payer.id : null,
+        'paidByUid': payer.accountUid,
         'splitMode': _splitMode,
         'splitMemberIds': selectedIds,
         'splitMemberNames': {
@@ -561,9 +595,25 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
           return const Center(child: CircularProgressIndicator());
         }
 
-        final tripData = snapshot.data?.data() ?? {};
+        final tripData = snapshot.data?.data();
+        if (tripData == null || !Trip.fromMap(widget.trip.id, tripData).canEditExpenses) {
+          return const Center(child: Text('You do not have permission to edit expenses.'));
+        }
         final members = _members(tripData);
-        final preferred = tripData['budgetCurrency'] as String?;
+        if (members.isEmpty) {
+          return const Center(child: Text('No trip members available.'));
+        }
+        return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+          stream: _settingsStream,
+          builder: (context, settingsSnapshot) {
+            if (settingsSnapshot.hasError) {
+              return const Center(child: Text('Could not load budget settings. Check Firestore rules.'));
+            }
+            if (!settingsSnapshot.hasData) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            final settings = _budgetSettings.merged(tripData, settingsSnapshot.data?.data());
+            final preferred = settings['budgetCurrency'] as String?;
         if (widget.expense == null &&
             widget.preferredCurrency == null &&
             preferred != null &&
@@ -577,7 +627,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
         );
         final splitIds = _splitIds(members);
         final splitSummary = switch (_splitMode) {
-          'everyone' => 'Everyone (${splitIds.length})',
+          'everyone' => '${_preserveSavedEveryone ? 'Saved group' : 'Everyone'} (${splitIds.length})',
           'individuals' => 'Individuals (${splitIds.length})',
           _ => "Don't split",
         };
@@ -717,8 +767,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
                         contentPadding: EdgeInsets.zero,
                         leading: const Icon(Icons.person_outline_rounded,
                             color: teal),
-                        title: Text('Paid by: ${payer.name}'),
-                        subtitle: payer.isOwner ? const Text('You') : null,
+                        title: Text('Paid by: ${payer.labelFor(_currentUid)}'),
                         trailing: const Icon(Icons.chevron_right_rounded),
                         onTap: () => _choosePayer(members),
                       ),
@@ -813,6 +862,8 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
               ],
             ),
           ),
+        );
+          },
         );
       },
     );

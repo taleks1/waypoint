@@ -1,8 +1,10 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../models/trip.dart';
 import '../services/trip_members_service.dart';
+import '../services/trip_budget_settings_service.dart';
 import 'trip_expense_sheet.dart';
 import 'trip_members_sheet.dart';
 import 'trip_currency_picker.dart';
@@ -24,6 +26,8 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
   static const muted = Color(0xFF527487);
 
   final _membersService = TripMembersService();
+  final _budgetSettings = TripBudgetSettingsService();
+  late final Stream<DocumentSnapshot<Map<String, dynamic>>> _settingsStream;
   late final Stream<DocumentSnapshot<Map<String, dynamic>>> _tripStream;
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _expenseStream;
 
@@ -65,6 +69,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
   void initState() {
     super.initState();
     _tripStream = _tripDocument.snapshots();
+    _settingsStream = _budgetSettings.watch(widget.trip.id);
     _expenseStream = _tripDocument
         .collection('expenses')
         .orderBy('createdAt', descending: true)
@@ -86,7 +91,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
     setState(() => _currency = currency);
     if (!widget.trip.isOwner) return;
     try {
-      await _tripDocument.update({'budgetCurrency': currency});
+      await _budgetSettings.update(widget.trip.id, {'budgetCurrency': currency});
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -149,8 +154,8 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
 
     if (result == null || !mounted) return;
     try {
-      await _tripDocument.update({
-        'budgetTargets.$currency': result,
+      await _budgetSettings.update(widget.trip.id, {
+        'budgetTargets': {currency: result},
         'budgetCurrency': currency,
       });
     } catch (error) {
@@ -204,19 +209,17 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
       final data = expense.data();
       if (tripExpenseCurrency(data) != _currency) continue;
       final amount = tripExpenseAmount(data);
-      final payerId = data['paidByMemberId'] as String?;
+      final payerId = canonicalTripMemberId(members, data['paidByMemberId'] as String?);
       final rawIds = data['splitMemberIds'];
       if (payerId == null || rawIds is! List) {
         legacyCount++;
         continue;
       }
 
-      final splitIds = rawIds
-          .whereType<String>()
-          .where(net.containsKey)
-          .toSet()
-          .toList();
-      if (!net.containsKey(payerId) || splitIds.isEmpty) {
+      final originalIds = rawIds.whereType<String>().toSet();
+      final mappedIds = originalIds.map((id) => canonicalTripMemberId(members, id)).toList();
+      final splitIds = mappedIds.whereType<String>().toList();
+      if (mappedIds.any((id) => id == null) || splitIds.isEmpty) {
         legacyCount++;
         continue;
       }
@@ -265,12 +268,12 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                       leading: CircleAvatar(
                         backgroundColor: teal.withValues(alpha: 0.12),
                         child: Text(
-                          member.name.substring(0, 1).toUpperCase(),
+                          member.initial,
                           style: const TextStyle(color: teal),
                         ),
                       ),
                       title: Text(
-                        '${member.name}${member.isOwner ? ' (You)' : ''}',
+                        member.labelFor(FirebaseAuth.instance.currentUser?.uid),
                         style: const TextStyle(
                           color: darkTeal,
                           fontWeight: FontWeight.w700,
@@ -342,13 +345,20 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
     );
   }
 
-  Widget _expenseRow(QueryDocumentSnapshot<Map<String, dynamic>> expense) {
+  Widget _expenseRow(QueryDocumentSnapshot<Map<String, dynamic>> expense, List<TripMember> members) {
     final data = expense.data();
     final date = data['date'];
     final dateText = date is Timestamp
         ? '${date.toDate().day}/${date.toDate().month}'
         : 'Trip expense';
-    final payer = data['paidByName'] as String?;
+    var payer = data['paidByName'] as String?;
+    final payerId = data['paidByMemberId'] as String? ?? data['paidByUid'] as String?;
+    for (final member in members) {
+      if (member.matchesId(payerId)) {
+        payer = member.labelFor(FirebaseAuth.instance.currentUser?.uid);
+        break;
+      }
+    }
     final category = data['category'] as String? ?? 'Other';
 
     return Container(
@@ -438,9 +448,24 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
               return const Center(child: CircularProgressIndicator());
             }
 
-            final tripData = tripSnapshot.data!.data() ?? {};
+            final tripData = tripSnapshot.data!.data();
+            if (tripData == null || !Trip.fromMap(widget.trip.id, tripData).canReadExpenses) {
+              return const Center(child: Text('Expenses are private to the trip owner.'));
+            }
+            final roster = _membersService.fromTripData(tripData);
+            final activeMembers = roster.where((member) => member.isActive).toList();
+            return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+              stream: _settingsStream,
+              builder: (context, settingsSnapshot) {
+                if (settingsSnapshot.hasError) {
+                  return const Center(child: Text('Could not load budget settings. Check Firestore rules.'));
+                }
+                if (!settingsSnapshot.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                final settings = _budgetSettings.merged(tripData, settingsSnapshot.data?.data());
             if (!_currencyInitialized) {
-              final saved = tripData['budgetCurrency'] as String?;
+              final saved = settings['budgetCurrency'] as String?;
               if (saved != null && saved.isNotEmpty) {
                 _currency = saved;
               }
@@ -448,7 +473,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
             }
 
             final expenses = expenseSnapshot.data!.docs;
-            final budget = _budget(tripData);
+            final budget = _budget(settings);
             final currentExpenses = expenses.where(
               (expense) =>
                   tripExpenseCurrency(expense.data()) == _currency,
@@ -567,7 +592,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                                 ),
                                 icon: const Icon(Icons.person_add_alt_1_rounded,
                                     size: 17),
-                                label: const Text('Tripmates'),
+                                label: Text('Tripmates (${activeMembers.length})'),
                               ),
                               OutlinedButton.icon(
                                 onPressed: () =>
@@ -731,7 +756,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                         child: Column(
                           children: [
                             for (final expense in ordered)
-                              _expenseRow(expense),
+                              _expenseRow(expense, roster),
                           ],
                         ),
                       ),
@@ -767,6 +792,8 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                   ),
                 ),
               ],
+            );
+              },
             );
           },
         );

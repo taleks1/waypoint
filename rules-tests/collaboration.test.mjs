@@ -205,3 +205,21 @@ test('owner can replace email fallback with full name, not another email', async
   }
   await assertSucceeds(accept(friendDb()));
 });
+
+test('budget targets follow expense read permissions and are owner-managed', async () => {
+  const settings = (db) => doc(db, 'trips', tripId, 'budget', 'settings');
+  await assertSucceeds(setDoc(settings(ownerDb()), {
+    budgetTargets: { EUR: 200 }, memberBudgetTargets: { owner: { EUR: 100 } },
+  }));
+  await assertFails(getDoc(settings(friendDb())));
+  await invite('edit');
+  await assertSucceeds(accept(friendDb(), 'edit'));
+  await assertSucceeds(getDoc(settings(friendDb())));
+  await assertFails(updateDoc(settings(friendDb()), { budgetTargets: { EUR: 300 } }));
+  await assertSucceeds(updateDoc(trip(ownerDb()), { expenseAccess: 'owner' }));
+  await assertFails(getDoc(settings(friendDb())));
+  await assertSucceeds(getDoc(settings(ownerDb())));
+  await assertFails(updateDoc(trip(ownerDb()), { budgetTargetEUR: 123 }));
+  await assertSucceeds(updateDoc(trip(ownerDb()), { expenseAccess: 'edit' }));
+  await assertSucceeds(getDoc(settings(friendDb())));
+});

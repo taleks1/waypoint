@@ -7,12 +7,29 @@ class TripMember {
     required this.name,
     this.email,
     this.isOwner = false,
+    this.isActive = true,
+    this.accountUid,
+    this.aliases = const {},
   });
 
   final String id;
   final String name;
   final String? email;
   final bool isOwner;
+  final bool isActive;
+  final String? accountUid;
+
+  // Older expenses may refer to the account UID or a manually added ID.
+  final Set<String> aliases;
+
+  bool matchesId(String? value) =>
+      value != null && (id == value || aliases.contains(value));
+  bool isCurrentUser(String? uid) =>
+      uid != null && (accountUid == uid || (isOwner && id == uid));
+  String labelFor(String? uid) =>
+      '$name${isCurrentUser(uid) ? ' (You)' : isOwner ? ' (Owner)' : ''}'
+      '${isActive ? '' : ' (Former tripmate)'}';
+  String get initial => name.isEmpty ? '?' : name.substring(0, 1).toUpperCase();
 
   Map<String, dynamic> toMap() => {
         'id': id,
@@ -21,88 +38,97 @@ class TripMember {
       };
 }
 
+/// All expense screens use this roster. An accepted invitation is a member
+/// automatically; a pending invitation does not grant access. Keep historical
+/// participants addressable even after they leave the trip.
+List<TripMember> buildTripMembers(
+  Map<String, dynamic> data, {
+  String? currentUid,
+  String? currentName,
+  String? currentEmail,
+}) {
+  String clean(dynamic value) => value?.toString().trim() ?? '';
+  String normalized(dynamic value) => clean(value).toLowerCase();
+  String display(dynamic name, String email, String fallback) {
+    final value = clean(name);
+    return value.isNotEmpty ? value : email.isNotEmpty ? email : fallback;
+  }
+
+  final ownerId = clean(data['userId']);
+  final ownerEmail = clean(data['ownerEmail']).isNotEmpty
+      ? clean(data['ownerEmail'])
+      : currentUid == ownerId ? clean(currentEmail) : '';
+  final ownerName = currentUid == ownerId
+      ? display(currentName, ownerEmail, 'You')
+      : display(data['ownerName'], ownerEmail, 'Trip owner');
+  final members = <TripMember>[
+    if (ownerId.isNotEmpty)
+      TripMember(id: ownerId, name: ownerName, email: ownerEmail.isEmpty ? null : ownerEmail,
+          isOwner: true, accountUid: ownerId),
+  ];
+  final manual = data['budgetMembers'];
+  if (manual is List) {
+    for (final item in manual) {
+      if (item is! Map) continue;
+      final id = clean(item['id']);
+      final email = clean(item['email']);
+      if (id.isEmpty || members.any((member) => member.matchesId(id))) continue;
+      members.add(TripMember(id: id, name: display(item['name'], email, 'Tripmate'),
+          email: email.isEmpty ? null : email));
+    }
+  }
+  final active = data['collaborators'] as Map? ?? {};
+  final historical = data['collaboratorBudgetMembers'] as Map? ?? {};
+  final accountIds = <String>{
+    ...active.keys.map((key) => key.toString()),
+    ...historical.keys.map((key) => key.toString()),
+  };
+  for (final uid in accountIds) {
+    if (uid.isEmpty || uid == ownerId) continue;
+    final live = active[uid] is Map ? active[uid] as Map : null;
+    final saved = historical[uid] is Map ? historical[uid] as Map : null;
+    final email = clean(live?['email'] ?? saved?['email']);
+    final name = uid == currentUid
+        ? display(currentName, email, 'Tripmate')
+        : display(live?['name'] ?? saved?['name'], email, 'Tripmate');
+    final index = members.indexWhere((member) => member.matchesId(uid) ||
+        (!member.isOwner && email.isNotEmpty &&
+            normalized(member.email) == normalized(email)));
+    if (index >= 0) {
+      final previous = members[index];
+      // Retain the manual ID so old expenses and personal targets stay valid.
+      members[index] = TripMember(
+        id: previous.id,
+        name: name == email && previous.name != email ? previous.name : name,
+        email: email.isEmpty ? previous.email : email,
+        accountUid: uid,
+        isActive: previous.isActive || live != null,
+        aliases: {...previous.aliases, uid},
+      );
+    } else {
+      members.add(TripMember(id: uid, name: name,
+          email: email.isEmpty ? null : email, accountUid: uid,
+          isActive: live != null));
+    }
+  }
+  return members;
+}
+
+String? canonicalTripMemberId(List<TripMember> members, String? id) {
+  for (final member in members) {
+    if (member.matchesId(id)) return member.id;
+  }
+  return null;
+}
+
 class TripMembersService {
   final _db = FirebaseFirestore.instance;
   final _auth = FirebaseAuth.instance;
 
   List<TripMember> fromTripData(Map<String, dynamic> data) {
     final user = _auth.currentUser;
-    final ownerId = data['userId'] as String? ?? user?.uid ?? '';
-    final ownerDisplayName = user?.uid == ownerId
-        ? (user?.displayName?.trim().isNotEmpty == true
-            ? user!.displayName!.trim()
-            : user?.email?.split('@').first ?? 'You')
-        : 'Trip owner';
-    final members = <TripMember>[
-      TripMember(
-        id: ownerId,
-        name: ownerDisplayName,
-        email: user?.uid == ownerId ? user?.email : null,
-        isOwner: true,
-      ),
-    ];
-
-    final stored = data['budgetMembers'];
-    if (stored is List) {
-      for (final item in stored) {
-        if (item is! Map) continue;
-        final id = item['id']?.toString() ?? '';
-        final name = item['name']?.toString().trim() ?? '';
-        if (id.isEmpty || name.isEmpty || id == ownerId ||
-            members.any((m) => m.id == id)) {
-          continue;
-        }
-        members.add(
-          TripMember(
-            id: id,
-            name: name,
-            email: item['email']?.toString(),
-          ),
-        );
-      }
-    }
-
-    // Accepted accounts are also budget participants. Keep their roster
-    // entries after access is removed so historical splits remain valid.
-    final linked = data['collaboratorBudgetMembers'];
-    if (linked is Map) {
-      for (final item in linked.values) {
-        if (item is! Map) continue;
-        final id = item['id']?.toString() ?? '';
-        final email = item['email']?.toString().trim() ?? '';
-        final name = item['name']?.toString().trim() ?? email;
-        if (id.isEmpty || id == ownerId || email.isEmpty ||
-            members.any((member) => member.id == id ||
-                member.email?.trim().toLowerCase() == email.toLowerCase())) {
-          continue;
-        }
-        members.add(TripMember(id: id, name: name, email: email));
-      }
-    }
-
-    // Support collaborators from an earlier server implementation too.
-    final collaborators = data['collaborators'];
-    if (collaborators is Map) {
-      for (final entry in collaborators.entries) {
-        final item = entry.value;
-        if (item is! Map) continue;
-        final id = entry.key.toString();
-        final email = item['email']?.toString().trim() ?? '';
-        if (id.isEmpty || id == ownerId ||
-            members.any((member) => member.id == id ||
-                (email.isNotEmpty &&
-                    member.email?.trim().toLowerCase() == email.toLowerCase()))) {
-          continue;
-        }
-        members.add(TripMember(
-          id: id,
-          name: item['name']?.toString() ?? email,
-          email: email.isEmpty ? null : email,
-        ));
-      }
-    }
-
-    return members;
+    return buildTripMembers(data, currentUid: user?.uid,
+        currentName: user?.displayName, currentEmail: user?.email);
   }
 
   Future<void> addMember({
@@ -127,7 +153,9 @@ class TripMembersService {
       throw StateError('Only the trip owner can manage these members.');
     }
     if (fromTripData(data).any(
-      (member) => member.name.toLowerCase() == trimmedName.toLowerCase(),
+      (member) => member.name.toLowerCase() == trimmedName.toLowerCase() ||
+          (trimmedEmail != null && trimmedEmail.isNotEmpty &&
+              member.email?.toLowerCase() == trimmedEmail.toLowerCase()),
     )) {
       throw StateError('That member is already on this trip.');
     }

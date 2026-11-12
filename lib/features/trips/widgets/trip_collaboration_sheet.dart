@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models/trip.dart';
 import 'invitation_sender_details.dart';
 import '../services/trip_collaboration_service.dart';
+import '../services/trip_budget_settings_service.dart';
 
 Future<void> showTripPreferences(BuildContext context, Trip trip, {bool expensesOnly = false}) {
   return showModalBottomSheet<void>(
@@ -35,6 +36,9 @@ class _TripPreferencesState extends State<_TripPreferences> {
     if (_busy) return;
     setState(() => _busy = true);
     try {
+      if (field == 'expenseAccess' && value == 'owner') {
+        await TripBudgetSettingsService().migrate(widget.trip.id);
+      }
       await FirebaseFirestore.instance.collection('trips')
           .doc(widget.trip.id).update({field: value});
     } catch (error) {
@@ -108,7 +112,7 @@ class _TripPreferencesState extends State<_TripPreferences> {
                 },
               ),
               const SizedBox(height: 12),
-              const Text('These settings control expense records. Basic trip metadata is shared.'),
+              const Text('These settings control expenses and budget targets. Tripmate names and basic trip information are shared.'),
               const SizedBox(height: 15),
               SizedBox(width: double.infinity,
                 child: FilledButton(onPressed: _busy ? null : () => Navigator.pop(context),

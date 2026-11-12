@@ -62,7 +62,14 @@ class TripService {
       longitude: longitude,
     );
 
-    await document.set(trip.toMap());
+    final user = _auth.currentUser!;
+    final email = user.email?.trim() ?? '';
+    final name = user.displayName?.trim() ?? '';
+    await document.set({
+      ...trip.toMap(),
+      'ownerName': name.isEmpty ? email : name,
+      'ownerEmail': email,
+    });
 
     return document.id;
   }

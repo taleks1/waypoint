@@ -185,6 +185,8 @@ class TripCollaborationService {
         throw StateError('Invalid invitation.');
       }
       final uid = user.uid;
+      final profile = await _senderFields(user);
+      final name = profile['senderName'] as String;
       final tripRef = _db.collection('trips').doc(invitedTripId);
       // A pending recipient cannot read the private trip. Write only their
       // own membership fields, with invitation acceptance in the same batch.
@@ -193,13 +195,13 @@ class TripCollaborationService {
         'collaboratorIds': FieldValue.arrayUnion([uid]),
         FieldPath(['collaborators', uid]): {
           'email': address,
-          'name': address,
+          'name': name,
           'role': invitedRole,
           'invitationId': invitationId,
         },
         FieldPath(['collaboratorBudgetMembers', uid]): {
           'id': uid,
-          'name': address,
+          'name': name,
           'email': address,
         },
       });

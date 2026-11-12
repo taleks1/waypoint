@@ -1,8 +1,10 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../models/trip.dart';
 import '../services/trip_members_service.dart';
+import '../services/trip_budget_settings_service.dart';
 import 'trip_currency_picker.dart';
 import 'trip_collaboration_sheet.dart';
 
@@ -174,10 +176,9 @@ class TripMembersSheet extends StatelessWidget {
 
     if (result == null || !context.mounted) return;
     try {
-      await FirebaseFirestore.instance.collection('trips').doc(trip.id).update({
-        FieldPath(['memberBudgetTargets', member.id, result.currency]):
-            result.amount ?? FieldValue.delete(),
-      });
+      await TripBudgetSettingsService().updateMemberTarget(
+        trip.id, member.id, result.currency, result.amount, aliases: member.aliases,
+      );
     } catch (error) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -240,10 +241,24 @@ class TripMembersSheet extends StatelessWidget {
                   return const Center(child: CircularProgressIndicator());
                 }
 
-                final data = snapshot.data?.data() ?? {};
+                final data = snapshot.data?.data();
+                if (data == null || !Trip.fromMap(trip.id, data).canReadExpenses) {
+                  return const Center(child: Text('Expenses are private to the trip owner.'));
+                }
                 final members = TripMembersService().fromTripData(data);
-                final budgets = Map<String, dynamic>.from(data['memberBudgetTargets'] as Map? ?? {});
-                final defaultCurrency = data['budgetCurrency']?.toString() ?? 'EUR';
+                final service = TripBudgetSettingsService();
+                return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                  stream: service.watch(trip.id),
+                  builder: (context, settingsSnapshot) {
+                    if (settingsSnapshot.hasError) {
+                      return const Center(child: Text('Could not load budget settings. Check Firestore rules.'));
+                    }
+                    if (!settingsSnapshot.hasData) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+                    final settings = service.merged(data, settingsSnapshot.data?.data());
+                    final budgets = Map<String, dynamic>.from(settings['memberBudgetTargets'] as Map? ?? {});
+                    final defaultCurrency = settings['budgetCurrency']?.toString() ?? 'EUR';
 
                 return ListView.separated(
                   itemCount: members.length,
@@ -251,7 +266,11 @@ class TripMembersSheet extends StatelessWidget {
                   separatorBuilder: (_, _) => const Divider(height: 1),
                   itemBuilder: (context, index) {
                     final member = members[index];
-                    final targets = Map<String, dynamic>.from(budgets[member.id] as Map? ?? {});
+                    final targets = <String, dynamic>{
+                      for (final alias in member.aliases)
+                        ...Map<String, dynamic>.from(budgets[alias] as Map? ?? {}),
+                      ...Map<String, dynamic>.from(budgets[member.id] as Map? ?? {}),
+                    };
                     final budgetText = targets.entries
                         .where((entry) => entry.value is num)
                         .map((entry) => '${entry.key} ${(entry.value as num).toStringAsFixed(2)}')
@@ -260,7 +279,7 @@ class TripMembersSheet extends StatelessWidget {
                       leading: CircleAvatar(
                         backgroundColor: teal.withValues(alpha: 0.12),
                         child: Text(
-                          member.name.substring(0, 1).toUpperCase(),
+                          member.initial,
                           style: const TextStyle(
                             color: teal,
                             fontWeight: FontWeight.w700,
@@ -268,7 +287,7 @@ class TripMembersSheet extends StatelessWidget {
                         ),
                       ),
                       title: Text(
-                        '${member.name}${member.isOwner ? (trip.isOwner ? ' (You)' : ' (Owner)') : ''}',
+                        member.labelFor(FirebaseAuth.instance.currentUser?.uid),
                         style: const TextStyle(
                           color: darkTeal,
                           fontWeight: FontWeight.w700,
@@ -288,6 +307,8 @@ class TripMembersSheet extends StatelessWidget {
                             )
                           : null,
                     );
+                  },
+                );
                   },
                 );
               },

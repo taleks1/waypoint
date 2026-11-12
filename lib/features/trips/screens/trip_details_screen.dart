@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../explore/screens/explore_screen.dart';
 import '../models/trip.dart';
 import '../services/trip_service.dart';
+import '../services/trip_budget_settings_service.dart';
 import '../services/trip_collaboration_service.dart';
 import '../services/itinerary_service.dart';
 import '../widgets/trip_budget_tab.dart';
@@ -55,6 +56,15 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
 
     if (widget.trip.isOwner) {
       _repairLegacyInvitations();
+      _repairBudgetMetadata();
+    }
+  }
+
+  Future<void> _repairBudgetMetadata() async {
+    try {
+      await TripBudgetSettingsService().migrate(widget.trip.id);
+    } catch (error) {
+      debugPrint('Could not migrate budget settings: ${error.runtimeType}');
     }
   }
 
