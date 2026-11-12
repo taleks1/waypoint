@@ -67,7 +67,7 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
       text: activity?.description ?? '',
     );
 
-    TimeOfDay selectedTime = const TimeOfDay(hour: 9, minute: 0);
+    TimeOfDay? selectedTime;
 
     if (activity != null) {
       final parts = activity.time.split(':');
@@ -123,7 +123,7 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                           onPressed: () async {
                             final picked = await showTimePicker(
                               context: context,
-                              initialTime: selectedTime,
+                              initialTime: selectedTime ?? TimeOfDay.now(),
                             );
 
                             if (picked != null) {
@@ -133,8 +133,17 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                             }
                           },
                           icon: const Icon(Icons.access_time),
-                          label: Text('Time: ${selectedTime.format(context)}'),
+                          label: Text(selectedTime == null
+                              ? 'Add time (optional)'
+                              : 'Time: ${selectedTime!.format(context)}'),
                         ),
+                        if (selectedTime != null)
+                          TextButton(
+                            onPressed: () => setDialogState(() {
+                              selectedTime = null;
+                            }),
+                            child: const Text('Remove time'),
+                          ),
                         const SizedBox(height: 12),
                         TextFormField(
                           controller: descriptionController,
@@ -175,9 +184,11 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
 
       if (result != true || !mounted) return;
 
-      final time =
-          '${selectedTime.hour.toString().padLeft(2, '0')}:'
-          '${selectedTime.minute.toString().padLeft(2, '0')}';
+      final pickedTime = selectedTime;
+      final time = pickedTime == null
+          ? ''
+          : '${pickedTime.hour.toString().padLeft(2, '0')}:'
+            '${pickedTime.minute.toString().padLeft(2, '0')}';
 
       try {
         if (isEditing) {
@@ -379,7 +390,7 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
 
                 final activities = (snapshot.data ?? []).where((activity) {
                   return DateUtils.isSameDay(activity.date, _selectedDate);
-                }).toList()..sort((a, b) => a.time.compareTo(b.time));
+                }).toList()..sort(ItineraryActivity.compareOrder);
 
                 if (activities.isEmpty) {
                   return Center(
@@ -445,7 +456,7 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Text(
-                              activity.time,
+                              activity.time.isEmpty ? '${index + 1}' : activity.time,
                               textAlign: TextAlign.center,
                               style: const TextStyle(
                                 color: teal,
