@@ -4,7 +4,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../models/trip.dart';
-import 'trip_collaboration_service.dart';
 
 class TripService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -71,12 +70,6 @@ class TripService {
   Stream<List<Trip>> getMyTrips() {
     final userId = _currentUserId;
     final owned = _tripsCollection.where('userId', isEqualTo: userId);
-    if (!TripCollaborationService.isConfigured) {
-      return owned.snapshots().map((snapshot) => snapshot.docs
-          .map((doc) => Trip.fromMap(doc.id, doc.data())).toList()
-        ..sort((a, b) => a.startDate.compareTo(b.startDate)));
-    }
-
     final shared = _tripsCollection.where('collaboratorIds', arrayContains: userId);
     late StreamController<List<Trip>> controller;
     StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? ownerSub;
@@ -105,13 +98,7 @@ class TripService {
           sharedReady = true;
           emit();
         }, onError: (Object error) {
-          if (error is FirebaseException && error.code == 'permission-denied') {
-            sharedTrips = [];
-            sharedReady = true;
-            emit();
-          } else {
-            controller.addError(error);
-          }
+          controller.addError(error);
         });
       },
       onCancel: () async {
