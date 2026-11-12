@@ -346,7 +346,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     const labels = ['Overview', 'Itinerary', 'Explore', 'Budget'];
 
     return Container(
-      color: _tab == 0 ? cream : Colors.white,
+      color: cream,
       child: Row(
         children: [
           for (var index = 0; index < labels.length; index++)
