@@ -106,7 +106,7 @@ class TripMembersSheet extends StatelessWidget {
   ) async {
     if (!trip.isOwner) return;
     var currency = defaultCurrency;
-    var input = '';
+    var input = targets[currency]?.toString() ?? '';
     final result = await showDialog<({String currency, double? amount})>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
@@ -154,8 +154,7 @@ class TripMembersSheet extends StatelessWidget {
               FilledButton(
                 onPressed: () {
                   final amount = double.tryParse(
-                    (input.trim().isEmpty ? existing?.toString() ?? '' : input)
-                        .replaceAll(',', '.'),
+                    input.trim().replaceAll(',', '.'),
                   );
                   if (amount == null || !amount.isFinite || amount <= 0) {
                     ScaffoldMessenger.of(dialogContext).showSnackBar(
@@ -254,6 +253,7 @@ class TripMembersSheet extends StatelessWidget {
                     final member = members[index];
                     final targets = Map<String, dynamic>.from(budgets[member.id] as Map? ?? {});
                     final budgetText = targets.entries
+                        .where((entry) => entry.value is num)
                         .map((entry) => '${entry.key} ${(entry.value as num).toStringAsFixed(2)}')
                         .join(' · ');
                     return ListTile(
@@ -268,7 +268,7 @@ class TripMembersSheet extends StatelessWidget {
                         ),
                       ),
                       title: Text(
-                        '${member.name}${member.isOwner ? ' (You)' : ''}',
+                        '${member.name}${member.isOwner ? (trip.isOwner ? ' (You)' : ' (Owner)') : ''}',
                         style: const TextStyle(
                           color: darkTeal,
                           fontWeight: FontWeight.w700,
