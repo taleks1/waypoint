@@ -1,5 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../../explore/services/google_top_places_service.dart';
 
 import '../../explore/screens/explore_screen.dart';
 import '../../saved/screens/saved_places_screen.dart';
@@ -27,6 +29,7 @@ class _HomeScreenState extends State<HomeScreen> {
   late final Stream<List<Trip>> _tripsStream;
 
   int _selectedTab = 0;
+  Future<List<GoogleTopPlace>>? _popularPlaces;
 
   static const _destinations = [
     (
@@ -50,6 +53,9 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _tripsStream = _tripService.getMyTrips();
+    if (GoogleTopPlacesService.isConfigured) {
+      _popularPlaces = GoogleTopPlacesService().popularDestinations();
+    }
   }
 
   Future<void> _createTrip() async {
@@ -221,7 +227,24 @@ class _HomeScreenState extends State<HomeScreen> {
         const SizedBox(height: 28),
         _sectionHeader('Popular destinations', onTap: () => _openExplore()),
         const SizedBox(height: 13),
-        _destinationPreviews(),
+        FutureBuilder<List<GoogleTopPlace>>(
+          future: _popularPlaces,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const SizedBox(height: 180, child: Center(child: CircularProgressIndicator()));
+            }
+            final places = snapshot.data;
+            if (places != null && places.isNotEmpty) return _googleDestinations(places);
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Suggested destinations', style: TextStyle(color: darkTeal, fontSize: 12)),
+                const SizedBox(height: 8),
+                _destinationPreviews(),
+              ],
+            );
+          },
+        ),
       ],
     );
   }
@@ -442,6 +465,100 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         );
       },
+    );
+  }
+
+  Future<void> _openGoogleUrl(String url) async {
+    final uri = Uri.tryParse(url);
+    if (uri == null || uri.scheme != 'https') return;
+    try {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not open Google Maps.')));
+      }
+    }
+  }
+
+  Widget _googleDestinations(List<GoogleTopPlace> places) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Recommended places from Google Maps',
+          style: TextStyle(color: darkTeal, fontSize: 12)),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 310,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: places.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 12),
+            itemBuilder: (context, index) {
+              final place = places[index];
+              final destination = [place.city, place.country]
+                  .where((value) => value.isNotEmpty).join(', ');
+              return SizedBox(
+                width: 184,
+                child: Card(
+                  margin: EdgeInsets.zero,
+                  clipBehavior: Clip.antiAlias,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      InkWell(
+                        onTap: () => _openGoogleUrl(place.mapsUrl),
+                        child: SizedBox(
+                          height: 125, width: double.infinity,
+                          child: place.photoUrl.startsWith('https://')
+                              ? Image.network(place.photoUrl, fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) => const Icon(Icons.place_outlined, size: 42))
+                              : const ColoredBox(color: Color(0xFFEAF2EF),
+                                  child: Icon(Icons.place_outlined, size: 42)),
+                        ),
+                      ),
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(destination.isEmpty ? place.name : destination,
+                                maxLines: 2, overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontWeight: FontWeight.w800, color: darkTeal)),
+                              Text(place.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 11)),
+                              if (place.rating != null)
+                                Text('★ ${place.rating!.toStringAsFixed(1)} · Google Maps',
+                                  style: const TextStyle(fontSize: 11)),
+                              for (final credit in [...place.photoAuthors, ...place.attributions])
+                                InkWell(
+                                  onTap: () => _openGoogleUrl(credit.url),
+                                  child: Text(credit.name, maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 10, decoration: TextDecoration.underline)),
+                                ),
+                              const Spacer(),
+                              TextButton(
+                                onPressed: () => _openExplore(city: destination.isEmpty ? place.name : destination),
+                                style: TextButton.styleFrom(
+                                  visualDensity: VisualDensity.compact,
+                                  padding: EdgeInsets.zero,
+                                ),
+                                child: const Text('Explore destination'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 
