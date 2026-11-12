@@ -58,7 +58,6 @@ class SmartItineraryService {
         math.max(1, (remaining.length / daysLeft).ceil()),
       );
       var currentLocation = center;
-      var currentMinutes = 9 * 60;
 
       for (var stopIndex = 0;
           stopIndex < placesToday && remaining.isNotEmpty;
@@ -85,27 +84,18 @@ class SmartItineraryService {
         }
 
         final place = remaining.removeAt(bestIndex);
-        final visitDuration = _visitDuration(place);
-        if (stopIndex > 0) {
-          final walkingMinutes = (closestDistance / 4.5 * 60).ceil();
-          currentMinutes += math.max(5, walkingMinutes) + 5;
-        }
-        currentMinutes = currentMinutes.clamp(0, 23 * 60 + 59).toInt();
-
         final day = DateTime(
           startDate.year,
           startDate.month,
           startDate.day + dayIndex,
         );
 
-        final hour = (currentMinutes ~/ 60).toString().padLeft(2, '0');
-        final minute = (currentMinutes % 60).toString().padLeft(2, '0');
-
         result.add(
           ItineraryActivity(
             id: '',
             title: place.name,
-            time: '$hour:$minute',
+            time: '',
+            position: stopIndex,
             description: '',
             date: day,
             placeId: place.id,
@@ -117,7 +107,6 @@ class SmartItineraryService {
           ),
         );
 
-        currentMinutes += visitDuration;
         currentLocation = LatLng(place.latitude, place.longitude);
       }
     }
