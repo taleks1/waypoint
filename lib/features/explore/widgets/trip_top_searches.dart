@@ -12,11 +12,13 @@ class TripTopSearches extends StatefulWidget {
     required this.trip,
     required this.nearbyPlaces,
     required this.placeService,
+    this.active = true,
   });
 
   final Trip trip;
   final List<ExplorePlace> nearbyPlaces;
   final ExplorePlaceService placeService;
+  final bool active;
 
   @override
   State<TripTopSearches> createState() => _TripTopSearchesState();
@@ -27,7 +29,7 @@ class _TripTopSearchesState extends State<TripTopSearches> {
   static const darkTeal = Color(0xFF123F46);
   static const muted = Color(0xFF657575);
   static const choices = [
-    ('attractions', 'Best attractions', Icons.account_balance_outlined),
+    ('attractions', 'Best places to visit', Icons.account_balance_outlined),
     ('restaurants', 'Best restaurants', Icons.restaurant_rounded),
     ('cafes', 'Best cafes', Icons.coffee_rounded),
     ('museums', 'Museums', Icons.museum_outlined),
@@ -38,6 +40,28 @@ class _TripTopSearchesState extends State<TripTopSearches> {
   bool _loading = false;
   String? _error;
   int _request = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadWhenVisible();
+  }
+
+  @override
+  void didUpdateWidget(covariant TripTopSearches oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.active && widget.active) _loadWhenVisible();
+  }
+
+  void _loadWhenVisible() {
+    if (!widget.active || !GoogleTopPlacesService.isConfigured ||
+        _googlePlaces != null || _loading) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && widget.active && !_loading && _googlePlaces == null) {
+        _search('attractions', 'Best places to visit');
+      }
+    });
+  }
 
   Future<void> _open(Uri uri) async {
     try {
@@ -152,13 +176,56 @@ class _TripTopSearchesState extends State<TripTopSearches> {
     );
   }
 
+  String _count(int value) {
+    if (value >= 1000000) {
+      return '${(value / 1000000).toStringAsFixed(1)}M';
+    }
+    if (value >= 1000) return '${(value / 1000).round()}K';
+    return '$value';
+  }
+
+  void _openAttribution(GoogleAttribution attribution) {
+    final uri = Uri.tryParse(attribution.url);
+    if (uri != null && uri.scheme == 'https') _open(uri);
+  }
+
+  Widget _photoCredit(GoogleAttribution author) {
+    return InkWell(
+      onTap: author.url.isEmpty ? null : () => _openAttribution(author),
+      child: Row(
+        children: [
+          if (author.avatar.startsWith('https://')) ...[
+            ClipOval(
+              child: Image.network(author.avatar, width: 14, height: 14,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => const Icon(Icons.person, size: 14)),
+            ),
+            const SizedBox(width: 4),
+          ],
+          Expanded(child: Text(
+            author.name.isEmpty ? 'Photo contributor' : author.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 10, color: muted,
+              decoration: TextDecoration.underline),
+          )),
+        ],
+      ),
+    );
+  }
+
   Widget _googleCard(GoogleTopPlace place) {
     final choice = choices.firstWhere((item) => item.$1 == _selected);
+    final category = place.category;
+    final status = place.status;
     return SizedBox(
-      width: 210,
+      width: 174,
       child: Card(
+        elevation: 0,
+        color: const Color(0xFFF0F2F1),
         margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         child: InkWell(
           onTap: () {
             final uri = Uri.tryParse(place.mapsUrl);
@@ -166,38 +233,94 @@ class _TripTopSearchesState extends State<TripTopSearches> {
                 ? uri
                 : _mapsSearch('${place.name}, ${widget.trip.destination}'));
           },
-          child: Padding(
-            padding: const EdgeInsets.all(13),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                CircleAvatar(
-                  backgroundColor: const Color(0xFFEAF2EF),
-                  child: Icon(choice.$3, color: teal),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                height: 155,
+                width: double.infinity,
+                child: place.photoUrl.startsWith('https://')
+                    ? Image.network(place.photoUrl, fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => ColoredBox(
+                          color: const Color(0xFFE3ECE8),
+                          child: Icon(choice.$3, color: teal, size: 40),
+                        ))
+                    : ColoredBox(
+                        color: const Color(0xFFE3ECE8),
+                        child: Icon(choice.$3, color: teal, size: 40),
+                      ),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 9, 12, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(place.name, maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: darkTeal,
+                          fontWeight: FontWeight.w700, fontSize: 15)),
+                      const SizedBox(height: 7),
+                      if (place.rating != null)
+                        Row(children: [
+                          Text(place.rating!.toStringAsFixed(1),
+                            style: const TextStyle(color: muted, fontSize: 12)),
+                          const SizedBox(width: 3),
+                          const Icon(Icons.star_rounded,
+                            color: Color(0xFFE7A52C), size: 16),
+                          if (place.ratingCount != null)
+                            Expanded(child: Text(' (${_count(place.ratingCount!)})',
+                              style: const TextStyle(color: muted, fontSize: 12))),
+                        ]),
+                      const SizedBox(height: 4),
+                      if (status.isNotEmpty)
+                        Text(status, maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 11,
+                            color: place.openNow == true &&
+                              place.businessStatus == 'OPERATIONAL'
+                              ? const Color(0xFF278047) : muted)),
+                      if (category.isNotEmpty)
+                        Text(category, maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: muted, fontSize: 11)),
+                      if (place.priceLabel.isNotEmpty)
+                        Text(place.priceLabel, maxLines: 1,
+                          style: const TextStyle(color: darkTeal, fontSize: 11)),
+                      const Spacer(),
+                      const Text('Google Maps', style: TextStyle(
+                        color: muted, fontSize: 10, fontWeight: FontWeight.w600)),
+                      if (place.photoUrl.isNotEmpty && place.photoAuthors.isNotEmpty)
+                        _photoCredit(place.photoAuthors.first),
+                      if (place.photoAuthors.length > 1)
+                        InkWell(
+                          onTap: () => showModalBottomSheet<void>(
+                            context: context,
+                            showDragHandle: true,
+                            builder: (_) => SafeArea(
+                              child: ListView(
+                                shrinkWrap: true,
+                                padding: const EdgeInsets.all(20),
+                                children: [
+                                  const Text('Photo credits'),
+                                  const SizedBox(height: 12),
+                                  for (final author in place.photoAuthors)
+                                    ListTile(
+                                      title: Text(author.name.isEmpty
+                                          ? 'Photo contributor' : author.name),
+                                      onTap: () => _openAttribution(author),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          child: const Text('All photo credits',
+                            style: TextStyle(fontSize: 10, color: teal,
+                              decoration: TextDecoration.underline)),
+                        ),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 8),
-                Text(place.name, maxLines: 2, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: darkTeal,
-                        fontSize: 15, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 5),
-                if (place.rating != null)
-                  Row(children: [
-                    const Icon(Icons.star_rounded, color: Color(0xFFC99A45), size: 17),
-                    const SizedBox(width: 4),
-                    Expanded(child: Text(
-                      '${place.rating!.toStringAsFixed(1)}'
-                      '${place.ratingCount == null ? '' : ' (${place.ratingCount})'}',
-                      style: const TextStyle(color: darkTeal, fontSize: 12),
-                    )),
-                  ]),
-                const SizedBox(height: 5),
-                Text(place.address, maxLines: 2, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: muted, fontSize: 11)),
-                const Spacer(),
-                const Text('Google Maps', style: TextStyle(
-                    color: muted, fontSize: 11, fontWeight: FontWeight.w600)),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -248,11 +371,13 @@ class _TripTopSearchesState extends State<TripTopSearches> {
             child: Center(child: CircularProgressIndicator()),
           )
         else if (google != null) ...[
-          const Padding(
-            padding: EdgeInsets.fromLTRB(20, 12, 20, 10),
-            child: Text('Results from Google Maps', style: TextStyle(
-              color: muted, fontSize: 12,
-            )),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 10),
+            child: Text(
+              '${choices.firstWhere((item) => item.$1 == _selected).$2} in ${widget.trip.city ?? widget.trip.destination}',
+              style: const TextStyle(color: darkTeal, fontWeight: FontWeight.w700,
+                fontSize: 15),
+            ),
           ),
           if (google.isEmpty)
             const Padding(
@@ -261,7 +386,7 @@ class _TripTopSearchesState extends State<TripTopSearches> {
             )
           else
             SizedBox(
-              height: 222,
+              height: 335,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -270,6 +395,15 @@ class _TripTopSearchesState extends State<TripTopSearches> {
                 itemBuilder: (context, index) => _googleCard(google[index]),
               ),
             ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: TextButton(
+              onPressed: () => _open(_mapsSearch(
+                '${choices.firstWhere((item) => item.$1 == _selected).$2} in ${widget.trip.destination}',
+              )),
+              child: const Text('More results on Google Maps'),
+            ),
+          ),
           for (final entry in attributions.entries)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
