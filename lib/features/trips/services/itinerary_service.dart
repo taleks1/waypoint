@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../models/itinerary_activity.dart';
+import '../models/trip.dart';
 
 class ItineraryService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -45,11 +46,11 @@ class ItineraryService {
     required String time,
     required String description,
   }) async {
-    final userId = _currentUserId;
+    _currentUserId;
 
     final tripDocument = await _firestore.collection('trips').doc(tripId).get();
 
-    if (!tripDocument.exists || tripDocument.data()?['userId'] != userId) {
+    if (!tripDocument.exists || !Trip.fromMap(tripDocument.id, tripDocument.data()!).canEdit) {
       throw Exception('Trip not found or access denied.');
     }
 
@@ -78,11 +79,11 @@ class ItineraryService {
     required double longitude,
     String imageUrl = '',
   }) async {
-    final userId = _currentUserId;
+    _currentUserId;
 
     final tripDocument = await _firestore.collection('trips').doc(tripId).get();
 
-    if (!tripDocument.exists || tripDocument.data()?['userId'] != userId) {
+    if (!tripDocument.exists || !Trip.fromMap(tripDocument.id, tripDocument.data()!).canEdit) {
       throw Exception('Trip not found or access denied.');
     }
 
@@ -135,11 +136,11 @@ class ItineraryService {
     required String time,
     required String description,
   }) async {
-    final userId = _currentUserId;
+    _currentUserId;
 
     final tripDocument = await _firestore.collection('trips').doc(tripId).get();
 
-    if (!tripDocument.exists || tripDocument.data()?['userId'] != userId) {
+    if (!tripDocument.exists || !Trip.fromMap(tripDocument.id, tripDocument.data()!).canEdit) {
       throw Exception('Trip not found or access denied.');
     }
 
