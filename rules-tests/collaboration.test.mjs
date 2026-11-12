@@ -169,3 +169,20 @@ test('trip title can be changed by owner or editor but not viewer, without chang
   await assertSucceeds(updateDoc(trip(ownerDb()), { tripmateAccess: 'view' }));
   await assertFails(updateDoc(trip(friendDb()), { title: 'Forbidden rename' }));
 });
+
+test('owner can backfill missing sender email on legacy pending invite only', async () => {
+  await invite();
+  const db = ownerDb();
+  const sender = { senderName: 'Owner', senderEmail: 'owner@example.test' };
+  await assertFails(updateDoc(invitation(friendDb()), sender));
+  await assertFails(updateDoc(invitation(db), {
+    ...sender, senderEmail: 'other@example.test',
+  }));
+  await assertFails(updateDoc(invitation(db), { ...sender, role: 'edit' }));
+  await assertSucceeds(updateDoc(invitation(db), sender));
+  const data = (await assertSucceeds(getDoc(invitation(friendDb())))).data();
+  if (data.senderEmail !== sender.senderEmail || data.status !== 'pending' ||
+      data.role !== 'view') throw new Error('Legacy backfill changed invitation');
+  await assertFails(updateDoc(invitation(db), { ...sender, senderName: 'New name' }));
+  await assertSucceeds(accept(friendDb()));
+});
