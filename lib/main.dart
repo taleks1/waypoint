@@ -13,9 +13,9 @@ Future<void> main() async {
 class WaypointApp extends StatelessWidget {
   const WaypointApp({super.key});
 
-  static const Color teal = Color(0xFF176873);
-  static const Color darkTeal = Color(0xFF123F46);
-  static const Color cream = Color(0xFFF8F5EC);
+  static const Color teal = Color(0xFF64754A);
+  static const Color darkTeal = Color(0xFF283C32);
+  static const Color cream = Color(0xFFF5F1E8);
 
   @override
   Widget build(BuildContext context) {
@@ -73,11 +73,11 @@ class WaypointApp extends StatelessWidget {
           fillColor: Colors.white,
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: Color(0xFFE4E9E5)),
+            borderSide: const BorderSide(color: Color(0xFFE4E5DB)),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: Color(0xFFE4E9E5)),
+            borderSide: const BorderSide(color: Color(0xFFE4E5DB)),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16),
@@ -91,7 +91,7 @@ class WaypointApp extends StatelessWidget {
             return TextStyle(
               color: states.contains(WidgetState.selected)
                   ? teal
-                  : const Color(0xFF657575),
+                  : const Color(0xFF6A7665),
               fontWeight: states.contains(WidgetState.selected)
                   ? FontWeight.w700
                   : FontWeight.w500,

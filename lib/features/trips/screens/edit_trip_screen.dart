@@ -13,10 +13,10 @@ class EditTripScreen extends StatefulWidget {
 }
 
 class _EditTripScreenState extends State<EditTripScreen> {
-  static const Color teal = Color(0xFF176873);
-  static const Color darkTeal = Color(0xFF123F46);
-  static const Color cream = Color(0xFFF8F5EC);
-  static const Color gold = Color(0xFFC99A45);
+  static const Color teal = Color(0xFF64754A);
+  static const Color darkTeal = Color(0xFF283C32);
+  static const Color cream = Color(0xFFF5F1E8);
+  static const Color gold = Color(0xFFD4A373);
 
   final _formKey = GlobalKey<FormState>();
   final _destinationController = TextEditingController();

@@ -21,10 +21,10 @@ class CreateTripScreen extends StatefulWidget {
 }
 
 class _CreateTripScreenState extends State<CreateTripScreen> {
-  static const teal = Color(0xFF176873);
-  static const darkTeal = Color(0xFF123F46);
-  static const cream = Color(0xFFF8F5EC);
-  static const muted = Color(0xFF657575);
+  static const teal = Color(0xFF64754A);
+  static const darkTeal = Color(0xFF283C32);
+  static const cream = Color(0xFFF5F1E8);
+  static const muted = Color(0xFF6A7665);
 
   final _destinationController = TextEditingController();
   final _destinationService = DestinationSearchService();
@@ -481,10 +481,10 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            Color(0xFFD7EEE8),
-            Color(0xFFEDF4E7),
-            Color(0xFFF8F5EC),
-            Color(0xFFE3F0EC),
+            Color(0xFFE3E9D7),
+            Color(0xFFEDF1E5),
+            Color(0xFFF5F1E8),
+            Color(0xFFE7EBDD),
           ],
           stops: [0, 0.36, 0.7, 1],
         ),
@@ -654,7 +654,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
             controller: _destinationController,
             decoration: InputDecoration(
               hintText: 'e.g. Paris, Tokyo, Rome',
-              hintStyle: const TextStyle(color: Color(0xFF9AA7A3)),
+              hintStyle: const TextStyle(color: Color(0xFFA0A795)),
               prefixIcon: const Icon(Icons.search_rounded, color: teal),
               filled: true,
               fillColor: Colors.white.withValues(alpha: 0.75),
@@ -926,14 +926,14 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
         height: 82,
         child: url.isEmpty
             ? const ColoredBox(
-                color: Color(0xFFE0EEE9),
+                color: Color(0xFFE5EBDD),
                 child: Icon(Icons.place_outlined, color: teal, size: 30),
               )
             : Image.network(
                 url,
                 fit: BoxFit.cover,
                 errorBuilder: (_, _, _) => const ColoredBox(
-                  color: Color(0xFFE0EEE9),
+                  color: Color(0xFFE5EBDD),
                   child: Icon(Icons.place_outlined, color: teal, size: 30),
                 ),
               ),

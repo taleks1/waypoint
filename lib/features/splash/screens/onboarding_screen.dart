@@ -10,11 +10,11 @@ class OnboardingScreen extends StatefulWidget {
 }
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
-  static const Color teal = Color(0xFF176873);
-  static const Color darkTeal = Color(0xFF123F46);
-  static const Color cream = Color(0xFFF8F5EC);
-  static const Color gold = Color(0xFFC99A45);
-  static const Color mutedText = Color(0xFF657575);
+  static const Color teal = Color(0xFF64754A);
+  static const Color darkTeal = Color(0xFF283C32);
+  static const Color cream = Color(0xFFF5F1E8);
+  static const Color gold = Color(0xFFD4A373);
+  static const Color mutedText = Color(0xFF6A7665);
 
   final PageController _pageController = PageController();
   int _currentPage = 0;
@@ -276,7 +276,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             decoration: BoxDecoration(
                               color: isSelected
                                   ? teal
-                                  : const Color(0xFFD2D9D3),
+                                  : const Color(0xFFD6DBCE),
                               borderRadius: BorderRadius.circular(10),
                             ),
                           );

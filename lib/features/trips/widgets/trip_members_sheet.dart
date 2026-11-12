@@ -22,9 +22,9 @@ class TripMembersSheet extends StatelessWidget {
 
   final Trip trip;
 
-  static const teal = Color(0xFF176873);
-  static const darkTeal = Color(0xFF123F46);
-  static const muted = Color(0xFF657575);
+  static const teal = Color(0xFF64754A);
+  static const darkTeal = Color(0xFF283C32);
+  static const muted = Color(0xFF6A7665);
 
   Future<void> _addMember(BuildContext context) async {
     var name = '';

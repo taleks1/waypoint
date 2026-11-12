@@ -404,9 +404,9 @@ class _TripInvitationEntryState extends State<TripInvitationEntry> {
         final count = (snapshot.data?['invitations'] as List? ?? []).length;
         return Card(
           margin: EdgeInsets.zero,
-          color: count > 0 ? const Color(0xFFE0F0EA) : Colors.white,
+          color: count > 0 ? const Color(0xFFE7EDDE) : Colors.white,
           child: ListTile(
-            leading: const Icon(Icons.mail_outline_rounded, color: Color(0xFF176873)),
+            leading: const Icon(Icons.mail_outline_rounded, color: Color(0xFF64754A)),
             title: Text(count > 0 ? 'Trip invitations ($count)' : 'Trip invitations',
               style: const TextStyle(fontWeight: FontWeight.w700)),
             subtitle: Text(snapshot.hasError
@@ -519,7 +519,7 @@ class _InvitationInboxState extends State<_InvitationInbox> {
                             style: const TextStyle(
                               fontWeight: FontWeight.w800,
                               fontSize: 18,
-                              color: Color(0xFF123F46),
+                              color: Color(0xFF283C32),
                             ),
                           ),
                           const SizedBox(height: 8),
@@ -530,7 +530,7 @@ class _InvitationInboxState extends State<_InvitationInbox> {
                           const SizedBox(height: 8),
                           Text(
                             item['role'] == 'edit' ? 'Can edit' : 'Can view',
-                            style: const TextStyle(color: Color(0xFF176873)),
+                            style: const TextStyle(color: Color(0xFF64754A)),
                           ),
                           const SizedBox(height: 8),
                           Row(

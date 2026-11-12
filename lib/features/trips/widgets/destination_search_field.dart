@@ -137,7 +137,7 @@ class _DestinationSearchFieldState extends State<DestinationSearchField> {
                       height: 18,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: Color(0xFF176873),
+                        color: Color(0xFF64754A),
                       ),
                     ),
                   )
@@ -156,7 +156,7 @@ class _DestinationSearchFieldState extends State<DestinationSearchField> {
               color: Colors.white,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: const Color(0xFF176873).withValues(alpha: 0.15),
+                color: const Color(0xFF64754A).withValues(alpha: 0.15),
               ),
               boxShadow: [
                 BoxShadow(
@@ -179,13 +179,13 @@ class _DestinationSearchFieldState extends State<DestinationSearchField> {
                   dense: true,
                   leading: const Icon(
                     Icons.location_on_outlined,
-                    color: Color(0xFF176873),
+                    color: Color(0xFF64754A),
                   ),
                   title: Text(
                     destination.city,
                     style: const TextStyle(
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF123F46),
+                      color: Color(0xFF283C32),
                     ),
                   ),
                   subtitle: Text(
@@ -196,7 +196,7 @@ class _DestinationSearchFieldState extends State<DestinationSearchField> {
                   trailing: const Icon(
                     Icons.arrow_outward,
                     size: 17,
-                    color: Color(0xFF718080),
+                    color: Color(0xFF6A7665),
                   ),
                   onTap: () => _selectDestination(destination),
                 );
@@ -215,7 +215,7 @@ class _DestinationSearchFieldState extends State<DestinationSearchField> {
                 fontSize: 13,
                 color: _errorMessage != null
                     ? Colors.redAccent
-                    : const Color(0xFF718080),
+                    : const Color(0xFF6A7665),
               ),
             ),
           ),

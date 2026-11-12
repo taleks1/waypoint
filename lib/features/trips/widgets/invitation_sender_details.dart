@@ -16,7 +16,7 @@ class InvitationSenderDetails extends StatelessWidget {
     if (primary.isEmpty) {
       return const Text(
         'Sender details not available yet',
-        style: TextStyle(color: Color(0xFF657575), fontSize: 12),
+        style: TextStyle(color: Color(0xFF6A7665), fontSize: 12),
       );
     }
 
@@ -25,21 +25,21 @@ class InvitationSenderDetails extends StatelessWidget {
       children: [
         const Text(
           'Invited by',
-          style: TextStyle(color: Color(0xFF657575), fontSize: 12),
+          style: TextStyle(color: Color(0xFF6A7665), fontSize: 12),
         ),
         const SizedBox(height: 3),
         Text(
           primary,
           style: const TextStyle(
             fontWeight: FontWeight.w600,
-            color: Color(0xFF123F46),
+            color: Color(0xFF283C32),
           ),
         ),
         if (address.isNotEmpty &&
             address.toLowerCase() != primary.toLowerCase())
           Text(
             address,
-            style: const TextStyle(color: Color(0xFF657575), fontSize: 12),
+            style: const TextStyle(color: Color(0xFF6A7665), fontSize: 12),
           ),
       ],
     );

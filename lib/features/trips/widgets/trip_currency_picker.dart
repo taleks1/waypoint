@@ -69,7 +69,7 @@ Future<String?> showTripCurrencyPicker(BuildContext context, String current) {
             title: Text(code),
             subtitle: _names[code] == null ? null : Text(_names[code]!),
             trailing: code == current
-                ? const Icon(Icons.check_rounded, color: Color(0xFF176873))
+                ? const Icon(Icons.check_rounded, color: Color(0xFF64754A))
                 : null,
             onTap: () => Navigator.pop(sheetContext, code),
           );

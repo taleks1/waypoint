@@ -26,10 +26,10 @@ class TripItineraryTab extends StatefulWidget {
 }
 
 class _TripItineraryTabState extends State<TripItineraryTab> {
-  static const teal = Color(0xFF176873);
-  static const darkTeal = Color(0xFF123F46);
-  static const muted = Color(0xFF657575);
-  static const cream = Color(0xFFF8F5EC);
+  static const teal = Color(0xFF64754A);
+  static const darkTeal = Color(0xFF283C32);
+  static const muted = Color(0xFF6A7665);
+  static const cream = Color(0xFFF5F1E8);
 
   final _itineraryService = ItineraryService();
   final _routeService = RouteService();
@@ -539,7 +539,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
           style: IconButton.styleFrom(
             backgroundColor: saved
                 ? teal.withValues(alpha: 0.16)
-                : const Color(0xFFF0F4F2),
+                : const Color(0xFFF0F2EB),
           ),
           icon: Icon(
             saved ? Icons.favorite_rounded : Icons.favorite_border_rounded,
@@ -653,7 +653,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
       style: IconButton.styleFrom(
         backgroundColor: selected
             ? teal.withValues(alpha: 0.16)
-            : const Color(0xFFF0F4F2),
+            : const Color(0xFFF0F2EB),
       ),
       icon: Icon(
         icon,
@@ -679,8 +679,8 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
         borderRadius: BorderRadius.circular(21),
         border: Border.all(
           color: activity.visited
-              ? const Color(0xFFB9DAD0)
-              : const Color(0xFFE8EBE8),
+              ? const Color(0xFFCDD9BC)
+              : const Color(0xFFEAECE5),
         ),
         boxShadow: const [
           BoxShadow(
@@ -715,7 +715,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                       CircleAvatar(
                         radius: 17,
                         backgroundColor: activity.visited
-                            ? const Color(0xFFE6ECEA)
+                            ? const Color(0xFFE8EBE2)
                             : teal,
                         child: activity.visited
                             ? const Icon(
@@ -785,7 +785,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                                   vertical: 5,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFEDF1F0),
+                                  color: const Color(0xFFEFF1E9),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Text(
@@ -823,7 +823,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                               height: 97,
                               child: imageUrl.isEmpty
                                   ? const ColoredBox(
-                                      color: Color(0xFFEAF2EF),
+                                      color: Color(0xFFEEF1E8),
                                       child: Icon(
                                         Icons.place_outlined,
                                         size: 32,
@@ -835,7 +835,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                                       fit: BoxFit.cover,
                                       errorBuilder: (_, _, _) =>
                                           const ColoredBox(
-                                        color: Color(0xFFEAF2EF),
+                                        color: Color(0xFFEEF1E8),
                                         child: Icon(
                                           Icons.place_outlined,
                                           color: teal,
