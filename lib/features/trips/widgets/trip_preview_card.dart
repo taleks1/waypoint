@@ -171,9 +171,9 @@ class TripPreviewCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        trip.city?.isNotEmpty == true
-                            ? trip.city!
-                            : trip.destination,
+                        trip.hasCustomTitle
+                            ? trip.displayTitle
+                            : (trip.city?.isNotEmpty == true ? trip.city! : trip.destination),
                         style: const TextStyle(
                           fontSize: 25,
                           height: 1.15,
@@ -183,11 +183,11 @@ class TripPreviewCard extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      if (trip.city?.isNotEmpty == true &&
-                          trip.country?.isNotEmpty == true) ...[
+                      if (trip.hasCustomTitle || (trip.city?.isNotEmpty == true &&
+                          trip.country?.isNotEmpty == true)) ...[
                         const SizedBox(height: 3),
                         Text(
-                          trip.country!,
+                          trip.hasCustomTitle ? trip.destination : trip.country!,
                           style: const TextStyle(color: Colors.white70),
                         ),
                       ],
