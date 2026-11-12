@@ -25,8 +25,8 @@ class TripMembersSheet extends StatelessWidget {
   static const muted = Color(0xFF657575);
 
   Future<void> _addMember(BuildContext context) async {
-    final nameController = TextEditingController();
-    final emailController = TextEditingController();
+    var name = '';
+    var email = '';
 
     final result = await showDialog<({String name, String email})>(
       context: context,
@@ -36,7 +36,7 @@ class TripMembersSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
-              controller: nameController,
+              onChanged: (value) => name = value,
               textCapitalization: TextCapitalization.words,
               autofocus: true,
               decoration: const InputDecoration(
@@ -46,7 +46,7 @@ class TripMembersSheet extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             TextField(
-              controller: emailController,
+              onChanged: (value) => email = value,
               keyboardType: TextInputType.emailAddress,
               decoration: const InputDecoration(
                 labelText: 'Email (optional)',
@@ -61,7 +61,7 @@ class TripMembersSheet extends StatelessWidget {
           ),
           FilledButton(
             onPressed: () {
-              if (nameController.text.trim().isEmpty) {
+              if (name.trim().isEmpty) {
                 ScaffoldMessenger.of(dialogContext).showSnackBar(
                   const SnackBar(content: Text('Enter a member name.')),
                 );
@@ -70,8 +70,8 @@ class TripMembersSheet extends StatelessWidget {
               Navigator.pop(
                 dialogContext,
                 (
-                  name: nameController.text.trim(),
-                  email: emailController.text.trim(),
+                  name: name.trim(),
+                  email: email.trim(),
                 ),
               );
             },
@@ -80,8 +80,6 @@ class TripMembersSheet extends StatelessWidget {
         ],
       ),
     );
-    nameController.dispose();
-    emailController.dispose();
 
     if (result == null || !context.mounted) return;
     try {
