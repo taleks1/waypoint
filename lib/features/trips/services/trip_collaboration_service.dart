@@ -22,7 +22,11 @@ class TripCollaborationService {
     if (!isConfigured) throw StateError('Trip invitations are not configured yet.');
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) throw StateError('Sign in first.');
-    final token = await user.getIdToken(true);
+    if (operation == 'inbox' || operation == 'accept' || operation == 'decline') {
+      await user.reload();
+    }
+    final token = await FirebaseAuth.instance.currentUser?.getIdToken(true);
+    if (token == null) throw StateError('Sign in first.');
     final response = await http.post(
       Uri.parse(endpoint),
       headers: {
