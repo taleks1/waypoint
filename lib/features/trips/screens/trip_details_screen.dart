@@ -114,6 +114,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: const Text('Delete trip?'),
         content: Text(
           'Are you sure you want to delete ${trip.displayTitle}?',
@@ -315,9 +316,13 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
       backgroundColor: Colors.white,
       showDragHandle: true,
       useSafeArea: true,
+      isScrollControlled: true,
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.85,
+      ),
       builder: (sheetContext) => SafeArea(
         top: false,
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(18, 6, 18, 25),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -358,10 +363,10 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                   onTap: () => Navigator.pop(sheetContext, 'invite'),
                 ),
                 ListTile(
-                leading: const Icon(Icons.delete_outline_rounded, color: Colors.red),
-                title: const Text('Delete trip', style: TextStyle(color: Colors.red)),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () => Navigator.pop(sheetContext, 'delete'),
+                  leading: const Icon(Icons.delete_outline_rounded, color: Colors.red),
+                  title: const Text('Delete trip', style: TextStyle(color: Colors.red)),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => Navigator.pop(sheetContext, 'delete'),
                 ),
               ],
             ],
