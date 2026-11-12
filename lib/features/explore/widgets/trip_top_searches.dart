@@ -55,7 +55,9 @@ class _TripTopSearchesState extends State<TripTopSearches> {
 
   void _loadWhenVisible() {
     if (!widget.active || !GoogleTopPlacesService.isConfigured ||
-        _googlePlaces != null || _loading) return;
+        _googlePlaces != null || _loading) {
+      return;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && widget.active && !_loading && _googlePlaces == null) {
         _search('attractions', 'Best places to visit');
