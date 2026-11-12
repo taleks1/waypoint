@@ -243,6 +243,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
                     : null,
                 onTap: () => Navigator.pop(sheetContext, member.id),
               ),
+            if (widget.trip.isOwner)
             TextButton.icon(
               onPressed: () async {
                 Navigator.pop(sheetContext);
@@ -349,6 +350,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
                                     });
                                   },
                           ),
+                        if (widget.trip.isOwner)
                         TextButton.icon(
                           onPressed: () async {
                             Navigator.pop(sheetContext);
@@ -749,6 +751,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
                         onTap: _pickDate,
                       ),
                       const SizedBox(height: 8),
+                      if (widget.trip.isOwner)
                       TextButton.icon(
                         onPressed: () =>
                             showTripMembersSheet(context, widget.trip),
