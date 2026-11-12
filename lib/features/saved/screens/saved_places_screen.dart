@@ -8,12 +8,13 @@ class SavedPlacesScreen extends StatelessWidget {
 
   static const Color teal = Color(0xFF176873);
   static const Color darkTeal = Color(0xFF123F46);
+  static const Color cream = Color(0xFFF8F5EC);
   static const Color gold = Color(0xFFC99A45);
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: Colors.transparent,
+      color: cream,
       child: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

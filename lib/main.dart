@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 
 import 'firebase_options.dart';
 import 'features/splash/screens/welcome_screen.dart';
-import 'shared/widgets/waypoint_background.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -16,6 +15,7 @@ class WaypointApp extends StatelessWidget {
 
   static const Color teal = Color(0xFF176873);
   static const Color darkTeal = Color(0xFF123F46);
+  static const Color cream = Color(0xFFF8F5EC);
 
   @override
   Widget build(BuildContext context) {
@@ -28,16 +28,13 @@ class WaypointApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Waypoint',
-      builder: (context, child) => WaypointBackground(
-        child: child ?? const SizedBox.shrink(),
-      ),
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: colorScheme,
-        scaffoldBackgroundColor: Colors.transparent,
+        scaffoldBackgroundColor: cream,
         fontFamily: 'Roboto',
         appBarTheme: const AppBarTheme(
-          backgroundColor: Colors.transparent,
+          backgroundColor: cream,
           foregroundColor: darkTeal,
           elevation: 0,
           centerTitle: false,

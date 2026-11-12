@@ -23,6 +23,7 @@ class CreateTripScreen extends StatefulWidget {
 class _CreateTripScreenState extends State<CreateTripScreen> {
   static const teal = Color(0xFF176873);
   static const darkTeal = Color(0xFF123F46);
+  static const cream = Color(0xFFF8F5EC);
   static const muted = Color(0xFF657575);
 
   final _destinationController = TextEditingController();
@@ -471,6 +472,25 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
         _step = 5;
       });
     }
+  }
+
+  Widget _gradientBackground(Widget child) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color(0xFFD7EEE8),
+            Color(0xFFEDF4E7),
+            Color(0xFFF8F5EC),
+            Color(0xFFE3F0EC),
+          ],
+          stops: [0, 0.36, 0.7, 1],
+        ),
+      ),
+      child: child,
+    );
   }
 
   Widget _topBar() {
@@ -1277,15 +1297,17 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            if (_step != 6) _topBar(),
-            Expanded(child: _page()),
-            _footer(),
-          ],
+      backgroundColor: cream,
+      body: _gradientBackground(
+        SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              if (_step != 6) _topBar(),
+              Expanded(child: _page()),
+              _footer(),
+            ],
+          ),
         ),
       ),
     );

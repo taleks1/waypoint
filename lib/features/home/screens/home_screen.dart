@@ -25,6 +25,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   static const Color teal = Color(0xFF176873);
   static const Color darkTeal = Color(0xFF123F46);
+  static const Color cream = Color(0xFFF8F5EC);
 
   final TripService _tripService = TripService();
   late final Stream<List<Trip>> _tripsStream;
@@ -105,7 +106,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return showModalBottomSheet<Trip>(
       context: context,
       showDragHandle: true,
-      backgroundColor: Colors.white,
+      backgroundColor: cream,
       builder: (sheetContext) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
@@ -176,7 +177,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: cream,
       body: SafeArea(child: _pageForTab()),
       bottomNavigationBar: StreamBuilder<Map<String, dynamic>>(
         stream: _invitationStream,

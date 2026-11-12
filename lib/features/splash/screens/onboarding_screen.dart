@@ -12,6 +12,7 @@ class OnboardingScreen extends StatefulWidget {
 class _OnboardingScreenState extends State<OnboardingScreen> {
   static const Color teal = Color(0xFF176873);
   static const Color darkTeal = Color(0xFF123F46);
+  static const Color cream = Color(0xFFF8F5EC);
   static const Color gold = Color(0xFFC99A45);
   static const Color mutedText = Color(0xFF657575);
 
@@ -63,7 +64,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: cream,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -161,7 +162,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                                     child: const Icon(
                                                       Icons.landscape_rounded,
                                                       size: 70,
-                                                      color: Colors.white,
+                                                      color: cream,
                                                     ),
                                                   );
                                                 },

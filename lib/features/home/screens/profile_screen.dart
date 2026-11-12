@@ -10,7 +10,7 @@ class ProfileScreen extends StatelessWidget {
 
   static const Color teal = Color(0xFF176873);
   static const Color darkTeal = Color(0xFF123F46);
-  static const Color avatarSurface = Color(0xFFEAF2F1);
+  static const Color cream = Color(0xFFF8F5EC);
   static const Color gold = Color(0xFFC99A45);
 
   String _getInitials(User? user) {
@@ -31,7 +31,7 @@ class ProfileScreen extends StatelessWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: Colors.white,
+        backgroundColor: cream,
         title: const Text(
           'Log out?',
           style: TextStyle(color: darkTeal, fontWeight: FontWeight.bold),
@@ -81,7 +81,7 @@ class ProfileScreen extends StatelessWidget {
         : 'Waypoint Traveler';
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: cream,
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(22, 24, 22, 30),
@@ -107,7 +107,7 @@ class ProfileScreen extends StatelessWidget {
                 children: [
                   CircleAvatar(
                     radius: 43,
-                    backgroundColor: avatarSurface,
+                    backgroundColor: cream,
                     backgroundImage: user?.photoURL != null
                         ? NetworkImage(user!.photoURL!)
                         : null,

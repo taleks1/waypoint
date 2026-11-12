@@ -16,6 +16,7 @@ class ItineraryScreen extends StatefulWidget {
 class _ItineraryScreenState extends State<ItineraryScreen> {
   static const Color teal = Color(0xFF176873);
   static const Color darkTeal = Color(0xFF123F46);
+  static const Color cream = Color(0xFFF8F5EC);
   static const Color gold = Color(0xFFC99A45);
 
   final ItineraryService _service = ItineraryService();
@@ -84,7 +85,7 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
-              backgroundColor: Colors.white,
+              backgroundColor: cream,
               title: Text(
                 isEditing ? 'Edit activity' : 'Add activity',
                 style: const TextStyle(
@@ -264,9 +265,9 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: cream,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
+        backgroundColor: cream,
         foregroundColor: darkTeal,
         elevation: 0,
         title: const Text(
