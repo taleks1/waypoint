@@ -4,8 +4,6 @@ import 'package:flutter/material.dart';
 
 import '../models/trip.dart';
 import '../services/trip_members_service.dart';
-import '../services/trip_budget_settings_service.dart';
-import 'trip_currency_picker.dart';
 import 'trip_collaboration_sheet.dart';
 
 Future<void> showTripMembersSheet(BuildContext context, Trip trip) async {
@@ -100,93 +98,6 @@ class TripMembersSheet extends StatelessWidget {
     }
   }
 
-  Future<void> _editMemberBudget(
-    BuildContext context,
-    TripMember member,
-    Map<String, dynamic> targets,
-    String defaultCurrency,
-  ) async {
-    if (!trip.isOwner) return;
-    var currency = defaultCurrency;
-    var input = targets[currency]?.toString() ?? '';
-    final result = await showDialog<({String currency, double? amount})>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setDialogState) {
-          final existing = targets[currency];
-          return AlertDialog(
-            title: Text('Budget for ${member.name}'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    final selected = await showTripCurrencyPicker(dialogContext, currency);
-                    if (selected == null || !dialogContext.mounted) return;
-                    setDialogState(() {
-                      currency = selected;
-                      input = targets[currency]?.toString() ?? '';
-                    });
-                  },
-                  icon: const Icon(Icons.currency_exchange),
-                  label: Text(currency),
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  key: ValueKey(currency),
-                  initialValue: existing?.toString() ?? '',
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  onChanged: (value) => input = value,
-                  decoration: const InputDecoration(labelText: 'Personal budget target'),
-                ),
-                const SizedBox(height: 8),
-                const Text('A planning target for this person. It does not change how expenses are split.'),
-              ],
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('Cancel'),
-              ),
-              if (existing != null)
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext, (currency: currency, amount: null)),
-                  child: const Text('Remove'),
-                ),
-              FilledButton(
-                onPressed: () {
-                  final amount = double.tryParse(
-                    input.trim().replaceAll(',', '.'),
-                  );
-                  if (amount == null || !amount.isFinite || amount <= 0) {
-                    ScaffoldMessenger.of(dialogContext).showSnackBar(
-                      const SnackBar(content: Text('Enter a positive budget amount.')),
-                    );
-                    return;
-                  }
-                  Navigator.pop(dialogContext, (currency: currency, amount: amount));
-                },
-                child: const Text('Save'),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-
-    if (result == null || !context.mounted) return;
-    try {
-      await TripBudgetSettingsService().updateMemberTarget(
-        trip.id, member.id, result.currency, result.amount, aliases: member.aliases,
-      );
-    } catch (error) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not save personal budget: $error')),
-      );
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return SizedBox(
@@ -222,7 +133,7 @@ class TripMembersSheet extends StatelessWidget {
               'Add the people you are traveling with to choose who paid '
               'and split expenses by person. Accepted account invitations '
               'appear here automatically. You can also add a budget-only '
-              'participant or set a personal budget target.',
+              'participant.',
               style: TextStyle(color: muted, fontSize: 12, height: 1.5),
             ),
           ),
@@ -246,35 +157,12 @@ class TripMembersSheet extends StatelessWidget {
                   return const Center(child: Text('Expenses are private to the trip owner.'));
                 }
                 final members = TripMembersService().fromTripData(data);
-                final service = TripBudgetSettingsService();
-                return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-                  stream: service.watch(trip.id),
-                  builder: (context, settingsSnapshot) {
-                    if (settingsSnapshot.hasError) {
-                      return const Center(child: Text('Could not load budget settings. Check Firestore rules.'));
-                    }
-                    if (!settingsSnapshot.hasData) {
-                      return const Center(child: CircularProgressIndicator());
-                    }
-                    final settings = service.merged(data, settingsSnapshot.data?.data());
-                    final budgets = Map<String, dynamic>.from(settings['memberBudgetTargets'] as Map? ?? {});
-                    final defaultCurrency = settings['budgetCurrency']?.toString() ?? 'EUR';
-
                 return ListView.separated(
                   itemCount: members.length,
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 30),
                   separatorBuilder: (_, _) => const Divider(height: 1),
                   itemBuilder: (context, index) {
                     final member = members[index];
-                    final targets = <String, dynamic>{
-                      for (final alias in member.aliases)
-                        ...Map<String, dynamic>.from(budgets[alias] as Map? ?? {}),
-                      ...Map<String, dynamic>.from(budgets[member.id] as Map? ?? {}),
-                    };
-                    final budgetText = targets.entries
-                        .where((entry) => entry.value is num)
-                        .map((entry) => '${entry.key} ${(entry.value as num).toStringAsFixed(2)}')
-                        .join(' · ');
                     return ListTile(
                       leading: CircleAvatar(
                         backgroundColor: teal.withValues(alpha: 0.12),
@@ -293,22 +181,8 @@ class TripMembersSheet extends StatelessWidget {
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      subtitle: Text([
-                        if (member.email != null) member.email!,
-                        budgetText.isEmpty ? 'No personal budget' : 'Budget: $budgetText',
-                      ].join('\n')),
-                      trailing: trip.isOwner
-                          ? IconButton(
-                              tooltip: 'Set personal budget',
-                              onPressed: () => _editMemberBudget(
-                                context, member, targets, defaultCurrency,
-                              ),
-                              icon: const Icon(Icons.account_balance_wallet_outlined, color: teal),
-                            )
-                          : null,
+                      subtitle: member.email == null ? null : Text(member.email!),
                     );
-                  },
-                );
                   },
                 );
               },

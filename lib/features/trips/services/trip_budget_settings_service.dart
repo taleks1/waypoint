@@ -56,27 +56,6 @@ class TripBudgetSettingsService {
     await document(tripId).set(values, SetOptions(merge: true));
   }
 
-  Future<void> updateMemberTarget(String tripId, String memberId,
-      String currency, double? amount, {Set<String> aliases = const {}}) async {
-    await migrate(tripId);
-    final ref = document(tripId);
-    await _db.runTransaction((transaction) async {
-      final data = (await transaction.get(ref)).data() ?? {};
-      final targets = Map<String, dynamic>.from(data['memberBudgetTargets'] as Map? ?? {});
-      for (final id in {memberId, ...aliases}) {
-        final personal = Map<String, dynamic>.from(targets[id] as Map? ?? {});
-        personal.remove(currency);
-        if (id == memberId && amount != null) personal[currency] = amount;
-        if (personal.isEmpty) {
-          targets.remove(id);
-        } else {
-          targets[id] = personal;
-        }
-      }
-      transaction.set(ref, {...data, 'memberBudgetTargets': targets});
-    });
-  }
-
   Map<String, dynamic> _mergeSettings(Map<String, dynamic> legacy,
       Map<String, dynamic> current) {
     final result = Map<String, dynamic>.of(legacy);
