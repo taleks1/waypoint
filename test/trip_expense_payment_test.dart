@@ -1,0 +1,47 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:waypoint/features/trips/services/trip_members_service.dart';
+import 'package:waypoint/features/trips/services/trip_expense_payment_service.dart';
+
+void main() {
+  const members = [
+    TripMember(id: 'owner', name: 'Owner', isOwner: true, accountUid: 'owner'),
+    TripMember(id: 'friend', name: 'Friend', accountUid: 'friend'),
+    TripMember(id: 'manual', name: 'Other', accountUid: 'other', aliases: {'other'}),
+  ];
+  final expense = <String, dynamic>{
+    'amount': 90.0, 'currency': 'EUR', 'paidByMemberId': 'owner',
+    'splitMemberIds': ['owner', 'friend', 'other'],
+  };
+
+  test('payer share is paid and other shares are due by default', () {
+    final payment = expensePayment(expense, members)!;
+    expect(payment.isPaid('owner'), isTrue);
+    expect(payment.unpaidCount, 2);
+    expect(payment.dueFor('friend'), 30.0);
+    expect(unpaidExpenseTotals([expense], members, 'other'), {'EUR': 30.0});
+    expect(unpaidExpenseTotals([expense], members, 'owner'), isEmpty);
+  });
+
+  test('settlement removes only that member reminder and aliases work', () {
+    final settled = {...expense, 'settledMemberIds': ['other']};
+    expect(unpaidExpenseTotals([settled], members, 'other'), isEmpty);
+    expect(unpaidExpenseTotals([settled], members, 'friend'), {'EUR': 30.0});
+    expect(expensePayment(settled, members)!.unpaidCount, 1);
+  });
+
+  test('shares sum to the original amount after rounding', () {
+    final payment = expensePayment({...expense, 'amount': 10.0}, members)!;
+    expect(payment.shares.values.fold<double>(0, (a, b) => a + b), closeTo(10, 0.0001));
+    expect(payment.shares['owner'], 3.34);
+  });
+
+  test('ordinary edits retain settlements, changing amount resets them', () {
+    final old = {...expense, 'settledMemberIds': ['friend']};
+    expect(retainedSettlements(old, {...expense, 'title': 'Dinner'}, members), ['friend']);
+    expect(retainedSettlements(old, {...expense, 'amount': 120.0}, members), isEmpty);
+  });
+
+  test('unknown legacy allocation is not silently redistributed', () {
+    expect(expensePayment({...expense, 'splitMemberIds': ['owner', 'missing']}, members), isNull);
+  });
+}

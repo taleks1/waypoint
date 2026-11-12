@@ -17,9 +17,10 @@ import '../widgets/trip_preview_card.dart';
 import 'edit_trip_screen.dart';
 
 class TripDetailsScreen extends StatefulWidget {
-  const TripDetailsScreen({super.key, required this.trip});
+  const TripDetailsScreen({super.key, required this.trip, this.initialTab = 0});
 
   final Trip trip;
+  final int initialTab;
 
   @override
   State<TripDetailsScreen> createState() => _TripDetailsScreenState();
@@ -31,8 +32,8 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
   static const cream = Color(0xFFF0F7FA);
   static const muted = Color(0xFF527487);
 
-  int _tab = 0;
-  final _pageController = PageController();
+  late int _tab;
+  late final PageController _pageController;
 
   void _selectTab(int index) {
     if (_tab == index) return;
@@ -52,6 +53,8 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
   @override
   void initState() {
     super.initState();
+    _tab = widget.initialTab >= 0 && widget.initialTab < 4 ? widget.initialTab : 0;
+    _pageController = PageController(initialPage: _tab);
     _tripStream = FirebaseFirestore.instance.collection('trips').doc(widget.trip.id).snapshots();
 
     if (widget.trip.isOwner) {

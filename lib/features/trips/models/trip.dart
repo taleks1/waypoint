@@ -21,6 +21,7 @@ class Trip {
   final List<String> interests;
   final DateTime? createdAt;
   final Map<String, dynamic> collaborators;
+  final List<String> collaboratorIds;
   final String tripmateAccess;
   final String expenseAccess;
 
@@ -28,7 +29,9 @@ class Trip {
   bool get isOwner => _uid == userId;
   bool get canEdit => isOwner || (tripmateAccess == 'edit' &&
       collaborators[_uid] is Map && collaborators[_uid]['role'] == 'edit');
-  bool get canReadExpenses => isOwner || (collaborators.containsKey(_uid) && expenseAccess != 'owner');
+  bool get canReadExpenses => isOwner || (_uid != null &&
+      (collaboratorIds.contains(_uid) || collaborators.containsKey(_uid)) &&
+      expenseAccess != 'owner');
   bool get canEditExpenses => isOwner || (canEdit && expenseAccess == 'edit');
 
   // Дополнителни информации за избраната дестинација.
@@ -50,6 +53,7 @@ class Trip {
     required this.interests,
     this.createdAt,
     this.collaborators = const {},
+    this.collaboratorIds = const [],
     this.tripmateAccess = 'edit',
     this.expenseAccess = 'view',
     this.geocodingId,
@@ -90,6 +94,7 @@ class Trip {
       travelers: (map['travelers'] as num).toInt(),
       interests: List<String>.from(map['interests'] ?? <String>[]),
       collaborators: Map<String, dynamic>.from(map['collaborators'] as Map? ?? {}),
+      collaboratorIds: List<String>.from(map['collaboratorIds'] as List? ?? []),
       tripmateAccess: map['tripmateAccess'] as String? ?? 'edit',
       expenseAccess: map['expenseAccess'] as String? ?? 'view',
       createdAt: map['createdAt'] is Timestamp

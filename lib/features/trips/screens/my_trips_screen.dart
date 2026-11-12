@@ -4,6 +4,7 @@ import '../models/trip.dart';
 import '../services/trip_service.dart';
 import '../widgets/trip_collaboration_sheet.dart';
 import '../widgets/trip_preview_card.dart';
+import '../widgets/trip_payment_reminder.dart';
 import 'create_trip_screen.dart';
 import 'trip_details_screen.dart';
 
@@ -38,10 +39,10 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
     );
   }
 
-  void _openTrip(Trip trip) {
+  void _openTrip(Trip trip, {int initialTab = 0}) {
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => TripDetailsScreen(trip: trip)),
+      MaterialPageRoute(builder: (_) => TripDetailsScreen(trip: trip, initialTab: initialTab)),
     );
   }
 
@@ -270,6 +271,12 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
                 ),
                 const SizedBox(height: 12),
                 for (final trip in trips) ...[
+                  if (trip.canReadExpenses)
+                    TripPaymentReminder(
+                      key: ValueKey('payment-${trip.id}'),
+                      trip: trip,
+                      onTap: () => _openTrip(trip, initialTab: 3),
+                    ),
                   if (trip.isOwner)
                   Dismissible(
                     key: ValueKey(trip.id),

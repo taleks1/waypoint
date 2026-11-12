@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../models/trip.dart';
 import '../services/trip_members_service.dart';
+import '../services/trip_expense_payment_service.dart';
 import '../services/trip_budget_settings_service.dart';
 import 'trip_expense_sheet.dart';
 import 'trip_members_sheet.dart';
@@ -72,7 +73,6 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
     _settingsStream = _budgetSettings.watch(widget.trip.id);
     _expenseStream = _tripDocument
         .collection('expenses')
-        .orderBy('createdAt', descending: true)
         .snapshots();
   }
 
@@ -208,26 +208,15 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
     for (final expense in expenses) {
       final data = expense.data();
       if (tripExpenseCurrency(data) != _currency) continue;
-      final amount = tripExpenseAmount(data);
-      final payerId = canonicalTripMemberId(members, data['paidByMemberId'] as String?);
-      final rawIds = data['splitMemberIds'];
-      if (payerId == null || rawIds is! List) {
+      final payment = expensePayment(data, members);
+      if (payment == null) {
         legacyCount++;
         continue;
       }
-
-      final originalIds = rawIds.whereType<String>().toSet();
-      final mappedIds = originalIds.map((id) => canonicalTripMemberId(members, id)).toList();
-      final splitIds = mappedIds.whereType<String>().toList();
-      if (mappedIds.any((id) => id == null) || splitIds.isEmpty) {
-        legacyCount++;
-        continue;
-      }
-
-      net[payerId] = net[payerId]! + amount;
-      final share = amount / splitIds.length;
-      for (final id in splitIds) {
-        net[id] = net[id]! - share;
+      for (final entry in payment.shares.entries) {
+        if (payment.isPaid(entry.key)) continue;
+        net[payment.payerId] = net[payment.payerId]! + entry.value;
+        net[entry.key] = net[entry.key]! - entry.value;
       }
     }
 
@@ -255,7 +244,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 13),
               child: Text(
-                'Who paid more or less than their share ($_currency).',
+                'Outstanding reimbursements, after recorded payments ($_currency).',
                 style: const TextStyle(color: muted, fontSize: 12),
               ),
             ),
@@ -315,8 +304,8 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
             const Padding(
               padding: EdgeInsets.fromLTRB(20, 4, 20, 22),
               child: Text(
-                'Balances are calculated from recorded shared expenses. '
-                'Payments between friends are not yet tracked.',
+                'Balances reflect outstanding shares. Mark a share paid '
+                'after reimbursement to update these totals.',
                 style: TextStyle(color: muted, fontSize: 11),
                 textAlign: TextAlign.center,
               ),
@@ -345,6 +334,107 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
     );
   }
 
+  Future<void> _showPayments(
+    QueryDocumentSnapshot<Map<String, dynamic>> expense,
+    List<TripMember> members,
+  ) async {
+    final stream = expense.reference.snapshots();
+    await showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: Colors.white,
+      builder: (sheetContext) => SizedBox(
+        height: MediaQuery.sizeOf(sheetContext).height * 0.68,
+        child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+          stream: stream,
+          builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return const Center(child: Text('Payment details are unavailable.'));
+            }
+            if (!snapshot.hasData) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            final data = snapshot.data?.data();
+            if (data == null) {
+              return const Center(child: Text('Expense unavailable.'));
+            }
+            final payment = expensePayment(data, members);
+            if (payment == null) {
+              return const Center(child: Text('This expense has no saved participant allocation.'));
+            }
+            final payer = members.firstWhere((member) => member.id == payment.payerId);
+            return Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(data['title']?.toString() ?? 'Expense',
+                          style: const TextStyle(color: darkTeal, fontSize: 21, fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 6),
+                      Text('Paid by: ${payer.name} · ${formatTripMoney(tripExpenseAmount(data), payment.currency)}'),
+                      const SizedBox(height: 8),
+                      const Text('Mark a share paid after the member reimburses the original payer.',
+                          style: TextStyle(color: muted, fontSize: 12)),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1),
+                Expanded(
+                  child: ListView(
+                    children: [
+                      for (final member in members)
+                        if (payment.shares.containsKey(member.id))
+                          ListTile(
+                            leading: CircleAvatar(
+                              backgroundColor: teal.withValues(alpha: 0.12),
+                              child: Text(member.initial),
+                            ),
+                            title: Text(member.labelFor(FirebaseAuth.instance.currentUser?.uid)),
+                            subtitle: Text(
+                              '${formatTripMoney(payment.shares[member.id]!, payment.currency)} · '
+                              '${member.id == payment.payerId ? 'Original payer' : payment.isPaid(member.id) ? 'Paid' : 'Unpaid'}',
+                              style: TextStyle(color: payment.isPaid(member.id) ? teal : Colors.deepOrange),
+                            ),
+                            trailing: member.id == payment.payerId
+                                ? const Icon(Icons.check_circle_rounded, color: teal)
+                                : widget.trip.canEditExpenses
+                                    ? Switch(
+                                        value: payment.isPaid(member.id),
+                                        activeThumbColor: teal,
+                                        onChanged: (value) async {
+                                          try {
+                                            await setTripExpenseSettled(expense.reference, members, member.id, value);
+                                          } catch (_) {
+                                            if (!sheetContext.mounted) return;
+                                            ScaffoldMessenger.of(sheetContext).showSnackBar(
+                                              const SnackBar(content: Text('Could not update payment status.')));
+                                          }
+                                        },
+                                      )
+                                    : Icon(payment.isPaid(member.id) ? Icons.check_circle_outline : Icons.pending_outlined,
+                                        color: payment.isPaid(member.id) ? teal : Colors.deepOrange),
+                          ),
+                    ],
+                  ),
+                ),
+                if (!widget.trip.canEditExpenses)
+                  const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Text('The owner or an authorized editor can confirm payments.',
+                        style: TextStyle(color: muted, fontSize: 12)),
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
   Widget _expenseRow(QueryDocumentSnapshot<Map<String, dynamic>> expense, List<TripMember> members) {
     final data = expense.data();
     final date = data['date'];
@@ -360,6 +450,9 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
       }
     }
     final category = data['category'] as String? ?? 'Other';
+    final payment = expensePayment(data, members);
+    final status = payment == null ? '' : payment.unpaidCount == 0
+        ? ' · Settled' : ' · ${payment.unpaidCount} unpaid';
 
     return Container(
       margin: const EdgeInsets.only(bottom: 7),
@@ -368,7 +461,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
         borderRadius: BorderRadius.circular(12),
       ),
       child: ListTile(
-        onTap: widget.trip.canEditExpenses ? () => _openExpense(expense) : null,
+        onTap: () => _showPayments(expense, members),
         contentPadding: const EdgeInsets.fromLTRB(14, 6, 4, 6),
         leading: CircleAvatar(
           backgroundColor: teal.withValues(alpha: 0.10),
@@ -382,7 +475,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
           ),
         ),
         subtitle: Text(
-          '$dateText · $category${payer == null || payer.isEmpty ? '' : ' · Paid by $payer'}',
+          '$dateText · $category${payer == null || payer.isEmpty ? '' : ' · Paid by $payer'}$status',
           maxLines: 2,
           style: const TextStyle(fontSize: 11, color: muted),
         ),
@@ -404,10 +497,12 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
             PopupMenuButton<String>(
               tooltip: 'Expense options',
               onSelected: (value) {
+                if (value == 'payments') _showPayments(expense, members);
                 if (value == 'edit') _openExpense(expense);
                 if (value == 'delete') _deleteExpense(expense);
               },
               itemBuilder: (_) => const [
+                PopupMenuItem(value: 'payments', child: Text('Payment status')),
                 PopupMenuItem(
                   value: 'edit',
                   child: Text('Edit expense'),
@@ -457,13 +552,12 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
             return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
               stream: _settingsStream,
               builder: (context, settingsSnapshot) {
-                if (settingsSnapshot.hasError) {
-                  return const Center(child: Text('Could not load budget settings. Check Firestore rules.'));
-                }
-                if (!settingsSnapshot.hasData) {
+                final settingsUnavailable = settingsSnapshot.hasError;
+                if (!settingsSnapshot.hasData && !settingsUnavailable) {
                   return const Center(child: CircularProgressIndicator());
                 }
-                final settings = _budgetSettings.merged(tripData, settingsSnapshot.data?.data());
+                final settings = _budgetSettings.merged(tripData,
+                    settingsUnavailable ? null : settingsSnapshot.data?.data());
             if (!_currencyInitialized) {
               final saved = settings['budgetCurrency'] as String?;
               if (saved != null && saved.isNotEmpty) {
@@ -474,6 +568,8 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
 
             final expenses = expenseSnapshot.data!.docs;
             final budget = _budget(settings);
+            final due = unpaidExpenseTotals(expenses.map((expense) => expense.data()),
+                roster, FirebaseAuth.instance.currentUser?.uid);
             final currentExpenses = expenses.where(
               (expense) =>
                   tripExpenseCurrency(expense.data()) == _currency,
@@ -560,7 +656,9 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Text(
-                                'Budget: ${formatTripMoney(budget, _currency)}',
+                                settingsUnavailable && !settings.containsKey('budgetTargets') && !settings.containsKey('budgetTargetEUR')
+                                    ? 'Budget target unavailable'
+                                    : 'Budget: ${formatTripMoney(budget, _currency)}',
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 13,
@@ -630,6 +728,21 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                         ],
                       ),
                     ),
+                    if (settingsUnavailable)
+                      const Padding(
+                        padding: EdgeInsets.fromLTRB(18, 12, 18, 0),
+                        child: Text('Shared expenses are available. Budget targets could not be loaded; check the published Firestore rules.',
+                            style: TextStyle(color: muted, fontSize: 12)),
+                      ),
+                    if (due.isNotEmpty)
+                      Card(
+                        margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                        child: ListTile(
+                          leading: const Icon(Icons.notifications_active_outlined, color: Colors.deepOrange),
+                          title: const Text('Payment reminder', style: TextStyle(fontWeight: FontWeight.w700)),
+                          subtitle: Text('You still need to pay: ${due.entries.map((entry) => formatTripMoney(entry.value, entry.key)).join(' · ')}. Tap an expense to see its payment status.'),
+                        ),
+                      ),
                     if (_showBreakdown)
                       Container(
                         padding: const EdgeInsets.all(20),

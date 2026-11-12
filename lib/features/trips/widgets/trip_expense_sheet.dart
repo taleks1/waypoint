@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../models/itinerary_activity.dart';
 import '../models/trip.dart';
 import '../services/trip_members_service.dart';
+import '../services/trip_expense_payment_service.dart';
 import '../services/trip_budget_settings_service.dart';
 import 'trip_members_sheet.dart';
 import 'trip_currency_picker.dart';
@@ -521,6 +522,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
         data['activityId'] = widget.activity?.id;
         data['activityTitle'] = widget.activity?.title;
         data['createdAt'] = FieldValue.serverTimestamp();
+        data['settledMemberIds'] = <String>[];
 
         await FirebaseFirestore.instance
             .collection('trips')
@@ -529,7 +531,13 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
             .add(data);
       } else {
         data['updatedAt'] = FieldValue.serverTimestamp();
-        await widget.expense!.reference.update(data);
+        final ref = widget.expense!.reference;
+        await FirebaseFirestore.instance.runTransaction((transaction) async {
+          final latest = (await transaction.get(ref)).data();
+          if (latest == null) throw StateError('Expense unavailable.');
+          data['settledMemberIds'] = retainedSettlements(latest, data, members);
+          transaction.update(ref, data);
+        });
       }
 
       if (mounted) Navigator.pop(context, true);
@@ -606,13 +614,11 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
         return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
           stream: _settingsStream,
           builder: (context, settingsSnapshot) {
-            if (settingsSnapshot.hasError) {
-              return const Center(child: Text('Could not load budget settings. Check Firestore rules.'));
-            }
-            if (!settingsSnapshot.hasData) {
+            if (!settingsSnapshot.hasData && !settingsSnapshot.hasError) {
               return const Center(child: CircularProgressIndicator());
             }
-            final settings = _budgetSettings.merged(tripData, settingsSnapshot.data?.data());
+            final settings = _budgetSettings.merged(tripData,
+                settingsSnapshot.hasError ? null : settingsSnapshot.data?.data());
             final preferred = settings['budgetCurrency'] as String?;
         if (widget.expense == null &&
             widget.preferredCurrency == null &&
@@ -807,6 +813,12 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
                         icon: const Icon(Icons.person_add_alt_1_rounded),
                         label: const Text('Manage tripmates'),
                       ),
+                      if (widget.expense != null)
+                        const Padding(
+                          padding: EdgeInsets.fromLTRB(0, 8, 0, 12),
+                          child: Text('Changing the payer, currency, amount or split may reset confirmed payments. Review payment status after saving.',
+                              style: TextStyle(color: Color(0xFF527487), fontSize: 12)),
+                        ),
                       if (widget.expense != null && _hasLegacySplit)
                         const Padding(
                           padding: EdgeInsets.fromLTRB(0, 8, 0, 12),
