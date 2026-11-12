@@ -511,14 +511,27 @@ class _InvitationInboxState extends State<_InvitationInbox> {
                             ),
                           ),
                           const SizedBox(height: 8),
-                          Text(
-                            'Invited by ${item['senderName'] ?? item['senderEmail'] ?? 'Trip owner'}',
-                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          const Text(
+                            'Invited by',
+                            style: TextStyle(
+                              color: Color(0xFF657575),
+                              fontSize: 12,
+                            ),
                           ),
-                          if (item['senderEmail'] != null &&
-                              item['senderEmail'] != item['senderName'])
+                          const SizedBox(height: 3),
+                          Text(
+                            item['senderEmail']?.toString().trim().isNotEmpty == true
+                                ? item['senderEmail'].toString()
+                                : 'Trip owner',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF123F46),
+                            ),
+                          ),
+                          if (item['senderName']?.toString().trim().isNotEmpty == true &&
+                              item['senderName'] != item['senderEmail'])
                             Text(
-                              item['senderEmail'].toString(),
+                              item['senderName'].toString(),
                               style: const TextStyle(
                                 color: Color(0xFF657575),
                                 fontSize: 12,
