@@ -293,6 +293,52 @@ class ExplorePlaceService {
     }
   }
 
+  final Map<String, Future<String?>> _openingHoursCache = {};
+
+  Future<String?> getPlaceOpeningHours(String placeId) {
+    return _openingHoursCache.putIfAbsent(
+      placeId,
+      () => _fetchOpeningHours(placeId),
+    );
+  }
+
+  Future<String?> _fetchOpeningHours(String placeId) async {
+    if (ApiKeys.geoapify.isEmpty || placeId.isEmpty) return null;
+    try {
+      final uri = Uri.parse(_detailsUrl).replace(queryParameters: {
+        'id': placeId,
+        'features': 'details',
+        'lang': 'en',
+        'apiKey': ApiKeys.geoapify,
+      });
+      final response = await _client.get(uri)
+          .timeout(const Duration(seconds: 20));
+      if (response.statusCode != 200) return null;
+      final json = jsonDecode(response.body) as Map<String, dynamic>;
+      final features = json['features'] as List<dynamic>? ?? [];
+      for (final feature in features) {
+        if (feature is! Map<String, dynamic>) continue;
+        final properties = feature['properties'];
+        if (properties is! Map<String, dynamic>) continue;
+        final hours = properties['opening_hours'];
+        if (hours is String && hours.trim().isNotEmpty) return hours.trim();
+        final source = properties['datasource'];
+        if (source is Map) {
+          final raw = source['raw'];
+          if (raw is Map) {
+            final value = raw['opening_hours'];
+            if (value is String && value.trim().isNotEmpty) {
+              return value.trim();
+            }
+          }
+        }
+      }
+    } catch (error) {
+      debugPrint('PLACE OPENING HOURS: $error');
+    }
+    return null;
+  }
+
   Future<String?> getPlaceImage(String placeId) {
     return _imageCache.putIfAbsent(placeId, () => _fetchPlaceImage(placeId));
   }
@@ -368,6 +414,7 @@ class ExplorePlaceService {
 
   void dispose() {
     _imageCache.clear();
+    _openingHoursCache.clear();
     _client.close();
   }
 }
