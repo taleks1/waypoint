@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -9,7 +10,7 @@ import '../services/itinerary_service.dart';
 import '../widgets/trip_budget_tab.dart';
 import '../widgets/trip_itinerary_tab.dart';
 import '../widgets/trip_route_map.dart';
-import '../widgets/trip_members_sheet.dart';
+import '../widgets/trip_collaboration_sheet.dart';
 import '../widgets/trip_preview_card.dart';
 import 'edit_trip_screen.dart';
 
@@ -43,7 +44,16 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     super.dispose();
   }
 
-  Trip get trip => widget.trip;
+  Trip? _liveTrip;
+  late final Stream<DocumentSnapshot<Map<String, dynamic>>> _tripStream;
+
+  @override
+  void initState() {
+    super.initState();
+    _tripStream = FirebaseFirestore.instance.collection('trips').doc(widget.trip.id).snapshots();
+  }
+
+  Trip get trip => _liveTrip ?? widget.trip;
 
   String _dateText(DateTime date) {
     const months = [
@@ -74,6 +84,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
   }
 
   Future<void> _editTrip() async {
+    if (!trip.canEdit) return;
     final updated = await Navigator.push<bool>(
       context,
       MaterialPageRoute(builder: (_) => EditTripScreen(trip: trip)),
@@ -84,6 +95,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
   }
 
   Future<void> _deleteTrip() async {
+    if (!trip.isOwner) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -185,10 +197,11 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
             children: [
               Text('Share trip', style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 12),
+              if (trip.isOwner)
               ListTile(
                 leading: const Icon(Icons.people_outline_rounded, color: teal),
                 title: const Text('Tripmates'),
-                subtitle: const Text('Add travel companions for planning and expenses'),
+                subtitle: const Text('Invite people by email and manage access'),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () => Navigator.pop(sheetContext, 'members'),
               ),
@@ -201,8 +214,8 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
               const Padding(
                 padding: EdgeInsets.all(12),
                 child: Text(
-                  'Tripmates are planning entries. Sharing a copy does not '
-                  'grant access to the trip in Waypoint.',
+                  'Invited tripmates must accept using their verified email. '
+                  'Copying the plan alone does not grant access.',
                   style: TextStyle(color: muted, fontSize: 12),
                 ),
               ),
@@ -213,7 +226,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     );
     if (!mounted) return;
     if (action == 'members') {
-      await showTripMembersSheet(context, trip);
+      await showTripCollaborators(context, trip);
     } else if (action == 'copy') {
       await _copyTripPlan();
     }
@@ -240,12 +253,26 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () => Navigator.pop(sheetContext, 'share'),
               ),
-              ListTile(
+              if (trip.isOwner) ...[
+                ListTile(
+                  leading: const Icon(Icons.tune_rounded, color: teal),
+                  title: const Text('Trip preferences'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => Navigator.pop(sheetContext, 'preferences'),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.person_add_alt_1_outlined, color: teal),
+                  title: const Text('Invite tripmates'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => Navigator.pop(sheetContext, 'invite'),
+                ),
+                ListTile(
                 leading: const Icon(Icons.delete_outline_rounded, color: Colors.red),
                 title: const Text('Delete trip', style: TextStyle(color: Colors.red)),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () => Navigator.pop(sheetContext, 'delete'),
-              ),
+                ),
+              ],
             ],
           ),
         ),
@@ -256,6 +283,10 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
       await _showShare();
     } else if (action == 'delete') {
       await _deleteTrip();
+    } else if (action == 'preferences' && trip.isOwner) {
+      await showTripPreferences(context, trip);
+    } else if (action == 'invite' && trip.isOwner) {
+      await showTripCollaborators(context, trip);
     }
   }
 
@@ -574,11 +605,13 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                 Wrap(
                   spacing: 8,
                   children: [
+                    if (trip.canEdit)
                     TextButton.icon(
                       onPressed: _editTrip,
                       icon: const Icon(Icons.edit_outlined, size: 17),
                       label: const Text('Edit trip'),
                     ),
+                    if (trip.isOwner)
                     TextButton.icon(
                       onPressed: _deleteTrip,
                       icon: const Icon(Icons.delete_outline, size: 17),
@@ -620,6 +653,21 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: _tripStream,
+      builder: (context, snapshot) {
+        if (snapshot.hasError || (snapshot.hasData && !snapshot.data!.exists)) {
+          return Scaffold(appBar: AppBar(title: const Text('Trip unavailable')),
+            body: const Center(child: Text('This trip is no longer available.')));
+        }
+        final data = snapshot.data?.data();
+        if (data != null) _liveTrip = Trip.fromMap(widget.trip.id, data);
+        return _buildWorkspace();
+      },
+    );
+  }
+
+  Widget _buildWorkspace() {
     return Scaffold(
       backgroundColor: cream,
       appBar: AppBar(
@@ -653,7 +701,9 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                 _KeepTripPage(child: _overview()),
                 _KeepTripPage(child: TripItineraryTab(trip: trip, active: _tab == 1)),
                 _KeepTripPage(child: ExploreScreen(trip: trip, active: _tab == 2)),
-                _KeepTripPage(child: TripBudgetTab(trip: trip)),
+                _KeepTripPage(child: trip.canReadExpenses
+                    ? TripBudgetTab(trip: trip)
+                    : const Center(child: Text('Expenses are private to the trip owner.'))),
               ],
             ),
           ),
