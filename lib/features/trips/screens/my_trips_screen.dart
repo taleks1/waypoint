@@ -171,11 +171,13 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
         stream: _tripsStream,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return const Center(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Text('Could not load your trips. Please try again.'),
-              ),
+            return ListView(
+              padding: const EdgeInsets.all(20),
+              children: const [
+                TripInvitationEntry(),
+                SizedBox(height: 24),
+                Text('Could not load your trips. Check your connection and Firebase rules.'),
+              ],
             );
           }
 
@@ -225,11 +227,8 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
                   ),
                 ],
               ),
-                TextButton.icon(
-                  onPressed: () => showTripInvitations(context),
-                  icon: const Icon(Icons.mail_outline),
-                  label: const Text('Invitations'),
-                ),
+              const SizedBox(height: 14),
+              const TripInvitationEntry(),
               const SizedBox(height: 23),
               Row(
                 children: [
