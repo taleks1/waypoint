@@ -84,6 +84,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
 
   Future<void> _changeCurrency(String currency) async {
     setState(() => _currency = currency);
+    if (!widget.trip.isOwner) return;
     try {
       await _tripDocument.update({'budgetCurrency': currency});
     } catch (_) {
@@ -95,6 +96,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
   }
 
   Future<void> _editBudget(double current) async {
+    if (!widget.trip.isOwner) return;
     final currency = _currency;
     final formKey = GlobalKey<FormState>();
     final initialValue = current > 0 ? current.toStringAsFixed(2) : '';
@@ -356,7 +358,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
         borderRadius: BorderRadius.circular(12),
       ),
       child: ListTile(
-        onTap: () => _openExpense(expense),
+        onTap: widget.trip.canEditExpenses ? () => _openExpense(expense) : null,
         contentPadding: const EdgeInsets.fromLTRB(14, 6, 4, 6),
         leading: CircleAvatar(
           backgroundColor: teal.withValues(alpha: 0.10),
@@ -388,6 +390,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                 fontSize: 12,
               ),
             ),
+            if (widget.trip.canEditExpenses)
             PopupMenuButton<String>(
               tooltip: 'Expense options',
               onSelected: (value) {
@@ -538,6 +541,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                                   fontSize: 13,
                                 ),
                               ),
+                              if (widget.trip.isOwner)
                               IconButton(
                                 tooltip: 'Edit budget',
                                 onPressed: () => _editBudget(budget),
@@ -552,6 +556,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                             spacing: 6,
                             runSpacing: 2,
                             children: [
+                              if (widget.trip.isOwner)
                               OutlinedButton.icon(
                                 onPressed: () =>
                                     showTripMembersSheet(context, widget.trip),
@@ -745,6 +750,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                       ),
                   ],
                 ),
+                if (widget.trip.canEditExpenses)
                 Align(
                   alignment: Alignment.bottomCenter,
                   child: Padding(
