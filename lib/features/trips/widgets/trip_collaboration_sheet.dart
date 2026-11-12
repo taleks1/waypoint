@@ -185,6 +185,7 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
 
   Future<void> _refresh() async {
     try {
+      await _service.repairPendingSender(widget.trip.id);
       final data = await _service.request('list', tripId: widget.trip.id);
       if (!mounted) return;
       setState(() {
@@ -511,33 +512,24 @@ class _InvitationInboxState extends State<_InvitationInbox> {
                             ),
                           ),
                           const SizedBox(height: 8),
-                          const Text(
-                            'Invited by',
-                            style: TextStyle(
-                              color: Color(0xFF657575),
-                              fontSize: 12,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            item['senderEmail']?.toString().trim().isNotEmpty == true
-                                ? item['senderEmail'].toString()
-                                : 'Trip owner',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF123F46),
-                            ),
-                          ),
-                          if (item['senderName']?.toString().trim().isNotEmpty == true &&
-                              item['senderName'] != item['senderEmail'])
-                            Text(
-                              item['senderName'].toString(),
-                              style: const TextStyle(
+                          if (item['senderEmail']?.toString().trim().isNotEmpty == true) ...[
+                            const Text(
+                              'Invited by',
+                              style: TextStyle(
                                 color: Color(0xFF657575),
                                 fontSize: 12,
                               ),
                             ),
-                          const SizedBox(height: 8),
+                            const SizedBox(height: 3),
+                            Text(
+                              item['senderEmail'].toString(),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF123F46),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                          ],
                           Text(
                             item['role'] == 'edit' ? 'Can edit' : 'Can view',
                             style: const TextStyle(color: Color(0xFF176873)),
