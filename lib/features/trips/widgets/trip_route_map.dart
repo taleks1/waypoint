@@ -318,20 +318,7 @@ class _TripRouteMapState extends State<TripRouteMap> {
 
     if (dayCompare != 0) return dayCompare;
 
-    final firstTime = _parseTime(first.time);
-    final secondTime = _parseTime(second.time);
-
-    if (firstTime != null && secondTime != null) {
-      final compare = firstTime.compareTo(secondTime);
-
-      if (compare != 0) return compare;
-    } else {
-      final compare = first.time.compareTo(second.time);
-
-      if (compare != 0) return compare;
-    }
-
-    return first.id.compareTo(second.id);
+    return ItineraryActivity.compareOrder(first, second);
   }
 
   String _keyFor(List<ItineraryActivity> activities) {
@@ -341,7 +328,7 @@ class _TripRouteMapState extends State<TripRouteMap> {
         '${_useCurrentLocation ? _currentLocation : 'none'}|'
         '${activities.map((a) => '${a.id}:'
             '${a.date.millisecondsSinceEpoch}:'
-            '${a.time}:${a.latitude}:${a.longitude}').join(';')}';
+            '${a.position}:${a.time}:${a.latitude}:${a.longitude}').join(';')}';
   }
 
   List<ItineraryActivity> _bestGroup(
@@ -520,6 +507,7 @@ class _TripRouteMapState extends State<TripRouteMap> {
     var index = 0;
 
     while (index < scheduled.length) {
+      final day = _dayOnly(scheduled[index].date);
       final time = _parseTime(scheduled[index].time);
       final raw = scheduled[index].time;
       final group = <ItineraryActivity>[];
@@ -531,7 +519,7 @@ class _TripRouteMapState extends State<TripRouteMap> {
             ? _parseTime(candidate.time) == time
             : candidate.time == raw;
 
-        if (!same) break;
+        if (!same || _dayOnly(candidate.date) != day) break;
 
         group.add(candidate);
         index++;
@@ -690,57 +678,6 @@ class _TripRouteMapState extends State<TripRouteMap> {
     return warnings;
   }
 
-  Map<String, int> _suggestedStarts(
-    List<ItineraryActivity> activities,
-    CalculatedRoute route,
-  ) {
-    if (activities.isEmpty || !_hasCompleteLegs(activities, route)) {
-      return {};
-    }
-
-    if (activities.any((activity) => _parseTime(activity.time) == null)) {
-      return {};
-    }
-
-    final fromHere = _useCurrentLocation && _currentLocation != null;
-
-    final offset = fromHere ? 1 : 0;
-    final result = <String, int>{};
-
-    var start = _parseTime(activities.first.time)!;
-
-    if (fromHere && _isSelectedDayToday && _routeDeparture != null) {
-      final departure = _routeDeparture!;
-
-      final nowMinutes =
-          departure.hour * 60 +
-          departure.minute +
-          (departure.second > 0 ? 1 : 0);
-
-      final toFirst = (route.legs.first.durationSeconds / 60).ceil();
-
-      start = math.max(start, nowMinutes + toFirst);
-    }
-
-    for (var i = 0; i < activities.length; i++) {
-      final activity = activities[i];
-
-      start = math.max(start, _parseTime(activity.time)!);
-
-      result[activity.id] = start;
-
-      if (i < activities.length - 1) {
-        final visit = _visitMinutes(activity);
-
-        final travel = (route.legs[i + offset].durationSeconds / 60).ceil();
-
-        start += visit + travel;
-      }
-    }
-
-    return result;
-  }
-
   Widget _schedulePanel(
     List<ItineraryActivity> activities,
     CalculatedRoute route,
@@ -756,30 +693,11 @@ class _TripRouteMapState extends State<TripRouteMap> {
       );
     }
 
-    if (activities.any((activity) => _parseTime(activity.time) == null)) {
-      return const Padding(
-        padding: EdgeInsets.only(top: 12),
-        child: Text(
-          'Use HH:mm time for each activity '
-          'to check the schedule.',
-          style: TextStyle(color: Colors.deepOrange, fontSize: 12),
-        ),
-      );
+    if (activities.every((activity) => activity.time.isEmpty)) {
+      return const SizedBox.shrink();
     }
 
     final warnings = _checkTimeConflicts(activities, route);
-
-    final suggested = _suggestedStarts(activities, route);
-
-    final changed = activities
-        .where(
-          (activity) => suggested[activity.id] != _parseTime(activity.time),
-        )
-        .toList();
-
-    final finalVisitEnds = activities.isNotEmpty
-        ? (suggested[activities.last.id] ?? 0) + _visitMinutes(activities.last)
-        : 0;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -799,8 +717,7 @@ class _TripRouteMapState extends State<TripRouteMap> {
 
         if (warnings.isEmpty)
           const Text(
-            'No conflicts detected with the selected '
-            'visit durations.',
+            'No conflicts detected between consecutive places with manually set times.',
             style: TextStyle(color: darkTeal, fontSize: 13),
           ),
 
@@ -834,45 +751,6 @@ class _TripRouteMapState extends State<TripRouteMap> {
             ),
           ),
 
-        if (changed.isNotEmpty) ...[
-          const SizedBox(height: 8),
-
-          const Text(
-            'Suggested start times',
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.bold,
-              color: darkTeal,
-            ),
-          ),
-
-          const SizedBox(height: 8),
-
-          for (final activity in changed)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Text(
-                '${activity.title}: ${activity.time} → '
-                '${_formatMinutes(suggested[activity.id]!)}',
-                style: const TextStyle(fontSize: 13),
-              ),
-            ),
-
-          const Text(
-            'Suggested times are not saved automatically.',
-            style: TextStyle(color: Colors.black54, fontSize: 12),
-          ),
-        ],
-
-        if (finalVisitEnds >= 1440)
-          const Padding(
-            padding: EdgeInsets.only(top: 10),
-            child: Text(
-              'The proposed schedule continues '
-              'into the next day.',
-              style: TextStyle(color: Colors.deepOrange, fontSize: 12),
-            ),
-          ),
       ],
     );
   }
@@ -899,7 +777,8 @@ class _TripRouteMapState extends State<TripRouteMap> {
               ),
               const SizedBox(height: 12),
               Text('Date: ${_formatDate(activity.date)}'),
-              Text('Saved start time: ${activity.time}'),
+              if (activity.time.isNotEmpty)
+                Text('Visit at: ${activity.time}'),
               Text(
                 'Visit duration: '
                 '${_visitMinutes(activity)} min',
@@ -1004,8 +883,7 @@ class _TripRouteMapState extends State<TripRouteMap> {
       contentPadding: EdgeInsets.zero,
       title: const Text('Optimize nearby places'),
       subtitle: const Text(
-        'Only reorders places with the same saved time. '
-        'Later appointments stay later.',
+        'Reorders nearby places without a time, while keeping manually timed stops in place.',
         style: TextStyle(fontSize: 12),
       ),
       value: _optimizeByDistance,
@@ -1538,7 +1416,7 @@ class _TripRouteMapState extends State<TripRouteMap> {
                       title: Text(activities[i].title),
                       subtitle: Text(
                         '${_selectedDay == null ? 'Day ${_dayNumber(activities[i].date)} • ' : ''}'
-                        '${activities[i].time} • '
+                        '${activities[i].time.isEmpty ? '' : '${activities[i].time} • '}'
                         'Visit ${_visitMinutes(activities[i])} min',
                       ),
                       trailing: PopupMenuButton<int>(
