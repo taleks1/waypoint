@@ -1,0 +1,54 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function owner(data) { return signedIn() && data.userId == request.auth.uid; }
+    function member(data) {
+      return signedIn() && request.auth.uid in data.get('collaboratorIds', []);
+    }
+    function editor(data) {
+      return member(data) && data.get('tripmateAccess', 'edit') == 'edit'
+        && data.get('collaborators', {}).get(request.auth.uid, {}).get('role', 'view') == 'edit';
+    }
+    function tripData(tripId) {
+      return get(/databases/$(database)/documents/trips/$(tripId)).data;
+    }
+    function expenseRead(data) {
+      return owner(data) || (member(data) && data.get('expenseAccess', 'view') != 'owner');
+    }
+    function expenseWrite(data) {
+      return owner(data) || (editor(data) && data.get('expenseAccess', 'view') == 'edit');
+    }
+    match /users/{userId} {
+      allow read, create, update, delete: if signedIn() && request.auth.uid == userId;
+      match /savedPlaces/{placeId} {
+        allow read, write: if signedIn() && request.auth.uid == userId;
+      }
+    }
+    match /trips/{tripId} {
+      allow create: if owner(request.resource.data)
+        && !request.resource.data.keys().hasAny(['collaboratorIds', 'collaborators']);
+      allow read: if owner(resource.data) || member(resource.data);
+      allow delete: if owner(resource.data);
+      allow update: if (owner(resource.data)
+          && request.resource.data.userId == resource.data.userId
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['collaborators', 'collaboratorIds']))
+        || (editor(resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'destination', 'startDate', 'endDate', 'travelers', 'interests',
+            'geocodingId', 'city', 'country', 'countryCode', 'latitude', 'longitude'
+          ]));
+      match /activities/{activityId} {
+        allow read: if owner(tripData(tripId)) || member(tripData(tripId));
+        allow create, update, delete: if owner(tripData(tripId)) || editor(tripData(tripId));
+      }
+      match /expenses/{expenseId} {
+        allow read: if expenseRead(tripData(tripId));
+        allow create, update, delete: if expenseWrite(tripData(tripId));
+      }
+    }
+    match /tripInvitations/{invitationId} {
+      allow read, write: if false;
+    }
+  }
+}
