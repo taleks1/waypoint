@@ -361,25 +361,6 @@ class _TripTopSearchesState extends State<TripTopSearches> {
             color: darkTeal, fontSize: 20, fontWeight: FontWeight.w800,
           )),
         ),
-        const SizedBox(height: 10),
-        SizedBox(
-          height: 48,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            itemCount: choices.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 8),
-            itemBuilder: (context, index) {
-              final choice = choices[index];
-              return ActionChip(
-                avatar: Icon(choice.$3, size: 17, color: teal),
-                backgroundColor: Colors.white,
-                label: Text(choice.$2),
-                onPressed: () => _search(choice.$1, choice.$2),
-              );
-            },
-          ),
-        ),
         if (_loading)
           const Padding(
             padding: EdgeInsets.all(25),
@@ -439,9 +420,18 @@ class _TripTopSearchesState extends State<TripTopSearches> {
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 10),
             child: Text(
               configured
-                  ? 'Choose a search above for live Google results.'
-                  : 'Search Google Maps above, or discover nearby places below (Geoapify / OpenStreetMap).',
+                  ? 'Google results are temporarily unavailable.'
+                  : 'Discover nearby places (Geoapify / OpenStreetMap).',
               style: const TextStyle(color: muted, fontSize: 12),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: TextButton(
+              onPressed: () => configured
+                  ? _search('attractions', 'Best places to visit')
+                  : _open(_mapsSearch('Best places to visit in ${widget.trip.destination}')),
+              child: Text(configured ? 'Retry Google results' : 'More results on Google Maps'),
             ),
           ),
           if (nearby.isNotEmpty)
