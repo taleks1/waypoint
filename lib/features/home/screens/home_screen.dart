@@ -117,7 +117,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     final trip = trips[index];
                     return ListTile(
                       leading: const Icon(Icons.luggage_outlined, color: teal),
-                      title: Text(trip.destination),
+                      title: Text(trip.displayTitle),
                       subtitle: Text('${trip.durationInDays} days'),
                       onTap: () => Navigator.pop(sheetContext, trip),
                     );
