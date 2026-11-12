@@ -4,6 +4,7 @@ class ItineraryActivity {
   final String id;
   final String title;
   final String time;
+  final int position;
   final String description;
   final DateTime date;
 
@@ -21,6 +22,7 @@ class ItineraryActivity {
     required this.id,
     required this.title,
     required this.time,
+    this.position = 0,
     required this.description,
     required this.date,
     this.placeId,
@@ -37,6 +39,8 @@ class ItineraryActivity {
     return {
       'title': title,
       'time': time,
+      'hasManualTime': time.isNotEmpty,
+      'position': position,
       'description': description,
       'date': Timestamp.fromDate(date),
       'placeId': placeId,
@@ -50,11 +54,27 @@ class ItineraryActivity {
     };
   }
 
+  static int _legacyPosition(Object? value) {
+    final parts = (value?.toString() ?? '').split(':');
+    if (parts.length != 2) return 0;
+    final hour = int.tryParse(parts.first);
+    final minute = int.tryParse(parts.last);
+    if (hour == null || minute == null) return 0;
+    return hour * 60 + minute;
+  }
+
+  static int compareOrder(ItineraryActivity a, ItineraryActivity b) {
+    final order = a.position.compareTo(b.position);
+    return order == 0 ? a.id.compareTo(b.id) : order;
+  }
+
   factory ItineraryActivity.fromMap(String id, Map<String, dynamic> map) {
     return ItineraryActivity(
       id: id,
       title: map['title'] as String? ?? '',
-      time: map['time'] as String? ?? '',
+      time: map['hasManualTime'] == true ? map['time'] as String? ?? '' : '',
+      position: (map['position'] as num?)?.toInt() ??
+          _legacyPosition(map['time']),
       description: map['description'] as String? ?? '',
       date: (map['date'] as Timestamp).toDate(),
       placeId: map['placeId'] as String?,
