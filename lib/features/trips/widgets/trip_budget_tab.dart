@@ -534,12 +534,36 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
           backgroundColor: teal.withValues(alpha: 0.10),
           child: const Icon(Icons.receipt_long_outlined, color: teal),
         ),
-        title: Text(
-          data['title'] as String? ?? 'Expense',
-          style: const TextStyle(
-            color: darkTeal,
-            fontWeight: FontWeight.w800,
-          ),
+        title: Row(
+          children: [
+            Flexible(
+              child: Text(
+                data['title'] as String? ?? 'Expense',
+                style: const TextStyle(
+                  color: darkTeal,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            if (payment != null && payment.unpaidCount > 0) ...[
+              const SizedBox(width: 6),
+              Tooltip(
+                message: 'Unpaid shares',
+                child: Semantics(
+                  label: 'Unpaid shares',
+                  child: Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: Colors.red.shade600,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 1.5),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
         ),
         subtitle: Text(
           '$dateText · $category${payer == null || payer.isEmpty ? '' : ' · Paid by $payer'}$status',
