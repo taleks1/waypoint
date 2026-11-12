@@ -62,6 +62,46 @@ class TripMembersService {
       }
     }
 
+    // Accepted accounts are also budget participants. Keep their roster
+    // entries after access is removed so historical splits remain valid.
+    final linked = data['collaboratorBudgetMembers'];
+    if (linked is Map) {
+      for (final item in linked.values) {
+        if (item is! Map) continue;
+        final id = item['id']?.toString() ?? '';
+        final email = item['email']?.toString().trim() ?? '';
+        final name = item['name']?.toString().trim() ?? email;
+        if (id.isEmpty || id == ownerId || email.isEmpty ||
+            members.any((member) => member.id == id ||
+                member.email?.trim().toLowerCase() == email.toLowerCase())) {
+          continue;
+        }
+        members.add(TripMember(id: id, name: name, email: email));
+      }
+    }
+
+    // Support collaborators from an earlier server implementation too.
+    final collaborators = data['collaborators'];
+    if (collaborators is Map) {
+      for (final entry in collaborators.entries) {
+        final item = entry.value;
+        if (item is! Map) continue;
+        final id = entry.key.toString();
+        final email = item['email']?.toString().trim() ?? '';
+        if (id.isEmpty || id == ownerId ||
+            members.any((member) => member.id == id ||
+                (email.isNotEmpty &&
+                    member.email?.trim().toLowerCase() == email.toLowerCase()))) {
+          continue;
+        }
+        members.add(TripMember(
+          id: id,
+          name: item['name']?.toString() ?? email,
+          email: email.isEmpty ? null : email,
+        ));
+      }
+    }
+
     return members;
   }
 
