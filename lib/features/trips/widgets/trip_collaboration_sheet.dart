@@ -73,6 +73,7 @@ class _TripPreferencesState extends State<_TripPreferences> {
               const Text('Tripmate permissions', style: TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 6),
               DropdownButtonFormField<String>(
+                isExpanded: true,
                 key: ValueKey(access),
                 initialValue: access,
                 items: const [
@@ -91,6 +92,7 @@ class _TripPreferencesState extends State<_TripPreferences> {
               const Text('Expense settings', style: TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 6),
               DropdownButtonFormField<String>(
+                isExpanded: true,
                 key: ValueKey(expenses),
                 initialValue: ['owner', 'view', 'edit'].contains(expenses) ? expenses : 'view',
                 items: const [
@@ -240,6 +242,7 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
                   decoration: const InputDecoration(labelText: 'Email address')),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
+                isExpanded: true,
                 initialValue: _role,
                 items: const [
                   DropdownMenuItem(value: 'view', child: Text('Can view')),
