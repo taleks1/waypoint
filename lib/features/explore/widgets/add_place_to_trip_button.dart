@@ -120,19 +120,6 @@ class _AddPlaceToTripButtonState extends State<AddPlaceToTripButton> {
 
       if (selectedDate == null || !mounted) return;
 
-      // Избор на време.
-      final selectedTime = await showTimePicker(
-        context: context,
-        initialTime: const TimeOfDay(hour: 9, minute: 0),
-        helpText: 'Choose the visit time',
-      );
-
-      if (selectedTime == null || !mounted) return;
-
-      final time =
-          '${selectedTime.hour.toString().padLeft(2, '0')}:'
-          '${selectedTime.minute.toString().padLeft(2, '0')}';
-
       var imageUrl = widget.place.imageUrl;
       if (imageUrl.isEmpty) {
         final placeService = ExplorePlaceService();
@@ -151,7 +138,7 @@ class _AddPlaceToTripButtonState extends State<AddPlaceToTripButton> {
       await _itineraryService.addPlaceToItinerary(
         tripId: trip.id,
         date: selectedDate,
-        time: time,
+        time: '',
         placeId: widget.place.id,
         title: widget.place.name,
         category: widget.place.category,
