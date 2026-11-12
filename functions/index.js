@@ -96,6 +96,7 @@ async function photoFor(place) {
     }
     return {
       url: result.photoUri,
+      mapsUrl: photo.googleMapsUri || '',
       authors: (photo.authorAttributions || []).map((author) => ({
         name: author.displayName || '',
         url: author.uri || '',
