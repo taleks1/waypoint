@@ -27,13 +27,14 @@ class _AddPlaceToTripButtonState extends State<AddPlaceToTripButton> {
   bool _isAdding = false;
 
   Future<Trip?> _chooseTrip() async {
-    final trips = await _tripService.getMyTrips().first;
+    final trips = (await _tripService.getMyTrips().first)
+        .where((trip) => trip.canEdit).toList();
 
     if (!mounted) return null;
 
     if (trips.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Create a trip before adding places.')),
+        const SnackBar(content: Text('Create a trip or ask for Edit access before adding places.')),
       );
 
       return null;
@@ -104,7 +105,7 @@ class _AddPlaceToTripButtonState extends State<AddPlaceToTripButton> {
       // Инаку корисникот избира патување.
       final trip = widget.trip ?? await _chooseTrip();
 
-      if (trip == null || !mounted) return;
+      if (trip == null || !mounted || !trip.canEdit) return;
 
       final startDate = DateUtils.dateOnly(trip.startDate);
       final endDate = DateUtils.dateOnly(trip.endDate);
