@@ -18,21 +18,14 @@ class TripCollaborationService {
     QueryDocumentSnapshot<Map<String, dynamic>> doc,
   ) => {'id': doc.id, ...doc.data()};
 
-  /// Live inbox for the signed-in, verified recipient. This is deliberately
+  /// Live inbox for the signed-in recipient. This is deliberately
   /// scoped to their email, not a read of all invitation documents.
   Stream<Map<String, dynamic>> watchInbox() async* {
     final current = _auth.currentUser;
     if (current == null) throw StateError('Sign in first.');
-    await current.reload();
-    final user = _auth.currentUser;
-    if (user == null || user.uid != current.uid) {
-      throw StateError('Sign in again.');
-    }
-    await user.getIdToken(true);
-    final address = _normalize(user.email);
-    if (!user.emailVerified || address.isEmpty) {
-      yield {'invitations': <Map<String, dynamic>>[], 'verificationRequired': true};
-      return;
+    final address = _normalize(current.email);
+    if (address.isEmpty) {
+      throw StateError('Your Waypoint account has no email address.');
     }
     yield* _invitations.where('email', isEqualTo: address).snapshots().map(
       (snapshot) => {
@@ -64,23 +57,15 @@ class TripCollaborationService {
     String? role,
     String? memberId,
   }) async {
-    var user = _auth.currentUser;
+    final user = _auth.currentUser;
     if (user == null) throw StateError('Sign in first.');
 
     if (operation == 'inbox' ||
         operation == 'accept' ||
         operation == 'decline') {
-      await user.reload();
-      user = _auth.currentUser;
-      if (user == null) throw StateError('Sign in first.');
-      // Refresh the verified-email claim used by Firestore Security Rules.
-      await user.getIdToken(true);
       final address = _normalize(user.email);
-      if (!user.emailVerified || address.isEmpty) {
-        if (operation == 'inbox') {
-          return {'invitations': [], 'verificationRequired': true};
-        }
-        throw StateError('Verify your email first.');
+      if (address.isEmpty) {
+        throw StateError('Your Waypoint account has no email address.');
       }
 
       if (operation == 'inbox') {
