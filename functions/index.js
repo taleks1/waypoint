@@ -129,6 +129,41 @@ exports.googleTopPlaces = onRequest(
     }
 
     const { tripId, category, activityId, operation = 'search' } = req.body || {};
+    if (operation === 'popular') {
+      try {
+        const db = getFirestore();
+        if (!(await reserve(db, user.uid, 7))) {
+          return res.status(429).json({ error: 'Daily request limit reached' });
+        }
+        const found = await searchText({
+          textQuery: 'popular places to visit in the world',
+          pageSize: 6,
+          rankPreference: 'RELEVANCE',
+        }, ['displayName', 'formattedAddress', 'addressComponents',
+          'googleMapsUri', 'rating', 'userRatingCount', 'photos', 'attributions']);
+        const places = await Promise.all(found.slice(0, 6).map(async (place) => {
+          const parts = place.addressComponents || [];
+          const component = (type) => parts.find((part) =>
+            part.types?.includes(type))?.longText || '';
+          return {
+            name: place.displayName?.text || 'Place',
+            address: place.formattedAddress || '',
+            city: component('locality') || component('postal_town'),
+            country: component('country'),
+            mapsUrl: place.googleMapsUri || '',
+            rating: place.rating ?? null,
+            ratingCount: place.userRatingCount ?? null,
+            photo: await photoFor(place),
+            attributions: attributions(place),
+          };
+        }));
+        return res.json({ places });
+      } catch (error) {
+        console.error('Popular places failed:', error?.name || 'Error');
+        return res.status(502).json({ error: 'Could not load popular places' });
+      }
+    }
+
     const validId = (id) => typeof id === 'string' && /^[A-Za-z0-9_-]{1,150}$/.test(id);
     if (!validId(tripId) ||
         (operation !== 'search' && operation !== 'hours') ||
@@ -141,7 +176,8 @@ exports.googleTopPlaces = onRequest(
     try {
       const trip = await db.collection('trips').doc(tripId).get();
       const tripData = trip.data();
-      if (!trip.exists || tripData.userId !== user.uid) {
+      if (!trip.exists || (tripData.userId !== user.uid &&
+          !tripData.collaboratorIds?.includes(user.uid))) {
         return res.status(403).json({ error: 'Trip access denied' });
       }
       const destination = String(tripData.destination || '').trim().slice(0, 160);
@@ -221,3 +257,5 @@ exports.googleTopPlaces = onRequest(
     }
   },
 );
+
+exports.tripCollaboration = require('./collaboration').tripCollaboration;
