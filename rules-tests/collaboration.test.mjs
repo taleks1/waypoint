@@ -132,3 +132,25 @@ test('unverified signed-in recipient can decline without receiving trip access',
   await assertFails(getDoc(trip(db)));
   await assertFails(accept(db));
 });
+
+test('sender identity metadata is optional for legacy clients and email must match owner Auth token', async () => {
+  const db = ownerDb();
+  await assertFails(setDoc(invitation(db), {
+    ...inviteData(), senderName: 'Owner', senderEmail: 'other@example.test',
+  }));
+  await assertFails(setDoc(invitation(db), {
+    ...inviteData(), senderName: 'Owner',
+  }));
+  await assertSucceeds(setDoc(invitation(db), {
+    ...inviteData(), senderName: 'Owner', senderEmail: 'owner@example.test',
+  }));
+  const received = await assertSucceeds(getDoc(invitation(friendDb())));
+  if (received.data().senderName !== 'Owner' ||
+      received.data().senderEmail !== 'owner@example.test') {
+    throw new Error('Sender metadata missing');
+  }
+  await assertFails(updateDoc(invitation(friendDb()), {
+    senderName: 'Changed',
+  }));
+  await assertSucceeds(accept(friendDb()));
+});
