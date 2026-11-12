@@ -41,6 +41,19 @@ void main() {
     expect(retainedSettlements(old, {...expense, 'amount': 120.0}, members), isEmpty);
   });
 
+  test('reported payment remains outstanding until confirmed', () {
+    final reported = {...expense, 'paymentReports': {'friend': true}};
+    final payment = expensePayment(reported, members)!;
+    expect(payment.isReported(members[1]), isTrue);
+    expect(payment.dueFor('friend'), 30.0);
+    expect(needsPaymentAttention(reported, members, 'owner'), isTrue);
+    expect(needsPaymentAttention(reported, members, 'friend'), isTrue);
+    final settled = {...reported, 'settledMemberIds': ['friend']};
+    expect(expensePayment(settled, members)!.isReported(members[1]), isFalse);
+    expect(needsPaymentAttention(settled, members, 'friend'), isFalse);
+    expect(needsPaymentAttention(settled, members, 'owner'), isFalse);
+  });
+
   test('unknown legacy allocation is not silently redistributed', () {
     expect(expensePayment({...expense, 'splitMemberIds': ['owner', 'missing']}, members), isNull);
   });

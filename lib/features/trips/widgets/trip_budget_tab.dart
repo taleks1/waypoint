@@ -334,6 +334,51 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
     );
   }
 
+  Future<void> _showOutstanding(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> expenses,
+    List<TripMember> members,
+  ) async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final selected = await showModalBottomSheet<QueryDocumentSnapshot<Map<String, dynamic>>>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => SizedBox(
+        height: MediaQuery.sizeOf(sheetContext).height * 0.65,
+        child: Column(
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('Payments to review', style: TextStyle(
+                color: darkTeal, fontWeight: FontWeight.w800, fontSize: 21)),
+            ),
+            Expanded(
+              child: ListView(
+                children: [
+                  for (final expense in expenses)
+                    if (needsPaymentAttention(expense.data(), members, uid,
+                        canConfirm: widget.trip.canEditExpenses))
+                      ListTile(
+                        leading: const Icon(Icons.receipt_long_outlined, color: teal),
+                        title: Text(expense.data()['title']?.toString() ?? 'Expense'),
+                        subtitle: Text(formatTripMoney(tripExpenseAmount(expense.data()),
+                            tripExpenseCurrency(expense.data()))),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => Navigator.pop(sheetContext, expense),
+                      ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (selected != null && mounted) {
+      await _showPayments(selected, members);
+    }
+  }
+
   Future<void> _showPayments(
     QueryDocumentSnapshot<Map<String, dynamic>> expense,
     List<TripMember> members,
@@ -365,6 +410,18 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
               return const Center(child: Text('This expense has no saved participant allocation.'));
             }
             final payer = members.firstWhere((member) => member.id == payment.payerId);
+            final uid = FirebaseAuth.instance.currentUser?.uid;
+            final canConfirm = widget.trip.canEditExpenses ||
+                payer.isCurrentUser(uid);
+            Future<void> updateStatus(Future<void> Function() action) async {
+              try {
+                await action();
+              } catch (_) {
+                if (!sheetContext.mounted) return;
+                ScaffoldMessenger.of(sheetContext).showSnackBar(
+                  const SnackBar(content: Text('Could not update payment status.')));
+              }
+            }
             return Column(
               children: [
                 Padding(
@@ -377,7 +434,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                       const SizedBox(height: 6),
                       Text('Paid by: ${payer.name} · ${formatTripMoney(tripExpenseAmount(data), payment.currency)}'),
                       const SizedBox(height: 8),
-                      const Text('Mark a share paid after the member reimburses the original payer.',
+                      const Text('Report your own payment after paying. The original payer or an authorized editor can confirm receipt.',
                           style: TextStyle(color: muted, fontSize: 12)),
                     ],
                   ),
@@ -396,35 +453,45 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                             title: Text(member.labelFor(FirebaseAuth.instance.currentUser?.uid)),
                             subtitle: Text(
                               '${formatTripMoney(payment.shares[member.id]!, payment.currency)} · '
-                              '${member.id == payment.payerId ? 'Original payer' : payment.isPaid(member.id) ? 'Paid' : 'Unpaid'}',
+                              '${member.id == payment.payerId ? 'Original payer' : payment.isPaid(member.id) ? 'Paid' : payment.isReported(member) ? 'Awaiting confirmation' : 'Unpaid'}',
                               style: TextStyle(color: payment.isPaid(member.id) ? teal : Colors.deepOrange),
                             ),
                             trailing: member.id == payment.payerId
                                 ? const Icon(Icons.check_circle_rounded, color: teal)
-                                : widget.trip.canEditExpenses
-                                    ? Switch(
-                                        value: payment.isPaid(member.id),
-                                        activeThumbColor: teal,
-                                        onChanged: (value) async {
-                                          try {
-                                            await setTripExpenseSettled(expense.reference, members, member.id, value);
-                                          } catch (_) {
-                                            if (!sheetContext.mounted) return;
-                                            ScaffoldMessenger.of(sheetContext).showSnackBar(
-                                              const SnackBar(content: Text('Could not update payment status.')));
-                                          }
-                                        },
+                                : member.isCurrentUser(uid) && !payment.isPaid(member.id)
+                                    ? TextButton(
+                                        onPressed: () => updateStatus(() =>
+                                            reportTripExpensePayment(expense.reference,
+                                                members, !payment.isReported(member))),
+                                        child: Text(payment.isReported(member)
+                                            ? 'Undo report' : 'I paid'),
                                       )
-                                    : Icon(payment.isPaid(member.id) ? Icons.check_circle_outline : Icons.pending_outlined,
-                                        color: payment.isPaid(member.id) ? teal : Colors.deepOrange),
+                                    : canConfirm
+                                        ? PopupMenuButton<String>(
+                                            tooltip: 'Payment status',
+                                            onSelected: (value) => updateStatus(() =>
+                                                setTripExpenseSettled(expense.reference,
+                                                    members, member.id, value == 'paid')),
+                                            itemBuilder: (_) => [
+                                              if (!payment.isPaid(member.id))
+                                                const PopupMenuItem(value: 'paid', child: Text('Confirm paid')),
+                                              if (payment.isPaid(member.id) || payment.isReported(member))
+                                                const PopupMenuItem(value: 'unpaid', child: Text('Mark unpaid')),
+                                            ],
+                                            child: Icon(payment.isPaid(member.id)
+                                                ? Icons.check_circle_outline : Icons.more_horiz,
+                                                color: payment.isPaid(member.id) ? teal : Colors.deepOrange),
+                                          )
+                                        : Icon(payment.isPaid(member.id) ? Icons.check_circle_outline : Icons.pending_outlined,
+                                            color: payment.isPaid(member.id) ? teal : Colors.deepOrange),
                           ),
                     ],
                   ),
                 ),
-                if (!widget.trip.canEditExpenses)
+                if (!canConfirm)
                   const Padding(
                     padding: EdgeInsets.all(16),
-                    child: Text('The owner or an authorized editor can confirm payments.',
+                    child: Text('The original payer or an authorized editor can confirm payments.',
                         style: TextStyle(color: muted, fontSize: 12)),
                   ),
               ],
@@ -568,6 +635,9 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
 
             final expenses = expenseSnapshot.data!.docs;
             final budget = _budget(settings);
+            final attention = expenses.where((expense) => needsPaymentAttention(
+                expense.data(), roster, FirebaseAuth.instance.currentUser?.uid,
+                canConfirm: widget.trip.canEditExpenses)).toList();
             final due = unpaidExpenseTotals(expenses.map((expense) => expense.data()),
                 roster, FirebaseAuth.instance.currentUser?.uid);
             final currentExpenses = expenses.where(
@@ -734,13 +804,17 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                         child: Text('Shared expenses are available. Budget targets could not be loaded; check the published Firestore rules.',
                             style: TextStyle(color: muted, fontSize: 12)),
                       ),
-                    if (due.isNotEmpty)
+                    if (attention.isNotEmpty)
                       Card(
                         margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                         child: ListTile(
                           leading: const Icon(Icons.notifications_active_outlined, color: Colors.deepOrange),
                           title: const Text('Payment reminder', style: TextStyle(fontWeight: FontWeight.w700)),
-                          subtitle: Text('You still need to pay: ${due.entries.map((entry) => formatTripMoney(entry.value, entry.key)).join(' · ')}. Tap an expense to see its payment status.'),
+                          subtitle: Text(due.isEmpty
+                              ? 'Payments are awaiting your confirmation.'
+                              : 'Outstanding: ${due.entries.map((entry) => formatTripMoney(entry.value, entry.key)).join(' · ')}'),
+                          trailing: const Icon(Icons.chevron_right_rounded),
+                          onTap: () => _showOutstanding(attention, roster),
                         ),
                       ),
                     if (_showBreakdown)

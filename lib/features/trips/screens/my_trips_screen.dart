@@ -4,7 +4,7 @@ import '../models/trip.dart';
 import '../services/trip_service.dart';
 import '../widgets/trip_collaboration_sheet.dart';
 import '../widgets/trip_preview_card.dart';
-import '../widgets/trip_payment_reminder.dart';
+import '../widgets/leave_trip_dialog.dart';
 import 'create_trip_screen.dart';
 import 'trip_details_screen.dart';
 
@@ -44,6 +44,14 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
       context,
       MaterialPageRoute(builder: (_) => TripDetailsScreen(trip: trip, initialTab: initialTab)),
     );
+  }
+
+  Future<void> _leaveTrip(Trip trip) async {
+    final left = await confirmLeaveTrip(context, trip);
+    if (left && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('You left the trip.')));
+    }
   }
 
   Future<void> _deleteTrip(Trip trip) async {
@@ -271,13 +279,6 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
                 ),
                 const SizedBox(height: 12),
                 for (final trip in trips) ...[
-                  if (trip.canReadExpenses)
-                    TripPaymentReminder(
-                      key: ValueKey('payment-${trip.id}'),
-                      trip: trip,
-                      onTap: () => _openTrip(trip, initialTab: 3),
-                    ),
-                  if (trip.isOwner)
                   Dismissible(
                     key: ValueKey(trip.id),
                     direction: DismissDirection.endToStart,
@@ -291,39 +292,38 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
                         color: Colors.red.shade600,
                         borderRadius: BorderRadius.circular(20),
                       ),
-                      child: const Row(
+                      child: Row(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
                           Text(
-                            'Delete trip',
-                            style: TextStyle(
+                            trip.isOwner ? 'Delete trip' : 'Leave trip',
+                            style: const TextStyle(
                               color: Colors.white,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
-                          SizedBox(width: 10),
-                          Icon(Icons.delete_outline_rounded,
+                          const SizedBox(width: 10),
+                          Icon(trip.isOwner ? Icons.delete_outline_rounded : Icons.logout,
                               color: Colors.white, size: 28),
                         ],
                       ),
                     ),
                     confirmDismiss: (_) async {
-                      await _deleteTrip(trip);
+                      if (trip.isOwner) {
+                        await _deleteTrip(trip);
+                      } else {
+                        await _leaveTrip(trip);
+                      }
                       return false;
                     },
                     child: TripPreviewCard(
                       trip: trip,
                       height: 230,
                       onTap: () => _openTrip(trip),
-                      onDelete: () => _deleteTrip(trip),
+                      onDelete: trip.isOwner ? () => _deleteTrip(trip) : null,
+                      onLeave: trip.isOwner ? null : () => _leaveTrip(trip),
                     ),
-                  )
-                  else
-                    TripPreviewCard(
-                      trip: trip,
-                      height: 230,
-                      onTap: () => _openTrip(trip),
-                    ),
+                  ),
                   const SizedBox(height: 16),
                 ],
               ],

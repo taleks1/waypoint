@@ -13,7 +13,6 @@ import '../../trips/services/trip_service.dart';
 import '../../trips/services/trip_collaboration_service.dart';
 import '../../trips/widgets/trip_invitation_nav_icon.dart';
 import '../../trips/widgets/trip_preview_card.dart';
-import '../../trips/widgets/trip_payment_reminder.dart';
 import 'profile_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -471,16 +470,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
         final visibleTrips = trips.take(6).toList();
 
-        return Column(
-          children: [
-            for (final trip in trips)
-              if (trip.canReadExpenses)
-                TripPaymentReminder(
-                  key: ValueKey('payment-${trip.id}'),
-                  trip: trip,
-                  onTap: () => _openTrip(trip, initialTab: 3),
-                ),
-            SizedBox(
+        return SizedBox(
           height: 226,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
@@ -489,6 +479,7 @@ class _HomeScreenState extends State<HomeScreen> {
             itemBuilder: (context, index) {
               final trip = visibleTrips[index];
               return TripPreviewCard(
+                key: ValueKey(trip.id),
                 trip: trip,
                 width: 274,
                 height: 226,
@@ -496,8 +487,6 @@ class _HomeScreenState extends State<HomeScreen> {
               );
             },
           ),
-            ),
-          ],
         );
       },
     );

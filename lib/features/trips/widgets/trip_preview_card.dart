@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/trip.dart';
+import 'trip_payment_reminder.dart';
 
 String? tripDestinationPhotoUrl(Trip trip) {
   final destination = '${trip.city ?? ''} ${trip.destination}'.toLowerCase();
@@ -35,6 +36,7 @@ class TripPreviewCard extends StatelessWidget {
     required this.trip,
     required this.onTap,
     this.onDelete,
+    this.onLeave,
     this.width,
     this.height = 232,
   });
@@ -42,6 +44,7 @@ class TripPreviewCard extends StatelessWidget {
   final Trip trip;
   final VoidCallback onTap;
   final VoidCallback? onDelete;
+  final VoidCallback? onLeave;
   final double? width;
   final double height;
 
@@ -136,7 +139,12 @@ class TripPreviewCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (onDelete != null)
+                Positioned(
+                  right: 16,
+                  top: 56,
+                  child: TripPaymentDot(trip: trip),
+                ),
+                if (onDelete != null || onLeave != null)
                   Positioned(
                     right: 8,
                     top: 7,
@@ -148,9 +156,11 @@ class TripPreviewCard extends StatelessWidget {
                       ),
                       onSelected: (action) {
                         if (action == 'delete') onDelete?.call();
+                        if (action == 'leave') onLeave?.call();
                       },
-                      itemBuilder: (_) => const [
-                        PopupMenuItem<String>(
+                      itemBuilder: (_) => [
+                        if (onDelete != null)
+                        const PopupMenuItem<String>(
                           value: 'delete',
                           child: Row(
                             children: [
@@ -160,6 +170,15 @@ class TripPreviewCard extends StatelessWidget {
                             ],
                           ),
                         ),
+                        if (onLeave != null)
+                          const PopupMenuItem<String>(
+                            value: 'leave',
+                            child: Row(children: [
+                              Icon(Icons.logout, color: Colors.red),
+                              SizedBox(width: 10),
+                              Text('Leave trip'),
+                            ]),
+                          ),
                       ],
                     ),
                   ),

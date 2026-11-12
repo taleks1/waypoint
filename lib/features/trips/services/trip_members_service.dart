@@ -102,7 +102,7 @@ List<TripMember> buildTripMembers(
         name: name == email && previous.name != email ? previous.name : name,
         email: email.isEmpty ? previous.email : email,
         accountUid: uid,
-        isActive: previous.isActive || live != null,
+        isActive: live != null,
         aliases: {...previous.aliases, uid},
       );
     } else {

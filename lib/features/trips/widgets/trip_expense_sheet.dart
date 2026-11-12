@@ -523,6 +523,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
         data['activityTitle'] = widget.activity?.title;
         data['createdAt'] = FieldValue.serverTimestamp();
         data['settledMemberIds'] = <String>[];
+        data['paymentReports'] = <String, dynamic>{};
 
         await FirebaseFirestore.instance
             .collection('trips')
@@ -536,6 +537,9 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
           final latest = (await transaction.get(ref)).data();
           if (latest == null) throw StateError('Expense unavailable.');
           data['settledMemberIds'] = retainedSettlements(latest, data, members);
+          if (!sameExpenseAllocation(latest, data, members)) {
+            data['paymentReports'] = <String, dynamic>{};
+          }
           transaction.update(ref, data);
         });
       }

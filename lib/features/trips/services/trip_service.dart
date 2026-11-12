@@ -131,6 +131,23 @@ class TripService {
     await document.reference.update({'title': name});
   }
 
+  Future<void> leaveTrip(String tripId) async {
+    final uid = _currentUserId;
+    final ref = _tripsCollection.doc(tripId);
+    await _firestore.runTransaction((transaction) async {
+      final data = (await transaction.get(ref)).data();
+      if (data == null || data['userId'] == uid) {
+        throw StateError('Only invited tripmates can leave a trip.');
+      }
+      final ids = List<String>.from(data['collaboratorIds'] as List? ?? []);
+      if (!ids.contains(uid)) return;
+      transaction.update(ref, {
+        'collaboratorIds': FieldValue.arrayRemove([uid]),
+        FieldPath(['collaborators', uid]): FieldValue.delete(),
+      });
+    });
+  }
+
   Future<void> deleteTrip(String tripId) async {
     final userId = _currentUserId;
     final document = await _tripsCollection.doc(tripId).get();

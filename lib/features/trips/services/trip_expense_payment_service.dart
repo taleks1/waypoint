@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 import 'trip_members_service.dart';
 
@@ -10,12 +11,17 @@ class TripExpensePayment {
     required this.shares,
     required this.paidIds,
     required this.currency,
+    this.reportedUids = const {},
   });
 
   final String payerId;
   final Map<String, double> shares;
   final Set<String> paidIds;
   final String currency;
+  final Set<String> reportedUids;
+
+  bool isReported(TripMember member) => !isPaid(member.id) &&
+      member.accountUid != null && reportedUids.contains(member.accountUid);
 
   bool isPaid(String memberId) => memberId == payerId ||
       paidIds.contains(memberId) || (shares[memberId] ?? 0) <= 0;
@@ -59,7 +65,10 @@ TripExpensePayment? expensePayment(
     }
   }
   return TripExpensePayment(payerId: payer, shares: shares, paidIds: paid,
-      currency: data['currency'] as String? ?? 'EUR');
+      currency: data['currency'] as String? ?? 'EUR',
+      reportedUids: (data['paymentReports'] as Map? ?? {}).entries
+          .where((entry) => entry.value == true)
+          .map((entry) => entry.key.toString()).toSet());
 }
 
 Map<String, double> unpaidExpenseTotals(
@@ -101,6 +110,46 @@ List<String> retainedSettlements(Map<String, dynamic> oldData,
   return old.paidIds.where(next.shares.containsKey).toList();
 }
 
+bool sameExpenseAllocation(Map<String, dynamic> oldData,
+    Map<String, dynamic> newData, List<TripMember> members) {
+  final old = expensePayment(oldData, members);
+  final next = expensePayment(newData, members);
+  return old != null && next != null && old.payerId == next.payerId &&
+      old.currency == next.currency && old.shares.length == next.shares.length &&
+      old.shares.entries.every((entry) => next.shares[entry.key] == entry.value);
+}
+
+bool needsPaymentAttention(Map<String, dynamic> data, List<TripMember> members,
+    String? uid, {bool canConfirm = false}) {
+  final payment = expensePayment(data, members);
+  if (payment == null || uid == null) return false;
+  return members.any((member) =>
+      (member.isCurrentUser(uid) && payment.dueFor(member.id) > 0) ||
+      ((canConfirm || members.any((payer) => payer.id == payment.payerId &&
+          payer.isCurrentUser(uid))) && payment.isReported(member)));
+}
+
+Future<void> reportTripExpensePayment(
+  DocumentReference<Map<String, dynamic>> ref,
+  List<TripMember> members,
+  bool reported,
+) async {
+  final uid = FirebaseAuth.instance.currentUser?.uid;
+  if (uid == null) return;
+  await FirebaseFirestore.instance.runTransaction((transaction) async {
+    final data = (await transaction.get(ref)).data();
+    if (data == null) throw StateError('Expense unavailable.');
+    final payment = expensePayment(data, members);
+    final mine = members.where((member) => member.isCurrentUser(uid)).toList();
+    if (payment == null || mine.isEmpty || payment.dueFor(mine.first.id) <= 0) {
+      throw StateError('No outstanding payment.');
+    }
+    transaction.update(ref, {
+      FieldPath(['paymentReports', uid]): reported ? true : FieldValue.delete(),
+    });
+  });
+}
+
 Future<void> setTripExpenseSettled(
   DocumentReference<Map<String, dynamic>> ref,
   List<TripMember> members,
@@ -122,8 +171,13 @@ Future<void> setTripExpenseSettled(
     } else {
       ids.remove(memberId);
     }
+    final rawIds = (data['splitMemberIds'] as List).whereType<String>();
+    final member = members.firstWhere((member) => member.id == memberId);
     transaction.update(ref, {
-      'settledMemberIds': ids.toList(),
+      'settledMemberIds': rawIds.where((id) =>
+          ids.contains(canonicalTripMemberId(members, id))).toList(),
+      if (member.accountUid != null)
+        FieldPath(['paymentReports', member.accountUid!]): FieldValue.delete(),
       'updatedAt': FieldValue.serverTimestamp(),
     });
   });

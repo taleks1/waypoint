@@ -14,6 +14,8 @@ import '../widgets/trip_itinerary_tab.dart';
 import '../widgets/trip_route_map.dart';
 import '../widgets/trip_collaboration_sheet.dart';
 import '../widgets/trip_preview_card.dart';
+import '../widgets/trip_payment_reminder.dart';
+import '../widgets/leave_trip_dialog.dart';
 import 'edit_trip_screen.dart';
 
 class TripDetailsScreen extends StatefulWidget {
@@ -323,6 +325,11 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     }
   }
 
+  Future<void> _leaveTrip() async {
+    final left = await confirmLeaveTrip(context, trip);
+    if (left && mounted) Navigator.of(context).pop(true);
+  }
+
   Future<void> _showTripSettings() async {
     final action = await showModalBottomSheet<String>(
       context: context,
@@ -355,6 +362,12 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                   subtitle: Text(trip.displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => Navigator.pop(sheetContext, 'rename'),
+                ),
+              if (!trip.isOwner)
+                ListTile(
+                  leading: const Icon(Icons.logout, color: Colors.red),
+                  title: const Text('Leave trip', style: TextStyle(color: Colors.red)),
+                  onTap: () => Navigator.pop(sheetContext, 'leave'),
                 ),
               if (trip.isOwner) ...[
                 ListTile(
@@ -392,6 +405,8 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
       await _showShare();
     } else if (action == 'rename' && trip.canEdit) {
       await _renameTrip();
+    } else if (action == 'leave') {
+      await _leaveTrip();
     } else if (action == 'delete') {
       await _deleteTrip();
     } else if (action == 'preferences' && trip.isOwner) {
@@ -507,15 +522,24 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                 child: Column(
                   children: [
                     const SizedBox(height: 16),
-                    Text(
-                      labels[index],
-                      style: TextStyle(
-                        color: _tab == index ? teal : muted,
-                        fontSize: 12,
-                        fontWeight: _tab == index
-                            ? FontWeight.w800
-                            : FontWeight.w600,
-                      ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          labels[index],
+                          style: TextStyle(
+                            color: _tab == index ? teal : muted,
+                            fontSize: 12,
+                            fontWeight: _tab == index
+                                ? FontWeight.w800
+                                : FontWeight.w600,
+                          ),
+                        ),
+                        if (index == 3) ...[
+                          const SizedBox(width: 3),
+                          TripPaymentDot(trip: trip),
+                        ],
+                      ],
                     ),
                     const SizedBox(height: 14),
                     Container(
@@ -736,7 +760,13 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                       onPressed: _deleteTrip,
                       icon: const Icon(Icons.delete_outline, size: 17),
                       label: const Text('Delete trip'),
-                    ),
+                    )
+                    else
+                      TextButton.icon(
+                        onPressed: _leaveTrip,
+                        icon: const Icon(Icons.logout, size: 17),
+                        label: const Text('Leave trip'),
+                      ),
                   ],
                 ),
               ],

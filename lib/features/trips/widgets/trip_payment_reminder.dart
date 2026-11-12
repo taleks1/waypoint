@@ -5,25 +5,24 @@ import 'package:flutter/material.dart';
 import '../models/trip.dart';
 import '../services/trip_members_service.dart';
 import '../services/trip_expense_payment_service.dart';
-import 'trip_expense_sheet.dart';
 
 /// An in-app reminder, calculated live from the current user's unpaid shares.
 /// No notification or expense read is attempted for owner-private budgets.
-class TripPaymentReminder extends StatefulWidget {
-  const TripPaymentReminder({
+class TripPaymentDot extends StatefulWidget {
+  const TripPaymentDot({
     super.key,
     required this.trip,
-    required this.onTap,
+    this.onTap,
   });
 
   final Trip trip;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
-  State<TripPaymentReminder> createState() => _TripPaymentReminderState();
+  State<TripPaymentDot> createState() => _TripPaymentDotState();
 }
 
-class _TripPaymentReminderState extends State<TripPaymentReminder> {
+class _TripPaymentDotState extends State<TripPaymentDot> {
   late Stream<DocumentSnapshot<Map<String, dynamic>>> _tripStream;
   late Stream<QuerySnapshot<Map<String, dynamic>>> _expensesStream;
 
@@ -40,7 +39,7 @@ class _TripPaymentReminderState extends State<TripPaymentReminder> {
   }
 
   @override
-  void didUpdateWidget(covariant TripPaymentReminder oldWidget) {
+  void didUpdateWidget(covariant TripPaymentDot oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.trip.id != widget.trip.id) _subscribe();
   }
@@ -61,23 +60,30 @@ class _TripPaymentReminderState extends State<TripPaymentReminder> {
           stream: _expensesStream,
           builder: (context, expenses) {
             if (expenses.hasError || !expenses.hasData) return const SizedBox.shrink();
-            final due = unpaidExpenseTotals(
-              expenses.data!.docs.map((doc) => doc.data()),
-              members, FirebaseAuth.instance.currentUser?.uid,
+            final liveTrip = Trip.fromMap(widget.trip.id, data);
+            final attention = expenses.data!.docs.any((doc) =>
+                needsPaymentAttention(doc.data(), members,
+                    FirebaseAuth.instance.currentUser?.uid,
+                    canConfirm: liveTrip.canEditExpenses));
+            if (!attention) return const SizedBox.shrink();
+            final indicator = Semantics(
+              label: 'Payments need attention',
+              child: Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(
+                  color: Colors.red.shade600,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 1.5),
+                ),
+              ),
             );
-            if (due.isEmpty) return const SizedBox.shrink();
-            final amount = due.entries.map((entry) =>
-                formatTripMoney(entry.value, entry.key)).join(' · ');
-            return Card(
-              margin: const EdgeInsets.only(bottom: 12),
-              child: ListTile(
-                leading: const Icon(Icons.notifications_active_outlined,
-                    color: Colors.deepOrange),
-                title: const Text('Payment reminder',
-                    style: TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: Text('${widget.trip.displayTitle}\nYou still need to pay $amount'),
-                trailing: const Icon(Icons.chevron_right_rounded),
+            return Tooltip(
+              message: 'Payments need attention',
+              child: widget.onTap == null ? indicator : GestureDetector(
                 onTap: widget.onTap,
+                behavior: HitTestBehavior.opaque,
+                child: Padding(padding: const EdgeInsets.all(4), child: indicator),
               ),
             );
           },

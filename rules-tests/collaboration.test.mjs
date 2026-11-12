@@ -223,3 +223,50 @@ test('budget targets follow expense read permissions and are owner-managed', asy
   await assertSucceeds(updateDoc(trip(ownerDb()), { expenseAccess: 'edit' }));
   await assertSucceeds(getDoc(settings(friendDb())));
 });
+
+test('viewer can report their own payment but cannot settle or edit an expense', async () => {
+  await invite('view');
+  await assertSucceeds(accept(friendDb(), 'view'));
+  const expense = (db) => doc(db, 'trips', tripId, 'expenses', 'payment');
+  await assertSucceeds(setDoc(expense(ownerDb()), {
+    amount: 90, paidByMemberId: ownerUid, paidByUid: ownerUid,
+    splitMemberIds: [ownerUid, uid], settledMemberIds: [], paymentReports: {},
+  }));
+  await assertSucceeds(updateDoc(expense(friendDb()), { ['paymentReports.' + uid]: true }));
+  await assertFails(updateDoc(expense(friendDb()), { 'paymentReports.owner': true }));
+  await assertFails(updateDoc(expense(friendDb()), { settledMemberIds: [uid] }));
+  await assertFails(updateDoc(expense(friendDb()), { amount: 1, ['paymentReports.' + uid]: true }));
+  await assertSucceeds(updateDoc(expense(ownerDb()), { settledMemberIds: [uid], paymentReports: {} }));
+  await assertSucceeds(updateDoc(trip(ownerDb()), { expenseAccess: 'owner' }));
+  await assertFails(updateDoc(expense(friendDb()), { ['paymentReports.' + uid]: true }));
+});
+
+test('view-only original payer can confirm shares, not change the expense', async () => {
+  await invite('view');
+  await assertSucceeds(accept(friendDb(), 'view'));
+  const expense = (db) => doc(db, 'trips', tripId, 'expenses', 'payer');
+  await assertSucceeds(setDoc(expense(ownerDb()), {
+    amount: 90, paidByMemberId: uid, paidByUid: uid,
+    splitMemberIds: [ownerUid, uid], settledMemberIds: [], paymentReports: { owner: true },
+  }));
+  await assertSucceeds(updateDoc(expense(friendDb()), {
+    settledMemberIds: [ownerUid], paymentReports: {}, updatedAt: serverTimestamp(),
+  }));
+  await assertFails(updateDoc(expense(friendDb()), {
+    settledMemberIds: ['other'], updatedAt: serverTimestamp(),
+  }));
+  await assertFails(updateDoc(expense(friendDb()), { amount: 1 }));
+});
+
+test('tripmate can leave only their own membership and keeps payment history', async () => {
+  await invite('view');
+  await assertSucceeds(accept(friendDb(), 'view'));
+  await assertFails(updateDoc(trip(friendDb()), { collaboratorIds: [], collaborators: {}, destination: 'Changed' }));
+  await assertFails(updateDoc(trip(friendDb()), { collaboratorIds: [], collaborators: {}, collaboratorBudgetMembers: {} }));
+  await assertSucceeds(updateDoc(trip(friendDb()), { collaboratorIds: [], collaborators: {} }));
+  await assertFails(getDoc(trip(friendDb())));
+  const data = (await assertSucceeds(getDoc(trip(ownerDb())))).data();
+  if (data.collaboratorIds.length !== 0 || !data.collaboratorBudgetMembers[uid]) {
+    throw new Error('Leaving must preserve historical expense participant');
+  }
+});

@@ -51,6 +51,20 @@ void main() {
     expect(members.last.name, 'former@example.com');
   });
 
+  test('a former linked manual participant is no longer active', () {
+    final members = buildTripMembers({
+      'userId': 'owner',
+      'budgetMembers': [
+        {'id': 'manual', 'name': 'Elena', 'email': 'elena@example.com'},
+      ],
+      'collaboratorBudgetMembers': {
+        'friend': {'id': 'friend', 'email': 'elena@example.com'},
+      },
+    });
+    expect(members.last.isActive, isFalse);
+    expect(canonicalTripMemberId(members, 'friend'), 'manual');
+  });
+
   test('missing display names use a nonempty fallback', () {
     final members = buildTripMembers({
       'userId': 'owner',
