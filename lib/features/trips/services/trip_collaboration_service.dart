@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../models/trip.dart';
+import 'trip_member_profile_service.dart';
 
 /// Invitations use Firestore only. The rules validate the atomic acceptance
 /// batch and prevent a recipient from changing the role or other members.
@@ -211,6 +212,7 @@ class TripCollaborationService {
         'respondedAt': FieldValue.serverTimestamp(),
       });
       await batch.commit();
+      await TripMemberProfileService().syncCurrentUser(invitedTripId);
       return {'tripId': invitedTripId};
     }
 

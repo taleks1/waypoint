@@ -14,6 +14,8 @@ import '../widgets/trip_itinerary_tab.dart';
 import '../widgets/trip_route_map.dart';
 import '../widgets/trip_collaboration_sheet.dart';
 import '../widgets/trip_preview_card.dart';
+import '../widgets/trip_member_avatars.dart';
+import '../services/trip_member_profile_service.dart';
 import '../widgets/trip_payment_reminder.dart';
 import '../widgets/leave_trip_dialog.dart';
 import 'edit_trip_screen.dart';
@@ -59,10 +61,15 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     _pageController = PageController(initialPage: _tab);
     _tripStream = FirebaseFirestore.instance.collection('trips').doc(widget.trip.id).snapshots();
 
+    _syncMemberProfile();
     if (widget.trip.isOwner) {
       _repairLegacyInvitations();
       _repairBudgetMetadata();
     }
+  }
+
+  Future<void> _syncMemberProfile() async {
+    await TripMemberProfileService().syncCurrentUser(widget.trip.id);
   }
 
   Future<void> _repairBudgetMetadata() async {
@@ -492,6 +499,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                         '${trip.travelers} travelers',
                         style: const TextStyle(color: muted, fontSize: 12),
                       )),
+                      TripMemberAvatars(trip: trip, tripStream: _tripStream),
                       IconButton(
                         tooltip: 'Trip settings',
                         onPressed: _showTripSettings,
@@ -828,6 +836,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
           style: const TextStyle(fontWeight: FontWeight.w800),
         ),
         actions: [
+          TripMemberAvatars(trip: trip, tripStream: _tripStream),
           IconButton(
             tooltip: 'Trip settings',
             onPressed: _showTripSettings,

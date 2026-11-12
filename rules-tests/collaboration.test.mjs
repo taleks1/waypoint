@@ -270,3 +270,18 @@ test('tripmate can leave only their own membership and keeps payment history', a
     throw new Error('Leaving must preserve historical expense participant');
   }
 });
+
+test('trip member profiles are shared only by their own account', async () => {
+  await invite('view');
+  await assertSucceeds(accept(friendDb(), 'view'));
+  const profile = { name: 'Friend Name', email, photoUrl: '' };
+  await assertSucceeds(updateDoc(trip(friendDb()), { ['memberProfiles.' + uid]: profile }));
+  await assertFails(updateDoc(trip(friendDb()), { ['memberProfiles.' + ownerUid]: profile }));
+  await assertFails(updateDoc(trip(friendDb()), { ['memberProfiles.' + uid]: { ...profile, email: 'wrong@example.test' } }));
+  await assertFails(updateDoc(trip(friendDb()), { ['memberProfiles.' + uid]: { ...profile, privateData: 'secret' } }));
+  await assertFails(updateDoc(trip(ownerDb()), { ['memberProfiles.' + uid]: { ...profile, name: 'Changed' } }));
+  const data = (await assertSucceeds(getDoc(trip(ownerDb())))).data();
+  if (data.memberProfiles[uid].name !== 'Friend Name') throw new Error('Profile missing');
+  await assertSucceeds(updateDoc(trip(friendDb()), { collaboratorIds: [], collaborators: {} }));
+  await assertFails(updateDoc(trip(friendDb()), { ['memberProfiles.' + uid]: profile }));
+});

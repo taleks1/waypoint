@@ -77,6 +77,29 @@ service cloud.firestore {
           .changedKeys().size() == 0
         && next.get('updatedAt', null) == request.time;
     }
+    // A member can share only their own display identity in this trip.
+    // Private user documents remain private.
+    function validOwnTripProfile(profile) {
+      return profile is map
+        && profile.keys().hasAll(['name', 'email', 'photoUrl'])
+        && profile.keys().hasOnly(['name', 'email', 'photoUrl'])
+        && profile.name is string
+        && profile.name.size() > 0 && profile.name.size() <= 120
+        && profile.email is string
+        && profile.email.size() > 0 && profile.email.size() <= 254
+        && profile.email == request.auth.token.get('email', '').lower()
+        && profile.photoUrl is string && profile.photoUrl.size() <= 2048
+        && (profile.photoUrl == '' || profile.photoUrl.matches('https://[^ ]+'));
+    }
+    function updateOwnTripProfile(old, next) {
+      let uid = request.auth.uid;
+      let profiles = next.get('memberProfiles', {});
+      return (owner(old) || member(old))
+        && next.diff(old).affectedKeys().hasOnly(['memberProfiles'])
+        && profiles is map
+        && profiles.diff(old.get('memberProfiles', {})).affectedKeys().hasOnly([uid])
+        && validOwnTripProfile(profiles.get(uid, {}));
+    }
     function validTripTitle(data) {
       return !data.keys().hasAny(['title']) || (
         data.title is string && data.title.size() > 0 && data.title.size() <= 120
@@ -92,6 +115,7 @@ service cloud.firestore {
         && next.get('collaboratorIds', []).size() == next.get('collaboratorIds', []).toSet().size()
         && next.get('collaborators', {}).keys().toSet() == next.get('collaboratorIds', []).toSet()
         && next.get('collaboratorBudgetMembers', {}) == old.get('collaboratorBudgetMembers', {})
+        && next.get('memberProfiles', {}) == old.get('memberProfiles', {})
         && next.get('tripmateAccess', 'edit') in ['view', 'edit']
         && next.get('expenseAccess', 'view') in ['owner', 'view', 'edit']
         // Old fields may remain until migration, but cannot be written again.
@@ -164,7 +188,7 @@ service cloud.firestore {
       allow create: if owner(request.resource.data)
         && validTripTitle(request.resource.data)
         && !request.resource.data.keys().hasAny([
-          'collaboratorIds', 'collaborators', 'collaboratorBudgetMembers'
+          'collaboratorIds', 'collaborators', 'collaboratorBudgetMembers', 'memberProfiles'
         ])
         && !request.resource.data.keys().hasAny(legacyBudgetFields());
       allow read: if owner(resource.data) || member(resource.data);
@@ -175,6 +199,7 @@ service cloud.firestore {
             'title', 'destination', 'startDate', 'endDate', 'travelers', 'interests',
             'geocodingId', 'city', 'country', 'countryCode', 'latitude', 'longitude'
           ]))
+        || (signedIn() && updateOwnTripProfile(resource.data, request.resource.data))
         || (signedIn() && leaveMembership(resource.data, request.resource.data))
         || (signedIn() && acceptMembership(tripId, resource.data, request.resource.data)));
       match /activities/{activityId} {
