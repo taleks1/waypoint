@@ -332,6 +332,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
   }
 
   Future<void> _addCost(ItineraryActivity activity) async {
+    if (!widget.trip.canEditExpenses) return;
     await showTripExpenseSheet(
       context,
       trip: widget.trip,
@@ -340,6 +341,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
   }
 
   Future<void> _openPlanner() async {
+    if (!widget.trip.canEdit) return;
     await Navigator.push(
       context,
       MaterialPageRoute(
@@ -365,6 +367,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
   }
 
   Future<void> _editNote(ItineraryActivity activity) async {
+    if (!widget.trip.canEdit) return;
     final controller = TextEditingController(text: activity.description);
     final updated = await showDialog<String>(
       context: context,
@@ -412,6 +415,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
   }
 
   Future<void> _chooseVisitTime(ItineraryActivity activity) async {
+    if (!widget.trip.canEdit) return;
     final parts = activity.time.split(':');
     final hour = parts.length == 2 ? int.tryParse(parts.first) : null;
     final minute = parts.length == 2 ? int.tryParse(parts.last) : null;
@@ -431,6 +435,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
   }
 
   Future<void> _deleteActivity(ItineraryActivity activity) async {
+    if (!widget.trip.canEdit) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -468,7 +473,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
     ItineraryActivity activity,
     Map<String, dynamic> fields,
   ) async {
-    if (_updatingActivities.contains(activity.id)) return;
+    if (!widget.trip.canEdit || _updatingActivities.contains(activity.id)) return;
     setState(() => _updatingActivities.add(activity.id));
     try {
       await FirebaseFirestore.instance
@@ -579,7 +584,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
   Widget _swipeCard(ItineraryActivity activity, Widget child) {
     return Dismissible(
       key: ValueKey('activity-${activity.id}'),
-      direction: DismissDirection.horizontal,
+      direction: widget.trip.canEdit ? DismissDirection.horizontal : DismissDirection.none,
       dismissThresholds: const {
         DismissDirection.startToEnd: 0.38,
         DismissDirection.endToStart: 0.38,
@@ -639,7 +644,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
 
     return IconButton(
       tooltip: tooltip,
-      onPressed: _updatingActivities.contains(activity.id)
+      onPressed: !widget.trip.canEdit || _updatingActivities.contains(activity.id)
           ? null
           : () => _updateActivityField(
                 activity,
@@ -889,12 +894,12 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                   ),
                 InkWell(
                   borderRadius: BorderRadius.circular(12),
-                  onTap: () => _editNote(activity),
+                  onTap: widget.trip.canEdit ? () => _editNote(activity) : null,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 9),
                     child: Text(
                       activity.description.trim().isEmpty
-                          ? 'Add notes, links, etc.'
+                          ? (widget.trip.canEdit ? 'Add notes, links, etc.' : 'No notes')
                           : activity.description,
                       style: TextStyle(
                         color: activity.description.trim().isEmpty
@@ -911,6 +916,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                   spacing: 5,
                   runSpacing: 1,
                   children: [
+                    if (widget.trip.canEdit)
                     TextButton.icon(
                       onPressed: busy
                           ? null
@@ -937,7 +943,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                           ? 'Add time'
                           : 'Visit at ${activity.time}'),
                     ),
-                    if (activity.time.isNotEmpty)
+                    if (widget.trip.canEdit && activity.time.isNotEmpty)
                       TextButton.icon(
                         onPressed: busy ? null : () => _updateActivityField(
                           activity,
@@ -947,11 +953,13 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                         icon: const Icon(Icons.close_rounded, size: 17),
                         label: const Text('Remove time'),
                       ),
+                    if (widget.trip.canEdit)
                     TextButton.icon(
                       onPressed: () => _editNote(activity),
                       icon: const Icon(Icons.edit_note_rounded, size: 18),
                       label: const Text('Notes'),
                     ),
+                    if (widget.trip.canEditExpenses)
                     TextButton.icon(
                       onPressed: () => _addCost(activity),
                       icon: const Icon(Icons.attach_money_rounded, size: 18),
@@ -962,6 +970,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                       icon: const Icon(Icons.star_outline_rounded, size: 18),
                       label: const Text('Google reviews'),
                     ),
+                    if (widget.trip.canEdit)
                     PopupMenuButton<String>(
                       tooltip: 'Place actions',
                       icon: const Icon(
@@ -1131,6 +1140,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                 onPressed: _openRouteMap,
                 icon: const Icon(Icons.map_outlined, color: teal),
               ),
+              if (widget.trip.canEdit)
               FilledButton.icon(
                 onPressed: _openPlanner,
                 icon: const Icon(Icons.add, size: 17),
@@ -1163,9 +1173,9 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
         }
 
         return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-          stream: _expensesStream,
+          stream: widget.trip.canReadExpenses ? _expensesStream : null,
           builder: (context, expenseSnapshot) {
-            final expenses = expenseSnapshot.data?.docs ??
+            final expenses = (widget.trip.canReadExpenses ? expenseSnapshot.data?.docs : null) ??
                 <QueryDocumentSnapshot<Map<String, dynamic>>>[];
 
             return CustomScrollView(
@@ -1210,6 +1220,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                           style: TextStyle(color: muted),
                         ),
                         const SizedBox(height: 16),
+                        if (widget.trip.canEdit)
                         FilledButton.icon(
                           onPressed: _openPlanner,
                           icon: const Icon(Icons.add),
