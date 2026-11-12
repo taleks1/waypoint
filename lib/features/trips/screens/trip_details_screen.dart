@@ -240,12 +240,23 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () => Navigator.pop(sheetContext, 'share'),
               ),
+              ListTile(
+                leading: const Icon(Icons.delete_outline_rounded, color: Colors.red),
+                title: const Text('Delete trip', style: TextStyle(color: Colors.red)),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => Navigator.pop(sheetContext, 'delete'),
+              ),
             ],
           ),
         ),
       ),
     );
-    if (mounted && action == 'share') await _showShare();
+    if (!mounted) return;
+    if (action == 'share') {
+      await _showShare();
+    } else if (action == 'delete') {
+      await _deleteTrip();
+    }
   }
 
   Widget _tripHeader() {
@@ -335,7 +346,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     const labels = ['Overview', 'Itinerary', 'Explore', 'Budget'];
 
     return Container(
-      color: Colors.white,
+      color: _tab == 0 ? cream : Colors.white,
       child: Row(
         children: [
           for (var index = 0; index < labels.length; index++)
@@ -455,6 +466,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
       padding: const EdgeInsets.only(bottom: 30),
       children: [
         _tripHeader(),
+        _tabs(),
         Padding(
           padding: const EdgeInsets.fromLTRB(19, 15, 19, 0),
           child: Column(
@@ -632,7 +644,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
       ),
       body: Column(
         children: [
-          _tabs(),
+          if (_tab != 0) _tabs(),
           Expanded(
             child: PageView(
               controller: _pageController,
