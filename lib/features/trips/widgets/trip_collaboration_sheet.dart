@@ -147,7 +147,7 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
   @override
   void initState() {
     super.initState();
-    if (TripCollaborationService.isConfigured) _refresh();
+    _refresh();
   }
 
   @override
@@ -208,7 +208,11 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
           email: email, role: _role);
       _email.clear();
       await _refresh();
-      if (mounted) await _sendEmail(email);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Invitation created. Your friend can accept it in My Trips.')),
+        );
+      }
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
     } finally {
@@ -218,7 +222,6 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
 
   @override
   Widget build(BuildContext context) {
-    final configured = TripCollaborationService.isConfigured;
     return SizedBox(
       height: MediaQuery.sizeOf(context).height * .78,
       child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
@@ -232,12 +235,9 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
             children: [
               Text('Invite tripmates', style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 8),
-              const Text('Invite a friend using the email on their Waypoint account. They must accept the invitation.'),
+              const Text('Invite a friend using the email on their Waypoint account. They will see the invitation in My Trips after verifying their email. You can optionally open an email message from the pending invitation menu.'),
               const SizedBox(height: 16),
-              if (!configured)
-                const Text('Invitations require the collaboration server to be deployed.',
-                    style: TextStyle(color: Colors.deepOrange)),
-              TextField(controller: _email, enabled: configured && !_busy,
+              TextField(controller: _email, enabled: !_busy,
                   keyboardType: TextInputType.emailAddress,
                   decoration: const InputDecoration(labelText: 'Email address')),
               const SizedBox(height: 12),
@@ -255,9 +255,9 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
               ),
               const SizedBox(height: 12),
               FilledButton.icon(
-                onPressed: configured && !_busy ? _invite : null,
+                onPressed: !_busy ? _invite : null,
                 icon: const Icon(Icons.mail_outline),
-                label: const Text('Create invitation & open email'),
+                label: const Text('Invite tripmate'),
               ),
               if (_error != null)
                 Padding(padding: const EdgeInsets.only(top: 10),
@@ -270,7 +270,7 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
                   title: Text(entry.value['name']?.toString() ?? 'Tripmate'),
                   subtitle: Text(entry.value['email']?.toString() ?? ''),
                   trailing: PopupMenuButton<String>(
-                    enabled: configured && !_busy,
+                    enabled: !_busy,
                     onSelected: (value) => _action(
                       value == 'remove' ? 'remove' : 'role',
                       memberId: entry.key, role: value,
