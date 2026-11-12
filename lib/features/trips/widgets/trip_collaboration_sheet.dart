@@ -201,9 +201,11 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
         _error = repairError;
       });
     } catch (error) {
-      if (mounted) setState(() {
-        _error = TripCollaborationService.errorMessage(error);
-      });
+      if (mounted) {
+        setState(() {
+          _error = TripCollaborationService.errorMessage(error);
+        });
+      }
     }
   }
 
