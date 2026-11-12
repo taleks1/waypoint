@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../explore/screens/explore_screen.dart';
 import '../models/trip.dart';
 import '../services/trip_service.dart';
+import '../services/itinerary_service.dart';
 import '../widgets/trip_budget_tab.dart';
 import '../widgets/trip_itinerary_tab.dart';
 import '../widgets/trip_route_map.dart';
+import '../widgets/trip_members_sheet.dart';
+import '../widgets/trip_preview_card.dart';
 import 'edit_trip_screen.dart';
 
 class TripDetailsScreen extends StatefulWidget {
@@ -130,82 +134,196 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     );
   }
 
-  Widget _tripHeader() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(22, 23, 22, 22),
-      decoration: const BoxDecoration(
-        color: darkTeal,
-        borderRadius: BorderRadius.only(
-          bottomLeft: Radius.circular(24),
-          bottomRight: Radius.circular(24),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'YOUR TRIP',
-            style: TextStyle(
-              fontSize: 11,
-              letterSpacing: 1.5,
-              fontWeight: FontWeight.w700,
-              color: Color(0xFFD3E5E1),
-            ),
-          ),
-          const SizedBox(height: 7),
-          Text(
-            trip.city?.isNotEmpty == true ? trip.city! : trip.destination,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 29,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.6,
-            ),
-          ),
-          if (trip.country?.isNotEmpty == true)
-            Text(
-              trip.country!,
-              style: const TextStyle(
-                color: Color(0xFFD3E5E1),
-                fontSize: 13,
-              ),
-            ),
-          const SizedBox(height: 15),
-          Wrap(
-            spacing: 15,
-            runSpacing: 8,
+  String get _tripTitle {
+    final city = trip.city?.trim();
+    return 'Trip to ${city != null && city.isNotEmpty ? city : trip.destination}';
+  }
+
+  Future<void> _copyTripPlan() async {
+    try {
+      final activities = await ItineraryService().getActivities(trip.id).first
+          .timeout(const Duration(seconds: 15));
+      final lines = <String>[
+        _tripTitle,
+        '${_dateText(trip.startDate)} – ${_dateText(trip.endDate)}',
+      ];
+      DateTime? previousDay;
+      for (final activity in activities) {
+        if (!DateUtils.isSameDay(previousDay, activity.date)) {
+          lines.add('\n${_dateText(activity.date)}');
+          previousDay = activity.date;
+        }
+        lines.add('• ${activity.title}'
+            '${activity.time.isEmpty ? '' : ' · ${activity.time}'}');
+      }
+      if (!mounted) return;
+      await Clipboard.setData(ClipboardData(text: lines.join('\n')));
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Trip plan copied. Share it in any app.')),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not copy the trip plan.')),
+      );
+    }
+  }
+
+  Future<void> _showShare() async {
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.white,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (sheetContext) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              _headerInfo(
-                Icons.calendar_month_outlined,
-                '${_dateText(trip.startDate)} – ${_dateText(trip.endDate)}',
+              Text('Share trip', style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 12),
+              ListTile(
+                leading: const Icon(Icons.people_outline_rounded, color: teal),
+                title: const Text('Tripmates'),
+                subtitle: const Text('Add travel companions for planning and expenses'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => Navigator.pop(sheetContext, 'members'),
               ),
-              _headerInfo(
-                Icons.people_outline_rounded,
-                '${trip.travelers} travelers',
+              ListTile(
+                leading: const Icon(Icons.copy_rounded, color: teal),
+                title: const Text('Copy trip plan'),
+                subtitle: const Text('Share the itinerary in a message or email'),
+                onTap: () => Navigator.pop(sheetContext, 'copy'),
+              ),
+              const Padding(
+                padding: EdgeInsets.all(12),
+                child: Text(
+                  'Tripmates are planning entries. Sharing a copy does not '
+                  'grant access to the trip in Waypoint.',
+                  style: TextStyle(color: muted, fontSize: 12),
+                ),
               ),
             ],
           ),
-        ],
+        ),
       ),
     );
+    if (!mounted) return;
+    if (action == 'members') {
+      await showTripMembersSheet(context, trip);
+    } else if (action == 'copy') {
+      await _copyTripPlan();
+    }
   }
 
-  Widget _headerInfo(IconData icon, String label) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
+  Future<void> _showTripSettings() async {
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.white,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (sheetContext) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 6, 18, 25),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('Trip settings', style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 12),
+              ListTile(
+                leading: const Icon(Icons.share_outlined, color: teal),
+                title: const Text('Share'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => Navigator.pop(sheetContext, 'share'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (mounted && action == 'share') await _showShare();
+  }
+
+  Widget _tripHeader() {
+    final photo = tripDestinationPhotoUrl(trip);
+    return Stack(
       children: [
-        Icon(icon, size: 16, color: const Color(0xFFD3E5E1)),
-        const SizedBox(width: 6),
-        Flexible(
-          child: Text(
-            label,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: 215,
+          child: ColoredBox(
+            color: darkTeal,
+            child: photo == null
+                ? Image.asset('assets/images/2.jpg', fit: BoxFit.cover)
+                : Image.network(
+                    photo,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) =>
+                        Image.asset('assets/images/2.jpg', fit: BoxFit.cover),
+                  ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 143, 18, 10),
+          child: Material(
+            color: Colors.white,
+            elevation: 3,
+            shadowColor: Colors.black26,
+            borderRadius: BorderRadius.circular(20),
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('YOUR TRIP', style: TextStyle(
+                    color: muted, fontSize: 10, letterSpacing: 1.3,
+                    fontWeight: FontWeight.w700,
+                  )),
+                  const SizedBox(height: 8),
+                  Text(_tripTitle, style: const TextStyle(
+                    color: darkTeal, fontSize: 27, fontWeight: FontWeight.w800,
+                  )),
+                  if (trip.country?.isNotEmpty == true)
+                    Text(trip.country!, style: const TextStyle(color: muted)),
+                  const SizedBox(height: 17),
+                  Row(
+                    children: [
+                      const Icon(Icons.calendar_month_outlined, size: 19, color: muted),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text(
+                        '${_dateText(trip.startDate)} – ${_dateText(trip.endDate)}',
+                        style: const TextStyle(color: muted, fontSize: 12,
+                            fontWeight: FontWeight.w600),
+                      )),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(child: Text(
+                        '${trip.travelers} travelers',
+                        style: const TextStyle(color: muted, fontSize: 12),
+                      )),
+                      FilledButton.icon(
+                        onPressed: _showShare,
+                        icon: const Icon(Icons.share_outlined, size: 17),
+                        label: const Text('Share'),
+                      ),
+                      IconButton(
+                        tooltip: 'Trip settings',
+                        onPressed: _showTripSettings,
+                        icon: const Icon(Icons.more_horiz_rounded, color: darkTeal),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -334,8 +452,10 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
 
   Widget _overview() {
     return ListView(
-      padding: const EdgeInsets.fromLTRB(19, 23, 19, 30),
+      padding: const EdgeInsets.fromLTRB(19, 0, 19, 30),
       children: [
+        _tripHeader(),
+        const SizedBox(height: 15),
         _sectionHeading('Plan your adventure'),
         const SizedBox(height: 5),
         const Text(
@@ -434,6 +554,22 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                     trip.interests.join(', '),
                   ),
                 ],
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    TextButton.icon(
+                      onPressed: _editTrip,
+                      icon: const Icon(Icons.edit_outlined, size: 17),
+                      label: const Text('Edit trip'),
+                    ),
+                    TextButton.icon(
+                      onPressed: _deleteTrip,
+                      icon: const Icon(Icons.delete_outline, size: 17),
+                      label: const Text('Delete trip'),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
@@ -468,9 +604,11 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     return Scaffold(
       backgroundColor: cream,
       appBar: AppBar(
-        title: const Text(
-          'Trip planner',
-          style: TextStyle(fontWeight: FontWeight.w800),
+        title: Text(
+          _tripTitle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontWeight: FontWeight.w800),
         ),
         actions: [
           IconButton(
@@ -478,22 +616,15 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
             onPressed: _openMap,
             icon: const Icon(Icons.map_outlined),
           ),
-          PopupMenuButton<String>(
-            tooltip: 'Trip options',
-            onSelected: (value) {
-              if (value == 'edit') _editTrip();
-              if (value == 'delete') _deleteTrip();
-            },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'edit', child: Text('Edit trip')),
-              PopupMenuItem(value: 'delete', child: Text('Delete trip')),
-            ],
+          IconButton(
+            tooltip: 'Trip settings',
+            onPressed: _showTripSettings,
+            icon: const Icon(Icons.more_horiz_rounded),
           ),
         ],
       ),
       body: Column(
         children: [
-          _tripHeader(),
           _tabs(),
           Expanded(
             child: PageView(
