@@ -144,8 +144,6 @@ class TripService {
     double? latitude,
     double? longitude,
   }) async {
-    final userId = _currentUserId;
-
     _validateTrip(
       destination: destination,
       startDate: startDate,
@@ -155,7 +153,7 @@ class TripService {
 
     final document = await _tripsCollection.doc(tripId).get();
 
-    if (!document.exists || document.data()?['userId'] != userId) {
+    if (!document.exists || !Trip.fromMap(document.id, document.data()!).canEdit) {
       throw Exception('Trip not found or access denied.');
     }
 
