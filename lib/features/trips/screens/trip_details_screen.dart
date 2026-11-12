@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../explore/screens/explore_screen.dart';
 import '../models/trip.dart';
 import '../services/trip_service.dart';
+import '../services/trip_collaboration_service.dart';
 import '../services/itinerary_service.dart';
 import '../widgets/trip_budget_tab.dart';
 import '../widgets/trip_itinerary_tab.dart';
@@ -51,6 +52,20 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
   void initState() {
     super.initState();
     _tripStream = FirebaseFirestore.instance.collection('trips').doc(widget.trip.id).snapshots();
+
+    if (widget.trip.isOwner) {
+      _repairLegacyInvitations();
+    }
+  }
+
+  Future<void> _repairLegacyInvitations() async {
+    try {
+      await TripCollaborationService().repairPendingSender(widget.trip.id);
+    } catch (error) {
+      // Older published rules or a temporary network issue must not
+      // prevent the owner from opening their trip.
+      debugPrint('Could not repair pending invitation sender: ${error is FirebaseException ? error.code : error.runtimeType}');
+    }
   }
 
   Trip get trip => _liveTrip ?? widget.trip;
