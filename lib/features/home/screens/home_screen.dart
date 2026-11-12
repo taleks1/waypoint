@@ -489,7 +489,7 @@ class _HomeScreenState extends State<HomeScreen> {
           style: TextStyle(color: darkTeal, fontSize: 12)),
         const SizedBox(height: 10),
         SizedBox(
-          height: 310,
+          height: 345,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: places.length,
@@ -531,14 +531,20 @@ class _HomeScreenState extends State<HomeScreen> {
                               if (place.rating != null)
                                 Text('★ ${place.rating!.toStringAsFixed(1)} · Google Maps',
                                   style: const TextStyle(fontSize: 11)),
-                              for (final credit in [...place.photoAuthors, ...place.attributions])
-                                InkWell(
-                                  onTap: () => _openGoogleUrl(credit.url),
-                                  child: Text(credit.name, maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontSize: 10, decoration: TextDecoration.underline)),
+                              Expanded(
+                                child: ListView(
+                                  padding: const EdgeInsets.only(top: 4),
+                                  children: [
+                                    for (final credit in [...place.photoAuthors, ...place.attributions])
+                                      InkWell(
+                                        onTap: () => _openGoogleUrl(credit.url),
+                                        child: Text(credit.name, maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(fontSize: 10, decoration: TextDecoration.underline)),
+                                      ),
+                                  ],
                                 ),
-                              const Spacer(),
+                              ),
                               TextButton(
                                 onPressed: () => _openExplore(city: destination.isEmpty ? place.name : destination),
                                 style: TextButton.styleFrom(
