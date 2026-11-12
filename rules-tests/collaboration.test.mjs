@@ -154,3 +154,18 @@ test('sender identity metadata is optional for legacy clients and email must mat
   }));
   await assertSucceeds(accept(friendDb()));
 });
+
+test('trip title can be changed by owner or editor but not viewer, without changing destination', async () => {
+  await assertSucceeds(updateDoc(trip(ownerDb()), { title: 'Summer trip' }));
+  await assertFails(updateDoc(trip(ownerDb()), { title: '' }));
+  await assertFails(updateDoc(trip(ownerDb()), { title: 'x'.repeat(121) }));
+  await invite('edit');
+  await assertSucceeds(accept(friendDb(), 'edit'));
+  await assertSucceeds(updateDoc(trip(friendDb()), { title: 'Paris with friends' }));
+  const data = (await assertSucceeds(getDoc(trip(ownerDb())))).data();
+  if (data.title !== 'Paris with friends' || data.destination !== 'Paris') {
+    throw new Error('Rename must preserve the destination');
+  }
+  await assertSucceeds(updateDoc(trip(ownerDb()), { tripmateAccess: 'view' }));
+  await assertFails(updateDoc(trip(friendDb()), { title: 'Forbidden rename' }));
+});
