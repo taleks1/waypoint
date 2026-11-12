@@ -5,7 +5,7 @@ import '../models/trip.dart';
 String? tripDestinationPhotoUrl(Trip trip) {
   final destination = '${trip.city ?? ''} ${trip.destination}'.toLowerCase();
 
-  if (destination.contains('santorini') || destination.contains('greece')) {
+  if (destination.contains('santorini')) {
     return 'https://images.unsplash.com/photo-1570077188670-e3a8d69ac5ff?w=1000';
   }
   if (destination.contains('london')) {
@@ -28,7 +28,6 @@ String? tripDestinationPhotoUrl(Trip trip) {
   }
   return null;
 }
-
 
 class TripPreviewCard extends StatelessWidget {
   const TripPreviewCard({
