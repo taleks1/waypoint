@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../models/trip.dart';
 import '../services/trip_service.dart';
+import '../services/trip_collaboration_service.dart';
+import '../widgets/trip_collaboration_sheet.dart';
 import '../widgets/trip_preview_card.dart';
 import 'create_trip_screen.dart';
 import 'trip_details_screen.dart';
@@ -224,6 +226,12 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
                   ),
                 ],
               ),
+              if (TripCollaborationService.isConfigured)
+                TextButton.icon(
+                  onPressed: () => showTripInvitations(context),
+                  icon: const Icon(Icons.mail_outline),
+                  label: const Text('Invitations'),
+                ),
               const SizedBox(height: 23),
               Row(
                 children: [
@@ -274,6 +282,7 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
                 ),
                 const SizedBox(height: 12),
                 for (final trip in trips) ...[
+                  if (trip.isOwner)
                   Dismissible(
                     key: ValueKey(trip.id),
                     direction: DismissDirection.endToStart,
@@ -313,7 +322,13 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
                       onTap: () => _openTrip(trip),
                       onDelete: () => _deleteTrip(trip),
                     ),
-                  ),
+                  )
+                  else
+                    TripPreviewCard(
+                      trip: trip,
+                      height: 230,
+                      onTap: () => _openTrip(trip),
+                    ),
                   const SizedBox(height: 16),
                 ],
               ],
