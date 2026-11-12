@@ -470,7 +470,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
         'note': _note.text.trim(),
         'paidByMemberId': payerId,
         'paidByName': payer.name,
-        'paidByUid': payer.isOwner ? user.uid : null,
+        'paidByUid': payer.isOwner ? payer.id : null,
         'splitMode': _splitMode,
         'splitMemberIds': selectedIds,
         'splitMemberNames': {
