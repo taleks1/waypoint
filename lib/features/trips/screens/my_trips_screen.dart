@@ -216,15 +216,6 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
                       ],
                     ),
                   ),
-                  IconButton.filled(
-                    tooltip: 'New trip',
-                    onPressed: _createTrip,
-                    icon: const Icon(Icons.add),
-                    style: IconButton.styleFrom(
-                      backgroundColor: teal,
-                      foregroundColor: Colors.white,
-                    ),
-                  ),
                 ],
               ),
               const SizedBox(height: 14),

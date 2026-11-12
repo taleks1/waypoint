@@ -464,11 +464,6 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                         '${trip.travelers} travelers',
                         style: const TextStyle(color: muted, fontSize: 12),
                       )),
-                      FilledButton.icon(
-                        onPressed: _showShare,
-                        icon: const Icon(Icons.share_outlined, size: 17),
-                        label: const Text('Share'),
-                      ),
                       IconButton(
                         tooltip: 'Trip settings',
                         onPressed: _showTripSettings,
@@ -791,17 +786,24 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
         ),
         actions: [
           IconButton(
-            tooltip: 'Trip map',
-            onPressed: _openMap,
-            icon: const Icon(Icons.map_outlined),
-          ),
-          IconButton(
             tooltip: 'Trip settings',
             onPressed: _showTripSettings,
             icon: const Icon(Icons.more_horiz_rounded),
           ),
         ],
       ),
+      floatingActionButton: _tab == 2
+          ? FloatingActionButton(
+              heroTag: null,
+              tooltip: 'Trip map',
+              backgroundColor: teal,
+              foregroundColor: Colors.white,
+              shape: const CircleBorder(),
+              onPressed: _openMap,
+              child: const Icon(Icons.map_outlined),
+            )
+          : null,
+      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       body: Column(
         children: [
           if (_tab != 0) _tabs(),

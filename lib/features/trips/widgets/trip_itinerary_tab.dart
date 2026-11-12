@@ -1135,21 +1135,6 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                   ),
                 ),
               ),
-              IconButton(
-                tooltip: 'Map and route optimization',
-                onPressed: _openRouteMap,
-                icon: const Icon(Icons.map_outlined, color: teal),
-              ),
-              if (widget.trip.canEdit)
-              FilledButton.icon(
-                onPressed: _openPlanner,
-                icon: const Icon(Icons.add, size: 17),
-                label: const Text('Add'),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(0, 40),
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                ),
-              ),
             ],
           ),
         ),
@@ -1178,84 +1163,117 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
             final expenses = (widget.trip.canReadExpenses ? expenseSnapshot.data?.docs : null) ??
                 <QueryDocumentSnapshot<Map<String, dynamic>>>[];
 
-            return CustomScrollView(
-              key: const PageStorageKey('trip-itinerary'),
-              slivers: [
-                SliverToBoxAdapter(
-                  child: Column(children: _dayHeader()),
+            return Stack(
+              children: [
+                CustomScrollView(
+                  key: const PageStorageKey('trip-itinerary'),
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: Column(children: _dayHeader()),
+                    ),
+                    if (snapshot.hasError)
+                      const SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: Center(child: Text('Could not load activities.')),
+                      )
+                    else if (!snapshot.hasData)
+                      const SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: Center(child: CircularProgressIndicator()),
+                      )
+                    else if (activities.isEmpty)
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.route_outlined,
+                                    size: 55, color: teal),
+                                const SizedBox(height: 12),
+                                const Text(
+                                  'Nothing planned for this day',
+                                  style: TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w800,
+                                    color: darkTeal,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  widget.trip.canEdit
+                                      ? 'Add places to build your daily route.'
+                                      : 'No places have been added for this day.',
+                                  style: const TextStyle(color: muted),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      )
+                    else
+                      SliverPadding(
+                        padding: EdgeInsets.only(
+                          bottom: (widget.trip.canEdit ? 160.0 : 88.0) +
+                              MediaQuery.paddingOf(context).bottom,
+                        ),
+                        sliver: SliverList(
+                          delegate: SliverChildBuilderDelegate(
+                            (context, index) {
+                              final activityIndex = index ~/ 2;
+                              if (index.isEven) {
+                                final activity = activities[activityIndex];
+                                return _swipeCard(
+                                  activity,
+                                  _activityCard(
+                                    activity,
+                                    activityIndex,
+                                    _activityCost(activity.id, expenses),
+                                  ),
+                                );
+                              }
+                              return _travelRow(
+                                activities[activityIndex],
+                                activities[activityIndex + 1],
+                              );
+                            },
+                            childCount: activities.length * 2 - 1,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
-                if (snapshot.hasError)
-                  const SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: Center(child: Text('Could not load activities.')),
-                  )
-                else if (!snapshot.hasData)
-                  const SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: Center(child: CircularProgressIndicator()),
-                  )
-                else if (activities.isEmpty)
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
+                if (widget.active)
+                  Positioned(
+                    right: 16,
+                    bottom: 16 + MediaQuery.paddingOf(context).bottom,
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.route_outlined,
-                            size: 55, color: teal),
-                        const SizedBox(height: 12),
-                        const Text(
-                          'Nothing planned for this day',
-                          style: TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800,
-                            color: darkTeal,
+                        FloatingActionButton(
+                          heroTag: null,
+                          tooltip: 'Map and route optimization',
+                          backgroundColor: teal,
+                          foregroundColor: Colors.white,
+                          shape: const CircleBorder(),
+                          onPressed: _openRouteMap,
+                          child: const Icon(Icons.map_outlined),
+                        ),
+                        if (widget.trip.canEdit) ...[
+                          const SizedBox(height: 12),
+                          FloatingActionButton(
+                            heroTag: null,
+                            tooltip: 'Add activity',
+                            backgroundColor: teal,
+                            foregroundColor: Colors.white,
+                            shape: const CircleBorder(),
+                            onPressed: _openPlanner,
+                            child: const Icon(Icons.add_rounded),
                           ),
-                        ),
-                        const SizedBox(height: 8),
-                        const Text(
-                          'Add places to build your daily route.',
-                          style: TextStyle(color: muted),
-                        ),
-                        const SizedBox(height: 16),
-                        if (widget.trip.canEdit)
-                        FilledButton.icon(
-                          onPressed: _openPlanner,
-                          icon: const Icon(Icons.add),
-                          label: const Text('Add activity'),
-                        ),
+                        ],
                       ],
-                    ),
-                  ),
-                ),
-                  )
-                else
-                  SliverPadding(
-                    padding: const EdgeInsets.only(bottom: 28),
-                    sliver: SliverList(
-                      delegate: SliverChildBuilderDelegate(
-                        (context, index) {
-                          final activityIndex = index ~/ 2;
-                          if (index.isEven) {
-                            final activity = activities[activityIndex];
-                            return _swipeCard(
-                              activity,
-                              _activityCard(
-                                activity,
-                                activityIndex,
-                                _activityCost(activity.id, expenses),
-                              ),
-                            );
-                          }
-                          return _travelRow(
-                            activities[activityIndex],
-                            activities[activityIndex + 1],
-                          );
-                        },
-                        childCount: activities.length * 2 - 1,
-                      ),
                     ),
                   ),
               ],

@@ -416,7 +416,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
     if (trip != null && !widget.resultsOnly) {
       return ListView(
         key: const PageStorageKey('trip-explore'),
-        padding: const EdgeInsets.only(top: 20, bottom: 24),
+        padding: EdgeInsets.only(
+          top: 20,
+          bottom: 88 + MediaQuery.paddingOf(context).bottom,
+        ),
         children: [
           _buildExploreCategoryGrid(),
           const SizedBox(height: 26),

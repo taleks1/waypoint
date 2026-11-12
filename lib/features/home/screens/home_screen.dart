@@ -79,7 +79,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _openExplore({String? city}) {
+  void _openExplore({required String city}) {
     Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => ExploreScreen(initialSearch: city)),
@@ -247,7 +247,7 @@ class _HomeScreenState extends State<HomeScreen> {
         const SizedBox(height: 13),
         _tripPreviews(),
         const SizedBox(height: 28),
-        _sectionHeader('Popular destinations', onTap: () => _openExplore()),
+        _sectionHeader('Popular destinations'),
         const SizedBox(height: 13),
         FutureBuilder<List<GoogleTopPlace>>(
           future: _popularPlaces,
@@ -394,7 +394,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _sectionHeader(String title, {required VoidCallback onTap}) {
+  Widget _sectionHeader(String title, {VoidCallback? onTap}) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -406,7 +406,8 @@ class _HomeScreenState extends State<HomeScreen> {
             fontWeight: FontWeight.w800,
           ),
         ),
-        TextButton(onPressed: onTap, child: const Text('See all')),
+        if (onTap != null)
+          TextButton(onPressed: onTap, child: const Text('See all')),
       ],
     );
   }
