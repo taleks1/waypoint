@@ -4,6 +4,8 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../explore/services/explore_place_service.dart';
+import '../../saved/models/saved_place.dart';
+import '../../saved/services/saved_place_service.dart';
 import '../models/itinerary_activity.dart';
 import '../models/trip.dart';
 import '../screens/itinerary_screen.dart';
@@ -32,6 +34,8 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
   final _itineraryService = ItineraryService();
   final _routeService = RouteService();
   final _placesService = ExplorePlaceService();
+  final _savedService = SavedPlaceService();
+  late final Stream<List<SavedPlace>> _savedPlacesStream;
   final Map<String, RouteLegInfo> _routeLegs = {};
   final Map<String, String> _routeErrors = {};
   final Set<String> _loadingLegs = {};
@@ -48,6 +52,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
   void initState() {
     super.initState();
     _activitiesStream = _itineraryService.getActivities(widget.trip.id);
+    _savedPlacesStream = _savedService.getSavedPlaces();
     _expensesStream = FirebaseFirestore.instance
         .collection('trips')
         .doc(widget.trip.id)
@@ -513,6 +518,117 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
     }
   }
 
+  String _savedId(ItineraryActivity activity) {
+    final id = activity.placeId?.trim() ?? '';
+    return id.isNotEmpty ? id : 'activity_${widget.trip.id}_${activity.id}';
+  }
+
+  Widget _savedHeart(ItineraryActivity activity) {
+    final id = _savedId(activity);
+    return StreamBuilder<List<SavedPlace>>(
+      stream: _savedPlacesStream,
+      builder: (context, snapshot) {
+        final saved = snapshot.data?.any((place) => place.id == id) ?? false;
+        return IconButton(
+          tooltip: saved ? 'Remove from Saved' : 'Save place',
+          style: IconButton.styleFrom(
+            backgroundColor: saved
+                ? teal.withValues(alpha: 0.16)
+                : const Color(0xFFF0F4F2),
+          ),
+          icon: Icon(
+            saved ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+            color: saved ? teal : muted,
+            size: 20,
+          ),
+          onPressed: !snapshot.hasData ? null : () async {
+            try {
+              if (saved) {
+                await _savedService.removePlace(id);
+              } else {
+                await _savedService.savePlace(SavedPlace(
+                  id: id,
+                  name: activity.title,
+                  country: widget.trip.country ?? '',
+                  imageUrl: activity.imageUrl ?? '',
+                  description: [
+                    activity.category ?? '',
+                    activity.address ?? '',
+                    activity.description,
+                  ].where((value) => value.isNotEmpty).join(' • '),
+                ));
+              }
+              if (!mounted) return;
+              ScaffoldMessenger.of(this.context).showSnackBar(
+                SnackBar(content: Text(saved
+                    ? 'Removed from Saved Places'
+                    : 'Added to Saved Places')),
+              );
+            } catch (_) {
+              if (!mounted) return;
+              ScaffoldMessenger.of(this.context).showSnackBar(
+                const SnackBar(content: Text('Could not update saved place.')),
+              );
+            }
+          },
+        );
+      },
+    );
+  }
+
+  Widget _swipeCard(ItineraryActivity activity, Widget child) {
+    return Dismissible(
+      key: ValueKey('activity-${activity.id}'),
+      direction: DismissDirection.horizontal,
+      dismissThresholds: const {
+        DismissDirection.startToEnd: 0.38,
+        DismissDirection.endToStart: 0.38,
+      },
+      background: Container(
+        alignment: Alignment.centerLeft,
+        margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+        padding: const EdgeInsets.only(left: 22),
+        decoration: BoxDecoration(
+          color: teal,
+          borderRadius: BorderRadius.circular(21),
+        ),
+        child: const Row(
+          children: [
+            Icon(Icons.check_circle_outline, color: Colors.white),
+            SizedBox(width: 8),
+            Text('Mark as visited', style: TextStyle(color: Colors.white)),
+          ],
+        ),
+      ),
+      secondaryBackground: Container(
+        alignment: Alignment.centerRight,
+        margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+        padding: const EdgeInsets.only(right: 22),
+        decoration: BoxDecoration(
+          color: Colors.red.shade600,
+          borderRadius: BorderRadius.circular(21),
+        ),
+        child: const Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            Text('Remove', style: TextStyle(color: Colors.white)),
+            SizedBox(width: 8),
+            Icon(Icons.delete_outline, color: Colors.white),
+          ],
+        ),
+      ),
+      confirmDismiss: (direction) async {
+        if (direction == DismissDirection.endToStart) {
+          await _deleteActivity(activity);
+        } else if (!activity.visited) {
+          await _updateActivityField(activity, {'visited': true});
+        }
+        return false;
+      },
+      child: child,
+    );
+  }
+
   Widget _reactionButton(
     ItineraryActivity activity,
     String value,
@@ -886,12 +1002,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                       'Dislike this place',
                     ),
                     const SizedBox(width: 5),
-                    _reactionButton(
-                      activity,
-                      'love',
-                      Icons.favorite_rounded,
-                      'Love this place',
-                    ),
+                    _savedHeart(activity),
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -1118,10 +1229,13 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                           final activityIndex = index ~/ 2;
                           if (index.isEven) {
                             final activity = activities[activityIndex];
-                            return _activityCard(
+                            return _swipeCard(
                               activity,
-                              activityIndex,
-                              _activityCost(activity.id, expenses),
+                              _activityCard(
+                                activity,
+                                activityIndex,
+                                _activityCost(activity.id, expenses),
+                              ),
                             );
                           }
                           return _travelRow(
