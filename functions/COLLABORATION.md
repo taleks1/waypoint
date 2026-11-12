@@ -1,67 +1,52 @@
-# Waypoint trip collaboration setup
+# Waypoint collaboration — Firestore-only (Spark)
 
-The Flutter UI now includes Trip preferences, Expense settings, email invitations,
-accepted tripmates with individual View/Edit roles, and My Trips → Invitations.
+No Cloud Functions, Blaze billing, server URL, or deployment is required for
+collaboration. The former HTTPS collaboration implementation is retained as
+legacy backend code but is not called by the app. Google Places is a separate,
+optional integration.
 
-## Deploy before using shared trips
-Run from the project root using the Firebase CLI, with Node 22 installed:
+## Setup
+1. Pull feature/trip-workspace-tabs, run flutter analyze and flutter test.
+2. Open the repository's firestore.rules and replace the rules in Firebase
+   Console → Firestore Database → Rules → Publish. Back up current rules first.
+   This is necessary; older owner-only rules will not allow invitations.
+3. Run Waypoint as usual with the existing Geoapify dart-define. No
+   TRIP_COLLABORATION_ENDPOINT is needed.
+4. Create/sign in to a second Firebase Authentication account. A document in
+   users alone is not an Auth account. Use a real email that can be verified.
+5. Owner: Trip settings → Invite tripmates → email → Can view/Can edit → Invite.
+6. Recipient: My Trips → Invitations, verify email if necessary, refresh,
+   Accept. The shared trip appears in My Trips.
+7. Budget → Tripmates lists accepted participants automatically. Choose the
+   wallet icon to set a personal budget target per currency. Use Add expense
+   → Paid by / Split to allocate expenses. A personal target does not change
+   total budget or automatically redistribute expenses.
+
+The app writes the invitation and atomically accepts it together with the
+recipient's own trip membership. The rules check the verified Auth email,
+pending invitation, owner ID, role, precise membership changes, and the paired
+write using getAfter. The recipient cannot read the private trip before
+acceptance. Pending invitations can be cancelled; the owner can change or
+revoke a collaborator's permissions. Historical budget entries are retained
+after revocation. Email notification is optional via the pending invitation's
+Open invitation email menu; it opens a composer and does not send automatically.
+
+Expense access is independent of trip access: owner only, read for tripmates,
+or edit for allowed editors. Trip metadata, including personal budget targets
+and roster, remains visible to accepted members; expense records themselves
+are protected by the expense rules. Only owner can edit personal targets.
+Spark free quotas still apply. Pending invitation caps/duplicate checks in the
+client are UX safeguards, not a server-side rate limit.
+
+## Local rule tests (optional, no production deployment)
+With Java 21+, Node.js and Firebase CLI installed:
 
 ```powershell
-npm install --prefix functions
-firebase login
-firebase deploy --only firestore:rules,functions:tripCollaboration --project waypoint-app-aleks
+npm install --prefix rules-tests
+firebase emulators:exec --only firestore --project demo-waypoint "npm --prefix rules-tests test"
 ```
 
-Review firestore.rules against the currently deployed rules before deployment.
-It preserves the owner-only users/savedPlaces rules, and adds trip/activities/
-expenses collaboration authorization. The function is authenticated by Firebase
-ID token; no Google Places API key is needed for collaboration. A Firebase Blaze
-plan may be required for Functions. Copy the deployed HTTPS URL.
-
-```powershell
-flutter run --dart-define=GEOAPIFY_API_KEY=YOUR_KEY --dart-define=TRIP_COLLABORATION_ENDPOINT=YOUR_COLLABORATION_URL
-```
-
-To use live Google recommendations as well, redeploy googleTopPlaces after
-configuring Places API and its Secret Manager key (see README.md in functions).
-Use both endpoint dart-defines. Home automatically requests up to six results
-from Google Places Text Search, "popular places to visit in the world"; the
-results are landmarks with associated destination information, not a verified
-worldwide popularity ranking. Without the Google endpoint, curated fallback
-destination cards remain clearly labeled as suggestions.
-
-## Invitation flow
-1. Owner opens a trip → Trip settings → Invite tripmates, enters a friend's
-   account email, chooses Can view or Can edit, creates an invitation.
-2. The app opens the device email composer with the recipient and invitation
-   instructions. The owner must press Send. No transactional mail provider is
-   configured, and email is not sent automatically by the server.
-3. Recipient signs up/signs in with the same email, verifies it, then opens
-   My Trips → Invitations and accepts. The shared trip appears in My Trips.
-4. Owner can change a member's role or revoke access; pending invitations can
-   be cancelled. Budget roster uses an existing matching email entry or adds
-   the accepted tripmate. Revoking access keeps past expense allocations intact.
-
-## Permission matrix
-- Owner: edit/delete trip, manage invites, preferences and budget settings.
-- Viewer: read trip and activities; no writes. Can save personal places.
-- Editor: edit trip metadata and activities when global Trip preferences allow
-  Edit roles. Global View only overrides individual editor roles.
-- Expense settings: owner only, view for tripmates, or edit by permitted editors.
-  Expense records are protected independently. The parent trip document still
-  exposes shared metadata (including budget targets and roster) to tripmates;
-  the owner-only expense setting does not hide those parent-document fields.
-- Collaborators cannot delete the whole trip, change roles, transfer ownership,
-  or edit owner-only preferences. Firestore rules enforce authorization even if
-  an old screen still shows stale edit controls.
-
-## Verify with two accounts before release
-- Invite an email; wrong/unverified email cannot accept.
-- View: attempt activity create/update/delete; all should be rejected by rules.
-- Edit: create/update activity; toggle global View only and verify writes fail.
-- Expense view: read succeeds, write fails. Expense edit: editor writes succeed;
-  viewer writes fail. Owner only: shared account expense reads fail.
-- Revoke the member and verify their shared trip disappears and reads fail.
-- Test legacy owned trips and budget/saved places after publishing rules.
-- Run flutter analyze and flutter test; device and Firebase emulator tests are
-  required before considering the collaboration feature production-ready.
+The demo project keeps these tests separate from production. Tests cover
+matching verified email, owner/inbox and shared-trip queries, atomic acceptance,
+role escalation attempts, activity/expense permissions, cancellation and
+revocation. Run these and test the app with two accounts before releasing.
