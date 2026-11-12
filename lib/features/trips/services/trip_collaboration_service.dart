@@ -38,6 +38,50 @@ class TripCollaborationService {
     );
   }
 
+  Map<String, dynamic> _senderFields(User user) {
+    final email = _normalize(user.email);
+    if (email.isEmpty) {
+      throw StateError('Your Waypoint account has no email address.');
+    }
+    final displayName = user.displayName?.trim() ?? '';
+    final name = displayName.isEmpty ? email : displayName;
+    return {
+      'senderEmail': email,
+      'senderName': name.length > 120 ? name.substring(0, 120) : name,
+    };
+  }
+
+  /// Repair pending invitations sent before sender metadata was introduced.
+  /// Never read another user's private profile or overwrite an existing email.
+  Future<void> repairPendingSender(String tripId) async {
+    final user = _auth.currentUser;
+    if (user == null || _normalize(user.email).isEmpty) return;
+    final sender = _senderFields(user);
+    final snapshot = await _invitations
+        .where('ownerId', isEqualTo: user.uid).get();
+    for (final invitation in snapshot.docs) {
+      final data = invitation.data();
+      if (data['tripId'] != tripId ||
+          data['status'] != 'pending' ||
+          (data['senderEmail'] != null && data['senderEmail'] != '')) {
+        continue;
+      }
+      // Recheck inside a transaction: the recipient may have responded
+      // while the owner is viewing the trip.
+      await _db.runTransaction((transaction) async {
+        final latest = (await transaction.get(invitation.reference)).data();
+        if (latest == null ||
+            latest['ownerId'] != user.uid ||
+            latest['tripId'] != tripId ||
+            latest['status'] != 'pending' ||
+            (latest['senderEmail'] != null && latest['senderEmail'] != '')) {
+          return;
+        }
+        transaction.update(invitation.reference, sender);
+      });
+    }
+  }
+
   static String errorMessage(Object error) {
     if (error is FirebaseException) {
       if (error.code == 'permission-denied') {
@@ -169,17 +213,8 @@ class TripCollaborationService {
       }
       if (pending.length >= 25) throw StateError('Too many pending invitations.');
       final title = Trip.fromMap(tripId, trip).displayTitle;
-      final senderEmail = _normalize(user.email);
-      if (senderEmail.isEmpty) {
-        throw StateError('Your Waypoint account has no email address.');
-      }
-      final displayName = user.displayName?.trim() ?? '';
-      final senderName = displayName.isEmpty ? senderEmail : displayName;
       final created = await _invitations.add({
-        'senderName': senderName.length > 120
-            ? senderName.substring(0, 120)
-            : senderName,
-        'senderEmail': senderEmail,
+        ..._senderFields(user),
         'tripId': tripId,
         'ownerId': user.uid,
         'email': address,
