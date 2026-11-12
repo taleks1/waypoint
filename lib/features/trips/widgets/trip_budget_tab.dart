@@ -556,7 +556,6 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                             spacing: 6,
                             runSpacing: 2,
                             children: [
-                              if (widget.trip.isOwner)
                               OutlinedButton.icon(
                                 onPressed: () =>
                                     showTripMembersSheet(context, widget.trip),
