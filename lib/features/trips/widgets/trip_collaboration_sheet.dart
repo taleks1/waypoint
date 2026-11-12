@@ -350,7 +350,11 @@ class _TripInvitationEntryState extends State<TripInvitationEntry> {
 
   Future<void> _open() async {
     await showTripInvitations(context);
-    if (mounted) setState(() => _inbox = _service.watchInbox());
+    if (!mounted) return;
+    final inbox = _service.watchInbox();
+    setState(() {
+      _inbox = inbox;
+    });
   }
 
   @override
@@ -398,17 +402,24 @@ class _InvitationInbox extends StatefulWidget {
 
 class _InvitationInboxState extends State<_InvitationInbox> {
   final _service = TripCollaborationService();
-  late Future<Map<String, dynamic>> _inbox;
+  late Stream<Map<String, dynamic>> _inbox;
   bool _busy = false;
+  String? _message;
 
   @override
   void initState() {
     super.initState();
-    _inbox = _service.request('inbox');
+    _inbox = _service.watchInbox();
   }
 
   void _reload() {
-    setState(() => _inbox = _service.request('inbox'));
+    // setState callbacks must return void, not the Future returned by
+    // a Firestore request. Create the stream outside the callback.
+    final inbox = _service.watchInbox();
+    setState(() {
+      _inbox = inbox;
+      _message = null;
+    });
   }
 
   Future<void> _respond(String id, bool accept) async {
@@ -416,10 +427,17 @@ class _InvitationInboxState extends State<_InvitationInbox> {
     setState(() => _busy = true);
     try {
       await _service.request(accept ? 'accept' : 'decline', invitationId: id);
-      if (mounted) _reload();
+      if (!mounted) return;
+      setState(() {
+        _message = accept
+            ? 'Invitation accepted. Your shared trip is now in My Trips.'
+            : 'Invitation declined.';
+      });
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(TripCollaborationService.errorMessage(error))));
+        setState(() {
+          _message = TripCollaborationService.errorMessage(error);
+        });
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -427,16 +445,23 @@ class _InvitationInboxState extends State<_InvitationInbox> {
   }
 
   Future<void> _verify() async {
+    if (_busy) return;
+    setState(() { _busy = true; });
     try {
-      await FirebaseAuth.instance.currentUser?.sendEmailVerification();
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) throw StateError('Sign in first.');
+      await user.sendEmailVerification();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Verification email sent. Verify it, then refresh.')));
+        setState(() {
+          _message = 'Verification email sent to ${user.email}. Open the link in your email, then tap Refresh.';
+        });
       }
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+        setState(() { _message = TripCollaborationService.errorMessage(error); });
       }
+    } finally {
+      if (mounted) setState(() { _busy = false; });
     }
   }
 
@@ -444,8 +469,8 @@ class _InvitationInboxState extends State<_InvitationInbox> {
   Widget build(BuildContext context) {
     return SizedBox(
       height: MediaQuery.sizeOf(context).height * .70,
-      child: FutureBuilder<Map<String, dynamic>>(
-        future: _inbox,
+      child: StreamBuilder<Map<String, dynamic>>(
+        stream: _inbox,
         builder: (context, snapshot) {
           final items = (snapshot.data?['invitations'] as List? ?? [])
               .whereType<Map<String, dynamic>>().toList();
@@ -456,15 +481,22 @@ class _InvitationInboxState extends State<_InvitationInbox> {
                 Expanded(child: Text('Trip invitations', style: Theme.of(context).textTheme.titleLarge)),
                 IconButton(onPressed: _busy ? null : _reload, icon: const Icon(Icons.refresh)),
               ]),
+              const SizedBox(height: 8),
+              Text('Signed in as: ${FirebaseAuth.instance.currentUser?.email ?? 'Unknown email'}',
+                style: const TextStyle(color: Color(0xFF657575), fontSize: 12)),
+              if (_message != null)
+                Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Text(_message!)),
+              const SizedBox(height: 12),
               if (snapshot.connectionState == ConnectionState.waiting)
                 const Center(child: CircularProgressIndicator())
               else if (snapshot.hasError)
                 Text(TripCollaborationService.errorMessage(snapshot.error!))
               else if (snapshot.data?['verificationRequired'] == true) ...[
-                const Text('Verify your account email to receive and accept invitations.'),
-                TextButton(onPressed: _verify, child: const Text('Send verification email')),
+                const Text('Your account email is not verified. For your security, invitations are visible only after verification.'),
+                TextButton(onPressed: _busy ? null : _verify, child: const Text('Send verification email')),
+                OutlinedButton(onPressed: _busy ? null : _reload, child: const Text('I verified my email — Refresh')),
               ] else if (items.isEmpty)
-                const Text('No pending invitations.')
+                const Text('No pending invitations for this email. Ask the trip owner to check Pending invitations and the exact email address.')
               else
                 for (final item in items)
                   Card(
