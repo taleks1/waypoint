@@ -25,6 +25,19 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
   static const muted = Color(0xFF657575);
 
   int _tab = 0;
+  final _pageController = PageController();
+
+  void _selectTab(int index) {
+    if (_tab == index) return;
+    setState(() => _tab = index);
+    _pageController.jumpToPage(index);
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
 
   Trip get trip => widget.trip;
 
@@ -210,7 +223,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
           for (var index = 0; index < labels.length; index++)
             Expanded(
               child: InkWell(
-                onTap: () => setState(() => _tab = index),
+                onTap: () => _selectTab(index),
                 child: Column(
                   children: [
                     const SizedBox(height: 16),
@@ -315,7 +328,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
           icon: Icons.calendar_month_outlined,
           title: 'Itinerary',
           subtitle: 'Plan your days, activities and routes',
-          onTap: () => setState(() => _tab = 1),
+          onTap: () => _selectTab(1),
         ),
         _actionCard(
           icon: Icons.map_outlined,
@@ -327,13 +340,13 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
           icon: Icons.explore_outlined,
           title: 'Explore places',
           subtitle: 'Discover attractions, restaurants and cafes',
-          onTap: () => setState(() => _tab = 2),
+          onTap: () => _selectTab(2),
         ),
         _actionCard(
           icon: Icons.account_balance_wallet_outlined,
           title: 'Budget & expenses',
           subtitle: 'Track how much your trip costs',
-          onTap: () => setState(() => _tab = 3),
+          onTap: () => _selectTab(3),
         ),
         const SizedBox(height: 17),
         _sectionHeading('Bookings & reservations'),
@@ -349,6 +362,34 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
           title: 'Find hotels',
           subtitle: 'Search accommodation on Skyscanner',
           onTap: () => _openExternal('https://www.skyscanner.net/hotels'),
+        ),
+        _actionCard(
+          icon: Icons.directions_car_outlined,
+          title: 'Rent a car',
+          subtitle: 'Compare car rentals on Skyscanner',
+          onTap: () => _openExternal('https://www.skyscanner.net/carhire'),
+        ),
+        _actionCard(
+          icon: Icons.train_outlined,
+          title: 'Trains & buses',
+          subtitle: 'Search and book tickets on Omio',
+          onTap: () => _openExternal('https://www.omio.com/'),
+        ),
+        _actionCard(
+          icon: Icons.directions_railway_outlined,
+          title: 'Train tickets',
+          subtitle: 'Search rail connections on Trainline',
+          onTap: () => _openExternal('https://www.thetrainline.com/'),
+        ),
+        _actionCard(
+          icon: Icons.directions_transit_outlined,
+          title: 'Metro & local transport',
+          subtitle: 'Find local transit and ticket information',
+          onTap: () => _openExternal(
+            Uri.https('www.google.com', '/search', {
+              'q': '${trip.destination} official public transport metro tickets',
+            }).toString(),
+          ),
         ),
         const SizedBox(height: 14),
         _sectionHeading('Trip information'),
@@ -440,18 +481,39 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
           _tripHeader(),
           _tabs(),
           Expanded(
-            child: IndexedStack(
-              index: _tab,
+            child: PageView(
+              controller: _pageController,
+              onPageChanged: (index) => setState(() => _tab = index),
               children: [
-                _overview(),
-                TripItineraryTab(trip: trip),
-                ExploreScreen(trip: trip),
-                TripBudgetTab(trip: trip),
+                _KeepTripPage(child: _overview()),
+                _KeepTripPage(child: TripItineraryTab(trip: trip)),
+                _KeepTripPage(child: ExploreScreen(trip: trip)),
+                _KeepTripPage(child: TripBudgetTab(trip: trip)),
               ],
             ),
           ),
         ],
       ),
     );
+  }
+}
+
+class _KeepTripPage extends StatefulWidget {
+  const _KeepTripPage({required this.child});
+  final Widget child;
+
+  @override
+  State<_KeepTripPage> createState() => _KeepTripPageState();
+}
+
+class _KeepTripPageState extends State<_KeepTripPage>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
   }
 }
