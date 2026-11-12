@@ -24,7 +24,6 @@ class TripRouteMap extends StatefulWidget {
 class _TripRouteMapState extends State<TripRouteMap> {
   static const Color teal = Color(0xFF176873);
   static const Color darkTeal = Color(0xFF123F46);
-  static const Color cream = Color(0xFFF8F5EC);
   static const int defaultVisitMinutes = 20;
 
   final RouteService _routeService = RouteService();
@@ -759,7 +758,7 @@ class _TripRouteMapState extends State<TripRouteMap> {
   void _showPlaceDetails(ItineraryActivity activity) {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: cream,
+      backgroundColor: Colors.white,
       showDragHandle: true,
       builder: (sheetContext) => SafeArea(
         child: Padding(
