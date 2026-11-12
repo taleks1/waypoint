@@ -61,11 +61,8 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
   Future<void> _showActivityDialog({ItineraryActivity? activity}) async {
     final isEditing = activity != null;
 
-    final titleController = TextEditingController(text: activity?.title ?? '');
-
-    final descriptionController = TextEditingController(
-      text: activity?.description ?? '',
-    );
+    var title = activity?.title ?? '';
+    var description = activity?.description ?? '';
 
     TimeOfDay? selectedTime;
 
@@ -82,161 +79,159 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
 
     final formKey = GlobalKey<FormState>();
 
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              backgroundColor: cream,
+              title: Text(
+                isEditing ? 'Edit activity' : 'Add activity',
+                style: const TextStyle(
+                  color: darkTeal,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              content: SingleChildScrollView(
+                child: Form(
+                  key: formKey,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      TextFormField(
+                        initialValue: title,
+                        onChanged: (value) => title = value,
+                        autofocus: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Activity name',
+                          hintText: 'e.g. Visit the Colosseum',
+                          prefixIcon: Icon(Icons.place_outlined),
+                        ),
+                        validator: (value) {
+                          if (value == null || value.trim().isEmpty) {
+                            return 'Enter an activity name.';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                      OutlinedButton.icon(
+                        onPressed: () async {
+                          final picked = await showTimePicker(
+                            context: context,
+                            initialTime: selectedTime ?? TimeOfDay.now(),
+                          );
+
+                          if (picked != null) {
+                            setDialogState(() {
+                              selectedTime = picked;
+                            });
+                          }
+                        },
+                        icon: const Icon(Icons.access_time),
+                        label: Text(selectedTime == null
+                            ? 'Add time (optional)'
+                            : 'Time: ${selectedTime!.format(context)}'),
+                      ),
+                      if (selectedTime != null)
+                        TextButton(
+                          onPressed: () => setDialogState(() {
+                            selectedTime = null;
+                          }),
+                          child: const Text('Remove time'),
+                        ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        initialValue: description,
+                        onChanged: (value) => description = value,
+                        maxLines: 3,
+                        decoration: const InputDecoration(
+                          labelText: 'Description (optional)',
+                          hintText: 'Add some notes...',
+                          prefixIcon: Icon(Icons.notes_rounded),
+                          alignLabelWithHint: true,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () {
+                    Navigator.pop(dialogContext, false);
+                  },
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: teal),
+                  onPressed: () {
+                    if (formKey.currentState!.validate()) {
+                      Navigator.pop(dialogContext, true);
+                    }
+                  },
+                  child: Text(isEditing ? 'Save changes' : 'Save activity'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    if (result != true || !mounted) return;
+
+    final pickedTime = selectedTime;
+    final time = pickedTime == null
+        ? ''
+        : '${pickedTime.hour.toString().padLeft(2, '0')}:'
+          '${pickedTime.minute.toString().padLeft(2, '0')}';
+
     try {
-      final result = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) {
-          return StatefulBuilder(
-            builder: (context, setDialogState) {
-              return AlertDialog(
-                backgroundColor: cream,
-                title: Text(
-                  isEditing ? 'Edit activity' : 'Add activity',
-                  style: const TextStyle(
-                    color: darkTeal,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                content: SingleChildScrollView(
-                  child: Form(
-                    key: formKey,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        TextFormField(
-                          controller: titleController,
-                          autofocus: true,
-                          decoration: const InputDecoration(
-                            labelText: 'Activity name',
-                            hintText: 'e.g. Visit the Colosseum',
-                            prefixIcon: Icon(Icons.place_outlined),
-                          ),
-                          validator: (value) {
-                            if (value == null || value.trim().isEmpty) {
-                              return 'Enter an activity name.';
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: 16),
-                        OutlinedButton.icon(
-                          onPressed: () async {
-                            final picked = await showTimePicker(
-                              context: context,
-                              initialTime: selectedTime ?? TimeOfDay.now(),
-                            );
-
-                            if (picked != null) {
-                              setDialogState(() {
-                                selectedTime = picked;
-                              });
-                            }
-                          },
-                          icon: const Icon(Icons.access_time),
-                          label: Text(selectedTime == null
-                              ? 'Add time (optional)'
-                              : 'Time: ${selectedTime!.format(context)}'),
-                        ),
-                        if (selectedTime != null)
-                          TextButton(
-                            onPressed: () => setDialogState(() {
-                              selectedTime = null;
-                            }),
-                            child: const Text('Remove time'),
-                          ),
-                        const SizedBox(height: 12),
-                        TextFormField(
-                          controller: descriptionController,
-                          maxLines: 3,
-                          decoration: const InputDecoration(
-                            labelText: 'Description (optional)',
-                            hintText: 'Add some notes...',
-                            prefixIcon: Icon(Icons.notes_rounded),
-                            alignLabelWithHint: true,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () {
-                      Navigator.pop(dialogContext, false);
-                    },
-                    child: const Text('Cancel'),
-                  ),
-                  FilledButton(
-                    style: FilledButton.styleFrom(backgroundColor: teal),
-                    onPressed: () {
-                      if (formKey.currentState!.validate()) {
-                        Navigator.pop(dialogContext, true);
-                      }
-                    },
-                    child: Text(isEditing ? 'Save changes' : 'Save activity'),
-                  ),
-                ],
-              );
-            },
-          );
-        },
-      );
-
-      if (result != true || !mounted) return;
-
-      final pickedTime = selectedTime;
-      final time = pickedTime == null
-          ? ''
-          : '${pickedTime.hour.toString().padLeft(2, '0')}:'
-            '${pickedTime.minute.toString().padLeft(2, '0')}';
-
-      try {
-        if (isEditing) {
-          await _service.updateActivity(
-            tripId: widget.trip.id,
-            activityId: activity.id,
-            title: titleController.text,
-            time: time,
-            description: descriptionController.text,
-          );
-        } else {
-          await _service.addActivity(
-            tripId: widget.trip.id,
-            date: _selectedDate,
-            title: titleController.text,
-            time: time,
-            description: descriptionController.text,
-          );
-        }
-
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                isEditing
-                    ? 'Activity updated successfully.'
-                    : 'Activity saved successfully.',
-              ),
-            ),
-          );
-        }
-      } catch (error) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                isEditing
-                    ? 'Could not update activity: $error'
-                    : 'Could not save activity: $error',
-              ),
-            ),
-          );
-        }
+      if (isEditing) {
+        await _service.updateActivity(
+          tripId: widget.trip.id,
+          activityId: activity.id,
+          title: title,
+          time: time,
+          description: description,
+        );
+      } else {
+        await _service.addActivity(
+          tripId: widget.trip.id,
+          date: _selectedDate,
+          title: title,
+          time: time,
+          description: description,
+        );
       }
-    } finally {
-      titleController.dispose();
-      descriptionController.dispose();
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              isEditing
+                  ? 'Activity updated successfully.'
+                  : 'Activity saved successfully.',
+            ),
+          ),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              isEditing
+                  ? 'Could not update activity: $error'
+                  : 'Could not save activity: $error',
+            ),
+          ),
+        );
+      }
     }
+
   }
 
   Future<void> _addActivity() async {
