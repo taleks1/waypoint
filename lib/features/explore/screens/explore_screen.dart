@@ -15,6 +15,7 @@ class ExploreScreen extends StatefulWidget {
   final String? initialSearch;
 
   final bool resultsOnly;
+  final bool active;
   final ExplorePlaceCategory initialCategory;
   final AttractionFilter initialFilter;
   final List<String>? initialCustomCategories;
@@ -25,6 +26,7 @@ class ExploreScreen extends StatefulWidget {
     this.trip,
     this.initialSearch,
     this.resultsOnly = false,
+    this.active = true,
     this.initialCategory = ExplorePlaceCategory.attractions,
     this.initialFilter = AttractionFilter.all,
     this.initialCustomCategories,
@@ -422,6 +424,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
             trip: trip,
             nearbyPlaces: _places,
             placeService: _placeService,
+            active: widget.active,
           ),
         ],
       );
