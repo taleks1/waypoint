@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../../explore/services/explore_place_service.dart';
 import '../models/itinerary_activity.dart';
 import '../models/trip.dart';
 import '../screens/itinerary_screen.dart';
@@ -10,6 +11,7 @@ import '../services/itinerary_service.dart';
 import '../services/route_service.dart';
 import 'trip_route_map.dart';
 import 'trip_expense_sheet.dart';
+import 'place_opening_hours_label.dart';
 
 class TripItineraryTab extends StatefulWidget {
   const TripItineraryTab({super.key, required this.trip});
@@ -28,6 +30,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
 
   final _itineraryService = ItineraryService();
   final _routeService = RouteService();
+  final _placesService = ExplorePlaceService();
   final Map<String, RouteLegInfo> _routeLegs = {};
   final Map<String, String> _routeErrors = {};
   final Set<String> _loadingLegs = {};
@@ -55,6 +58,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
   @override
   void dispose() {
     _routeService.dispose();
+    _placesService.dispose();
     super.dispose();
   }
 
@@ -401,41 +405,6 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
     }
   }
 
-  Future<void> _editTime(ItineraryActivity activity) async {
-    final parts = activity.time.split(':');
-    final hour = parts.isNotEmpty ? int.tryParse(parts[0]) : null;
-    final minute = parts.length > 1 ? int.tryParse(parts[1]) : null;
-
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay(
-        hour: hour != null && hour >= 0 && hour <= 23 ? hour : 9,
-        minute: minute != null && minute >= 0 && minute <= 59 ? minute : 0,
-      ),
-    );
-
-    if (picked == null || !mounted) return;
-
-    final time =
-        '${picked.hour.toString().padLeft(2, '0')}:'
-        '${picked.minute.toString().padLeft(2, '0')}';
-
-    try {
-      await _itineraryService.updateActivity(
-        tripId: widget.trip.id,
-        activityId: activity.id,
-        title: activity.title,
-        time: time,
-        description: activity.description,
-      );
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not save time: $error')),
-      );
-    }
-  }
-
   Future<void> _deleteActivity(ItineraryActivity activity) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -644,13 +613,11 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                                   color: muted,
                                 ),
                                 const SizedBox(width: 5),
-                                Text(
-                                  activity.time.isEmpty
-                                      ? 'Add time'
-                                      : activity.time,
-                                  style: const TextStyle(
-                                    color: muted,
-                                    fontSize: 12,
+                                Expanded(
+                                  child: PlaceOpeningHoursLabel(
+                                    placeId: activity.placeId,
+                                    date: activity.date,
+                                    service: _placesService,
                                   ),
                                 ),
                               ],
@@ -814,14 +781,6 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                       ),
                     ),
                     TextButton.icon(
-                      onPressed: () => _editTime(activity),
-                      icon: const Icon(
-                        Icons.schedule_outlined,
-                        size: 17,
-                      ),
-                      label: const Text('Add time'),
-                    ),
-                    TextButton.icon(
                       onPressed: () => _editNote(activity),
                       icon: const Icon(Icons.edit_note_rounded, size: 18),
                       label: const Text('Notes'),
@@ -961,12 +920,9 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
+  List<Widget> _dayHeader() {
     final days = _days;
-
-    return Column(
-      children: [
+    return [
         const SizedBox(height: 12),
         SizedBox(
           height: 59,
@@ -1024,33 +980,51 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
             ],
           ),
         ),
-        Expanded(
-          child: StreamBuilder<List<ItineraryActivity>>(
-            stream: _activitiesStream,
-            builder: (context, snapshot) {
-              if (snapshot.hasError) {
-                return const Center(
-                  child: Text('Could not load activities.'),
-                );
-              }
-              if (!snapshot.hasData) {
-                return const Center(child: CircularProgressIndicator());
-              }
+    ];
+  }
 
-              final activities = snapshot.data!
-                  .where((item) =>
-                      DateUtils.isSameDay(item.date, _selectedDate))
-                  .toList()
-                ..sort((a, b) => a.time.compareTo(b.time));
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<List<ItineraryActivity>>(
+      stream: _activitiesStream,
+      builder: (context, snapshot) {
+        final activities = (snapshot.data ?? <ItineraryActivity>[])
+            .where((item) => DateUtils.isSameDay(item.date, _selectedDate))
+            .toList()
+          ..sort((a, b) => a.time.compareTo(b.time));
 
-              if (activities.length >= 2) {
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (mounted) _loadWalkingRoutes(activities);
-                });
-              }
+        if (activities.length >= 2) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _loadWalkingRoutes(activities);
+          });
+        }
 
-              if (activities.isEmpty) {
-                return Center(
+        return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: _expensesStream,
+          builder: (context, expenseSnapshot) {
+            final expenses = expenseSnapshot.data?.docs ??
+                <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+
+            return CustomScrollView(
+              key: const PageStorageKey('trip-itinerary'),
+              slivers: [
+                SliverToBoxAdapter(
+                  child: Column(children: _dayHeader()),
+                ),
+                if (snapshot.hasError)
+                  const SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Center(child: Text('Could not load activities.')),
+                  )
+                else if (!snapshot.hasData)
+                  const SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else if (activities.isEmpty)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Center(
                   child: Padding(
                     padding: const EdgeInsets.all(24),
                     child: Column(
@@ -1081,39 +1055,37 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                       ],
                     ),
                   ),
-                );
-              }
-
-              return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                stream: _expensesStream,
-                builder: (context, expenseSnapshot) {
-                  final expenses = expenseSnapshot.data?.docs ??
-                      <QueryDocumentSnapshot<Map<String, dynamic>>>[];
-                  return ListView.builder(
+                ),
+                  )
+                else
+                  SliverPadding(
                     padding: const EdgeInsets.only(bottom: 28),
-                    itemCount: activities.length * 2 - 1,
-                    itemBuilder: (context, index) {
-                      final activityIndex = index ~/ 2;
-                      if (index.isEven) {
-                        final activity = activities[activityIndex];
-                        return _activityCard(
-                          activity,
-                          activityIndex,
-                          _activityCost(activity.id, expenses),
-                        );
-                      }
-                      return _travelRow(
-                        activities[activityIndex],
-                        activities[activityIndex + 1],
-                      );
-                    },
-                  );
-                },
-              );
-            },
-          ),
-        ),
-      ],
+                    sliver: SliverList(
+                      delegate: SliverChildBuilderDelegate(
+                        (context, index) {
+                          final activityIndex = index ~/ 2;
+                          if (index.isEven) {
+                            final activity = activities[activityIndex];
+                            return _activityCard(
+                              activity,
+                              activityIndex,
+                              _activityCost(activity.id, expenses),
+                            );
+                          }
+                          return _travelRow(
+                            activities[activityIndex],
+                            activities[activityIndex + 1],
+                          );
+                        },
+                        childCount: activities.length * 2 - 1,
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+        );
+      },
     );
   }
 }
