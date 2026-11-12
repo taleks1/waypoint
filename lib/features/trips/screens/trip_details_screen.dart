@@ -452,10 +452,14 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
 
   Widget _overview() {
     return ListView(
-      padding: const EdgeInsets.fromLTRB(19, 0, 19, 30),
+      padding: const EdgeInsets.only(bottom: 30),
       children: [
         _tripHeader(),
-        const SizedBox(height: 15),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(19, 15, 19, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
         _sectionHeading('Plan your adventure'),
         const SizedBox(height: 5),
         const Text(
@@ -572,6 +576,9 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                 ),
               ],
             ),
+          ),
+        ),
+            ],
           ),
         ),
       ],
