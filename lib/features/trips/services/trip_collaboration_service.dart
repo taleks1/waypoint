@@ -35,11 +35,11 @@ class TripCollaborationService {
       },
       body: jsonEncode({
         'operation': operation,
-        if (tripId != null) 'tripId': tripId,
-        if (invitationId != null) 'invitationId': invitationId,
-        if (email != null) 'email': email,
-        if (role != null) 'role': role,
-        if (memberId != null) 'memberId': memberId,
+        'tripId': ?tripId,
+        'invitationId': ?invitationId,
+        'email': ?email,
+        'role': ?role,
+        'memberId': ?memberId,
       }),
     ).timeout(const Duration(seconds: 25));
     final data = jsonDecode(response.body) as Map<String, dynamic>;
