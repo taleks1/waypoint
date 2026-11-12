@@ -84,8 +84,9 @@ class TripService {
     var ownerTrips = <Trip>[];
     var sharedTrips = <Trip>[];
     var ownerReady = false;
+    var sharedReady = false;
     void emit() {
-      if (!ownerReady || controller.isClosed) return;
+      if (!ownerReady || !sharedReady || controller.isClosed) return;
       final combined = <String, Trip>{
         for (final trip in ownerTrips) trip.id: trip,
         for (final trip in sharedTrips) trip.id: trip,
@@ -101,10 +102,12 @@ class TripService {
         }, onError: (Object error) => controller.addError(error));
         sharedSub = shared.snapshots().listen((snapshot) {
           sharedTrips = snapshot.docs.map((doc) => Trip.fromMap(doc.id, doc.data())).toList();
+          sharedReady = true;
           emit();
         }, onError: (Object error) {
           if (error is FirebaseException && error.code == 'permission-denied') {
             sharedTrips = [];
+            sharedReady = true;
             emit();
           } else {
             controller.addError(error);
