@@ -5,7 +5,6 @@ import '../../explore/screens/explore_screen.dart';
 import '../../saved/screens/saved_places_screen.dart';
 import '../../trips/models/trip.dart';
 import '../../trips/screens/create_trip_screen.dart';
-import '../../trips/screens/itinerary_screen.dart';
 import '../../trips/screens/my_trips_screen.dart';
 import '../../trips/screens/trip_details_screen.dart';
 import '../../trips/services/trip_service.dart';
@@ -126,38 +125,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Future<void> _openItinerary() async {
-    try {
-      final trips = await _tripsStream.first;
-      if (!mounted) return;
-      final trip = await _chooseTrip(trips);
-      if (trip == null || !mounted) return;
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => ItineraryScreen(trip: trip)),
-      );
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not load your trips.')),
-      );
-    }
-  }
-
-  Future<void> _openMap() async {
-    try {
-      final trips = await _tripsStream.first;
-      if (!mounted) return;
-      final trip = await _chooseTrip(trips);
-      if (trip != null && mounted) _openTrip(trip);
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not load your trips.')),
-      );
-    }
-  }
-
   Future<void> _openDestination(String city, List<Trip> trips) async {
     final normalizedCity = city.toLowerCase();
     final matching = trips.where((trip) {
@@ -245,8 +212,6 @@ class _HomeScreenState extends State<HomeScreen> {
         const SizedBox(height: 25),
         _hero(),
         const SizedBox(height: 25),
-        _quickActions(),
-        const SizedBox(height: 29),
         _sectionHeader(
           'Your trips',
           onTap: () => setState(() => _selectedTab = 1),
@@ -254,7 +219,7 @@ class _HomeScreenState extends State<HomeScreen> {
         const SizedBox(height: 13),
         _tripPreviews(),
         const SizedBox(height: 28),
-        _sectionHeader('Explore destinations', onTap: () => _openExplore()),
+        _sectionHeader('Popular destinations', onTap: () => _openExplore()),
         const SizedBox(height: 13),
         _destinationPreviews(),
       ],
@@ -381,60 +346,6 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
       ),
-    );
-  }
-
-  Widget _quickActions() {
-    final items = <(String, IconData, VoidCallback)>[
-      ('Explore', Icons.explore_outlined, () => _openExplore()),
-      ('Map', Icons.map_outlined, _openMap),
-      ('Itinerary', Icons.calendar_month_outlined, _openItinerary),
-      (
-        'Saved',
-        Icons.favorite_border_rounded,
-        () {
-          setState(() => _selectedTab = 2);
-        },
-      ),
-    ];
-
-    return Row(
-      children: [
-        for (var i = 0; i < items.length; i++) ...[
-          if (i > 0) const SizedBox(width: 9),
-          Expanded(
-            child: InkWell(
-              onTap: items[i].$3,
-              borderRadius: BorderRadius.circular(15),
-              child: Column(
-                children: [
-                  Container(
-                    height: 53,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(15),
-                      border: Border.all(color: const Color(0xFFE4E9E5)),
-                    ),
-                    child: Center(
-                      child: Icon(items[i].$2, color: teal, size: 24),
-                    ),
-                  ),
-                  const SizedBox(height: 7),
-                  Text(
-                    items[i].$1,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: darkTeal,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ],
     );
   }
 
