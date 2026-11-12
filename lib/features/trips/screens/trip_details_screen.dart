@@ -101,7 +101,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Delete trip?'),
         content: Text(
-          'Are you sure you want to delete ${trip.destination}?',
+          'Are you sure you want to delete ${trip.displayTitle}?',
         ),
         actions: [
           TextButton(
@@ -146,9 +146,71 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     );
   }
 
-  String get _tripTitle {
-    final city = trip.city?.trim();
-    return 'Trip to ${city != null && city.isNotEmpty ? city : trip.destination}';
+  String get _tripTitle => trip.displayTitle;
+
+  Future<void> _renameTrip() async {
+    if (!trip.canEdit) return;
+    var name = trip.displayTitle;
+    final formKey = GlobalKey<FormState>();
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Rename trip'),
+        content: Form(
+          key: formKey,
+          child: TextFormField(
+            initialValue: name,
+            autofocus: true,
+            maxLength: 120,
+            textCapitalization: TextCapitalization.sentences,
+            textInputAction: TextInputAction.done,
+            decoration: const InputDecoration(
+              labelText: 'Trip name',
+              helperText: 'Your destination stays the same.',
+            ),
+            onChanged: (value) => name = value,
+            validator: (value) {
+              final text = value?.trim() ?? '';
+              if (text.isEmpty) return 'Enter a trip name.';
+              if (text.length > 120) return 'Use up to 120 characters.';
+              return null;
+            },
+            onFieldSubmitted: (_) {
+              if (formKey.currentState?.validate() == true) {
+                Navigator.pop(dialogContext, name.trim());
+              }
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (formKey.currentState?.validate() == true) {
+                Navigator.pop(dialogContext, name.trim());
+              }
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || result == null || result == trip.displayTitle) return;
+    try {
+      await TripService().renameTrip(trip.id, result);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Trip name updated.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not rename trip: $error')),
+      );
+    }
   }
 
   Future<void> _copyTripPlan() async {
@@ -253,6 +315,14 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () => Navigator.pop(sheetContext, 'share'),
               ),
+              if (trip.canEdit)
+                ListTile(
+                  leading: const Icon(Icons.edit_outlined, color: teal),
+                  title: const Text('Rename trip'),
+                  subtitle: Text(trip.displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => Navigator.pop(sheetContext, 'rename'),
+                ),
               if (trip.isOwner) ...[
                 ListTile(
                   leading: const Icon(Icons.tune_rounded, color: teal),
@@ -287,6 +357,8 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     if (!mounted) return;
     if (action == 'share') {
       await _showShare();
+    } else if (action == 'rename' && trip.canEdit) {
+      await _renameTrip();
     } else if (action == 'delete') {
       await _deleteTrip();
     } else if (action == 'preferences' && trip.isOwner) {
@@ -336,10 +408,22 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                     fontWeight: FontWeight.w700,
                   )),
                   const SizedBox(height: 8),
-                  Text(_tripTitle, style: const TextStyle(
-                    color: darkTeal, fontSize: 27, fontWeight: FontWeight.w800,
-                  )),
-                  if (trip.country?.isNotEmpty == true)
+                  Row(
+                    children: [
+                      Expanded(child: Text(_tripTitle, style: const TextStyle(
+                        color: darkTeal, fontSize: 27, fontWeight: FontWeight.w800,
+                      ))),
+                      if (trip.canEdit)
+                        IconButton(
+                          tooltip: 'Rename trip',
+                          onPressed: _renameTrip,
+                          icon: const Icon(Icons.edit_outlined, color: teal),
+                        ),
+                    ],
+                  ),
+                  if (trip.hasCustomTitle)
+                    Text(trip.destination, style: const TextStyle(color: muted))
+                  else if (trip.country?.isNotEmpty == true)
                     Text(trip.country!, style: const TextStyle(color: muted)),
                   const SizedBox(height: 17),
                   Row(
