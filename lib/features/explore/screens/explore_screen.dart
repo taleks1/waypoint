@@ -40,7 +40,7 @@ class ExploreScreen extends StatefulWidget {
 class _ExploreScreenState extends State<ExploreScreen> {
   static const Color teal = Color(0xFF176873);
   static const Color darkTeal = Color(0xFF123F46);
-  static const Color cream = Color(0xFFF8F5EC);
+  static const Color placeholderSurface = Color(0xFFEAF2F1);
   static const Color gold = Color(0xFFC99A45);
 
   final ExplorePlaceService _placeService = ExplorePlaceService();
@@ -79,7 +79,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
             height: 82,
             width: 82,
             decoration: BoxDecoration(
-              color: cream,
+              color: placeholderSurface,
               borderRadius: BorderRadius.circular(15),
             ),
             child: const Center(
@@ -97,7 +97,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
             height: 82,
             width: 82,
             decoration: BoxDecoration(
-              color: cream,
+              color: placeholderSurface,
               borderRadius: BorderRadius.circular(15),
             ),
             child: Icon(_getPlaceIcon(place.category), color: teal, size: 30),
@@ -115,7 +115,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
               return Container(
                 height: 82,
                 width: 82,
-                color: cream,
+                color: placeholderSurface,
                 child: Icon(
                   _getPlaceIcon(place.category),
                   color: teal,
@@ -431,7 +431,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     }
 
     return Scaffold(
-      backgroundColor: cream,
+      backgroundColor: Colors.transparent,
       appBar: widget.resultsOnly
           ? AppBar(
               title: Text(_customCategoryLabel ??
