@@ -455,7 +455,6 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
       padding: const EdgeInsets.only(bottom: 30),
       children: [
         _tripHeader(),
-        _tabs(),
         Padding(
           padding: const EdgeInsets.fromLTRB(19, 15, 19, 0),
           child: Column(
@@ -633,7 +632,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
       ),
       body: Column(
         children: [
-          if (_tab != 0) _tabs(),
+          _tabs(),
           Expanded(
             child: PageView(
               controller: _pageController,
