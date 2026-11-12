@@ -214,7 +214,7 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
   Future<void> _sendEmail(String email) async {
     final uri = Uri(scheme: 'mailto', path: email, query: [
       'subject=${Uri.encodeComponent('Join my Waypoint trip')}',
-      'body=${Uri.encodeComponent('You are invited to my trip to ${widget.trip.destination}. Sign in to Waypoint with this email address, then open My Trips → Invitations and accept the invitation.')}',
+      'body=${Uri.encodeComponent('You are invited to ${widget.trip.displayTitle}. Sign in to Waypoint with this email address, then open My Trips → Invitations and accept the invitation.')}',
     ].join('&'));
     try {
       final opened = await launchUrl(uri);
@@ -503,7 +503,7 @@ class _InvitationInboxState extends State<_InvitationInbox> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Trip to ${item['title'] ?? 'Unknown destination'}',
+                            item['title']?.toString() ?? 'Unknown trip',
                             style: const TextStyle(
                               fontWeight: FontWeight.w800,
                               fontSize: 18,
