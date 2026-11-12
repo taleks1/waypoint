@@ -38,48 +38,84 @@ class TripCollaborationService {
     );
   }
 
-  Map<String, dynamic> _senderFields(User user) {
+  /// The inviter can read their own private profile. Copy only the name
+  /// and Auth email into the invitation; recipients never read private users.
+  Future<Map<String, dynamic>> _senderFields(User user) async {
     final email = _normalize(user.email);
     if (email.isEmpty) {
       throw StateError('Your Waypoint account has no email address.');
     }
-    final displayName = user.displayName?.trim() ?? '';
-    final name = displayName.isEmpty ? email : displayName;
+    var name = user.displayName?.trim() ?? '';
+    try {
+      final profile = (await _db.collection('users').doc(user.uid).get()).data();
+      final storedName = profile?['name']?.toString().trim() ?? '';
+      if (storedName.isNotEmpty) name = storedName;
+    } on FirebaseException {
+      // Auth displayName remains a useful fallback for older accounts.
+    }
+    if (name.isEmpty) name = email;
     return {
       'senderEmail': email,
       'senderName': name.length > 120 ? name.substring(0, 120) : name,
     };
   }
 
-  /// Repair pending invitations sent before sender metadata was introduced.
-  /// Never read another user's private profile or overwrite an existing email.
-  Future<void> repairPendingSender(String tripId) async {
+  bool _needsSenderRepair(
+    Map<String, dynamic> data,
+    Map<String, dynamic> sender,
+  ) {
+    final email = data['senderEmail']?.toString() ?? '';
+    final name = data['senderName']?.toString() ?? '';
+    return email.isEmpty ||
+        (email == sender['senderEmail'] &&
+            (name.isEmpty || name == email) &&
+            name != sender['senderName']);
+  }
+
+  /// Repair legacy pending invitations on sign-in as well as opening a trip.
+  /// Only the owner is allowed to backfill their own identity.
+  Future<void> repairPendingSender([String? tripId]) async {
     final user = _auth.currentUser;
     if (user == null || _normalize(user.email).isEmpty) return;
-    final sender = _senderFields(user);
     final snapshot = await _invitations
         .where('ownerId', isEqualTo: user.uid).get();
-    for (final invitation in snapshot.docs) {
-      final data = invitation.data();
-      if (data['tripId'] != tripId ||
-          data['status'] != 'pending' ||
-          (data['senderEmail'] != null && data['senderEmail'] != '')) {
-        continue;
+    final pending = snapshot.docs.where((doc) {
+      final data = doc.data();
+      return (tripId == null || data['tripId'] == tripId) &&
+          data['status'] == 'pending';
+    }).toList();
+    if (pending.isEmpty) return;
+    final sender = await _senderFields(user);
+    Object? firstError;
+    for (final invitation in pending) {
+      if (!_needsSenderRepair(invitation.data(), sender)) continue;
+      if (_auth.currentUser?.uid != user.uid) return;
+      try {
+        await _db.runTransaction((transaction) async {
+          final latest = (await transaction.get(invitation.reference)).data();
+          if (latest == null ||
+              latest['ownerId'] != user.uid ||
+              (tripId != null && latest['tripId'] != tripId) ||
+              latest['status'] != 'pending' ||
+              !_needsSenderRepair(latest, sender)) {
+            return;
+          }
+          final fields = Map<String, dynamic>.of(sender);
+          final oldName = latest['senderName']?.toString().trim() ?? '';
+          if (fields['senderName'] == fields['senderEmail'] &&
+              oldName.isNotEmpty &&
+              !oldName.contains('@')) {
+            fields['senderName'] = oldName;
+          }
+          transaction.update(invitation.reference, fields);
+        });
+      } catch (error) {
+        // A stale invitation to a deleted trip must not stop repairs for
+        // other invitations.
+        firstError ??= error;
       }
-      // Recheck inside a transaction: the recipient may have responded
-      // while the owner is viewing the trip.
-      await _db.runTransaction((transaction) async {
-        final latest = (await transaction.get(invitation.reference)).data();
-        if (latest == null ||
-            latest['ownerId'] != user.uid ||
-            latest['tripId'] != tripId ||
-            latest['status'] != 'pending' ||
-            (latest['senderEmail'] != null && latest['senderEmail'] != '')) {
-          return;
-        }
-        transaction.update(invitation.reference, sender);
-      });
     }
+    if (firstError != null) throw firstError;
   }
 
   static String errorMessage(Object error) {
@@ -213,8 +249,9 @@ class TripCollaborationService {
       }
       if (pending.length >= 25) throw StateError('Too many pending invitations.');
       final title = Trip.fromMap(tripId, trip).displayTitle;
+      final sender = await _senderFields(user);
       final created = await _invitations.add({
-        ..._senderFields(user),
+        ...sender,
         'tripId': tripId,
         'ownerId': user.uid,
         'email': address,
