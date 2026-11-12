@@ -25,6 +25,8 @@ class GoogleTopPlace {
   GoogleTopPlace.fromJson(Map<String, dynamic> json)
       : name = json['name']?.toString() ?? 'Place',
         address = json['address']?.toString() ?? '',
+        city = json['city']?.toString() ?? '',
+        country = json['country']?.toString() ?? '',
         mapsUrl = json['mapsUrl']?.toString() ?? '',
         rating = (json['rating'] as num?)?.toDouble(),
         ratingCount = (json['ratingCount'] as num?)?.toInt(),
@@ -42,6 +44,8 @@ class GoogleTopPlace {
 
   final String name;
   final String address;
+  final String city;
+  final String country;
   final String mapsUrl;
   final double? rating;
   final int? ratingCount;
@@ -135,6 +139,12 @@ class GoogleTopPlacesService {
     final data = await _request({
       'tripId': tripId, 'category': category, 'operation': 'search',
     });
+    return (data['places'] as List? ?? [])
+        .whereType<Map<String, dynamic>>().map(GoogleTopPlace.fromJson).toList();
+  }
+
+  Future<List<GoogleTopPlace>> popularDestinations() async {
+    final data = await _request({'operation': 'popular'});
     return (data['places'] as List? ?? [])
         .whereType<Map<String, dynamic>>().map(GoogleTopPlace.fromJson).toList();
   }
