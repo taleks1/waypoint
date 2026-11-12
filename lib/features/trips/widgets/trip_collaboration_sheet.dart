@@ -485,8 +485,6 @@ class _InvitationInboxState extends State<_InvitationInbox> {
                 IconButton(onPressed: _busy ? null : _reload, icon: const Icon(Icons.refresh)),
               ]),
               const SizedBox(height: 8),
-              Text('Signed in as: ${FirebaseAuth.instance.currentUser?.email ?? 'Unknown email'}',
-                style: const TextStyle(color: Color(0xFF657575), fontSize: 12)),
               if (_message != null)
                 Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Text(_message!)),
               const SizedBox(height: 12),
@@ -504,8 +502,34 @@ class _InvitationInboxState extends State<_InvitationInbox> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Trip to ${item['title']}', style: const TextStyle(fontWeight: FontWeight.w800)),
-                          Text(item['role'] == 'edit' ? 'Can edit' : 'Can view'),
+                          Text(
+                            'Trip to ${item['title'] ?? 'Unknown destination'}',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 18,
+                              color: Color(0xFF123F46),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Invited by ${item['senderName'] ?? item['senderEmail'] ?? 'Trip owner'}',
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          if (item['senderEmail'] != null &&
+                              item['senderEmail'] != item['senderName'])
+                            Text(
+                              item['senderEmail'].toString(),
+                              style: const TextStyle(
+                                color: Color(0xFF657575),
+                                fontSize: 12,
+                              ),
+                            ),
+                          const SizedBox(height: 8),
+                          Text(
+                            item['role'] == 'edit' ? 'Can edit' : 'Can view',
+                            style: const TextStyle(color: Color(0xFF176873)),
+                          ),
+                          const SizedBox(height: 8),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.end,
                             children: [
