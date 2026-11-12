@@ -166,7 +166,7 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
         _error = null;
       });
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
+      if (mounted) setState(() => _error = TripCollaborationService.errorMessage(error));
     }
   }
 
@@ -178,7 +178,7 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
           memberId: memberId, role: role, invitationId: invitationId);
       await _refresh();
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
+      if (mounted) setState(() => _error = TripCollaborationService.errorMessage(error));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -200,12 +200,21 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
   }
 
   Future<void> _invite() async {
-    if (_busy || _email.text.trim().isEmpty) return;
+    if (_busy) return;
     final email = _email.text.trim();
-    setState(() => _busy = true);
+    if (email.isEmpty) {
+      setState(() => _error = 'Enter the email address of your tripmate.');
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
     try {
       await _service.request('invite', tripId: widget.trip.id,
           email: email, role: _role);
+      if (!mounted) return;
       _email.clear();
       await _refresh();
       if (mounted) {
@@ -214,7 +223,8 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
         );
       }
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
+      debugPrint('Trip invitation failed: ${error is FirebaseException ? error.code : error.runtimeType}');
+      if (mounted) setState(() => _error = TripCollaborationService.errorMessage(error));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -256,8 +266,10 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
               const SizedBox(height: 12),
               FilledButton.icon(
                 onPressed: !_busy ? _invite : null,
-                icon: const Icon(Icons.mail_outline),
-                label: const Text('Invite tripmate'),
+                icon: _busy
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.mail_outline),
+                label: Text(_busy ? 'Saving invitation…' : 'Invite tripmate'),
               ),
               if (_error != null)
                 Padding(padding: const EdgeInsets.only(top: 10),
@@ -286,11 +298,15 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
               if (members.isEmpty) const Text('No accepted tripmates yet.'),
               const SizedBox(height: 18),
               const Text('Pending invitations', style: TextStyle(fontWeight: FontWeight.w800)),
+              if (!_invitations.any((item) => item['status'] == 'pending'))
+                const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('No pending invitations.')),
+              TextButton.icon(onPressed: _busy ? null : _refresh,
+                icon: const Icon(Icons.refresh), label: const Text('Refresh invitations')),
               for (final invitation in _invitations.where((item) => item['status'] == 'pending'))
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text(invitation['email']?.toString() ?? ''),
-                  subtitle: Text(invitation['role'] == 'edit' ? 'Can edit' : 'Can view'),
+                  subtitle: Text(invitation['role'] == 'edit' ? 'Pending · Can edit' : 'Pending · Can view'),
                   trailing: PopupMenuButton<String>(
                     enabled: !_busy,
                     onSelected: (value) {
@@ -310,6 +326,59 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
           );
         },
       ),
+    );
+  }
+}
+
+/// Persistent entry point, even when the recipient has no trips yet.
+class TripInvitationEntry extends StatefulWidget {
+  const TripInvitationEntry({super.key});
+
+  @override
+  State<TripInvitationEntry> createState() => _TripInvitationEntryState();
+}
+
+class _TripInvitationEntryState extends State<TripInvitationEntry> {
+  final _service = TripCollaborationService();
+  late Stream<Map<String, dynamic>> _inbox;
+
+  @override
+  void initState() {
+    super.initState();
+    _inbox = _service.watchInbox();
+  }
+
+  Future<void> _open() async {
+    await showTripInvitations(context);
+    if (mounted) setState(() => _inbox = _service.watchInbox());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<Map<String, dynamic>>(
+      stream: _inbox,
+      builder: (context, snapshot) {
+        final count = (snapshot.data?['invitations'] as List? ?? []).length;
+        final verify = snapshot.data?['verificationRequired'] == true;
+        return Card(
+          margin: EdgeInsets.zero,
+          color: count > 0 ? const Color(0xFFE0F0EA) : Colors.white,
+          child: ListTile(
+            leading: const Icon(Icons.mail_outline_rounded, color: Color(0xFF176873)),
+            title: Text(count > 0 ? 'Trip invitations ($count)' : 'Trip invitations',
+              style: const TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: Text(snapshot.hasError
+                ? TripCollaborationService.errorMessage(snapshot.error!)
+                : verify
+                    ? 'Verify your email to receive invitations'
+                    : count > 0
+                        ? 'You have a new trip invitation. Tap to respond.'
+                        : 'See invitations from your friends'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: _open,
+          ),
+        );
+      },
     );
   }
 }
@@ -350,7 +419,7 @@ class _InvitationInboxState extends State<_InvitationInbox> {
       if (mounted) _reload();
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(TripCollaborationService.errorMessage(error))));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -390,7 +459,7 @@ class _InvitationInboxState extends State<_InvitationInbox> {
               if (snapshot.connectionState == ConnectionState.waiting)
                 const Center(child: CircularProgressIndicator())
               else if (snapshot.hasError)
-                Text(snapshot.error.toString())
+                Text(TripCollaborationService.errorMessage(snapshot.error!))
               else if (snapshot.data?['verificationRequired'] == true) ...[
                 const Text('Verify your account email to receive and accept invitations.'),
                 TextButton(onPressed: _verify, child: const Text('Send verification email')),
