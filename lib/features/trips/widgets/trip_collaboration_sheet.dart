@@ -6,19 +6,20 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models/trip.dart';
 import '../services/trip_collaboration_service.dart';
 
-Future<void> showTripPreferences(BuildContext context, Trip trip) {
+Future<void> showTripPreferences(BuildContext context, Trip trip, {bool expensesOnly = false}) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
-    builder: (_) => _TripPreferences(trip: trip),
+    builder: (_) => _TripPreferences(trip: trip, expensesOnly: expensesOnly),
   );
 }
 
 class _TripPreferences extends StatefulWidget {
-  const _TripPreferences({required this.trip});
+  const _TripPreferences({required this.trip, required this.expensesOnly});
   final Trip trip;
+  final bool expensesOnly;
 
   @override
   State<_TripPreferences> createState() => _TripPreferencesState();
@@ -65,8 +66,10 @@ class _TripPreferencesState extends State<_TripPreferences> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Trip preferences', style: Theme.of(context).textTheme.titleLarge),
+              Text(widget.expensesOnly ? 'Expense settings' : 'Trip preferences',
+                  style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 18),
+              if (!widget.expensesOnly) ...[
               const Text('Tripmate permissions', style: TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 6),
               DropdownButtonFormField<String>(
@@ -83,6 +86,8 @@ class _TripPreferencesState extends State<_TripPreferences> {
               const SizedBox(height: 8),
               const Text('Individual View roles stay read-only. View only overrides every Edit role.'),
               const SizedBox(height: 20),
+              ],
+              if (!widget.expensesOnly)
               const Text('Expense settings', style: TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 6),
               DropdownButtonFormField<String>(
