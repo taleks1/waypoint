@@ -6,6 +6,7 @@ import '../models/itinerary_activity.dart';
 import '../models/trip.dart';
 import '../services/trip_members_service.dart';
 import 'trip_members_sheet.dart';
+import 'trip_currency_picker.dart';
 
 double tripExpenseAmount(Map<String, dynamic> data) =>
     (data['amount'] as num?)?.toDouble() ??
@@ -565,9 +566,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
             widget.preferredCurrency == null &&
             preferred != null &&
             !_currencyInitialized) {
-          _currency = ['EUR', 'MKD', 'USD', 'GBP'].contains(preferred)
-              ? preferred
-              : 'EUR';
+          _currency = preferred;
         }
         _currencyInitialized = true;
 
@@ -623,27 +622,25 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
                         children: [
                           SizedBox(
                             width: 105,
-                            child: DropdownButtonFormField<String>(
-                              key: ValueKey(_currency),
-                              initialValue: _currency,
-                              decoration: const InputDecoration(
-                                labelText: 'Currency',
-                              ),
-                              items: const [
-                                DropdownMenuItem(
-                                    value: 'EUR', child: Text('EUR')),
-                                DropdownMenuItem(
-                                    value: 'MKD', child: Text('MKD')),
-                                DropdownMenuItem(
-                                    value: 'USD', child: Text('USD')),
-                                DropdownMenuItem(
-                                    value: 'GBP', child: Text('GBP')),
-                              ],
-                              onChanged: (value) {
-                                if (value != null) {
-                                  setState(() => _currency = value);
+                            child: OutlinedButton(
+                              onPressed: () async {
+                                final code = await showTripCurrencyPicker(
+                                  context, _currency,
+                                );
+                                if (code != null && mounted) {
+                                  setState(() => _currency = code);
                                 }
                               },
+                              style: OutlinedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(horizontal: 8),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(_currency),
+                                  const Icon(Icons.arrow_drop_down),
+                                ],
+                              ),
                             ),
                           ),
                           const SizedBox(width: 12),
