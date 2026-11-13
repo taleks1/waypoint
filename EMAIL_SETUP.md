@@ -74,3 +74,7 @@ Official references:
 - https://developers.cloudflare.com/d1/get-started/
 - https://firebase.google.com/docs/firestore/use-rest-api
 - https://resend.com/changelog/batch-idempotency-keys
+
+## Troubleshooting: no request in Wrangler tail
+
+Open the deployed Worker URL with /api/expense-email in a browser (GET). The endpoint returns {"code":"ready","configured":true} if its required bindings and secrets exist; this does not verify Resend credentials or DNS. Restart Flutter completely with the exact deployed HTTPS URL in EXPENSE_EMAIL_ENDPOINT. When creating a new expense, select an actual budget-only participant with a valid email as a split debtor (not the payer). The app now shows a preview of the number of eligible external recipients before saving and reports if no eligible recipient or no endpoint is configured. Flutter debug output and Wrangler tail show non-sensitive status codes. Do not share credentials, Firebase tokens, or private email addresses. With onboarding@resend.dev, the recipient must be the Resend signup address, distinct from the Waypoint owner or any accepted tripmate in that trip.

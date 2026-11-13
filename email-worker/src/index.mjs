@@ -119,6 +119,10 @@ async function hash(value){return Array.from(new Uint8Array(await crypto.subtle.
 async function handle(request,env){
  const url=new URL(request.url);
  if(url.pathname!=="/api/expense-email")return response(404,"not_found");
+ // A public, non-sensitive readiness check for local setup.
+ if(request.method==="GET")return response(200,"ready",{
+   configured:!!(env.RESEND_API_KEY&&env.EMAIL_FROM&&env.DB&&env.FIREBASE_PROJECT_ID)
+ });
  if(request.method==="OPTIONS")return response(200,"options");
  if(request.method!=="POST")return response(405,"method_not_allowed");
  if(!env.RESEND_API_KEY||!env.EMAIL_FROM||!env.DB||!env.FIREBASE_PROJECT_ID)return response(503,"not_configured");
@@ -173,6 +177,7 @@ async function handle(request,env){
  try{
   const result=await fetch("https://api.resend.com/emails/batch",{method:"POST",headers:{Authorization:"Bearer "+env.RESEND_API_KEY,"Content-Type":"application/json","Idempotency-Key":"waypoint-expense/"+key},body:payload,signal:AbortSignal.timeout(12000)});
   if(!result.ok){
+   console.log("[expense-email] Resend HTTP",result.status);
    await env.DB.prepare("UPDATE expense_mail SET status='failed' WHERE id=? AND status!='accepted'").bind(key).run();
    return response(503,"provider_rejected");
   }
@@ -188,4 +193,16 @@ async function handle(request,env){
 }
 
 export { buildEmails, buildRoster, authorized, decodeFields };
-export default { async fetch(request,env){ try { return await handle(request,env); } catch { return response(503,'service_unavailable'); } } };
+export default {
+ async fetch(request,env){
+  try {
+   const result=await handle(request,env);
+   const data=await result.clone().json();
+   console.log("[expense-email]",request.method,result.status,data.code);
+   return result;
+  } catch {
+   console.log("[expense-email] service_unavailable");
+   return response(503,'service_unavailable');
+  }
+ }
+};

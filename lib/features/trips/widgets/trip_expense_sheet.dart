@@ -39,6 +39,7 @@ Future<bool> showTripExpenseSheet(
   String? preferredCurrency,
   DocumentSnapshot<Map<String, dynamic>>? expense,
 }) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
   final result = await showModalBottomSheet<_ExpenseSaveResult>(
         context: context,
         isScrollControlled: true,
@@ -53,12 +54,12 @@ Future<bool> showTripExpenseSheet(
         ),
       );
   if (result == null) return false;
-  if (context.mounted) {
-    if (result.delivery != null) {
-      showAutomaticExpenseEmailResult(context, result.delivery!);
-    } else if (result.emails.isNotEmpty) {
-      await showExpenseUpdateEmails(context, result.emails);
-    }
+  if (result.delivery != null && messenger != null && messenger.mounted) {
+    showAutomaticExpenseEmailResult(messenger.context, result.delivery!,
+      messenger: messenger);
+  }
+  if (context.mounted && result.emails.isNotEmpty) {
+    await showExpenseUpdateEmails(context, result.emails);
   }
   return true;
 }
@@ -557,7 +558,13 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
             .add(data);
         // The expense is committed before asking the mail service to send.
         // Email failures never cause another expense to be created.
-        if (emails.isNotEmpty && TripExpenseAutoEmailService.configured) {
+        if (emails.isEmpty) {
+          delivery = const AutomaticExpenseEmailResult('no_recipients');
+          debugPrint('[Expense email] skipped: no eligible budget-only debtor');
+        } else if (!TripExpenseAutoEmailService.configured) {
+          delivery = const AutomaticExpenseEmailResult('not_configured');
+          debugPrint('[Expense email] skipped: EXPENSE_EMAIL_ENDPOINT is missing or invalid');
+        } else {
           delivery = await TripExpenseAutoEmailService().send(
             tripId: widget.trip.id, expenseId: created.id);
         }
@@ -577,7 +584,8 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
 
       if (mounted) {
         Navigator.pop(context, _ExpenseSaveResult(
-          emails: delivery == null ? emails : const [], delivery: delivery));
+          emails: delivery?.code == 'not_configured' ? emails : const [],
+          delivery: delivery));
       }
     } catch (error) {
       if (!mounted) return;
@@ -831,6 +839,36 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
                         trailing: const Icon(Icons.chevron_right_rounded),
                         onTap: () => _chooseSplit(members),
                       ),
+                      if (widget.expense == null)
+                        Builder(builder: (context) {
+                          final count = members.where((member) =>
+                            member.isActive && member.accountUid == null &&
+                            !member.isOwner && member.id != payer.id &&
+                            splitIds.contains(member.id) &&
+                            isValidBudgetParticipantEmail(member.email ?? '')).length;
+                          if (count == 0) return const SizedBox.shrink();
+                          final configured = TripExpenseAutoEmailService.configured;
+                          return Container(
+                            margin: const EdgeInsets.symmetric(vertical: 8),
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF0F7FA),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(configured ? Icons.mark_email_read_outlined
+                                    : Icons.info_outline, color: teal, size: 20),
+                                const SizedBox(width: 9),
+                                Expanded(child: Text(configured
+                                  ? 'Expense email: $count budget-only recipient(s). Emails will be submitted when you save.'
+                                  : 'Automatic email is not connected. Set EXPENSE_EMAIL_ENDPOINT and restart the app.',
+                                  style: const TextStyle(color: darkTeal, fontSize: 12, height: 1.4))),
+                              ],
+                            ),
+                          );
+                        }),
                       const Divider(),
                       ListTile(
                         contentPadding: EdgeInsets.zero,

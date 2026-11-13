@@ -129,10 +129,11 @@ class _ExpenseUpdateEmailDialogState extends State<ExpenseUpdateEmailDialog> {
 /// Normal sending requires no extra confirmation. Verification is a one-time
 /// anti-abuse step for email/password accounts that have not verified yet.
 void showAutomaticExpenseEmailResult(
-  BuildContext context, AutomaticExpenseEmailResult result,
-) {
-  final messenger = ScaffoldMessenger.of(context);
-  messenger.showSnackBar(SnackBar(
+  BuildContext context, AutomaticExpenseEmailResult result, {
+  ScaffoldMessengerState? messenger,
+}) {
+  final target = messenger ?? ScaffoldMessenger.of(context);
+  target.showSnackBar(SnackBar(
     content: Text(result.message),
     duration: const Duration(seconds: 7),
     action: result.code == 'verify_email' ? SnackBarAction(
@@ -142,12 +143,12 @@ void showAutomaticExpenseEmailResult(
           final user = FirebaseAuth.instance.currentUser;
           if (user == null) return;
           await user.sendEmailVerification();
-          if (!context.mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          if (!target.mounted) return;
+          target.showSnackBar(const SnackBar(
             content: Text('Verification email sent. Verify it, then retry from the expense menu.')));
         } catch (_) {
-          if (!context.mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          if (!target.mounted) return;
+          target.showSnackBar(const SnackBar(
             content: Text('Could not send verification email. Try again later.')));
         }
       },
