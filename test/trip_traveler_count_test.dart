@@ -1,0 +1,26 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:waypoint/features/trips/models/trip.dart';
+
+Trip tripWith(int planned, {List<String> ids = const [], Map<String, dynamic> members = const {}}) =>
+    Trip(id: 'trip', userId: 'owner', destination: 'Paris',
+      startDate: DateTime(2026, 12, 1), endDate: DateTime(2026, 12, 5),
+      travelers: planned, interests: const [], collaboratorIds: ids, collaborators: members);
+
+void main() {
+  test('planned travelers remain when fewer account members have joined', () {
+    final trip = tripWith(5, ids: ['friend']);
+    expect(trip.acceptedTravelerCount, 2);
+    expect(trip.effectiveTravelers, 5);
+    expect(trip.travelers, 5);
+  });
+  test('display grows when accepted account members exceed the plan', () {
+    final trip = tripWith(2, ids: ['a', 'b', 'c', 'd']);
+    expect(trip.effectiveTravelers, 5);
+    expect(trip.travelers, 2);
+  });
+  test('owner and duplicate account ids count once; legacy map is included', () {
+    final trip = tripWith(1, ids: ['owner', 'a', 'a'], members: {'a': {}, 'b': {}});
+    expect(trip.acceptedTravelerCount, 3);
+    expect(trip.effectiveTravelers, 3);
+  });
+}

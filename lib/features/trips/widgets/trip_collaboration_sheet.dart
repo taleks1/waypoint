@@ -127,11 +127,14 @@ class _TripPreferencesState extends State<_TripPreferences> {
 }
 
 Future<void> showTripCollaborators(BuildContext context, Trip trip) {
+  if (!trip.isOwner) return Future<void>.value();
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
+    backgroundColor: const Color(0xFFF0F7FA),
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
     builder: (_) => _TripCollaborators(trip: trip),
   );
 }
@@ -147,6 +150,7 @@ class _TripCollaborators extends StatefulWidget {
 class _TripCollaboratorsState extends State<_TripCollaborators> {
   final _service = TripCollaborationService();
   final _email = TextEditingController();
+  late final Stream<DocumentSnapshot<Map<String, dynamic>>> _tripStream;
   String _role = 'view';
   bool _busy = false;
   List<Map<String, dynamic>> _invitations = [];
@@ -156,6 +160,7 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
   @override
   void initState() {
     super.initState();
+    _tripStream = FirebaseFirestore.instance.collection('trips').doc(widget.trip.id).snapshots();
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) {
       _error = 'Sign in first.';
@@ -246,8 +251,8 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
   Future<void> _invite() async {
     if (_busy) return;
     final email = _email.text.trim();
-    if (email.isEmpty) {
-      setState(() => _error = 'Enter the email address of your tripmate.');
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+      setState(() => _error = 'Enter a valid email address.');
       return;
     }
     FocusScope.of(context).unfocus();
@@ -279,7 +284,7 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
     return SizedBox(
       height: MediaQuery.sizeOf(context).height * .78,
       child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-        stream: FirebaseFirestore.instance.collection('trips').doc(widget.trip.id).snapshots(),
+        stream: _tripStream,
         builder: (context, snapshot) {
           final data = snapshot.data?.data() ?? {};
           final members = Map<String, dynamic>.from(data['collaborators'] as Map? ?? {});
@@ -287,39 +292,75 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
             padding: EdgeInsets.fromLTRB(20, 4, 20,
                 MediaQuery.viewInsetsOf(context).bottom + 24),
             children: [
-              Text('Invite tripmates', style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 8),
-              const Text('Invite a friend using the email on their Waypoint account. They will see the invitation in My Trips when signed in with that email. You can optionally open an email message from the pending invitation menu.'),
-              const SizedBox(height: 16),
-              TextField(controller: _email, enabled: !_busy,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(labelText: 'Email address')),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                isExpanded: true,
-                initialValue: _role,
-                items: const [
-                  DropdownMenuItem(value: 'view', child: Text('Can view')),
-                  DropdownMenuItem(value: 'edit', child: Text('Can edit')),
-                ],
-                onChanged: _busy ? null : (value) {
-                  if (value != null) setState(() => _role = value);
-                },
-                decoration: const InputDecoration(labelText: 'Permission'),
-              ),
-              const SizedBox(height: 12),
-              FilledButton.icon(
-                onPressed: !_busy ? _invite : null,
-                icon: _busy
-                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.mail_outline),
-                label: Text(_busy ? 'Saving invitation…' : 'Invite tripmate'),
+              Row(children: [
+                Container(width: 54, height: 54, decoration: BoxDecoration(
+                  color: const Color(0xFFD7EDF1), borderRadius: BorderRadius.circular(18)),
+                  child: const Icon(Icons.group_add_rounded, color: Color(0xFF087E8B), size: 28)),
+                const SizedBox(width: 14),
+                const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Invite travelmates', style: TextStyle(color: Color(0xFF16425B),
+                    fontSize: 23, fontWeight: FontWeight.w800)),
+                  SizedBox(height: 4),
+                  Text('Better journeys, together.', style: TextStyle(color: Color(0xFF527487))),
+                ])),
+              ]),
+              const SizedBox(height: 20),
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: const Color(0xFFDCE8ED))),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  const Text('Send an invitation', style: TextStyle(color: Color(0xFF16425B),
+                    fontSize: 17, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 7),
+                  const Text('Use the email address on your friend’s Waypoint account. They can accept in My Trips.',
+                    style: TextStyle(color: Color(0xFF527487), fontSize: 13, height: 1.5)),
+                  const SizedBox(height: 16),
+                  TextField(controller: _email, enabled: !_busy,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: InputDecoration(
+                      labelText: 'Email address', hintText: 'friend@example.com',
+                      prefixIcon: const Icon(Icons.alternate_email_rounded, color: Color(0xFF087E8B)),
+                      filled: true, fillColor: const Color(0xFFF6F9FA),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(color: Color(0xFFDCE8ED))))),
+                  const SizedBox(height: 16),
+                  const Text('Trip access', style: TextStyle(color: Color(0xFF16425B), fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 8),
+                  for (final option in [('view', 'Can view', 'See the trip and itinerary', Icons.visibility_outlined),
+                    ('edit', 'Can edit', 'Help plan and update the trip', Icons.edit_calendar_outlined)])
+                    Padding(padding: const EdgeInsets.only(bottom: 8), child: Material(
+                      color: _role == option.$1 ? const Color(0xFFE4F3F5) : const Color(0xFFF6F9FA),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14),
+                        side: BorderSide(color: _role == option.$1 ? const Color(0xFF087E8B) : const Color(0xFFDCE8ED))),
+                      child: ListTile(
+                        dense: true,
+                        leading: Icon(option.$4, color: const Color(0xFF087E8B)),
+                        title: Text(option.$2, style: const TextStyle(color: Color(0xFF16425B), fontWeight: FontWeight.w700)),
+                        subtitle: Text(option.$3, style: const TextStyle(color: Color(0xFF527487), fontSize: 12)),
+                        trailing: Icon(_role == option.$1 ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
+                          color: const Color(0xFF087E8B), size: 21),
+                        onTap: _busy ? null : () => setState(() => _role = option.$1),
+                      ),
+                    )),
+                  const SizedBox(height: 8),
+                  FilledButton.icon(
+                    onPressed: _busy ? null : _invite,
+                    icon: _busy ? const SizedBox(width: 18, height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.send_rounded, size: 19),
+                    label: Text(_busy ? 'Sending…' : 'Send invitation'),
+                    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+                  ),
+                ]),
               ),
               if (_error != null)
                 Padding(padding: const EdgeInsets.only(top: 10),
                   child: Text(_error!, style: const TextStyle(color: Colors.red))),
               const SizedBox(height: 20),
-              const Text('Accepted tripmates', style: TextStyle(fontWeight: FontWeight.w800)),
+              Text('Accepted travelmates · ${members.length}', style: const TextStyle(
+                color: Color(0xFF16425B), fontWeight: FontWeight.w800, fontSize: 16)),
               for (final entry in members.entries)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
@@ -341,7 +382,8 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
                 ),
               if (members.isEmpty) const Text('No accepted tripmates yet.'),
               const SizedBox(height: 18),
-              const Text('Pending invitations', style: TextStyle(fontWeight: FontWeight.w800)),
+              const Text('Pending invitations', style: TextStyle(
+                color: Color(0xFF16425B), fontWeight: FontWeight.w800, fontSize: 16)),
               if (!_invitations.any((item) => item['status'] == 'pending'))
                 const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('No pending invitations.')),
               TextButton.icon(onPressed: _busy ? null : _refresh,

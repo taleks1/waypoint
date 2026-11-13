@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../models/trip.dart';
 import '../services/trip_members_service.dart';
+import 'trip_collaboration_sheet.dart';
 
 class TripAvatarMember {
   const TripAvatarMember({
@@ -129,7 +130,7 @@ class TripMemberAvatars extends StatelessWidget {
       builder: (sheetContext) => SizedBox(
         height: MediaQuery.sizeOf(sheetContext).height * 0.58,
         child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-          stream: tripStream,
+          stream: FirebaseFirestore.instance.collection('trips').doc(trip.id).snapshots(),
           builder: (context, snapshot) {
             if (snapshot.hasError ||
                 (snapshot.hasData && !snapshot.data!.exists)) {
@@ -146,10 +147,15 @@ class TripMemberAvatars extends StatelessWidget {
                       const Expanded(child: Text('Tripmates',
                         style: TextStyle(color: Color(0xFF16425B),
                           fontSize: 22, fontWeight: FontWeight.w800))),
-                      Text('${members.length} members',
+                      Text('${members.length} joined',
                         style: const TextStyle(color: Color(0xFF527487))),
                     ],
                   ),
+                ),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(20, 0, 20, 16),
+                  child: Text('Your travel crew, all in one place.',
+                    style: TextStyle(color: Color(0xFF527487), fontSize: 14)),
                 ),
                 const Divider(height: 1),
                 Expanded(
@@ -175,6 +181,16 @@ class TripMemberAvatars extends StatelessWidget {
                     },
                   ),
                 ),
+                if (trip.isOwner)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
+                    child: SizedBox(width: double.infinity, child: FilledButton.icon(
+                      onPressed: () => showTripCollaborators(context, trip),
+                      icon: const Icon(Icons.person_add_alt_1_rounded),
+                      label: const Text('Invite travelmates'),
+                      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+                    )),
+                  ),
               ],
             );
           },

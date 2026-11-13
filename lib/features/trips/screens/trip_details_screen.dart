@@ -337,6 +337,44 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     if (left && mounted) Navigator.of(context).pop(true);
   }
 
+  Future<void> _editTravelerCount() async {
+    var planned = trip.travelers < 1 ? 1 : trip.travelers;
+    final count = await showDialog<int>(context: context, builder: (dialog) =>
+      StatefulBuilder(builder: (context, setDialog) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: const Text('Number of travelers', style: TextStyle(color: darkTeal, fontWeight: FontWeight.w800)),
+        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('Set the planned group size. If more tripmates join, the displayed number grows automatically.',
+            style: TextStyle(color: muted, fontSize: 14)),
+          const SizedBox(height: 20),
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            IconButton.outlined(onPressed: planned > 1 ? () => setDialog(() => planned--) : null,
+              icon: const Icon(Icons.remove)),
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Text('$planned', style: const TextStyle(color: darkTeal, fontSize: 30, fontWeight: FontWeight.w800))),
+            IconButton.outlined(onPressed: planned < 100 ? () => setDialog(() => planned++) : null,
+              icon: const Icon(Icons.add)),
+          ]),
+          const SizedBox(height: 14),
+          Text('${trip.acceptedTravelerCount} joined · ${planned < trip.acceptedTravelerCount ? trip.acceptedTravelerCount : planned} displayed',
+            textAlign: TextAlign.center, style: const TextStyle(color: muted, fontSize: 13)),
+        ])),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialog, planned), child: const Text('Save')),
+        ],
+      )));
+    if (count == null || !mounted) return;
+    try {
+      await FirebaseFirestore.instance.collection('trips').doc(trip.id).update({'travelers': count});
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Traveler count updated.')));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not update traveler count. Try again.')));
+    }
+  }
+
   Future<void> _showTripSettings() async {
     final action = await showModalBottomSheet<String>(
       context: context,
@@ -378,6 +416,13 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                 ),
               if (trip.isOwner) ...[
                 ListTile(
+                  leading: const Icon(Icons.groups_outlined, color: teal),
+                  title: const Text('Number of travelers'),
+                  subtitle: Text('${trip.effectiveTravelers} travelers · ${trip.travelers} planned'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => Navigator.pop(sheetContext, 'travelers'),
+                ),
+                ListTile(
                   leading: const Icon(Icons.tune_rounded, color: teal),
                   title: const Text('Trip preferences'),
                   trailing: const Icon(Icons.chevron_right_rounded),
@@ -416,6 +461,8 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
       await _leaveTrip();
     } else if (action == 'delete') {
       await _deleteTrip();
+    } else if (action == 'travelers' && trip.isOwner) {
+      await _editTravelerCount();
     } else if (action == 'preferences' && trip.isOwner) {
       await showTripPreferences(context, trip);
     } else if (action == 'expenses' && trip.isOwner) {
@@ -496,7 +543,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                   Row(
                     children: [
                       Expanded(child: Text(
-                        '${trip.travelers} travelers',
+                        '${trip.effectiveTravelers} travelers',
                         style: const TextStyle(color: muted, fontSize: 12),
                       )),
                       TripMemberAvatars(trip: trip, tripStream: _tripStream),

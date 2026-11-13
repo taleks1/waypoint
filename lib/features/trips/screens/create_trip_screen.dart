@@ -11,6 +11,7 @@ import '../services/smart_itinerary_service.dart';
 import '../services/trip_service.dart';
 import '../widgets/destination_search_field.dart';
 import '../widgets/trip_creation_calendar.dart';
+import '../widgets/trip_planning_illustration.dart';
 import 'trip_details_screen.dart';
 
 class CreateTripScreen extends StatefulWidget {
@@ -46,6 +47,8 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
   bool _loadingPlaces = false;
   bool _includeMorePlaces = true;
   bool _isSaving = false;
+  bool _automaticPlanning = true;
+  int _creationPhase = 0;
   String? _placesError;
   String? _creationError;
   String _creationStatus = '';
@@ -72,6 +75,9 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
     ('🍸', 'Bars & nightlife', 'Nightlife'),
     ('🎨', 'Art & galleries', 'Art'),
     ('🏖️', 'Beaches', 'Beaches'),
+    ('☕', 'Cafés & coffee', 'Cafes'),
+    ('📸', 'Photo spots', 'Photography'),
+    ('🎢', 'Fun & activities', 'Entertainment'),
   ];
 
   @override
@@ -242,38 +248,31 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
     });
 
     try {
+      Future<List<ExplorePlace>> places(ExplorePlaceCategory category, {
+        AttractionFilter filter = AttractionFilter.all,
+        List<String>? categories, String? label,
+      }) => _exploreService.getPlaces(latitude: city.latitude, longitude: city.longitude,
+        category: category, attractionFilter: filter,
+        overrideCategories: categories, displayCategory: label);
       final requests = <Future<List<ExplorePlace>>>[
-        _exploreService.getPlaces(
-          latitude: city.latitude,
-          longitude: city.longitude,
-          category: ExplorePlaceCategory.attractions,
-        ),
-        if (_interests.contains('Food'))
-          _exploreService.getPlaces(
-            latitude: city.latitude,
-            longitude: city.longitude,
-            category: ExplorePlaceCategory.restaurants,
-          ),
+        if (_interests.contains('History'))
+          places(ExplorePlaceCategory.attractions, filter: AttractionFilter.historical),
+        if (_interests.contains('Food')) places(ExplorePlaceCategory.restaurants),
         if (_interests.contains('Museums') || _interests.contains('Art'))
-          _exploreService.getPlaces(
-            latitude: city.latitude,
-            longitude: city.longitude,
-            category: ExplorePlaceCategory.attractions,
-            attractionFilter: AttractionFilter.museums,
-          ),
-        if (_interests.contains('Nightlife'))
-          _exploreService.getPlaces(
-            latitude: city.latitude,
-            longitude: city.longitude,
-            category: ExplorePlaceCategory.bars,
-          ),
+          places(ExplorePlaceCategory.attractions, filter: AttractionFilter.museums),
+        if (_interests.contains('Nightlife')) places(ExplorePlaceCategory.bars),
         if (_interests.contains('Nature'))
-          _exploreService.getPlaces(
-            latitude: city.latitude,
-            longitude: city.longitude,
-            category: ExplorePlaceCategory.attractions,
-            attractionFilter: AttractionFilter.nature,
-          ),
+          places(ExplorePlaceCategory.attractions, filter: AttractionFilter.nature),
+        if (_interests.contains('Shopping'))
+          places(ExplorePlaceCategory.attractions, categories: ['commercial.shopping_mall'], label: 'Shopping'),
+        if (_interests.contains('Beaches'))
+          places(ExplorePlaceCategory.attractions, categories: ['beach'], label: 'Beach'),
+        if (_interests.contains('Cafes')) places(ExplorePlaceCategory.cafes),
+        if (_interests.contains('Photography'))
+          places(ExplorePlaceCategory.attractions, filter: AttractionFilter.photoSpots),
+        if (_interests.contains('Entertainment'))
+          places(ExplorePlaceCategory.attractions, filter: AttractionFilter.entertainment),
+        places(ExplorePlaceCategory.attractions),
       ];
 
       final results = await Future.wait(
@@ -288,9 +287,12 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
       if (!mounted) return;
 
       final unique = <String, ExplorePlace>{};
-      for (final places in results) {
-        for (final place in places) {
-          unique.putIfAbsent(place.id, () => place);
+      for (var index = 0; index < 80 && unique.length < 45; index++) {
+        for (final group in results) {
+          if (index < group.length) {
+            final place = group[index];
+            unique.putIfAbsent(place.id, () => place);
+          }
         }
       }
 
@@ -367,6 +369,8 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
 
     setState(() {
       _isSaving = true;
+      _automaticPlanning = automatic;
+      _creationPhase = 0;
       _creationError = null;
       _creationStatus = automatic
           ? 'Organizing places by distance and day'
@@ -393,7 +397,10 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
             )
           : <ItineraryActivity>[];
 
-      setState(() => _creationStatus = 'Creating your trip');
+      setState(() {
+        _creationPhase = 1;
+        _creationStatus = 'Creating your trip';
+      });
 
       createdId = await _tripService.createTrip(
         destination: primary.displayName,
@@ -410,7 +417,10 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
       );
 
       if (!mounted) return;
-      setState(() => _creationStatus = 'Saving your places and itinerary');
+      setState(() {
+        _creationPhase = 2;
+        _creationStatus = automatic ? 'Saving your places and itinerary' : 'Saving your selected places';
+      });
 
       await _smartService.savePlan(
         tripId: createdId,
@@ -481,10 +491,10 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            Color(0xFFD7EDF1),
-            Color(0xFFE7F3F6),
-            Color(0xFFF0F7FA),
-            Color(0xFFE1F0F4),
+            Color(0xFFD7EEE8),
+            Color(0xFFEDF4E7),
+            Color(0xFFF8F5EC),
+            Color(0xFFE3F0EC),
           ],
           stops: [0, 0.36, 0.7, 1],
         ),
@@ -853,20 +863,14 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(22, 0, 22, 32),
       children: [
-        _title('Trip preferences'),
-        const SizedBox(height: 70),
-        const Text(
-          'What should this trip be about?',
-          style: TextStyle(
-            color: darkTeal,
-            fontSize: 20,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        const SizedBox(height: 18),
+        _title('Trip preferences',
+          description: 'Make this trip yours. Choose the things you love and we’ll find places that match.'),
+        const Text('What are you interested in?',
+          style: TextStyle(color: darkTeal, fontSize: 19, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 12),
         Wrap(
           spacing: 10,
-          runSpacing: 13,
+          runSpacing: 9,
           children: [
             for (final item in _preferences)
               FilterChip(
@@ -892,7 +896,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
                 ),
                 padding: const EdgeInsets.symmetric(
                   horizontal: 9,
-                  vertical: 12,
+                  vertical: 8,
                 ),
                 onSelected: (selected) {
                   setState(() {
@@ -907,7 +911,9 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
               ),
           ],
         ),
-        const SizedBox(height: 32),
+        const SizedBox(height: 20),
+        Text('${_interests.length} selected', style: const TextStyle(color: teal, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 8),
         const Text(
           'Choose as many as you like. We use these to recommend '
           'places for your itinerary.',
@@ -922,8 +928,8 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
     return ClipRRect(
       borderRadius: BorderRadius.circular(12),
       child: SizedBox(
-        width: 82,
-        height: 82,
+        width: 58,
+        height: 58,
         child: url.isEmpty
             ? const ColoredBox(
                 color: Color(0xFFDCEEF2),
@@ -944,10 +950,13 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
   Widget _placesPage() {
     return Column(
       children: [
-        _title(
-          'Pick your own places',
-          description:
-              'Choose the attractions you want to visit. You can edit them later.',
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 22),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: _title('Pick your own places',
+              description: 'Save the places you love. We’ll use them to build your trip.'),
+          ),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(22, 0, 22, 12),
@@ -1014,19 +1023,19 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
                 final selected = _selectedPlaces.containsKey(place.id);
 
                 return Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.only(bottom: 7),
                   child: Material(
-                    color: Colors.white.withValues(alpha: 0.93),
+                    color: selected ? const Color(0xFFE0F2F3) : Colors.white.withValues(alpha: 0.93),
                     borderRadius: BorderRadius.circular(18),
                     child: InkWell(
                       onTap: () => _togglePlace(place),
                       borderRadius: BorderRadius.circular(18),
                       child: Padding(
-                        padding: const EdgeInsets.all(13),
+                        padding: const EdgeInsets.all(9),
                         child: Row(
                           children: [
                             _placeThumbnail(place),
-                            const SizedBox(width: 13),
+                            const SizedBox(width: 10),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment:
@@ -1042,7 +1051,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
                                       fontSize: 15,
                                     ),
                                   ),
-                                  const SizedBox(height: 8),
+                                  const SizedBox(height: 3),
                                   Text(
                                     place.category,
                                     style: const TextStyle(
@@ -1054,7 +1063,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
                                     const SizedBox(height: 3),
                                     Text(
                                       place.address,
-                                      maxLines: 2,
+                                      maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(
                                         color: muted,
@@ -1071,7 +1080,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
                                   ? Icons.check_circle_rounded
                                   : Icons.radio_button_unchecked_rounded,
                               color: selected ? teal : muted,
-                              size: 27,
+                              size: 23,
                             ),
                           ],
                         ),
@@ -1091,41 +1100,16 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
       padding: const EdgeInsets.fromLTRB(22, 0, 22, 30),
       children: [
         _title(
-          'Do you want a day-by-\nday itinerary?',
+          'Your trip, day by day',
           description:
               'We will organize your selected places into a daily route. '
               'You can edit every stop afterward.',
         ),
-        const SizedBox(height: 10),
-        Container(
-          height: 250,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(28),
-            color: Colors.white.withValues(alpha: 0.76),
-            border: Border.all(color: Colors.white, width: 2),
-          ),
-          child: const Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.alt_route_rounded,
-                  color: teal,
-                  size: 95,
-                ),
-                SizedBox(height: 18),
-                Text(
-                  'Your places, organized by day',
-                  style: TextStyle(
-                    color: darkTeal,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 17,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+        const TripPlanningIllustration(),
+        const SizedBox(height: 12),
+        const Center(child: Text('Your places, one beautiful journey',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: darkTeal, fontSize: 17, fontWeight: FontWeight.w800))),
         const SizedBox(height: 18),
         SwitchListTile.adaptive(
           value: _includeMorePlaces,
@@ -1135,7 +1119,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
             style: TextStyle(color: darkTeal, fontSize: 14),
           ),
           subtitle: const Text(
-            'Uses Geoapify places near your first destination',
+            'Discover extra stops near your destination',
             style: TextStyle(color: muted, fontSize: 11),
           ),
           onChanged: (value) {
@@ -1163,52 +1147,61 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
   }
 
   Widget _buildingPage() {
+    final steps = [
+      (_automaticPlanning ? 'Plan your daily routes' : 'Prepare your trip', Icons.map_outlined),
+      ('Create your trip', Icons.luggage_outlined),
+      (_automaticPlanning ? 'Save places and itinerary' : 'Save your places', Icons.bookmark_border_rounded),
+    ];
     return Padding(
-      padding: const EdgeInsets.all(25),
+      padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _title('Building your\ndaily itinerary'),
-          const SizedBox(height: 34),
-          for (final item in [
-            ('Creating your trip', Icons.luggage_outlined),
-            ('Applying your preferences', Icons.tune_rounded),
-            ('Mapping your places', Icons.map_outlined),
-            ('Organizing daily routes', Icons.alt_route_rounded),
-            ('Saving your itinerary', Icons.check_circle_outline_rounded),
-          ])
-            Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.84),
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Row(
-                children: [
-                  Icon(item.$2, color: teal, size: 26),
-                  const SizedBox(width: 17),
-                  Expanded(
-                    child: Text(
-                      item.$1,
-                      style: const TextStyle(
-                        color: darkTeal,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          const SizedBox(height: 20),
-          const Center(child: CircularProgressIndicator(color: teal)),
-          const SizedBox(height: 17),
-          Center(
-            child: Text(
-              _creationStatus,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: muted),
-            ),
+          const TripPlanningIllustration(animated: true),
+          const SizedBox(height: 18),
+          Text(_automaticPlanning ? 'Your adventure is coming together' : 'Get ready to explore',
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: darkTeal, fontSize: 29, height: 1.15, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 10),
+          Text(_destinations.isEmpty ? 'Waypoint' : _destinations.first.displayName,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: teal, fontSize: 16, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 6),
+          Text('$_tripDays days · $_travelers travelers · ${_selectedPlaces.length} selected places',
+            textAlign: TextAlign.center, style: const TextStyle(color: muted, fontSize: 13)),
+          const SizedBox(height: 26),
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(color: Colors.white.withValues(alpha: .9),
+              borderRadius: BorderRadius.circular(24), border: Border.all(color: Colors.white)),
+            child: Column(children: [
+              for (var index = 0; index < steps.length; index++)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 11),
+                  child: Row(children: [
+                    Container(width: 40, height: 40,
+                      decoration: BoxDecoration(color: const Color(0xFFE0F0F3),
+                        borderRadius: BorderRadius.circular(13)),
+                      child: Icon(steps[index].$2, color: teal, size: 21)),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text(steps[index].$1,
+                      style: const TextStyle(color: darkTeal, fontWeight: FontWeight.w700))),
+                    if (index < _creationPhase)
+                      const Icon(Icons.check_circle_rounded, color: teal, size: 23)
+                    else if (index == _creationPhase)
+                      const SizedBox(width: 19, height: 19,
+                        child: CircularProgressIndicator(strokeWidth: 2.5, color: teal))
+                    else
+                      const Icon(Icons.circle_outlined, color: muted, size: 18),
+                  ]),
+                ),
+              const SizedBox(height: 12),
+              ClipRRect(borderRadius: BorderRadius.circular(8),
+                child: const LinearProgressIndicator(color: teal, backgroundColor: Color(0xFFE0F0F3))),
+              const SizedBox(height: 12),
+              Text(_creationStatus, textAlign: TextAlign.center,
+                style: const TextStyle(color: muted, fontSize: 13)),
+            ]),
           ),
         ],
       ),

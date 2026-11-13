@@ -17,7 +17,14 @@ class Trip {
   bool get hasCustomTitle => title?.trim().isNotEmpty == true;
   final DateTime startDate;
   final DateTime endDate;
+  /// Planned number of travelers; kept even when fewer people have joined.
   final int travelers;
+
+  int get acceptedTravelerCount => 1 + <String>{...collaboratorIds, ...collaborators.keys}
+      .where((id) => id.isNotEmpty && id != userId).length;
+
+  /// Display the larger of the planned group and the accepted account roster.
+  int get effectiveTravelers => travelers < acceptedTravelerCount ? acceptedTravelerCount : travelers;
   final List<String> interests;
   final DateTime? createdAt;
   final Map<String, dynamic> collaborators;

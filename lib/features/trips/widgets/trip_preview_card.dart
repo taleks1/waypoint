@@ -242,7 +242,7 @@ class TripPreviewCard extends StatelessWidget {
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            '${trip.travelers}',
+                            '${trip.effectiveTravelers}',
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 12,
