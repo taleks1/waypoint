@@ -549,24 +549,33 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                 ),
               ),
             ),
-            if (payment != null && payment.unpaidCount > 0) ...[
-              const SizedBox(width: 6),
-              Tooltip(
-                message: 'Unpaid shares',
-                child: Semantics(
-                  label: 'Unpaid shares',
-                  child: Container(
-                    width: 10,
-                    height: 10,
-                    decoration: BoxDecoration(
-                      color: Colors.red.shade600,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white, width: 1.5),
+            if (payment != null && payment.unpaidCount > 0)
+              StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                stream: _profileStream,
+                builder: (context, snapshot) {
+                  if (!notificationEnabled(snapshot.data?.data())) {
+                    return const SizedBox.shrink();
+                  }
+                  return Padding(
+                    padding: const EdgeInsets.only(left: 6),
+                    child: Tooltip(
+                      message: 'Unpaid shares',
+                      child: Semantics(
+                        label: 'Unpaid shares',
+                        child: Container(
+                          width: 10,
+                          height: 10,
+                          decoration: BoxDecoration(
+                            color: Colors.red.shade600,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 1.5),
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
+                  );
+                },
               ),
-            ],
           ],
         ),
         subtitle: Text(
@@ -836,7 +845,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                       StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
                         stream: _profileStream,
                         builder: (context, snapshot) {
-                          if (!notificationEnabled(snapshot.data?.data(), 'payments')) {
+                          if (!notificationEnabled(snapshot.data?.data())) {
                             return const SizedBox.shrink();
                           }
                         return Card(

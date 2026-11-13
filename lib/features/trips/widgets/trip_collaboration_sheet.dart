@@ -413,7 +413,7 @@ class _TripInvitationEntryState extends State<TripInvitationEntry> {
         return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
           stream: _profileStream,
           builder: (context, profile) {
-            final count = notificationEnabled(profile.data?.data(), 'invitations') ? pending : 0;
+            final count = notificationEnabled(profile.data?.data()) ? pending : 0;
             return Card(
           margin: EdgeInsets.zero,
           color: count > 0 ? const Color(0xFFDFF0F3) : Colors.white,

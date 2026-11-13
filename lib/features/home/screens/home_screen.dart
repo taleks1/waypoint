@@ -203,13 +203,13 @@ class _HomeScreenState extends State<HomeScreen> {
           return StreamBuilder<Map<String, dynamic>>(
         stream: _invitationStream,
         builder: (context, snapshot) {
-          final pendingCount = snapshot.hasError || !notificationEnabled(profile, 'invitations')
+          final pendingCount = snapshot.hasError || !notificationEnabled(profile)
               ? 0
               : (snapshot.data?['invitations'] as List? ?? []).length;
           return StreamBuilder<bool>(
             stream: _paymentAttentionStream,
             builder: (context, paymentSnapshot) {
-              final hasPaymentAttention = notificationEnabled(profile, 'payments') && paymentSnapshot.data == true;
+              final hasPaymentAttention = notificationEnabled(profile) && paymentSnapshot.data == true;
               return NavigationBar(
                 selectedIndex: _selectedTab >= 2 ? _selectedTab + 1 : _selectedTab,
                 height: 76,

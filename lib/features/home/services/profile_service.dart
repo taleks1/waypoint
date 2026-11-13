@@ -128,8 +128,10 @@ class ProfileService {
     }
   }
 
-  Future<void> saveNotification(String key, bool value) async {
-    await profile.set({'notifications': {key: value}}, SetOptions(merge: true));
+  Future<void> saveNotification(bool value) async {
+    await profile.set({
+      'notifications': {'enabled': value},
+    }, SetOptions(mergeFields: ['notifications']));
   }
 
   Future<void> logout() async {

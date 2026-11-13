@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../../auth/screens/login_screen.dart';
 import '../services/profile_service.dart';
+import '../widgets/personal_details_sheet.dart';
+import '../services/profile_push_service.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -69,61 +71,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String _date(DateTime? date) => date == null ? 'Not set' : MaterialLocalizations.of(context).formatMediumDate(date);
 
   Future<void> _editPersonal(Map<String, dynamic> data, User user) async {
-    final parts = _name(data, user).split(RegExp(r'\s+'));
-    final first = TextEditingController(text: _string(data, 'firstName').isNotEmpty ? _string(data, 'firstName') : parts.first);
-    final last = TextEditingController(text: _string(data, 'lastName').isNotEmpty ? _string(data, 'lastName') : parts.skip(1).join(' '));
-    final nationality = TextEditingController(text: _string(data, 'nationality'));
-    DateTime? birthday = data['birthDate'] is Timestamp ? (data['birthDate'] as Timestamp).toDate() : null;
-    const genders = ['', 'Female', 'Male', 'Non-binary', 'Prefer not to say'];
-    var gender = _string(data, 'gender');
-    if (!genders.contains(gender)) gender = '';
-    final key = GlobalKey<FormState>();
-    final result = await showModalBottomSheet<Map<String, dynamic>>(
-      context: context, isScrollControlled: true, useSafeArea: true, showDragHandle: true,
-      builder: (sheet) => StatefulBuilder(builder: (sheet, setSheet) => Padding(
-        padding: EdgeInsets.fromLTRB(20, 4, 20, 20 + MediaQuery.viewInsetsOf(sheet).bottom),
-        child: SingleChildScrollView(child: Form(key: key, child: Column(
-          mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text('Edit personal details', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: dark)),
-            const SizedBox(height: 18),
-            TextFormField(controller: first, textCapitalization: TextCapitalization.words, maxLength: 60,
-              decoration: const InputDecoration(labelText: 'First name'),
-              validator: (v) => v == null || v.trim().isEmpty ? 'Enter your first name' : null),
-            const SizedBox(height: 10),
-            TextFormField(controller: last, textCapitalization: TextCapitalization.words, maxLength: 59,
-              decoration: const InputDecoration(labelText: 'Last name'),
-              validator: (v) => v == null || v.trim().isEmpty ? 'Enter your last name' : null),
-            const SizedBox(height: 10),
-            OutlinedButton.icon(icon: const Icon(Icons.calendar_month_outlined), label: Text('Date of birth: ${_date(birthday)}'),
-              onPressed: () async {
-                final selected = await showDatePicker(context: sheet, initialDate: birthday ?? DateTime(2000),
-                  firstDate: DateTime(1900), lastDate: DateTime.now());
-                if (selected != null && sheet.mounted) setSheet(() => birthday = selected);
-              }),
-            if (birthday != null) TextButton(onPressed: () => setSheet(() => birthday = null), child: const Text('Clear date')),
-            const SizedBox(height: 10),
-            TextFormField(controller: nationality, maxLength: 80, textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(labelText: 'Nationality (optional)')),
-            const SizedBox(height: 10),
-            DropdownButtonFormField<String>(initialValue: gender, decoration: const InputDecoration(labelText: 'Gender'),
-              items: genders.map((v) => DropdownMenuItem(value: v, child: Text(v.isEmpty ? 'Not set' : v))).toList(),
-              onChanged: (v) => setSheet(() => gender = v ?? '')),
-            const SizedBox(height: 22),
-            FilledButton(onPressed: () {
-              if (!key.currentState!.validate()) return;
-              Navigator.pop(sheet, <String, dynamic>{
-                'firstName': first.text.trim(), 'lastName': last.text.trim(),
-                'birthDate': birthday == null ? null : Timestamp.fromDate(birthday!),
-                'nationality': nationality.text.trim(), 'gender': gender,
-              });
-            }, child: const Text('Save changes')),
-          ],
-        ))),
-      )),
+    final parts = _name(data, user).trim().split(RegExp(r'\s+'));
+    final result = await showPersonalDetailsSheet(
+      context,
+      firstName: _string(data, 'firstName').isNotEmpty
+          ? _string(data, 'firstName') : parts.first,
+      lastName: _string(data, 'lastName').isNotEmpty
+          ? _string(data, 'lastName') : parts.skip(1).join(' '),
+      nationality: _string(data, 'nationality'),
+      birthday: data['birthDate'] is Timestamp
+          ? (data['birthDate'] as Timestamp).toDate() : null,
+      gender: _string(data, 'gender'),
     );
-    first.dispose(); last.dispose(); nationality.dispose();
-    if (result != null && mounted) await _run(() => _service.savePersonal(result), success: 'Personal details saved.');
+    if (result != null && mounted) {
+      await _run(() => _service.savePersonal(result),
+          success: 'Personal details saved.');
+    }
   }
 
   Future<String?> _ask(String title, String label, String initial, {TextInputType? keyboard, bool secret = false}) async {
@@ -247,23 +210,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
         onTap: _busy ? null : tap);
 
   Widget _notificationSettings(Map<String, dynamic> data) {
-    final settings = data['notifications'] as Map? ?? {};
-    final enabled = settings['enabled'] != false;
-    Widget toggle(String key, String title, String subtitle) => SwitchListTile(
-      title: Text(title, style: const TextStyle(color: dark, fontWeight: FontWeight.w600)),
-      subtitle: Text(subtitle, style: const TextStyle(color: muted, fontSize: 12)),
-      value: settings[key] != false,
-      onChanged: !enabled || _busy ? null : (value) => _run(() => _service.saveNotification(key, value)),
-    );
     return _section('Notifications', [
-      SwitchListTile(title: const Text('Allow notifications', style: TextStyle(color: dark, fontWeight: FontWeight.w700)),
-        subtitle: const Text('Turn all alerts on or off.'), value: enabled,
-        onChanged: _busy ? null : (value) => _run(() => _service.saveNotification('enabled', value))),
-      toggle('invitations', 'Trip invitations', 'Pending invitations from tripmates'),
-      toggle('payments', 'Payments', 'Outstanding expenses and payments awaiting confirmation'),
-      const Padding(padding: EdgeInsets.all(16), child: Text(
-        'Alerts and red dots appear while using Waypoint. Phone push notifications are not enabled on the free plan.',
-        style: TextStyle(color: muted, fontSize: 12))),
+      SwitchListTile(
+        secondary: const Icon(Icons.notifications_outlined, color: teal),
+        title: const Text('Allow notifications',
+          style: TextStyle(color: dark, fontWeight: FontWeight.w700)),
+        subtitle: const Text('Turn all trip invitation and payment alerts on or off.',
+          style: TextStyle(color: muted, fontSize: 12)),
+        value: notificationEnabled(data),
+        onChanged: _busy ? null : (value) =>
+            _run(() => _service.saveNotification(value)),
+      ),
     ]);
   }
 

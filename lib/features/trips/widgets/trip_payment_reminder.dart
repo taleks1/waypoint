@@ -56,7 +56,7 @@ class _TripPaymentDotState extends State<TripPaymentDot> {
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
       stream: _profileStream,
       builder: (context, profileSnapshot) {
-        if (!notificationEnabled(profileSnapshot.data?.data(), 'payments')) {
+        if (!notificationEnabled(profileSnapshot.data?.data())) {
           return const SizedBox.shrink();
         }
         return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
