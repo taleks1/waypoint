@@ -1,10 +1,12 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:country_picker/country_picker.dart';
 
 import '../services/profile_push_service.dart';
 import '../services/profile_service.dart';
 import '../widgets/profile_settings_style.dart';
+import '../widgets/contact_phone_field.dart';
 
 String _errorMessage(Object error) {
   if (error is FirebaseAuthException) {
@@ -25,9 +27,10 @@ void _message(BuildContext context, String message) {
 }
 
 class ContactDetailsScreen extends StatefulWidget {
-  const ContactDetailsScreen({super.key, required this.service, required this.phone});
+  const ContactDetailsScreen({super.key, required this.service, required this.phone, this.phoneCountryCode});
   final ProfileService service;
   final String phone;
+  final String? phoneCountryCode;
 
   @override
   State<ContactDetailsScreen> createState() => _ContactDetailsScreenState();
@@ -36,12 +39,15 @@ class ContactDetailsScreen extends StatefulWidget {
 class _ContactDetailsScreenState extends State<ContactDetailsScreen> {
   final _form = GlobalKey<FormState>();
   late String _phone;
+  late Country _country;
   bool _busy = false;
 
   @override
   void initState() {
     super.initState();
-    _phone = widget.phone;
+    final parsed = parseContactPhone(widget.phone, countryCode: widget.phoneCountryCode);
+    _phone = parsed.localNumber;
+    _country = parsed.country;
   }
 
   Future<void> _save() async {
@@ -49,7 +55,8 @@ class _ContactDetailsScreenState extends State<ContactDetailsScreen> {
     FocusScope.of(context).unfocus();
     setState(() => _busy = true);
     try {
-      await widget.service.savePhone(_phone);
+      await widget.service.savePhone(formatContactPhone(_country, _phone),
+        countryCode: _country.countryCode);
       if (!mounted) return;
       if (ModalRoute.of(context)?.isCurrent == true) Navigator.pop(context, true);
     } catch (error) {
@@ -96,20 +103,10 @@ class _ContactDetailsScreenState extends State<ContactDetailsScreen> {
               onTap: _busy ? null : _changeEmail,
             ),
             const SizedBox(height: 20),
-            TextFormField(
-              initialValue: _phone, enabled: !_busy,
-              keyboardType: TextInputType.phone,
-              style: profileInputStyle,
-              decoration: profileFieldDecoration('Phone number',
-                hint: '+389 7X XXX XXX'),
-              onChanged: (v) => _phone = v,
-              validator: (v) {
-                final number = v?.trim() ?? '';
-                if (number.isNotEmpty && !RegExp(r'^\+[1-9][0-9 ()-]{6,24}$').hasMatch(number)) {
-                  return 'Enter a number with its country code.';
-                }
-                return null;
-              },
+            ContactPhoneField(
+              country: _country, initialNumber: _phone, enabled: !_busy,
+              onCountryChanged: (country) => setState(() => _country = country),
+              onNumberChanged: (number) => _phone = number,
             ),
           ],
         ),

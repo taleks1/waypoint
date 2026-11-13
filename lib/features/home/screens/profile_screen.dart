@@ -105,7 +105,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> _openContact(Map<String, dynamic> data) async {
     final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
-      builder: (_) => ContactDetailsScreen(service: _service, phone: _string(data, 'phoneNumber')),
+      builder: (_) => ContactDetailsScreen(service: _service, phone: _string(data, 'phoneNumber'),
+        phoneCountryCode: _string(data, 'phoneCountryCode')),
     ));
     if (saved == true && mounted) _message('Contact details saved.');
   }
