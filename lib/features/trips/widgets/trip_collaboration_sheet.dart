@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../models/trip.dart';
 import 'invitation_sender_details.dart';
+import '../../home/services/profile_push_service.dart';
 import '../services/trip_collaboration_service.dart';
 import '../services/trip_budget_settings_service.dart';
 
@@ -384,11 +385,14 @@ class TripInvitationEntry extends StatefulWidget {
 class _TripInvitationEntryState extends State<TripInvitationEntry> {
   final _service = TripCollaborationService();
   late Stream<Map<String, dynamic>> _inbox;
+  late final Stream<DocumentSnapshot<Map<String, dynamic>>> _profileStream;
 
   @override
   void initState() {
     super.initState();
     _inbox = _service.watchInbox();
+    _profileStream = FirebaseFirestore.instance.collection('users')
+        .doc(FirebaseAuth.instance.currentUser!.uid).snapshots();
   }
 
   Future<void> _open() async {
@@ -405,8 +409,12 @@ class _TripInvitationEntryState extends State<TripInvitationEntry> {
     return StreamBuilder<Map<String, dynamic>>(
       stream: _inbox,
       builder: (context, snapshot) {
-        final count = (snapshot.data?['invitations'] as List? ?? []).length;
-        return Card(
+        final pending = (snapshot.data?['invitations'] as List? ?? []).length;
+        return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+          stream: _profileStream,
+          builder: (context, profile) {
+            final count = notificationEnabled(profile.data?.data(), 'invitations') ? pending : 0;
+            return Card(
           margin: EdgeInsets.zero,
           color: count > 0 ? const Color(0xFFDFF0F3) : Colors.white,
           child: ListTile(
@@ -421,6 +429,8 @@ class _TripInvitationEntryState extends State<TripInvitationEntry> {
             trailing: const Icon(Icons.chevron_right),
             onTap: _open,
           ),
+            );
+          },
         );
       },
     );

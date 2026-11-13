@@ -1,7 +1,5 @@
-import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../explore/services/google_top_places_service.dart';
@@ -38,8 +36,6 @@ class _HomeScreenState extends State<HomeScreen> {
   late final Stream<Map<String, dynamic>> _invitationStream;
   late final Stream<bool> _paymentAttentionStream;
   late final Stream<DocumentSnapshot<Map<String, dynamic>>> _profileStream;
-  StreamSubscription<RemoteMessage>? _foregroundPush;
-  StreamSubscription<RemoteMessage>? _openedPush;
 
   int _selectedTab = 0;
   Future<List<GoogleTopPlace>>? _popularPlaces;
@@ -77,46 +73,11 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _setupProfile() async {
-    final service = ProfileService();
     try {
-      await service.ensureProfile();
-      if (!mounted) return;
-      final data = (await service.profile.get()).data() ?? {};
-      if (!mounted || !ProfilePushService.instance.supported) return;
-      if (notificationEnabled(data, 'enabled')) {
-        final asked = data['pushPermissionAsked'] == true;
-        if (!asked) {
-          await service.profile.set({'pushPermissionAsked': true}, SetOptions(merge: true));
-        }
-        await ProfilePushService.instance.start(request: !asked);
-      }
-      if (!mounted) return;
-      _foregroundPush = FirebaseMessaging.onMessage.listen((message) async {
-        if (!mounted || FirebaseAuth.instance.currentUser == null) return;
-        try {
-          final latest = (await service.profile.get()).data();
-          if (!mounted || !notificationEnabled(latest, message.data['category'] ?? 'enabled')) return;
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(message.notification?.body ?? 'You have a new trip update.'),
-            action: SnackBarAction(label: 'View', onPressed: () => setState(() => _selectedTab = 1)),
-          ));
-        } catch (_) {}
-      });
-      _openedPush = FirebaseMessaging.onMessageOpenedApp.listen((_) {
-        if (mounted) setState(() => _selectedTab = 1);
-      });
-      final initial = await FirebaseMessaging.instance.getInitialMessage();
-      if (initial != null && mounted) setState(() => _selectedTab = 1);
+      await ProfileService().ensureProfile();
     } catch (error) {
       debugPrint('Profile setup unavailable: ${error.runtimeType}');
     }
-  }
-
-  @override
-  void dispose() {
-    _foregroundPush?.cancel();
-    _openedPush?.cancel();
-    super.dispose();
   }
 
   Future<void> _repairSentInvitations() async {
@@ -388,22 +349,29 @@ class _HomeScreenState extends State<HomeScreen> {
         const SizedBox(width: 10),
         GestureDetector(
           onTap: () => setState(() => _selectedTab = 3),
-          child: CircleAvatar(
-            radius: 23,
-            backgroundColor: teal.withValues(alpha: 0.12),
-            backgroundImage: user?.photoURL != null
-                ? NetworkImage(user!.photoURL!)
-                : null,
-            child: user?.photoURL == null
-                ? Text(
-                    firstName.isNotEmpty ? firstName[0].toUpperCase() : 'W',
-                    style: const TextStyle(
-                      color: teal,
-                      fontSize: 19,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  )
-                : null,
+          child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+            stream: _profileStream,
+            builder: (context, snapshot) {
+              final data = snapshot.data?.data() ?? {};
+              final bytes = data['photoBytes'];
+              final url = data.containsKey('photoUrl')
+                  ? data['photoUrl']?.toString() ?? '' : user?.photoURL ?? '';
+              final name = (data['name']?.toString() ?? user?.displayName ?? '').trim();
+              final parts = name.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+              final initials = parts.isEmpty ? 'W' : (parts.length == 1
+                  ? parts.first[0] : '${parts.first[0]}${parts.last[0]}').toUpperCase();
+              return ClipOval(child: SizedBox(width: 46, height: 46,
+                child: Stack(fit: StackFit.expand, children: [
+                  ColoredBox(color: teal.withValues(alpha: 0.12),
+                    child: Center(child: Text(initials, style: const TextStyle(
+                      color: teal, fontSize: 19, fontWeight: FontWeight.w800)))),
+                  if (bytes is Blob)
+                    Image.memory(bytes.bytes, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink())
+                  else if (url.isNotEmpty)
+                    Image.network(url, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink()),
+                ]),
+              ));
+            },
           ),
         ),
       ],

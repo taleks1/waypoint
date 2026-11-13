@@ -141,9 +141,32 @@ class TripService {
       }
       final ids = List<String>.from(data['collaboratorIds'] as List? ?? []);
       if (!ids.contains(uid)) return;
+      transaction.delete(ref.collection('memberPhotos').doc(uid));
       transaction.update(ref, {
         'collaboratorIds': FieldValue.arrayRemove([uid]),
         FieldPath(['collaborators', uid]): FieldValue.delete(),
+      });
+    });
+  }
+
+  Future<void> forgetTripMembership(String tripId) async {
+    final uid = _currentUserId;
+    final ref = _tripsCollection.doc(tripId);
+    await _firestore.runTransaction((transaction) async {
+      final data = (await transaction.get(ref)).data();
+      if (data == null || data['userId'] == uid) {
+        throw StateError('Only invited tripmates can leave.');
+      }
+      final ids = List<String>.from(data['collaboratorIds'] as List? ?? []);
+      if (!ids.contains(uid)) return;
+      transaction.delete(ref.collection('memberPhotos').doc(uid));
+      transaction.update(ref, {
+        'collaboratorIds': FieldValue.arrayRemove([uid]),
+        FieldPath(['collaborators', uid]): FieldValue.delete(),
+        FieldPath(['memberProfiles', uid]): FieldValue.delete(),
+        FieldPath(['collaboratorBudgetMembers', uid]): {
+          'id': uid, 'name': 'Deleted member', 'email': '',
+        },
       });
     });
   }
@@ -156,6 +179,20 @@ class TripService {
       throw Exception('Trip not found or access denied.');
     }
 
+    // Delete children before the parent; Firestore does not cascade deletes.
+    for (final name in ['activities', 'expenses', 'memberPhotos']) {
+      final collection = document.reference.collection(name);
+      while (true) {
+        final snapshot = await collection.limit(200).get(const GetOptions(source: Source.server));
+        if (snapshot.docs.isEmpty) break;
+        final batch = _firestore.batch();
+        for (final child in snapshot.docs) {
+          batch.delete(child.reference);
+        }
+        await batch.commit();
+      }
+    }
+    await document.reference.collection('budget').doc('settings').delete();
     await document.reference.delete();
   }
 

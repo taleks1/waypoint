@@ -100,6 +100,43 @@ service cloud.firestore {
         && profiles.diff(old.get('memberProfiles', {})).affectedKeys().hasOnly([uid])
         && validOwnTripProfile(profiles.get(uid, {}));
     }
+    function validUsername(value) {
+      return value is string && value.matches('[a-z0-9_]{3,24}');
+    }
+    function usernamePath(value) {
+      return /databases/$(database)/documents/usernames/$(value);
+    }
+    function userPath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+    function validProfileUsername(uid, data) {
+      return !data.keys().hasAny(['username']) ||
+        (validUsername(data.username) && getAfter(usernamePath(data.username)).data.uid == uid);
+    }
+    function releasesOldUsername(uid, old, next) {
+      let previous = old.get('username', '');
+      return previous == '' || previous == next.get('username', '') ||
+        !existsAfter(usernamePath(previous));
+    }
+    function forgetMembership(old, next) {
+      let uid = request.auth.uid;
+      return member(old) && !owner(old)
+        && next.diff(old).affectedKeys().hasOnly([
+          'collaboratorIds', 'collaborators', 'memberProfiles', 'collaboratorBudgetMembers'
+        ])
+        && next.get('collaboratorIds', []) == old.get('collaboratorIds', []).removeAll([uid])
+        && next.get('collaborators', {}).diff(old.get('collaborators', {})).affectedKeys().hasOnly([uid])
+        && !next.get('collaborators', {}).keys().hasAny([uid])
+        && next.get('memberProfiles', {}).diff(old.get('memberProfiles', {})).affectedKeys().hasOnly([uid])
+        && !next.get('memberProfiles', {}).keys().hasAny([uid])
+        && next.get('collaboratorBudgetMembers', {}).diff(old.get('collaboratorBudgetMembers', {})).affectedKeys().hasOnly([uid])
+        && next.get('collaboratorBudgetMembers', {}).get(uid, {}) == {
+          'id': uid, 'name': 'Deleted member', 'email': ''
+        };
+    }
+    function validAvatar(data) {
+      return data.keys().hasOnly(['bytes']) && data['bytes'] is bytes && data['bytes'].size() <= 100000;
+    }
     function validTripTitle(data) {
       return !data.keys().hasAny(['title']) || (
         data.title is string && data.title.size() > 0 && data.title.size() <= 120
@@ -180,17 +217,35 @@ service cloud.firestore {
 
     match /users/{userId} {
       allow read: if signedIn() && request.auth.uid == userId;
-      // Account deletion is server-side so nested data and the username are removed together.
-      allow delete: if false;
-      allow create: if signedIn() && request.auth.uid == userId && !request.resource.data.keys().hasAny(['username', 'deleting']);
-      allow update: if signedIn() && request.auth.uid == userId && !resource.data.get('deleting', false)
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['username', 'deleting']);
+      allow create: if signedIn() && request.auth.uid == userId
+        && validProfileUsername(userId, request.resource.data)
+        && (!request.resource.data.keys().hasAny(['photoBytes']) ||
+            (request.resource.data.photoBytes is bytes && request.resource.data.photoBytes.size() <= 100000));
+      allow update: if signedIn() && request.auth.uid == userId
+        && validProfileUsername(userId, request.resource.data)
+        && releasesOldUsername(userId, resource.data, request.resource.data)
+        && (!request.resource.data.keys().hasAny(['photoBytes']) ||
+            (request.resource.data.photoBytes is bytes && request.resource.data.photoBytes.size() <= 100000));
+      allow delete: if signedIn() && request.auth.uid == userId
+        && releasesOldUsername(userId, resource.data, {});
       match /devices/{deviceId} {
         allow read, write: if signedIn() && request.auth.uid == userId;
       }
       match /savedPlaces/{placeId} {
         allow read, write: if signedIn() && request.auth.uid == userId;
       }
+    }
+    match /usernames/{username} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn() && validUsername(username)
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid
+        && getAfter(userPath(request.auth.uid)).data.username == username;
+      allow update: if false;
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid
+        && (!existsAfter(userPath(request.auth.uid)) ||
+            getAfter(userPath(request.auth.uid)).data.get('username', '') != username);
     }
     match /trips/{tripId} {
       allow create: if owner(request.resource.data)
@@ -209,7 +264,16 @@ service cloud.firestore {
           ]))
         || (signedIn() && updateOwnTripProfile(resource.data, request.resource.data))
         || (signedIn() && leaveMembership(resource.data, request.resource.data))
+        || (signedIn() && forgetMembership(resource.data, request.resource.data))
         || (signedIn() && acceptMembership(tripId, resource.data, request.resource.data)));
+      match /memberPhotos/{uid} {
+        allow read: if owner(tripData(tripId)) || member(tripData(tripId));
+        allow create, update: if signedIn() && request.auth.uid == uid
+          && (owner(tripData(tripId)) || member(tripData(tripId)))
+          && validAvatar(request.resource.data);
+        allow delete: if signedIn() &&
+          (owner(tripData(tripId)) || (request.auth.uid == uid && member(tripData(tripId))));
+      }
       match /activities/{activityId} {
         allow read: if owner(tripData(tripId)) || member(tripData(tripId));
         allow create, update, delete: if owner(tripData(tripId)) || editor(tripData(tripId));
@@ -286,7 +350,7 @@ service cloud.firestore {
           && request.resource.data.respondedAt == request.time
           && acceptedTogether(invitationId, resource.data))
       );
-      allow delete: if false;
+      allow delete: if signedIn() && (resource.data.ownerId == request.auth.uid || recipient(resource.data));
     }
   }
 }

@@ -1,7 +1,7 @@
 import { after, before, beforeEach, test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { arrayUnion, collection, doc, getDoc, getDocs, query, serverTimestamp,
+import { arrayUnion, Bytes, collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp,
   setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 
 let env;
@@ -284,4 +284,64 @@ test('trip member profiles are shared only by their own account', async () => {
   if (data.memberProfiles[uid].name !== 'Friend Name') throw new Error('Profile missing');
   await assertSucceeds(updateDoc(trip(friendDb()), { collaboratorIds: [], collaborators: {} }));
   await assertFails(updateDoc(trip(friendDb()), { ['memberProfiles.' + uid]: profile }));
+});
+
+test('username claim, rename and deletion are atomic and unique', async () => {
+  const db = friendDb();
+  const profile = doc(db, 'users', uid);
+  const username = doc(db, 'usernames', 'friend_123');
+  const second = doc(db, 'usernames', 'friend_new');
+  await assertFails(setDoc(username, { uid }));
+  const batch = writeBatch(db);
+  batch.set(username, { uid });
+  batch.set(profile, { uid, username: 'friend_123' });
+  await assertSucceeds(batch.commit());
+  await assertFails(setDoc(doc(ownerDb(), 'usernames', 'friend_123'), { uid: ownerUid }));
+  await assertFails(setDoc(doc(ownerDb(), 'users', ownerUid), { username: 'friend_123' }));
+  await assertFails(deleteDoc(username));
+  await assertFails(deleteDoc(profile));
+  const rename = writeBatch(db);
+  rename.delete(username);
+  rename.set(second, { uid });
+  rename.update(profile, { username: 'friend_new' });
+  await assertSucceeds(rename.commit());
+  const remove = writeBatch(db);
+  remove.delete(second);
+  remove.delete(profile);
+  await assertSucceeds(remove.commit());
+});
+
+test('private profile images and trip avatar images are scoped and bounded', async () => {
+  const db = friendDb();
+  const profile = doc(db, 'users', uid);
+  const bytes = Bytes.fromUint8Array(new Uint8Array([1, 2, 3]));
+  await assertSucceeds(setDoc(profile, { photoBytes: bytes }));
+  await assertFails(getDoc(doc(ownerDb(), 'users', uid)));
+  await assertFails(updateDoc(profile, { photoBytes: Bytes.fromUint8Array(new Uint8Array(100001)) }));
+  await invite();
+  await assertSucceeds(accept(db));
+  const avatar = (client, id = uid) => doc(client, 'trips', tripId, 'memberPhotos', id);
+  await assertSucceeds(setDoc(avatar(db), { bytes }));
+  await assertSucceeds(getDoc(avatar(ownerDb())));
+  await assertFails(getDoc(avatar(dbFor('outsider', 'outside@example.test'))));
+  await assertFails(setDoc(avatar(db, ownerUid), { bytes }));
+  await assertFails(setDoc(avatar(db), { bytes, phoneNumber: 'private' }));
+  await assertSucceeds(deleteDoc(avatar(db)));
+});
+
+test('account cleanup removes own membership and preserves anonymized history', async () => {
+  await invite();
+  await assertSucceeds(accept(friendDb()));
+  await assertSucceeds(updateDoc(trip(friendDb()), { ['memberProfiles.' + uid]: {
+    name: 'Friend', email, photoUrl: '',
+  } }));
+  const db = friendDb();
+  await assertSucceeds(updateDoc(trip(db), {
+    collaboratorIds: [], collaborators: {}, memberProfiles: {},
+    collaboratorBudgetMembers: { [uid]: { id: uid, name: 'Deleted member', email: '' } },
+  }));
+  await assertFails(getDoc(trip(db)));
+  const data = (await assertSucceeds(getDoc(trip(ownerDb())))).data();
+  if (data.collaboratorBudgetMembers[uid].name !== 'Deleted member') throw new Error('History missing');
+  await assertSucceeds(deleteDoc(invitation(db)));
 });

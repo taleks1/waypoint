@@ -33,6 +33,16 @@ class TripMemberProfileService {
       final data = (await ref.get()).data();
       if (data == null) return;
       final previous = (data['memberProfiles'] as Map?)?[user.uid];
+      final photoRef = ref.collection('memberPhotos').doc(user.uid);
+      final bytes = profile?['photoBytes'];
+      final existingPhoto = (await photoRef.get()).data()?['bytes'];
+      if (bytes is Blob) {
+        if (existingPhoto is! Blob || !listEquals(existingPhoto.bytes, bytes.bytes)) {
+          await photoRef.set({'bytes': bytes});
+        }
+      } else if (existingPhoto != null) {
+        await photoRef.delete();
+      }
       if (previous is Map && previous['name'] == name &&
           previous['email'] == email && previous['photoUrl'] == photo) {
         return;

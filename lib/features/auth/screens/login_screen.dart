@@ -4,7 +4,6 @@ import 'package:google_sign_in/google_sign_in.dart';
 
 import '../services/auth_service.dart';
 import 'register_screen.dart';
-import 'phone_auth_screen.dart';
 import '../../home/screens/home_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -94,7 +93,7 @@ class _LoginScreenState extends State<LoginScreen> {
       case 'user-not-found':
       case 'invalid-credential':
       case 'wrong-password':
-        return 'Incorrect email, username or password.';
+        return 'Incorrect email or password.';
       case 'user-disabled':
         return 'This account has been disabled.';
       case 'too-many-requests':
@@ -304,16 +303,17 @@ class _LoginScreenState extends State<LoginScreen> {
                         AutofillHints.email,
                       ],
                       decoration: _inputDecoration(
-                        label: 'Email or username',
+                        label: 'Email',
                         icon: Icons.email_outlined,
                       ),
                       validator: (value) {
                         if (value == null || value.trim().isEmpty) {
-                          return 'Enter your email or username.';
+                          return 'Please enter your email address.';
                         }
 
-                        final identifier = value.trim();
-                        if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+
+                        if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(value.trim())) {
+                          return 'Please enter a valid email address.';
+                        }
 
                         return null;
                       },
@@ -376,14 +376,6 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
 
                     const SizedBox(height: 8),
-
-                    OutlinedButton.icon(
-                      onPressed: _isLoading ? null : () => Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => const PhoneAuthScreen())),
-                      icon: const Icon(Icons.phone_android),
-                      label: const Text('Sign in with mobile number'),
-                    ),
-                    const SizedBox(height: 12),
 
                     // Sign in
                     SizedBox(

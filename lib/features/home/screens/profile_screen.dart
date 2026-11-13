@@ -3,9 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../../auth/screens/login_screen.dart';
-import '../../auth/screens/phone_auth_screen.dart';
 import '../services/profile_service.dart';
-import '../services/profile_push_service.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -128,16 +126,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (result != null && mounted) await _run(() => _service.savePersonal(result), success: 'Personal details saved.');
   }
 
-  Future<String?> _ask(String title, String label, String initial, {TextInputType? keyboard}) async {
+  Future<String?> _ask(String title, String label, String initial, {TextInputType? keyboard, bool secret = false}) async {
     var value = initial;
     return showDialog<String>(context: context, builder: (dialog) => AlertDialog(
       title: Text(title),
-      content: TextFormField(initialValue: initial, autofocus: true,
+      content: TextFormField(initialValue: initial, autofocus: true, obscureText: secret,
         keyboardType: keyboard, decoration: InputDecoration(labelText: label),
         onChanged: (v) => value = v),
       actions: [
         TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(dialog, value.trim()), child: const Text('Save')),
+        FilledButton(onPressed: () => Navigator.pop(dialog, secret ? value : value.trim()), child: const Text('Save')),
       ],
     ));
   }
@@ -166,17 +164,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
     await _run(() => FirebaseAuth.instance.sendPasswordResetEmail(email: user.email!), success: 'Check your email for the password reset link.');
   }
 
-  Future<void> _phone() async {
-    final linked = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => const PhoneAuthScreen(linkToAccount: true)));
-    if (linked == true && mounted) await _run(_service.ensureProfile, success: 'Phone number verified.');
+  Future<void> _phone(Map<String, dynamic> data) async {
+    final value = await _ask('Contact phone number', 'Phone number (including country code)',
+      _string(data, 'phoneNumber'), keyboard: TextInputType.phone);
+    if (value == null || !mounted) return;
+    await _run(() => _service.savePhone(value), success: 'Contact number saved.');
   }
 
-  Future<void> _photo(String photo) async {
+  Future<void> _photo(bool hasPhoto) async {
     final action = await showModalBottomSheet<String>(context: context, showDragHandle: true, builder: (sheet) => SafeArea(child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         ListTile(leading: const Icon(Icons.photo_library_outlined), title: const Text('Choose from gallery'), onTap: () => Navigator.pop(sheet, 'choose')),
-        if (photo.isNotEmpty) ListTile(leading: const Icon(Icons.delete_outline, color: Colors.red), title: const Text('Remove photo'), onTap: () => Navigator.pop(sheet, 'remove')),
+        if (hasPhoto) ListTile(leading: const Icon(Icons.delete_outline, color: Colors.red), title: const Text('Remove photo'), onTap: () => Navigator.pop(sheet, 'remove')),
       ],
     )));
     if (!mounted) return;
@@ -192,7 +192,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     ));
     if (yes != true || !mounted) return;
     await _run(() async {
-      await ProfilePushService.instance.stop();
       await _service.logout();
       _login();
     });
@@ -203,14 +202,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (typed != 'DELETE' || !mounted) return;
     final yes = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
       title: const Text('Delete account and data?'),
-      content: const Text('Your profile, photo, saved places and trips you own will be permanently deleted, including trips shared with other people. You will leave other trips. Shared payment history will remain with your identity removed. This cannot be undone.'),
+      content: const Text('Your profile, photo, saved places and trips you own will be permanently deleted, including trips shared with other people. You will leave other trips. Other members’ shared payment records may retain historical names. Your active membership and shared profile will be removed. This cannot be undone.'),
       actions: [TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Cancel')),
         FilledButton(style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700), onPressed: () => Navigator.pop(dialog, true), child: const Text('Delete permanently'))],
     ));
     if (yes != true || !mounted) return;
+    final account = _service.user;
+    String? password;
+    if (account.providerData.any((p) => p.providerId == 'password')) {
+      password = await _ask('Verify your identity', 'Current password', '', secret: true);
+      if (password == null || !mounted) return;
+    }
     await _run(() async {
+      await _service.reauthenticate(password: password);
       await _service.deleteAccount();
-      await ProfilePushService.instance.stop();
       _login();
     });
   }
@@ -253,19 +258,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return _section('Notifications', [
       SwitchListTile(title: const Text('Allow notifications', style: TextStyle(color: dark, fontWeight: FontWeight.w700)),
         subtitle: const Text('Turn all alerts on or off.'), value: enabled,
-        onChanged: _busy ? null : (value) => _run(() async {
-          await _service.saveNotification('enabled', value);
-          if (value) await ProfilePushService.instance.start(request: true);
-          else await ProfilePushService.instance.stop();
-        })),
-      toggle('invitations', 'Trip invitations', 'New invitations and invitation responses'),
-      toggle('payments', 'Payments', 'New expenses, payment requests and confirmations'),
-      toggle('itinerary', 'Itinerary updates', 'Changes to your trip activities'),
-      if (enabled && ProfilePushService.instance.supported)
-        _row(Icons.notifications_active_outlined, 'Enable device notifications', 'Allow push alerts on this phone', tap: () => _run(() async {
-          final allowed = await ProfilePushService.instance.start(request: true);
-          _message(allowed ? 'Device notifications enabled.' : 'Notifications are not enabled. Check your device settings.');
-        })),
+        onChanged: _busy ? null : (value) => _run(() => _service.saveNotification('enabled', value))),
+      toggle('invitations', 'Trip invitations', 'Pending invitations from tripmates'),
+      toggle('payments', 'Payments', 'Outstanding expenses and payments awaiting confirmation'),
+      const Padding(padding: EdgeInsets.all(16), child: Text(
+        'Alerts and red dots appear while using Waypoint. Phone push notifications are not enabled on the free plan.',
+        style: TextStyle(color: muted, fontSize: 12))),
     ]);
   }
 
@@ -278,6 +276,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final name = _name(data, user);
       final parts = name.split(RegExp(r'\s+'));
       final photo = data.containsKey('photoUrl') ? _string(data, 'photoUrl') : user.photoURL ?? '';
+      final bytes = data['photoBytes'];
+      final hasPhoto = bytes is Blob || photo.isNotEmpty;
       final birthday = data['birthDate'] is Timestamp ? (data['birthDate'] as Timestamp).toDate() : null;
       String value(String key, [String fallback = 'Not set']) => _string(data, key).isEmpty ? fallback : _string(data, key);
       return Scaffold(backgroundColor: cream, body: SafeArea(child: ListView(
@@ -292,13 +292,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Stack(alignment: Alignment.bottomRight, children: [
                 ClipOval(child: SizedBox(width: 88, height: 88, child: Stack(fit: StackFit.expand, children: [
                   ColoredBox(color: const Color(0xFFD7EDF1), child: Center(child: Text(_initials(name), style: const TextStyle(color: teal, fontSize: 30, fontWeight: FontWeight.w800)))),
-                  if (photo.isNotEmpty) Image.network(photo, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink()),
+                  if (bytes is Blob)
+                    Image.memory(bytes.bytes, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink())
+                  else if (photo.isNotEmpty)
+                    Image.network(photo, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink()),
                 ]))),
                 Material(color: teal, shape: const CircleBorder(), child: IconButton(tooltip: 'Change profile photo',
-                  onPressed: _busy ? null : () => _photo(photo), icon: const Icon(Icons.camera_alt_outlined, color: Colors.white, size: 19))),
+                  onPressed: _busy ? null : () => _photo(hasPhoto), icon: const Icon(Icons.camera_alt_outlined, color: Colors.white, size: 19))),
               ]),
               const SizedBox(height: 10),
-              TextButton(onPressed: _busy ? null : () => _photo(photo), child: const Text('Change photo')),
+              TextButton(onPressed: _busy ? null : () => _photo(hasPhoto), child: const Text('Change photo')),
               Text(name, textAlign: TextAlign.center, style: const TextStyle(color: dark, fontSize: 24, fontWeight: FontWeight.w800)),
               const SizedBox(height: 5),
               Text(user.email ?? 'No email set', textAlign: TextAlign.center, style: const TextStyle(color: muted)),
@@ -316,13 +319,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ], edit: () => _editPersonal(data, user)),
           _section('Contact details', [
             _row(Icons.email_outlined, 'Email address', user.email ?? 'Not set', tap: () => _editEmail(user)),
-            _row(Icons.phone_outlined, 'Phone number', user.phoneNumber ?? 'Not verified', tap: _phone),
+            _row(Icons.phone_outlined, 'Phone number', value('phoneNumber'), tap: () => _phone(data)),
           ]),
           _notificationSettings(data),
           _section('Sign-in & security', [
-            _row(Icons.alternate_email, 'Username', value('username', 'Choose username'), tap: () => _editUsername(data)),
+            _row(Icons.alternate_email, 'Username', value('username', 'Choose username (profile only)'), tap: () => _editUsername(data)),
             _row(Icons.lock_outline, 'Password', 'Send a password reset link', tap: () => _password(user)),
-            _row(Icons.verified_user_outlined, 'Phone sign-in', user.phoneNumber == null ? 'Link your mobile number' : 'Verified number', tap: _phone),
           ]),
           _section('Account', [
             _row(Icons.logout, 'Log out', '', tap: _confirmLogout),

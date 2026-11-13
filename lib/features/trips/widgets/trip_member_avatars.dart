@@ -112,9 +112,7 @@ class TripMemberAvatars extends StatelessWidget {
             Center(child: Text(member.initials,
               style: TextStyle(color: const Color(0xFF16425B),
                 fontSize: diameter * 0.34, fontWeight: FontWeight.w700))),
-            if (member.photoUrl.isNotEmpty)
-              Image.network(member.photoUrl, fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => const SizedBox.shrink()),
+            _MemberPhoto(tripId: trip.id, member: member),
           ],
         ),
       ),
@@ -223,4 +221,52 @@ class TripMemberAvatars extends StatelessWidget {
       },
     );
   }
+}
+
+class _MemberPhoto extends StatefulWidget {
+  const _MemberPhoto({required this.tripId, required this.member});
+  final String tripId;
+  final TripAvatarMember member;
+
+  @override
+  State<_MemberPhoto> createState() => _MemberPhotoState();
+}
+
+class _MemberPhotoState extends State<_MemberPhoto> {
+  late Stream<DocumentSnapshot<Map<String, dynamic>>> _stream;
+  void _subscribe() {
+    _stream = FirebaseFirestore.instance.collection('trips').doc(widget.tripId)
+        .collection('memberPhotos').doc(widget.member.uid).snapshots();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _subscribe();
+  }
+
+  @override
+  void didUpdateWidget(covariant _MemberPhoto oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.tripId != widget.tripId || oldWidget.member.uid != widget.member.uid) {
+      _subscribe();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+    stream: _stream,
+    builder: (context, snapshot) {
+      final bytes = snapshot.data?.data()?['bytes'];
+      if (!snapshot.hasError && bytes is Blob) {
+        return Image.memory(bytes.bytes, fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => const SizedBox.shrink());
+      }
+      if (widget.member.photoUrl.isNotEmpty) {
+        return Image.network(widget.member.photoUrl, fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => const SizedBox.shrink());
+      }
+      return const SizedBox.shrink();
+    },
+  );
 }
