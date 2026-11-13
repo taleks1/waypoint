@@ -10,6 +10,7 @@ import '../../trips/screens/create_trip_screen.dart';
 import '../../trips/screens/my_trips_screen.dart';
 import '../../trips/screens/trip_details_screen.dart';
 import '../../trips/services/trip_service.dart';
+import '../../trips/services/trip_payment_attention_service.dart';
 import '../../trips/services/trip_collaboration_service.dart';
 import '../../trips/widgets/trip_invitation_nav_icon.dart';
 import '../../trips/widgets/trip_preview_card.dart';
@@ -30,6 +31,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final TripService _tripService = TripService();
   late final Stream<List<Trip>> _tripsStream;
   late final Stream<Map<String, dynamic>> _invitationStream;
+  late final Stream<bool> _paymentAttentionStream;
 
   int _selectedTab = 0;
   Future<List<GoogleTopPlace>>? _popularPlaces;
@@ -57,6 +59,7 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     _tripsStream = _tripService.getMyTrips();
     _invitationStream = TripCollaborationService().watchInbox();
+    _paymentAttentionStream = TripPaymentAttentionService().watch(_tripsStream);
     _repairSentInvitations();
     if (GoogleTopPlacesService.isConfigured) {
       _popularPlaces = GoogleTopPlacesService().popularDestinations();
@@ -185,47 +188,60 @@ class _HomeScreenState extends State<HomeScreen> {
           final pendingCount = snapshot.hasError
               ? 0
               : (snapshot.data?['invitations'] as List? ?? []).length;
-          return NavigationBar(
-            selectedIndex: _selectedTab >= 2 ? _selectedTab + 1 : _selectedTab,
-            height: 76,
-            elevation: 0,
-            onDestinationSelected: (index) {
-              if (index == 2) {
-                _createTrip();
-                return;
-              }
-              setState(() => _selectedTab = index > 2 ? index - 1 : index);
+          return StreamBuilder<bool>(
+            stream: _paymentAttentionStream,
+            builder: (context, paymentSnapshot) {
+              final hasPaymentAttention = paymentSnapshot.data == true;
+              return NavigationBar(
+                selectedIndex: _selectedTab >= 2 ? _selectedTab + 1 : _selectedTab,
+                height: 76,
+                elevation: 0,
+                onDestinationSelected: (index) {
+                  if (index == 2) {
+                    _createTrip();
+                    return;
+                  }
+                  setState(() => _selectedTab = index > 2 ? index - 1 : index);
+                },
+                destinations: [
+                  const NavigationDestination(
+                    icon: Icon(Icons.home_outlined),
+                    selectedIcon: Icon(Icons.home_rounded),
+                    label: 'Home',
+                  ),
+                  NavigationDestination(
+                    icon: TripInvitationNavIcon(
+                      pendingCount: pendingCount,
+                      hasPaymentAttention: hasPaymentAttention,
+                    ),
+                    selectedIcon: TripInvitationNavIcon(
+                      pendingCount: pendingCount,
+                      hasPaymentAttention: hasPaymentAttention,
+                      selected: true,
+                    ),
+                    label: 'My trips',
+                  ),
+                  const NavigationDestination(
+                    icon: CircleAvatar(
+                      radius: 24,
+                      backgroundColor: teal,
+                      child: Icon(Icons.add_rounded, color: Colors.white, size: 30),
+                    ),
+                    label: 'Create',
+                  ),
+                  const NavigationDestination(
+                    icon: Icon(Icons.favorite_border_rounded),
+                    selectedIcon: Icon(Icons.favorite_rounded),
+                    label: 'Saved',
+                  ),
+                  const NavigationDestination(
+                    icon: Icon(Icons.person_outline_rounded),
+                    selectedIcon: Icon(Icons.person_rounded),
+                    label: 'Profile',
+                  ),
+                ],
+              );
             },
-            destinations: [
-              const NavigationDestination(
-                icon: Icon(Icons.home_outlined),
-                selectedIcon: Icon(Icons.home_rounded),
-                label: 'Home',
-              ),
-              NavigationDestination(
-                icon: TripInvitationNavIcon(pendingCount: pendingCount),
-                selectedIcon: TripInvitationNavIcon(pendingCount: pendingCount, selected: true),
-                label: 'My trips',
-              ),
-              const NavigationDestination(
-                icon: CircleAvatar(
-                  radius: 24,
-                  backgroundColor: teal,
-                  child: Icon(Icons.add_rounded, color: Colors.white, size: 30),
-                ),
-                label: 'Create',
-              ),
-              const NavigationDestination(
-                icon: Icon(Icons.favorite_border_rounded),
-                selectedIcon: Icon(Icons.favorite_rounded),
-                label: 'Saved',
-              ),
-              const NavigationDestination(
-                icon: Icon(Icons.person_outline_rounded),
-                selectedIcon: Icon(Icons.person_rounded),
-                label: 'Profile',
-              ),
-            ],
           );
         },
       ),
