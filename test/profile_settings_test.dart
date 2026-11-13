@@ -51,4 +51,31 @@ void main() {
     expect(find.byKey(const Key('new-password')), findsOneWidget);
     expect(find.text('Set password'), findsWidgets);
   });
+
+  testWidgets('delete confirmation requires the current username', (tester) async {
+    bool? confirmed;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: Builder(
+      builder: (context) => TextButton(
+        onPressed: () async {
+          confirmed = await showDialog<bool>(context: context,
+            builder: (_) => const DeleteUsernameConfirmation(username: 'traveler_123'));
+        },
+        child: const Text('Open'),
+      ),
+    ))));
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    final button = find.widgetWithText(FilledButton, 'Continue');
+    expect(tester.widget<FilledButton>(button).onPressed, isNull);
+    await tester.enterText(find.byKey(const Key('delete-confirm-username')), 'DELETE');
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(button).onPressed, isNull);
+    await tester.enterText(find.byKey(const Key('delete-confirm-username')), 'traveler_123');
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(button).onPressed, isNotNull);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(confirmed, isTrue);
+  });
+
 }

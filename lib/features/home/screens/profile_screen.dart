@@ -113,12 +113,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   void _openNotifications() {
     Navigator.of(context).push(MaterialPageRoute(builder: (_) =>
-      ProfileNotificationsScreen(service: _service, profileStream: _stream)));
+      ProfileNotificationsScreen(service: _service)));
   }
 
   void _openSecurity() {
     Navigator.of(context).push(MaterialPageRoute(builder: (_) =>
-      SignInSecurityScreen(service: _service, profileStream: _stream)));
+      SignInSecurityScreen(service: _service)));
   }
 
   Future<void> _photo(bool hasPhoto) async {
@@ -148,8 +148,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _delete() async {
-    final typed = await _ask('Permanently delete account?', 'Type DELETE to confirm', '');
-    if (typed != 'DELETE' || !mounted) return;
+    if (_busy) return;
+    String username;
+    try {
+      username = await _service.readUsername();
+    } catch (_) {
+      _message('Could not load your username. Please try again.');
+      return;
+    }
+    if (!mounted) return;
+    if (username.isEmpty) {
+      _message('Set a username in Sign-in & security before deleting your account.');
+      _openSecurity();
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => DeleteUsernameConfirmation(username: username),
+    );
+    if (confirmed != true || !mounted) return;
     final yes = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
       title: const Text('Delete account and data?'),
       content: const Text('Your profile, photo, saved places and trips you own will be permanently deleted, including trips shared with other people. You will leave other trips. Other members’ shared payment records may retain historical names. Your active membership and shared profile will be removed. This cannot be undone.'),
@@ -165,7 +182,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
     await _run(() async {
       await _service.reauthenticate(password: password);
-      await _service.deleteAccount();
+      await _service.deleteAccount(confirmedUsername: username);
       _login();
     });
   }
@@ -242,7 +259,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 snapshot.hasData && !snapshot.hasError ? () => _openContact(data) : null),
               const Divider(height: 1, indent: 16, endIndent: 16),
               _menuRow(Icons.notifications_outlined, 'Notifications', _openNotifications,
-                subtitle: notificationEnabled(data) ? 'On' : 'Off'),
+                subtitle: snapshot.hasError ? 'Unavailable' : !snapshot.hasData
+                    ? 'Loading…' : notificationEnabled(data) ? 'On' : 'Off'),
               const Divider(height: 1, indent: 16, endIndent: 16),
               _menuRow(Icons.shield_outlined, 'Sign-in & security', _openSecurity),
               const Divider(height: 1, indent: 16, endIndent: 16),

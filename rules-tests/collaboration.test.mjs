@@ -345,3 +345,38 @@ test('account cleanup removes own membership and preserves anonymized history', 
   if (data.collaboratorBudgetMembers[uid].name !== 'Deleted member') throw new Error('History missing');
   await assertSucceeds(deleteDoc(invitation(db)));
 });
+
+
+test('legacy profile can update notifications and repair its missing username index', async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), 'users', uid), { username: 'legacy_friend' });
+  });
+  const db = friendDb();
+  const profile = doc(db, 'users', uid);
+  const index = doc(db, 'usernames', 'legacy_friend');
+  await assertSucceeds(updateDoc(profile, { notifications: { enabled: false } }));
+  const data = (await assertSucceeds(getDoc(profile))).data();
+  if (data.notifications.enabled !== false) throw new Error('Notification preference not saved');
+  await assertSucceeds(setDoc(index, { uid }));
+  await assertSucceeds(updateDoc(profile, { notifications: { enabled: true } }));
+  await assertFails(updateDoc(profile, { username: 'unclaimed_name' }));
+});
+
+test('legacy conflicting username can be replaced without deleting another account index', async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, 'users', uid), { username: 'shared_old' });
+    await setDoc(doc(db, 'users', ownerUid), { username: 'shared_old' });
+    await setDoc(doc(db, 'usernames', 'shared_old'), { uid: ownerUid });
+  });
+  const db = friendDb();
+  const profile = doc(db, 'users', uid);
+  await assertSucceeds(updateDoc(profile, { notifications: { enabled: false } }));
+  await assertFails(deleteDoc(doc(db, 'usernames', 'shared_old')));
+  const rename = writeBatch(db);
+  rename.set(doc(db, 'usernames', 'friend_new'), { uid });
+  rename.update(profile, { username: 'friend_new' });
+  await assertSucceeds(rename.commit());
+  const index = (await assertSucceeds(getDoc(doc(db, 'usernames', 'shared_old')))).data();
+  if (index.uid !== ownerUid) throw new Error('Another account index was altered');
+});

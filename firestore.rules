@@ -116,7 +116,8 @@ service cloud.firestore {
     function releasesOldUsername(uid, old, next) {
       let previous = old.get('username', '');
       return previous == '' || previous == next.get('username', '') ||
-        !existsAfter(usernamePath(previous));
+        !validUsername(previous) || !existsAfter(usernamePath(previous)) ||
+        getAfter(usernamePath(previous)).data.uid != uid;
     }
     function forgetMembership(old, next) {
       let uid = request.auth.uid;
@@ -222,7 +223,8 @@ service cloud.firestore {
         && (!request.resource.data.keys().hasAny(['photoBytes']) ||
             (request.resource.data.photoBytes is bytes && request.resource.data.photoBytes.size() <= 100000));
       allow update: if signedIn() && request.auth.uid == userId
-        && validProfileUsername(userId, request.resource.data)
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['username']) ||
+            validProfileUsername(userId, request.resource.data))
         && releasesOldUsername(userId, resource.data, request.resource.data)
         && (!request.resource.data.keys().hasAny(['photoBytes']) ||
             (request.resource.data.photoBytes is bytes && request.resource.data.photoBytes.size() <= 100000));

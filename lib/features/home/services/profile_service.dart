@@ -23,6 +23,16 @@ class ProfileService {
     final old = (await ref.get()).data() ?? {};
     final name = refreshed.displayName?.trim() ?? '';
     final email = refreshed.email ?? '';
+    // Repair older profiles whose username was saved before the unique index.
+    final savedUsername = old['username']?.toString().trim() ?? '';
+    if (savedUsername.isNotEmpty &&
+        RegExp(r'^[a-z0-9_]{3,24}$').hasMatch(savedUsername)) {
+      try {
+        await changeUsername(savedUsername);
+      } catch (_) {
+        // Keep the existing value visible; the user can choose another name.
+      }
+    }
     await ref.set({
       'uid': refreshed.uid,
       'email': email,
@@ -32,7 +42,7 @@ class ProfileService {
       await refreshed.getIdToken(true);
       await syncTrips();
     }
-    if (old['username'] == null) {
+    if (savedUsername.isEmpty) {
       final suffix = refreshed.uid.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
       final safe = suffix.length > 18 ? suffix.substring(0, 18) : suffix;
       try {
@@ -61,19 +71,22 @@ class ProfileService {
     await _db.runTransaction((tx) async {
       final data = (await tx.get(ref)).data() ?? {};
       final old = data['username'] as String?;
-      if (onlyIfMissing && old != null) return;
-      if (old == name) return;
+      if (onlyIfMissing && old != null && old.trim().isNotEmpty) return;
       final existing = await tx.get(target);
       if (existing.exists && existing.data()?['uid'] != uid) {
         throw StateError('Username already taken. Choose another.');
       }
-      final previous = old == null ? null : _db.collection('usernames').doc(old);
+      final previous = old != null && old != name &&
+          RegExp(r'^[a-z0-9_]{3,24}$').hasMatch(old)
+          ? _db.collection('usernames').doc(old) : null;
       final previousDoc = previous == null ? null : await tx.get(previous);
       if (previous != null && previousDoc?.data()?['uid'] == uid) {
         tx.delete(previous);
       }
       if (!existing.exists) tx.set(target, {'uid': uid});
-      tx.set(ref, {'uid': uid, 'username': name}, SetOptions(merge: true));
+      if (old != name) {
+        tx.set(ref, {'uid': uid, 'username': name}, SetOptions(merge: true));
+      }
     });
   }
 
@@ -208,8 +221,17 @@ class ProfileService {
 
   /// Client-side cleanup on Spark. Other users' financial records are not
   /// deleted; the current active membership is anonymized and removed.
-  Future<void> deleteAccount() async {
+  Future<String> readUsername() async {
+    final data = (await profile.get(const GetOptions(source: Source.server))).data();
+    return data?['username']?.toString().trim() ?? '';
+  }
+
+  Future<void> deleteAccount({required String confirmedUsername}) async {
     final current = user;
+    final actualUsername = await readUsername();
+    if (actualUsername.isEmpty || actualUsername != confirmedUsername) {
+      throw StateError('Your username has changed. Confirm the current username again.');
+    }
     final uid = current.uid;
     final ref = profile;
     final trips = _db.collection('trips');
@@ -238,7 +260,7 @@ class ProfileService {
     await _db.runTransaction((tx) async {
       final data = (await tx.get(ref)).data();
       final username = data?['username'] as String?;
-      if (username != null) {
+      if (username != null && RegExp(r'^[a-z0-9_]{3,24}$').hasMatch(username)) {
         final index = _db.collection('usernames').doc(username);
         final entry = await tx.get(index);
         if (entry.data()?['uid'] == uid) tx.delete(index);

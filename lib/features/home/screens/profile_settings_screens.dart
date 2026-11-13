@@ -119,15 +119,22 @@ class _ContactDetailsScreenState extends State<ContactDetailsScreen> {
 }
 
 class ProfileNotificationsScreen extends StatefulWidget {
-  const ProfileNotificationsScreen({super.key, required this.service, required this.profileStream});
+  const ProfileNotificationsScreen({super.key, required this.service});
   final ProfileService service;
-  final Stream<DocumentSnapshot<Map<String, dynamic>>> profileStream;
 
   @override
   State<ProfileNotificationsScreen> createState() => _ProfileNotificationsScreenState();
 }
 
 class _ProfileNotificationsScreenState extends State<ProfileNotificationsScreen> {
+  late final Stream<DocumentSnapshot<Map<String, dynamic>>> _profileStream;
+
+  @override
+  void initState() {
+    super.initState();
+    _profileStream = widget.service.profile.snapshots();
+  }
+
   bool _busy = false;
   Future<void> _save(bool value) async {
     if (_busy) return;
@@ -143,7 +150,7 @@ class _ProfileNotificationsScreenState extends State<ProfileNotificationsScreen>
 
   @override
   Widget build(BuildContext context) => StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-    stream: widget.profileStream,
+    stream: _profileStream,
     builder: (context, snapshot) => ProfileSettingsScaffold(
       title: 'Notifications',
       description: 'Choose whether Waypoint shows trip and payment alerts.',
@@ -153,7 +160,8 @@ class _ProfileNotificationsScreenState extends State<ProfileNotificationsScreen>
           secondary: const Icon(Icons.notifications_outlined, color: profileTeal),
           title: const Text('Allow notifications', style: TextStyle(
             color: profileDark, fontWeight: FontWeight.w700)),
-          subtitle: const Text('Turn all alerts on or off.'),
+          subtitle: Text(snapshot.hasError ? 'Unavailable' : !snapshot.hasData
+              ? 'Loading…' : notificationEnabled(snapshot.data?.data()) ? 'On' : 'Off'),
           value: notificationEnabled(snapshot.data?.data()),
           onChanged: _busy || !snapshot.hasData || snapshot.hasError ? null : _save,
         )),
@@ -167,15 +175,22 @@ class _ProfileNotificationsScreenState extends State<ProfileNotificationsScreen>
 }
 
 class SignInSecurityScreen extends StatefulWidget {
-  const SignInSecurityScreen({super.key, required this.service, required this.profileStream});
+  const SignInSecurityScreen({super.key, required this.service});
   final ProfileService service;
-  final Stream<DocumentSnapshot<Map<String, dynamic>>> profileStream;
 
   @override
   State<SignInSecurityScreen> createState() => _SignInSecurityScreenState();
 }
 
 class _SignInSecurityScreenState extends State<SignInSecurityScreen> {
+  late final Stream<DocumentSnapshot<Map<String, dynamic>>> _profileStream;
+
+  @override
+  void initState() {
+    super.initState();
+    _profileStream = widget.service.profile.snapshots();
+  }
+
   bool get _hasPassword => widget.service.user.providerData.any((p) => p.providerId == 'password');
 
   Future<void> _username(String name) async {
@@ -207,7 +222,7 @@ class _SignInSecurityScreenState extends State<SignInSecurityScreen> {
 
   @override
   Widget build(BuildContext context) => StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-    stream: widget.profileStream,
+    stream: _profileStream,
     builder: (context, snapshot) {
       final username = snapshot.data?.data()?['username']?.toString() ?? '';
       return ProfileSettingsScaffold(
@@ -219,7 +234,8 @@ class _SignInSecurityScreenState extends State<SignInSecurityScreen> {
               ListTile(
                 leading: const Icon(Icons.alternate_email, color: profileTeal),
                 title: const Text('Username', style: TextStyle(color: profileDark, fontWeight: FontWeight.w600)),
-                subtitle: Text(username.isEmpty ? 'Not set' : '@$username'),
+                subtitle: Text(snapshot.hasError ? 'Could not load username' :
+                    !snapshot.hasData ? 'Loading…' : username.isEmpty ? 'Set username' : '@$username'),
                 trailing: const Icon(Icons.chevron_right, color: profileMuted),
                 onTap: snapshot.hasData && !snapshot.hasError ? () => _username(username) : null,
               ),
@@ -389,4 +405,50 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
         style: TextStyle(color: profileMuted, fontSize: 13)),
     ],
   );
+}
+
+
+/// Requires the actual account username, not a generic confirmation word.
+class DeleteUsernameConfirmation extends StatefulWidget {
+  const DeleteUsernameConfirmation({super.key, required this.username});
+  final String username;
+
+  @override
+  State<DeleteUsernameConfirmation> createState() => _DeleteUsernameConfirmationState();
+}
+
+class _DeleteUsernameConfirmationState extends State<DeleteUsernameConfirmation> {
+  String _typed = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final matches = _typed.trim() == widget.username && widget.username.isNotEmpty;
+    return AlertDialog(
+      title: const Text('Delete account?'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Enter your username to confirm: @${widget.username}'),
+          const SizedBox(height: 16),
+          TextFormField(
+            key: const Key('delete-confirm-username'),
+            autocorrect: false,
+            enableSuggestions: false,
+            decoration: profileFieldDecoration('Username'),
+            onChanged: (value) => setState(() => _typed = value),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false),
+          child: const Text('Cancel')),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
+          onPressed: matches ? () => Navigator.pop(context, true) : null,
+          child: const Text('Continue'),
+        ),
+      ],
+    );
+  }
 }
