@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import 'nationality_picker.dart';
+import 'profile_settings_style.dart';
 
 Future<Map<String, dynamic>?> showPersonalDetailsSheet(
   BuildContext context, {
@@ -10,36 +11,35 @@ Future<Map<String, dynamic>?> showPersonalDetailsSheet(
   required String nationality,
   required DateTime? birthday,
   required String gender,
+  Future<void> Function(Map<String, dynamic>)? onSave,
 }) {
-  return showModalBottomSheet<Map<String, dynamic>>(
-    context: context, isScrollControlled: true, useSafeArea: true,
-    showDragHandle: true,
-    builder: (_) => PersonalDetailsSheet(
+  return Navigator.of(context).push<Map<String, dynamic>>(
+    MaterialPageRoute(builder: (_) => PersonalDetailsSheet(
       firstName: firstName, lastName: lastName, nationality: nationality,
-      birthday: birthday, gender: gender,
-    ),
+      birthday: birthday, gender: gender, onSave: onSave,
+    )),
   );
 }
 
-/// Form state lives inside the route. TextFormField owns its own controller,
-/// so closing the sheet never disposes a controller during the exit animation.
+/// Full-page editor. Fields own their controllers for the route lifetime.
 class PersonalDetailsSheet extends StatefulWidget {
   const PersonalDetailsSheet({
     super.key, required this.firstName, required this.lastName,
     required this.nationality, required this.birthday, required this.gender,
+    this.onSave,
   });
   final String firstName;
   final String lastName;
   final String nationality;
   final DateTime? birthday;
   final String gender;
+  final Future<void> Function(Map<String, dynamic>)? onSave;
 
   @override
   State<PersonalDetailsSheet> createState() => _PersonalDetailsSheetState();
 }
 
 class _PersonalDetailsSheetState extends State<PersonalDetailsSheet> {
-  static const _dark = Color(0xFF16425B);
   static const _genders = ['', 'Female', 'Male', 'Non-binary', 'Prefer not to say'];
   final _key = GlobalKey<FormState>();
   late String _first;
@@ -47,7 +47,7 @@ class _PersonalDetailsSheetState extends State<PersonalDetailsSheet> {
   late String _nationality;
   late String _gender;
   DateTime? _birthday;
-  bool _closing = false;
+  bool _saving = false;
 
   @override
   void initState() {
@@ -60,106 +60,107 @@ class _PersonalDetailsSheetState extends State<PersonalDetailsSheet> {
   }
 
   Future<void> _pickBirthday() async {
+    FocusScope.of(context).unfocus();
     final now = DateTime.now();
     final previous = _birthday;
     final initial = previous != null && !previous.isBefore(DateTime(1900)) &&
         !previous.isAfter(now) ? previous : DateTime(2000);
     final selected = await showDatePicker(
-      context: context, initialDate: initial,
+      context: context, initialDate: initial, initialDatePickerMode: DatePickerMode.year,
       firstDate: DateTime(1900), lastDate: now,
     );
-    if (selected != null && mounted) {
-      setState(() => _birthday = selected);
-    }
+    if (selected != null && mounted) setState(() => _birthday = selected);
   }
 
   Future<void> _pickNationality() async {
+    FocusScope.of(context).unfocus();
     final selected = await showNationalityPicker(context, _nationality);
-    if (selected != null && mounted) {
-      setState(() => _nationality = selected);
-    }
+    if (selected != null && mounted) setState(() => _nationality = selected);
   }
 
-  void _save() {
-    if (_closing || !_key.currentState!.validate()) return;
-    _closing = true;
+  Future<void> _save() async {
+    if (_saving || !_key.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
-    Navigator.pop(context, <String, dynamic>{
+    final result = <String, dynamic>{
       'firstName': _first.trim(), 'lastName': _last.trim(),
       'birthDate': _birthday == null ? null : Timestamp.fromDate(_birthday!),
       'nationality': _nationality.trim(), 'gender': _gender,
-    });
+    };
+    setState(() => _saving = true);
+    try {
+      await widget.onSave?.call(result);
+      if (mounted && ModalRoute.of(context)?.isCurrent == true) Navigator.pop(context, result);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not save personal details. Try again.')));
+      setState(() => _saving = false);
+    }
   }
 
   @override
-  Widget build(BuildContext context) {
-    final date = _birthday == null ? 'Not set' :
-        MaterialLocalizations.of(context).formatMediumDate(_birthday!);
-    return Padding(
-      padding: EdgeInsets.fromLTRB(20, 4, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
-      child: SingleChildScrollView(
-        child: Form(
-          key: _key,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text('Edit personal details', style: TextStyle(
-                color: _dark, fontSize: 22, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 18),
-              TextFormField(
-                key: const Key('profile-first-name'),
-                initialValue: _first, maxLength: 60,
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(labelText: 'First name'),
-                onChanged: (v) => _first = v,
-                validator: (v) => v == null || v.trim().isEmpty ? 'Enter your first name' : null,
-              ),
-              const SizedBox(height: 10),
-              TextFormField(
-                key: const Key('profile-last-name'),
-                initialValue: _last, maxLength: 59,
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(labelText: 'Last name'),
-                onChanged: (v) => _last = v,
-                validator: (v) => v == null || v.trim().isEmpty ? 'Enter your last name' : null,
-              ),
-              const SizedBox(height: 10),
-              OutlinedButton.icon(
-                icon: const Icon(Icons.calendar_month_outlined),
-                label: Text('Date of birth: $date'), onPressed: _pickBirthday,
-              ),
-              if (_birthday != null)
-                TextButton(onPressed: () => setState(() => _birthday = null),
-                  child: const Text('Clear date')),
-              const SizedBox(height: 10),
-              InkWell(
-                key: const Key('profile-nationality'),
-                borderRadius: BorderRadius.circular(16),
-                onTap: _pickNationality,
-                child: InputDecorator(
-                  decoration: const InputDecoration(
-                    labelText: 'Nationality',
-                    prefixIcon: Icon(Icons.public),
-                    suffixIcon: Icon(Icons.keyboard_arrow_down),
-                  ),
-                  child: Text(_nationality.isEmpty ? 'Choose nationality' : _nationality),
-                ),
-              ),
-              const SizedBox(height: 10),
-              DropdownButtonFormField<String>(
-                initialValue: _gender,
-                decoration: const InputDecoration(labelText: 'Gender'),
-                items: _genders.map((v) => DropdownMenuItem(
-                  value: v, child: Text(v.isEmpty ? 'Not set' : v))).toList(),
-                onChanged: (v) => setState(() => _gender = v ?? ''),
-              ),
-              const SizedBox(height: 22),
-              FilledButton(onPressed: _save, child: const Text('Save changes')),
-            ],
-          ),
+  Widget build(BuildContext context) => ProfileSettingsScaffold(
+    title: 'Personal details', onSave: _save, busy: _saving,
+    description: 'View and update your personal information.',
+    children: [
+      ProfileCard(child: Form(
+        key: _key,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextFormField(
+              key: const Key('profile-first-name'),
+              initialValue: _first, maxLength: 60, enabled: !_saving,
+              textCapitalization: TextCapitalization.words,
+              style: profileInputStyle,
+              decoration: profileFieldDecoration('First name').copyWith(counterText: ''),
+              onChanged: (v) => _first = v,
+              validator: (v) => v == null || v.trim().isEmpty ? 'Enter your first name' : null,
+            ),
+            const SizedBox(height: 20),
+            TextFormField(
+              key: const Key('profile-last-name'),
+              initialValue: _last, maxLength: 59, enabled: !_saving,
+              textCapitalization: TextCapitalization.words,
+              style: profileInputStyle,
+              decoration: profileFieldDecoration('Last name').copyWith(counterText: ''),
+              onChanged: (v) => _last = v,
+              validator: (v) => v == null || v.trim().isEmpty ? 'Enter your last name' : null,
+            ),
+            const SizedBox(height: 20),
+            ProfileFieldPicker(
+              key: const Key('profile-birthday'),
+              label: 'Date of birth (optional)', value: profileDate(_birthday),
+              placeholder: 'DD/MM/YYYY', icon: Icons.calendar_today_outlined,
+              onTap: _saving ? null : _pickBirthday,
+              onClear: _saving ? null : () => setState(() => _birthday = null),
+            ),
+            const SizedBox(height: 20),
+            ProfileFieldPicker(
+              key: const Key('profile-nationality'),
+              label: 'Nationality', value: _nationality,
+              placeholder: 'Choose nationality', icon: Icons.keyboard_arrow_down,
+              onTap: _saving ? null : _pickNationality,
+            ),
+            const SizedBox(height: 20),
+            DropdownButtonFormField<String>(
+              initialValue: _gender, isExpanded: true,
+              style: profileInputStyle,
+              decoration: profileFieldDecoration('Gender'),
+              items: _genders.map((v) => DropdownMenuItem(
+                value: v, child: Text(v.isEmpty ? 'Not set' : v))).toList(),
+              onChanged: _saving ? null : (v) => setState(() => _gender = v ?? ''),
+            ),
+          ],
         ),
-      ),
-    );
-  }
+      )),
+      const SizedBox(height: 16),
+      const Row(children: [
+        Icon(Icons.lock_outline, color: profileMuted, size: 17),
+        SizedBox(width: 8),
+        Expanded(child: Text('Birthday, nationality and gender are private.',
+          style: TextStyle(color: profileMuted, fontSize: 12))),
+      ]),
+    ],
+  );
 }

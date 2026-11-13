@@ -6,6 +6,8 @@ import '../../auth/screens/login_screen.dart';
 import '../services/profile_service.dart';
 import '../widgets/personal_details_sheet.dart';
 import '../services/profile_push_service.dart';
+import '../widgets/profile_settings_style.dart';
+import 'profile_settings_screens.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -68,8 +70,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return (parts.length == 1 ? parts.first[0] : '${parts.first[0]}${parts.last[0]}').toUpperCase();
   }
 
-  String _date(DateTime? date) => date == null ? 'Not set' : MaterialLocalizations.of(context).formatMediumDate(date);
-
   Future<void> _editPersonal(Map<String, dynamic> data, User user) async {
     final parts = _name(data, user).trim().split(RegExp(r'\s+'));
     final result = await showPersonalDetailsSheet(
@@ -82,10 +82,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
       birthday: data['birthDate'] is Timestamp
           ? (data['birthDate'] as Timestamp).toDate() : null,
       gender: _string(data, 'gender'),
+      onSave: _service.savePersonal,
     );
     if (result != null && mounted) {
-      await _run(() => _service.savePersonal(result),
-          success: 'Personal details saved.');
+      _message('Personal details saved.');
     }
   }
 
@@ -103,35 +103,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
     ));
   }
 
-  Future<void> _editEmail(User user) async {
-    final email = await _ask('Change email', 'New email address', user.email ?? '', keyboard: TextInputType.emailAddress);
-    if (email == null || email == user.email || !mounted) return;
-    await _run(() => _service.changeEmail(email), success: 'Check the new email address for a verification link. Your email changes after verification.');
+  Future<void> _openContact(Map<String, dynamic> data) async {
+    final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
+      builder: (_) => ContactDetailsScreen(service: _service, phone: _string(data, 'phoneNumber')),
+    ));
+    if (saved == true && mounted) _message('Contact details saved.');
   }
 
-  Future<void> _editUsername(Map<String, dynamic> data) async {
-    final name = await _ask('Change username', '3–24 letters, numbers or underscores', _string(data, 'username'));
-    if (name == null || !mounted) return;
-    if (!RegExp(r'^[a-z0-9_]{3,24}$').hasMatch(name.toLowerCase())) {
-      _message('Use 3–24 letters, numbers or underscores.');
-      return;
-    }
-    await _run(() => _service.changeUsername(name.toLowerCase()), success: 'Username updated.');
+  void _openNotifications() {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) =>
+      ProfileNotificationsScreen(service: _service, profileStream: _stream)));
   }
 
-  Future<void> _password(User user) async {
-    if (user.email == null || user.email!.isEmpty) {
-      _message('Add an email address first.');
-      return;
-    }
-    await _run(() => FirebaseAuth.instance.sendPasswordResetEmail(email: user.email!), success: 'Check your email for the password reset link.');
-  }
-
-  Future<void> _phone(Map<String, dynamic> data) async {
-    final value = await _ask('Contact phone number', 'Phone number (including country code)',
-      _string(data, 'phoneNumber'), keyboard: TextInputType.phone);
-    if (value == null || !mounted) return;
-    await _run(() => _service.savePhone(value), success: 'Contact number saved.');
+  void _openSecurity() {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) =>
+      SignInSecurityScreen(service: _service, profileStream: _stream)));
   }
 
   Future<void> _photo(bool hasPhoto) async {
@@ -188,40 +174,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
     Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const LoginScreen()), (_) => false);
   }
 
-  Widget _section(String title, List<Widget> children, {VoidCallback? edit}) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [Expanded(child: Text(title, style: const TextStyle(color: dark, fontSize: 19, fontWeight: FontWeight.w800))),
-        if (edit != null) TextButton(onPressed: _busy ? null : edit, child: const Text('Edit'))]),
-      const SizedBox(height: 8),
-      Container(decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
-        child: Column(children: [for (var i = 0; i < children.length; i++) ...[
-          if (i > 0) const Divider(height: 1, indent: 16, endIndent: 16),
-          children[i],
-        ]])),
-      const SizedBox(height: 22),
-    ],
-  );
-
-  Widget _row(IconData icon, String title, String value, {VoidCallback? tap, bool danger = false}) =>
-      ListTile(leading: Icon(icon, color: danger ? Colors.red.shade700 : teal),
-        title: Text(title, style: TextStyle(color: danger ? Colors.red.shade700 : dark, fontWeight: FontWeight.w600)),
-        subtitle: value.isEmpty ? null : Text(value, style: const TextStyle(color: muted)),
-        trailing: tap == null ? null : const Icon(Icons.chevron_right, color: muted),
-        onTap: _busy ? null : tap);
-
-  Widget _notificationSettings(Map<String, dynamic> data) {
-    return _section('Notifications', [
-      SwitchListTile(
-        secondary: const Icon(Icons.notifications_outlined, color: teal),
-        title: const Text('Allow notifications',
-          style: TextStyle(color: dark, fontWeight: FontWeight.w700)),
-        subtitle: const Text('Turn all trip invitation and payment alerts on or off.',
-          style: TextStyle(color: muted, fontSize: 12)),
-        value: notificationEnabled(data),
-        onChanged: _busy ? null : (value) =>
-            _run(() => _service.saveNotification(value)),
-      ),
-    ]);
+  Widget _menuRow(IconData icon, String title, VoidCallback? onTap, {
+    String? subtitle, bool danger = false,
+  }) {
+    final color = danger ? Colors.red.shade700 : dark;
+    return ListTile(
+      minTileHeight: 62,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      leading: Icon(icon, color: danger ? color : teal, size: 23),
+      title: Text(title, style: TextStyle(color: color, fontSize: 15,
+        fontWeight: FontWeight.w600)),
+      subtitle: subtitle == null ? null : Text(subtitle, style: const TextStyle(
+        color: muted, fontSize: 12)),
+      trailing: Icon(Icons.chevron_right_rounded, color: danger ? color : muted, size: 21),
+      onTap: _busy ? null : onTap,
+    );
   }
 
   @override
@@ -231,12 +198,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(stream: _stream, builder: (context, snapshot) {
       final data = snapshot.data?.data() ?? {};
       final name = _name(data, user);
-      final parts = name.split(RegExp(r'\s+'));
       final photo = data.containsKey('photoUrl') ? _string(data, 'photoUrl') : user.photoURL ?? '';
       final bytes = data['photoBytes'];
       final hasPhoto = bytes is Blob || photo.isNotEmpty;
-      final birthday = data['birthDate'] is Timestamp ? (data['birthDate'] as Timestamp).toDate() : null;
-      String value(String key, [String fallback = 'Not set']) => _string(data, key).isEmpty ? fallback : _string(data, key);
       return Scaffold(backgroundColor: cream, body: SafeArea(child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 22, 20, 30),
         children: [
@@ -267,26 +231,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ],
             ])),
           const SizedBox(height: 24),
-          _section('Personal details', [
-            _row(Icons.person_outline, 'First name', value('firstName', parts.first)),
-            _row(Icons.person_outline, 'Last name', value('lastName', parts.length > 1 ? parts.skip(1).join(' ') : 'Not set')),
-            _row(Icons.cake_outlined, 'Date of birth', _date(birthday)),
-            _row(Icons.public, 'Nationality', value('nationality')),
-            _row(Icons.person_outline, 'Gender', value('gender')),
-          ], edit: () => _editPersonal(data, user)),
-          _section('Contact details', [
-            _row(Icons.email_outlined, 'Email address', user.email ?? 'Not set', tap: () => _editEmail(user)),
-            _row(Icons.phone_outlined, 'Phone number', value('phoneNumber'), tap: () => _phone(data)),
-          ]),
-          _notificationSettings(data),
-          _section('Sign-in & security', [
-            _row(Icons.alternate_email, 'Username', value('username', 'Choose username (profile only)'), tap: () => _editUsername(data)),
-            _row(Icons.lock_outline, 'Password', 'Send a password reset link', tap: () => _password(user)),
-          ]),
-          _section('Account', [
-            _row(Icons.logout, 'Log out', '', tap: _confirmLogout),
-            _row(Icons.delete_outline, 'Delete account', 'Permanently delete your account and data', tap: _delete, danger: true),
-          ]),
+          ProfileCard(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Column(children: [
+              _menuRow(Icons.person_outline_rounded, 'Personal details',
+                snapshot.hasData && !snapshot.hasError ? () => _editPersonal(data, user) : null),
+              const Divider(height: 1, indent: 16, endIndent: 16),
+              _menuRow(Icons.contact_mail_outlined, 'Contact details',
+                snapshot.hasData && !snapshot.hasError ? () => _openContact(data) : null),
+              const Divider(height: 1, indent: 16, endIndent: 16),
+              _menuRow(Icons.notifications_outlined, 'Notifications', _openNotifications,
+                subtitle: notificationEnabled(data) ? 'On' : 'Off'),
+              const Divider(height: 1, indent: 16, endIndent: 16),
+              _menuRow(Icons.shield_outlined, 'Sign-in & security', _openSecurity),
+              const Divider(height: 1, indent: 16, endIndent: 16),
+              _menuRow(Icons.logout_rounded, 'Log out', _confirmLogout),
+              const Divider(height: 1, indent: 16, endIndent: 16),
+              _menuRow(Icons.delete_outline, 'Delete account', _delete, danger: true),
+            ]),
+          ),
         ],
       )));
     });

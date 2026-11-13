@@ -34,8 +34,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Macedonian'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Save changes'));
-    await tester.tap(find.text('Save changes'));
+    await tester.tap(find.widgetWithText(TextButton, 'Save'));
     await tester.pumpAndSettle();
     expect(result?['firstName'], 'Ana');
     expect(result?['nationality'], 'Macedonian');

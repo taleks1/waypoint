@@ -77,6 +77,40 @@ class ProfileService {
     });
   }
 
+  /// Change the actual Firebase Auth credential; never store passwords
+  /// in Firestore. Google-only users can add an email/password credential.
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    if (newPassword.length < 6) {
+      throw StateError('Use at least 6 characters for your new password.');
+    }
+    final current = user;
+    final email = current.email;
+    if (email == null || email.isEmpty) {
+      throw StateError('An email address is required.');
+    }
+    final hasPassword = current.providerData.any((p) => p.providerId == 'password');
+    if (hasPassword) {
+      if (currentPassword.isEmpty) throw StateError('Enter your current password.');
+      await reauthenticate(password: currentPassword);
+      if (_auth.currentUser?.uid != current.uid) {
+        throw StateError('Your session changed. Please sign in again.');
+      }
+      await current.updatePassword(newPassword);
+    } else {
+      await reauthenticate();
+      if (_auth.currentUser?.uid != current.uid) {
+        throw StateError('Your session changed. Please sign in again.');
+      }
+      await current.linkWithCredential(EmailAuthProvider.credential(
+        email: email, password: newPassword,
+      ));
+    }
+    await current.reload();
+  }
+
   Future<void> changeEmail(String email) async {
     await user.verifyBeforeUpdateEmail(email.trim());
   }
