@@ -113,25 +113,38 @@ class ContactPhoneField extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       SizedBox(
-        width: 130,
-        child: InkWell(
-          key: const Key('contact-country-prefix'),
-          onTap: enabled ? () => _pick(context) : null,
-          child: InputDecorator(
-            decoration: profileFieldDecoration('Prefix'),
-            child: Row(
-              children: [
-                Text(country.flagEmoji, style: const TextStyle(fontSize: 20)),
-                const SizedBox(width: 5),
-                Expanded(child: Text(contactDialCode(country), style: profileInputStyle,
-                  maxLines: 1, overflow: TextOverflow.ellipsis)),
-                const Icon(Icons.keyboard_arrow_down, color: profileMuted, size: 18),
-              ],
+        width: 94,
+        child: Semantics(
+          button: true,
+          label: 'Choose country calling code, ${country.name}, ${contactDialCode(country)}',
+          child: InkWell(
+            key: const Key('contact-country-prefix'),
+            onTap: enabled ? () => _pick(context) : null,
+            child: InputDecorator(
+              decoration: profileFieldDecoration('Prefix').copyWith(enabled: enabled),
+              child: SizedBox(
+                height: 24,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(contactDialCode(country), style: profileInputStyle),
+                        const SizedBox(width: 6),
+                        Text(country.flagEmoji, style: const TextStyle(fontSize: 17)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
         ),
       ),
-      const SizedBox(width: 12),
+      const SizedBox(width: 18),
       Expanded(child: TextFormField(
         key: const Key('contact-local-number'),
         initialValue: initialNumber,
