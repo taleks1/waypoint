@@ -234,7 +234,7 @@ class TripService {
       'destination': destination.trim(),
       'startDate': Timestamp.fromDate(startDate),
       'endDate': Timestamp.fromDate(endDate),
-      if (travelers != null) 'travelers': travelers,
+      'travelers': ?travelers,
       'interests': interests,
       // Keep the original trip title and location on ordinary edits.
       if (hasSelectedLocation) ...{
