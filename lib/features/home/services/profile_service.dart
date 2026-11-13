@@ -117,7 +117,14 @@ class ProfileService {
 
   Future<void> savePhone(String phone, {required String countryCode}) async {
     final value = phone.trim();
-    if (value.isNotEmpty && !RegExp(r'^\+[1-9][0-9]{6,14}
+    if (value.isNotEmpty && !RegExp(r'^\+[1-9][0-9]{6,14}$').hasMatch(value)) {
+      throw StateError('Enter a valid international phone number.');
+    }
+    await profile.set({
+      'phoneNumber': value,
+      'phoneCountryCode': countryCode,
+    }, SetOptions(merge: true));
+  }
 
   Future<void> changePhoto() async {
     final file = await ImagePicker().pickImage(source: ImageSource.gallery,
