@@ -74,6 +74,11 @@ exports.notifyExpenseChanges = onDocumentWritten(opts('trips/{tripId}/expenses/{
   const reports = next.paymentReports || {}, previous = old.paymentReports || {};
   if (Object.keys(reports).some(uid => reports[uid] === true && previous[uid] !== true && accounts.includes(uid))) {
     const recipients = new Set([trip.userId, payer]);
+    if (trip.expenseAccess === 'edit' && trip.tripmateAccess !== 'view') {
+      for (const [uid, member] of Object.entries(trip.collaborators || {})) {
+        if (member.role === 'edit') recipients.add(uid);
+      }
+    }
     await Promise.all([...recipients].filter(uid => uid && readable(trip, uid)).map(uid =>
       notify(uid, 'payments', 'Payment confirmation', 'A tripmate reported a payment. Review it in Budget.', tripId)));
   }

@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../models/trip.dart';
+import '../../home/services/profile_push_service.dart';
 import '../services/trip_members_service.dart';
 import '../services/trip_expense_payment_service.dart';
 import '../services/trip_budget_settings_service.dart';
@@ -29,6 +30,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
   final _membersService = TripMembersService();
   final _budgetSettings = TripBudgetSettingsService();
   late final Stream<DocumentSnapshot<Map<String, dynamic>>> _settingsStream;
+  late final Stream<DocumentSnapshot<Map<String, dynamic>>> _profileStream;
   late final Stream<DocumentSnapshot<Map<String, dynamic>>> _tripStream;
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _expenseStream;
 
@@ -70,6 +72,8 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
   void initState() {
     super.initState();
     _tripStream = _tripDocument.snapshots();
+    _profileStream = FirebaseFirestore.instance.collection('users')
+        .doc(FirebaseAuth.instance.currentUser!.uid).snapshots();
     _settingsStream = _budgetSettings.watch(widget.trip.id);
     _expenseStream = _tripDocument
         .collection('expenses')
@@ -829,7 +833,13 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                             style: TextStyle(color: muted, fontSize: 12)),
                       ),
                     if (attention.isNotEmpty)
-                      Card(
+                      StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                        stream: _profileStream,
+                        builder: (context, snapshot) {
+                          if (!notificationEnabled(snapshot.data?.data(), 'payments')) {
+                            return const SizedBox.shrink();
+                          }
+                        return Card(
                         margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                         child: ListTile(
                           leading: const Icon(Icons.notifications_active_outlined, color: Colors.deepOrange),
@@ -840,6 +850,8 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                           trailing: const Icon(Icons.chevron_right_rounded),
                           onTap: () => _showOutstanding(attention, roster),
                         ),
+                      );
+                        },
                       ),
                     if (_showBreakdown)
                       Container(

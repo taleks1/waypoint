@@ -49,8 +49,11 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
       } else {
         final result = await auth.signInWithCredential(credential);
         if (result.additionalUserInfo?.isNewUser == true) {
-          await result.user!.delete();
-          await auth.signOut();
+          try {
+            await result.user!.delete();
+          } finally {
+            await auth.signOut();
+          }
           _message('This number is not linked to a Waypoint account. Sign in by email first and link it in Profile.');
           return;
         }
