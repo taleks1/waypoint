@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/trip.dart';
 import '../services/trip_service.dart';
+import '../services/destination_search_service.dart';
+import '../widgets/destination_search_field.dart';
 
 class EditTripScreen extends StatefulWidget {
   final Trip trip;
@@ -25,6 +28,9 @@ class _EditTripScreenState extends State<EditTripScreen> {
   late DateTime _startDate;
   late DateTime _endDate;
   late int _travelers;
+  bool _travelersChanged = false;
+  Destination? _selectedDestination;
+  late final Stream<DocumentSnapshot<Map<String, dynamic>>> _tripStream;
   late List<String> _selectedInterests;
 
   bool _isSaving = false;
@@ -54,6 +60,7 @@ class _EditTripScreenState extends State<EditTripScreen> {
     _startDate = widget.trip.startDate;
     _endDate = widget.trip.endDate;
     _travelers = widget.trip.travelers;
+    _tripStream = FirebaseFirestore.instance.collection('trips').doc(widget.trip.id).snapshots();
     _selectedInterests = List<String>.from(widget.trip.interests);
   }
 
@@ -138,8 +145,14 @@ class _EditTripScreenState extends State<EditTripScreen> {
         destination: _destinationController.text,
         startDate: _startDate,
         endDate: _endDate,
-        travelers: _travelers,
+        travelers: _travelersChanged ? _travelers : null,
         interests: _selectedInterests,
+        geocodingId: _selectedDestination?.id,
+        city: _selectedDestination?.city,
+        country: _selectedDestination?.country,
+        countryCode: _selectedDestination?.countryCode,
+        latitude: _selectedDestination?.latitude,
+        longitude: _selectedDestination?.longitude,
       );
 
       if (!mounted) return;
@@ -220,8 +233,10 @@ class _EditTripScreenState extends State<EditTripScreen> {
             const SizedBox(height: 26),
 
             _sectionTitle('Destination'),
-            TextFormField(
+            DestinationSearchField(
               controller: _destinationController,
+              onDestinationSelected: (value) => _selectedDestination = value,
+              onDestinationCleared: () => _selectedDestination = null,
               decoration: InputDecoration(
                 hintText: 'Enter destination',
                 prefixIcon: const Icon(Icons.location_on_outlined),
@@ -235,6 +250,10 @@ class _EditTripScreenState extends State<EditTripScreen> {
               validator: (value) {
                 if (value == null || value.trim().isEmpty) {
                   return 'Please enter a destination.';
+                }
+                if (value.trim() != widget.trip.destination.trim() &&
+                    _selectedDestination == null) {
+                  return 'Select a destination from the search results.';
                 }
                 return null;
               },
@@ -260,49 +279,50 @@ class _EditTripScreenState extends State<EditTripScreen> {
             const SizedBox(height: 24),
             _sectionTitle('Travelers'),
 
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(15),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.people_outline, color: teal),
-                  const SizedBox(width: 12),
-                  const Expanded(
-                    child: Text(
-                      'Number of travelers',
-                      style: TextStyle(
-                        color: darkTeal,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: _travelers > 1
-                        ? () => setState(() => _travelers--)
-                        : null,
-                    icon: const Icon(Icons.remove_circle_outline),
-                    color: teal,
-                  ),
-                  Text(
-                    '$_travelers',
-                    style: const TextStyle(
-                      color: darkTeal,
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: _travelers < 20
-                        ? () => setState(() => _travelers++)
-                        : null,
-                    icon: const Icon(Icons.add_circle_outline),
-                    color: teal,
-                  ),
-                ],
-              ),
+            StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+              stream: _tripStream,
+              builder: (context, snapshot) {
+                final data = snapshot.data?.data();
+                final live = data == null ? widget.trip : Trip.fromMap(widget.trip.id, data);
+                final planned = _travelersChanged ? _travelers : live.travelers;
+                final joined = live.acceptedTravelerCount;
+                final displayed = planned < joined ? joined : planned;
+                return Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(color: Colors.white,
+                    borderRadius: BorderRadius.circular(15)),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      const Icon(Icons.people_outline, color: teal),
+                      const SizedBox(width: 8),
+                      const Expanded(child: Text('Number of travelers',
+                        style: TextStyle(color: darkTeal, fontWeight: FontWeight.w600))),
+                      IconButton(
+                        onPressed: !_isSaving && displayed > joined && displayed > 1
+                            ? () => setState(() {
+                                _travelers = displayed - 1;
+                                _travelersChanged = true;
+                              }) : null,
+                        icon: const Icon(Icons.remove_circle_outline), color: teal),
+                      Text('$displayed', style: const TextStyle(
+                        color: darkTeal, fontSize: 17, fontWeight: FontWeight.bold)),
+                      IconButton(
+                        onPressed: !_isSaving && displayed < 100
+                            ? () => setState(() {
+                                _travelers = displayed + 1;
+                                _travelersChanged = true;
+                              }) : null,
+                        icon: const Icon(Icons.add_circle_outline), color: teal),
+                    ]),
+                    const SizedBox(height: 6),
+                    Text('$joined joined · $planned planned',
+                      style: const TextStyle(color: Color(0xFF527487), fontSize: 12)),
+                    const SizedBox(height: 4),
+                    const Text('The total includes everyone who has joined. You can increase the planned group size.',
+                      style: TextStyle(color: Color(0xFF527487), fontSize: 12, height: 1.4)),
+                  ]),
+                );
+              },
             ),
 
             const SizedBox(height: 24),

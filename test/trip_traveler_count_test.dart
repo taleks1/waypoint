@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:waypoint/features/trips/models/trip.dart';
 
 Trip tripWith(int planned, {List<String> ids = const [], Map<String, dynamic> members = const {}}) =>
@@ -23,4 +24,31 @@ void main() {
     expect(trip.acceptedTravelerCount, 3);
     expect(trip.effectiveTravelers, 3);
   });
+
+  test('legacy edit retains city-based title and recovers matching destination metadata', () {
+    final trip = Trip.fromMap('trip', {
+      'userId': 'owner', 'destination': 'Paris, France',
+      'startDate': Timestamp.fromDate(DateTime(2026, 12, 1)),
+      'endDate': Timestamp.fromDate(DateTime(2026, 12, 5)),
+      'travelers': 2, 'city': null, 'latitude': null,
+      'destinations': [
+        {'city': 'Paris', 'country': 'France', 'countryCode': 'FR',
+          'latitude': 48.8566, 'longitude': 2.3522},
+      ],
+    });
+    expect(trip.displayTitle, 'Trip to Paris');
+    expect(trip.city, 'Paris');
+    expect(trip.latitude, 48.8566);
+    expect(trip.durationInDays, 5);
+  });
+
+
+  test('custom trip title remains independent of the destination', () {
+    final trip = Trip(id: 'trip', userId: 'owner', destination: 'Paris, France',
+      title: 'Summer with friends', startDate: DateTime(2026, 12, 1),
+      endDate: DateTime(2026, 12, 5), travelers: 2, interests: const []);
+    expect(trip.displayTitle, 'Summer with friends');
+    expect(tripWith(2).displayTitle, 'Trip to Paris');
+  });
+
 }

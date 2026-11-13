@@ -10,6 +10,7 @@ import '../models/itinerary_activity.dart';
 import '../models/trip.dart';
 import '../screens/itinerary_screen.dart';
 import '../services/itinerary_service.dart';
+import '../services/smart_itinerary_service.dart';
 import '../services/route_service.dart';
 import 'trip_route_map.dart';
 import 'trip_expense_sheet.dart';
@@ -47,6 +48,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
   late final Stream<List<ItineraryActivity>> _activitiesStream;
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _expensesStream;
   late DateTime _selectedDate;
+  bool _buildingItinerary = false;
 
   @override
   void initState() {
@@ -62,6 +64,16 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
   }
 
   @override
+  void didUpdateWidget(covariant TripItineraryTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final first = DateUtils.dateOnly(widget.trip.startDate);
+    final last = DateUtils.dateOnly(widget.trip.endDate);
+    if (_selectedDate.isBefore(first) || _selectedDate.isAfter(last)) {
+      _selectedDate = first;
+    }
+  }
+
+  @override
   void dispose() {
     _routeService.dispose();
     _placesService.dispose();
@@ -72,7 +84,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
     final start = DateUtils.dateOnly(widget.trip.startDate);
     return List.generate(
       widget.trip.durationInDays,
-      (index) => start.add(Duration(days: index)),
+      (index) => DateTime(start.year, start.month, start.day + index),
     );
   }
 
@@ -340,12 +352,29 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
     );
   }
 
+  Future<void> _buildEmptyItinerary() async {
+    if (_buildingItinerary || !widget.trip.isOwner) return;
+    setState(() => _buildingItinerary = true);
+    try {
+      final count = await SmartItineraryService().generateForEmptyTrip(widget.trip.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Your itinerary is ready · $count places')));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
+        error is StateError ? error.message : 'Could not build itinerary. Please try again.')));
+    } finally {
+      if (mounted) setState(() => _buildingItinerary = false);
+    }
+  }
+
   Future<void> _openPlanner() async {
     if (!widget.trip.canEdit) return;
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => ItineraryScreen(trip: widget.trip),
+        builder: (_) => ItineraryScreen(trip: widget.trip, initialDate: _selectedDate),
       ),
     );
   }
@@ -1206,8 +1235,29 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                                   widget.trip.canEdit
                                       ? 'Add places to build your daily route.'
                                       : 'No places have been added for this day.',
+                                  textAlign: TextAlign.center,
                                   style: const TextStyle(color: muted),
                                 ),
+                                if (widget.trip.isOwner && snapshot.data!.isEmpty) ...[
+                                  const SizedBox(height: 16),
+                                  FilledButton.icon(
+                                    onPressed: _buildingItinerary ? null : _buildEmptyItinerary,
+                                    icon: _buildingItinerary
+                                        ? const SizedBox(width: 18, height: 18,
+                                            child: CircularProgressIndicator(strokeWidth: 2))
+                                        : const Icon(Icons.auto_awesome_rounded),
+                                    label: Text(_buildingItinerary ? 'Building…' : 'Build daily itinerary'),
+                                  ),
+                                ],
+                                if (widget.trip.canEdit && snapshot.data!.isNotEmpty &&
+                                    snapshot.data!.every((activity) =>
+                                      activity.date.isBefore(DateUtils.dateOnly(widget.trip.startDate)) ||
+                                      !activity.date.isBefore(DateTime(widget.trip.endDate.year,
+                                        widget.trip.endDate.month, widget.trip.endDate.day + 1)))) ...[
+                                  const SizedBox(height: 12),
+                                  const Text('Your saved activities are outside the current trip dates. Change the trip dates back to see them.',
+                                    textAlign: TextAlign.center, style: TextStyle(color: muted, fontSize: 12)),
+                                ],
                               ],
                             ),
                           ),

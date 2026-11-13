@@ -5,6 +5,9 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../explore/models/explore_place.dart';
+import '../../explore/services/explore_place_service.dart';
+import '../models/trip.dart';
+import 'destination_search_service.dart';
 import '../models/itinerary_activity.dart';
 
 class SmartItineraryService {
@@ -23,7 +26,8 @@ class SmartItineraryService {
     required List<ExplorePlace> recommendations,
     required bool addRecommendedPlaces,
   }) {
-    final days = endDate.difference(startDate).inDays + 1;
+    final days = DateTime.utc(endDate.year, endDate.month, endDate.day)
+        .difference(DateTime.utc(startDate.year, startDate.month, startDate.day)).inDays + 1;
     if (days < 1) {
       throw ArgumentError('Choose a valid date range.');
     }
@@ -47,7 +51,10 @@ class SmartItineraryService {
       );
     }
 
-    final remaining = uniquePlaces.values.toList();
+    if (selectedPlaces.map((place) => place.id).toSet().length > days * 5) {
+      throw StateError('Too many selected places for these dates. Choose up to five places per day.');
+    }
+    final remaining = uniquePlaces.values.take(days * 5).toList();
     final result = <ItineraryActivity>[];
     final center = LatLng(latitude, longitude);
 
@@ -137,6 +144,105 @@ class SmartItineraryService {
     if (text.contains('nightclub')) return 120;
     if (text.contains('park') || text.contains('nature')) return 50;
     return 45;
+  }
+
+  /// Recover an empty itinerary without deleting or replacing any activities.
+  Future<int> generateForEmptyTrip(String tripId) async {
+    final user = _auth.currentUser;
+    if (user == null) throw StateError('Sign in first.');
+    final ref = _firestore.collection('trips').doc(tripId);
+    final snapshot = await ref.get(const GetOptions(source: Source.server));
+    final data = snapshot.data();
+    if (data == null || data['userId'] != user.uid) {
+      throw StateError('Only the trip owner can build an automatic itinerary.');
+    }
+    if ((await ref.collection('activities').limit(1).get(
+        const GetOptions(source: Source.server))).docs.isNotEmpty) {
+      throw StateError('This trip already has activities. Edit them in your daily itinerary.');
+    }
+    final trip = Trip.fromMap(tripId, data);
+    double? latitude = trip.latitude;
+    double? longitude = trip.longitude;
+    if (latitude == null || longitude == null) {
+      final search = DestinationSearchService();
+      try {
+        final city = trip.city ?? trip.destination.split(',').first.trim();
+        final country = trip.country ??
+            (trip.destination.contains(',') ? trip.destination.split(',').last.trim() : '');
+        final locations = await search.search(city);
+        final matches = locations.where((item) =>
+          item.city.toLowerCase() == city.toLowerCase() &&
+          (country.isEmpty || item.country.toLowerCase() == country.toLowerCase()));
+        if (matches.isNotEmpty) {
+          final place = matches.first;
+          latitude = place.latitude;
+          longitude = place.longitude;
+        }
+      } finally {
+        search.dispose();
+      }
+    }
+    if (latitude == null || longitude == null) {
+      throw StateError('Could not locate your destination. Select a city in Edit trip and try again.');
+    }
+    final selected = <ExplorePlace>[];
+    for (final item in data['placesToVisit'] as List? ?? []) {
+      if (item is! Map || item['latitude'] is! num || item['longitude'] is! num) {
+        continue;
+      }
+      final id = item['placeId']?.toString() ?? '';
+      final name = item['name']?.toString() ?? '';
+      if (id.isEmpty || name.isEmpty) continue;
+      selected.add(ExplorePlace(
+        id: id, name: name, category: item['category']?.toString() ?? 'Attraction',
+        latitude: (item['latitude'] as num).toDouble(),
+        longitude: (item['longitude'] as num).toDouble(),
+        address: item['address']?.toString() ?? '',
+        imageUrl: item['imageUrl']?.toString() ?? '',
+      ));
+    }
+    var recommendations = <ExplorePlace>[];
+    if (selected.isEmpty) {
+      final service = ExplorePlaceService();
+      try {
+        recommendations = await service.getPlaces(
+          latitude: latitude, longitude: longitude,
+          category: ExplorePlaceCategory.attractions);
+      } catch (_) {
+        throw StateError('Could not load recommended places. Check your connection or add places manually.');
+      } finally {
+        service.dispose();
+      }
+    }
+    final activities = buildPlan(
+      startDate: trip.startDate, endDate: trip.endDate,
+      latitude: latitude, longitude: longitude,
+      selectedPlaces: selected, recommendations: recommendations,
+      addRecommendedPlaces: selected.isEmpty,
+    );
+    if (activities.length > 450) {
+      throw StateError('This trip is too large to plan in one step. Add places manually.');
+    }
+    // Check again immediately before saving; generated IDs are stable so
+    // a repeated request cannot create a second copy of the same plan.
+    if ((await ref.collection('activities').limit(1).get(
+        const GetOptions(source: Source.server))).docs.isNotEmpty) {
+      throw StateError('Activities were added while planning. Your existing itinerary was kept.');
+    }
+    final batch = _firestore.batch();
+    for (final activity in activities) {
+      final id = 'auto_${activity.date.year}_${activity.date.month}_${activity.date.day}_${activity.position}';
+      batch.set(ref.collection('activities').doc(id), {
+        ...activity.toMap(),
+        'visitDurationMinutes': _visitDuration(ExplorePlace(
+          id: activity.placeId ?? activity.title, name: activity.title,
+          category: activity.category ?? 'Attraction',
+          latitude: activity.latitude ?? 0, longitude: activity.longitude ?? 0)),
+      });
+    }
+    batch.update(ref, {'planningMethod': 'automatic'});
+    await batch.commit();
+    return activities.length;
   }
 
   Future<void> savePlacesToVisit({

@@ -201,7 +201,7 @@ class TripService {
     required String destination,
     required DateTime startDate,
     required DateTime endDate,
-    required int travelers,
+    int? travelers,
     required List<String> interests,
     int? geocodingId,
     String? city,
@@ -214,7 +214,7 @@ class TripService {
       destination: destination,
       startDate: startDate,
       endDate: endDate,
-      travelers: travelers,
+      travelers: travelers ?? 1,
     );
 
     final document = await _tripsCollection.doc(tripId).get();
@@ -223,18 +223,34 @@ class TripService {
       throw Exception('Trip not found or access denied.');
     }
 
+    final existing = Trip.fromMap(document.id, document.data()!);
+    final destinationChanged = destination.trim() != existing.destination.trim();
+    final hasSelectedLocation = city != null && country != null &&
+        latitude != null && longitude != null;
+    if (destinationChanged && !hasSelectedLocation) {
+      throw ArgumentError('Select a destination from the search results.');
+    }
     await document.reference.update({
       'destination': destination.trim(),
       'startDate': Timestamp.fromDate(startDate),
       'endDate': Timestamp.fromDate(endDate),
-      'travelers': travelers,
+      if (travelers != null) 'travelers': travelers,
       'interests': interests,
-      'geocodingId': geocodingId,
-      'city': city,
-      'country': country,
-      'countryCode': countryCode,
-      'latitude': latitude,
-      'longitude': longitude,
+      // Keep the original trip title and location on ordinary edits.
+      if (hasSelectedLocation) ...{
+        'geocodingId': geocodingId,
+        'city': city,
+        'country': country,
+        'countryCode': countryCode,
+        'latitude': latitude,
+        'longitude': longitude,
+      } else ...{
+        if (existing.city != null) 'city': existing.city,
+        if (existing.country != null) 'country': existing.country,
+        if (existing.countryCode != null) 'countryCode': existing.countryCode,
+        if (existing.latitude != null) 'latitude': existing.latitude,
+        if (existing.longitude != null) 'longitude': existing.longitude,
+      },
     });
   }
 

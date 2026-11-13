@@ -11,7 +11,8 @@ class Trip {
     final custom = title?.trim() ?? '';
     if (custom.isNotEmpty) return custom;
     final place = city?.trim() ?? '';
-    return 'Trip to ${place.isEmpty ? destination : place}';
+    final fallback = destination.split(',').first.trim();
+    return 'Trip to ${place.isEmpty ? fallback : place}';
   }
 
   bool get hasCustomTitle => title?.trim().isNotEmpty == true;
@@ -91,10 +92,24 @@ class Trip {
   }
 
   factory Trip.fromMap(String id, Map<String, dynamic> map) {
+    // Older Edit Trip versions cleared the primary destination metadata.
+    // The creation wizard also stored it in destinations; recover matching data.
+    final destination = map['destination'] as String;
+    final destinations = map['destinations'];
+    Map? primary;
+    if (destinations is List) {
+      for (final item in destinations) {
+        if (item is Map && '${item['city']}, ${item['country']}'.toLowerCase() ==
+            destination.trim().toLowerCase()) {
+          primary = item;
+          break;
+        }
+      }
+    }
     return Trip(
       id: id,
       userId: map['userId'] as String,
-      destination: map['destination'] as String,
+      destination: destination,
       title: map['title'] as String?,
       startDate: (map['startDate'] as Timestamp).toDate(),
       endDate: (map['endDate'] as Timestamp).toDate(),
@@ -108,13 +123,14 @@ class Trip {
           ? (map['createdAt'] as Timestamp).toDate()
           : null,
       geocodingId: (map['geocodingId'] as num?)?.toInt(),
-      city: map['city'] as String?,
-      country: map['country'] as String?,
-      countryCode: map['countryCode'] as String?,
-      latitude: (map['latitude'] as num?)?.toDouble(),
-      longitude: (map['longitude'] as num?)?.toDouble(),
+      city: (map['city'] ?? primary?['city']) as String?,
+      country: (map['country'] ?? primary?['country']) as String?,
+      countryCode: (map['countryCode'] ?? primary?['countryCode']) as String?,
+      latitude: ((map['latitude'] ?? primary?['latitude']) as num?)?.toDouble(),
+      longitude: ((map['longitude'] ?? primary?['longitude']) as num?)?.toDouble(),
     );
   }
 
-  int get durationInDays => endDate.difference(startDate).inDays + 1;
+  int get durationInDays => DateTime.utc(endDate.year, endDate.month, endDate.day)
+      .difference(DateTime.utc(startDate.year, startDate.month, startDate.day)).inDays + 1;
 }

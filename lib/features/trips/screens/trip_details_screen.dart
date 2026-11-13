@@ -122,13 +122,10 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
 
   Future<void> _editTrip() async {
     if (!trip.canEdit) return;
-    final updated = await Navigator.push<bool>(
+    await Navigator.push<bool>(
       context,
       MaterialPageRoute(builder: (_) => EditTripScreen(trip: trip)),
     );
-    if (updated == true && mounted) {
-      Navigator.pop(context, true);
-    }
   }
 
   Future<void> _deleteTrip() async {

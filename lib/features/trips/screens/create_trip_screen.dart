@@ -90,7 +90,10 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
 
   int get _tripDays {
     if (_startDate == null || _endDate == null) return 1;
-    return _endDate!.difference(_startDate!).inDays + 1;
+    final start = _startDate!;
+    final end = _endDate!;
+    return DateTime.utc(end.year, end.month, end.day)
+        .difference(DateTime.utc(start.year, start.month, start.day)).inDays + 1;
   }
 
   String _formatDate(DateTime date) {
@@ -477,7 +480,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
       }
 
       setState(() {
-        _creationError = error.toString();
+        _creationError = error is StateError ? error.message : error.toString();
         _isSaving = false;
         _step = 5;
       });

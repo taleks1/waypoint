@@ -7,7 +7,8 @@ import '../services/itinerary_service.dart';
 class ItineraryScreen extends StatefulWidget {
   final Trip trip;
 
-  const ItineraryScreen({super.key, required this.trip});
+  const ItineraryScreen({super.key, required this.trip, this.initialDate});
+  final DateTime? initialDate;
 
   @override
   State<ItineraryScreen> createState() => _ItineraryScreenState();
@@ -22,21 +23,25 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
   final ItineraryService _service = ItineraryService();
 
   late DateTime _selectedDate;
+  late final Stream<List<ItineraryActivity>> _activitiesStream;
 
   List<DateTime> get _days {
     final start = DateUtils.dateOnly(widget.trip.startDate);
-    final end = DateUtils.dateOnly(widget.trip.endDate);
-
     return List.generate(
-      end.difference(start).inDays + 1,
-      (index) => start.add(Duration(days: index)),
+      widget.trip.durationInDays,
+      (index) => DateTime(start.year, start.month, start.day + index),
     );
   }
 
   @override
   void initState() {
     super.initState();
-    _selectedDate = DateUtils.dateOnly(widget.trip.startDate);
+    final initial = widget.initialDate ?? widget.trip.startDate;
+    final day = DateUtils.dateOnly(initial);
+    _selectedDate = day.isBefore(DateUtils.dateOnly(widget.trip.startDate)) ||
+        day.isAfter(DateUtils.dateOnly(widget.trip.endDate))
+        ? DateUtils.dateOnly(widget.trip.startDate) : day;
+    _activitiesStream = _service.getActivities(widget.trip.id);
   }
 
   String _formatDate(DateTime date) {
@@ -363,7 +368,7 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
           ),
           Expanded(
             child: StreamBuilder<List<ItineraryActivity>>(
-              stream: _service.getActivities(widget.trip.id),
+              stream: _activitiesStream,
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
                   return const Center(
