@@ -367,11 +367,17 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     if (count == null || !mounted) return;
     try {
       await FirebaseFirestore.instance.collection('trips').doc(trip.id).update({'travelers': count});
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Traveler count updated.')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Traveler count updated.')),
+        );
+      }
     } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not update traveler count. Try again.')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not update traveler count. Try again.')),
+        );
+      }
     }
   }
 
