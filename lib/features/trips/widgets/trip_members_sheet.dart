@@ -298,7 +298,7 @@ class _BudgetParticipantDialogState extends State<BudgetParticipantDialog> {
                       Icon(Icons.info_outline, color: TripMembersSheet.teal, size: 19),
                       SizedBox(width: 9),
                       Expanded(child: Text(
-                        'No trip access or invitation is granted. They may receive an email when you split an expense with them. Add only people who agree to receive these updates. If they join with the same email, their expenses stay linked.',
+                        'No invitation is sent and no trip access is granted. If they join later with the same email, their expenses stay linked.',
                         style: TextStyle(color: TripMembersSheet.muted, fontSize: 12, height: 1.5))),
                     ],
                   ),

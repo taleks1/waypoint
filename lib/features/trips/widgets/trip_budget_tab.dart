@@ -6,9 +6,6 @@ import '../models/trip.dart';
 import '../../home/services/profile_push_service.dart';
 import '../services/trip_members_service.dart';
 import '../services/trip_expense_payment_service.dart';
-import '../services/trip_expense_auto_email_service.dart';
-import '../services/trip_expense_email_service.dart';
-import 'trip_expense_email_dialog.dart';
 import '../services/trip_budget_settings_service.dart';
 import 'trip_expense_sheet.dart';
 import 'trip_members_sheet.dart';
@@ -509,20 +506,6 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
     );
   }
 
-  bool _retryingExpenseEmail = false;
-
-  Future<void> _retryExpenseEmail(String expenseId) async {
-    if (_retryingExpenseEmail) return;
-    _retryingExpenseEmail = true;
-    try {
-      final result = await TripExpenseAutoEmailService().send(
-        tripId: widget.trip.id, expenseId: expenseId);
-      if (mounted) showAutomaticExpenseEmailResult(context, result);
-    } finally {
-      _retryingExpenseEmail = false;
-    }
-  }
-
   Widget _expenseRow(QueryDocumentSnapshot<Map<String, dynamic>> expense, List<TripMember> members) {
     final data = expense.data();
     final date = data['date'];
@@ -541,13 +524,6 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
     final payment = expensePayment(data, members);
     final status = payment == null ? '' : payment.unpaidCount == 0
         ? ' · Settled' : ' · ${payment.unpaidCount} unpaid';
-    final created = data['createdAt'];
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    final canRetryEmail = TripExpenseAutoEmailService.configured &&
-        uid != null && data['createdByUid'] == uid && created is Timestamp &&
-        DateTime.now().difference(created.toDate()) < const Duration(hours: 23) &&
-        buildExpenseUpdateEmails(expense: data, members: members,
-          tripTitle: widget.trip.displayTitle, senderUid: uid).isNotEmpty;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 7),
@@ -628,17 +604,14 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                 if (value == 'payments') _showPayments(expense, members);
                 if (value == 'edit') _openExpense(expense);
                 if (value == 'delete') _deleteExpense(expense);
-                if (value == 'expense_email') _retryExpenseEmail(expense.id);
               },
-              itemBuilder: (_) => [
-                const PopupMenuItem(value: 'payments', child: Text('Payment status')),
-                const PopupMenuItem(
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'payments', child: Text('Payment status')),
+                PopupMenuItem(
                   value: 'edit',
                   child: Text('Edit expense'),
                 ),
-                if (canRetryEmail)
-                  const PopupMenuItem(value: 'expense_email', child: Text('Expense email status / retry')),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'delete',
                   child: Text('Delete expense'),
                 ),

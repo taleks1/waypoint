@@ -287,15 +287,8 @@ service cloud.firestore {
       }
       match /expenses/{expenseId} {
         allow read: if expenseRead(tripData(tripId));
-        allow create: if expenseWrite(tripData(tripId))
-          && (!request.resource.data.keys().hasAny(['createdByUid']) ||
-              (request.resource.data.createdByUid == request.auth.uid &&
-               request.resource.data.createdAt == request.time));
-        allow delete: if expenseWrite(tripData(tripId));
-        allow update: if (expenseWrite(tripData(tripId))
-          && request.resource.data.get('createdByUid', '') == resource.data.get('createdByUid', '')
-          && (resource.data.get('createdByUid', '') == '' ||
-              request.resource.data.get('createdAt', null) == resource.data.get('createdAt', null)))
+        allow create, delete: if expenseWrite(tripData(tripId));
+        allow update: if expenseWrite(tripData(tripId))
           || (expenseRead(tripData(tripId)) &&
             (reportOwnPayment(resource.data, request.resource.data)
               || confirmOwnExpense(resource.data, request.resource.data)));

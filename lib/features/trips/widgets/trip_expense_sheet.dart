@@ -6,9 +6,6 @@ import '../models/itinerary_activity.dart';
 import '../models/trip.dart';
 import '../services/trip_members_service.dart';
 import '../services/trip_expense_payment_service.dart';
-import '../services/trip_expense_email_service.dart';
-import '../services/trip_expense_auto_email_service.dart';
-import 'trip_expense_email_dialog.dart';
 import '../services/trip_budget_settings_service.dart';
 import 'trip_members_sheet.dart';
 import 'trip_currency_picker.dart';
@@ -39,8 +36,7 @@ Future<bool> showTripExpenseSheet(
   String? preferredCurrency,
   DocumentSnapshot<Map<String, dynamic>>? expense,
 }) async {
-  final messenger = ScaffoldMessenger.maybeOf(context);
-  final result = await showModalBottomSheet<_ExpenseSaveResult>(
+  return await showModalBottomSheet<bool>(
         context: context,
         isScrollControlled: true,
         useSafeArea: true,
@@ -52,22 +48,8 @@ Future<bool> showTripExpenseSheet(
           preferredCurrency: preferredCurrency,
           expense: expense,
         ),
-      );
-  if (result == null) return false;
-  if (result.delivery != null && messenger != null && messenger.mounted) {
-    showAutomaticExpenseEmailResult(messenger.context, result.delivery!,
-      messenger: messenger);
-  }
-  if (context.mounted && result.emails.isNotEmpty) {
-    await showExpenseUpdateEmails(context, result.emails);
-  }
-  return true;
-}
-
-class _ExpenseSaveResult {
-  const _ExpenseSaveResult({this.emails = const [], this.delivery});
-  final List<ExpenseUpdateEmail> emails;
-  final AutomaticExpenseEmailResult? delivery;
+      ) ??
+      false;
 }
 
 class TripExpenseSheet extends StatefulWidget {
@@ -536,38 +518,18 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
         'date': Timestamp.fromDate(_date),
       };
 
-      final emails = widget.expense == null
-          ? buildExpenseUpdateEmails(
-              expense: data, members: members,
-              tripTitle: widget.trip.displayTitle, senderUid: user.uid)
-          : <ExpenseUpdateEmail>[];
-
-      AutomaticExpenseEmailResult? delivery;
       if (widget.expense == null) {
-        data['createdByUid'] = user.uid;
         data['activityId'] = widget.activity?.id;
         data['activityTitle'] = widget.activity?.title;
         data['createdAt'] = FieldValue.serverTimestamp();
         data['settledMemberIds'] = <String>[];
         data['paymentReports'] = <String, dynamic>{};
 
-        final created = await FirebaseFirestore.instance
+        await FirebaseFirestore.instance
             .collection('trips')
             .doc(widget.trip.id)
             .collection('expenses')
             .add(data);
-        // The expense is committed before asking the mail service to send.
-        // Email failures never cause another expense to be created.
-        if (emails.isEmpty) {
-          delivery = const AutomaticExpenseEmailResult('no_recipients');
-          debugPrint('[Expense email] skipped: no eligible budget-only debtor');
-        } else if (!TripExpenseAutoEmailService.configured) {
-          delivery = const AutomaticExpenseEmailResult('not_configured');
-          debugPrint('[Expense email] skipped: EXPENSE_EMAIL_ENDPOINT is missing or invalid');
-        } else {
-          delivery = await TripExpenseAutoEmailService().send(
-            tripId: widget.trip.id, expenseId: created.id);
-        }
       } else {
         data['updatedAt'] = FieldValue.serverTimestamp();
         final ref = widget.expense!.reference;
@@ -582,11 +544,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
         });
       }
 
-      if (mounted) {
-        Navigator.pop(context, _ExpenseSaveResult(
-          emails: delivery?.code == 'not_configured' ? emails : const [],
-          delivery: delivery));
-      }
+      if (mounted) Navigator.pop(context, true);
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -624,7 +582,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
     setState(() => _saving = true);
     try {
       await expense.reference.delete();
-      if (mounted) Navigator.pop(context, const _ExpenseSaveResult());
+      if (mounted) Navigator.pop(context, true);
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -839,36 +797,6 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
                         trailing: const Icon(Icons.chevron_right_rounded),
                         onTap: () => _chooseSplit(members),
                       ),
-                      if (widget.expense == null)
-                        Builder(builder: (context) {
-                          final count = members.where((member) =>
-                            member.isActive && member.accountUid == null &&
-                            !member.isOwner && member.id != payer.id &&
-                            splitIds.contains(member.id) &&
-                            isValidBudgetParticipantEmail(member.email ?? '')).length;
-                          if (count == 0) return const SizedBox.shrink();
-                          final configured = TripExpenseAutoEmailService.configured;
-                          return Container(
-                            margin: const EdgeInsets.symmetric(vertical: 8),
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF0F7FA),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Icon(configured ? Icons.mark_email_read_outlined
-                                    : Icons.info_outline, color: teal, size: 20),
-                                const SizedBox(width: 9),
-                                Expanded(child: Text(configured
-                                  ? 'Expense email: $count budget-only recipient(s). Emails will be submitted when you save.'
-                                  : 'Automatic email is not connected. Set EXPENSE_EMAIL_ENDPOINT and restart the app.',
-                                  style: const TextStyle(color: darkTeal, fontSize: 12, height: 1.4))),
-                              ],
-                            ),
-                          );
-                        }),
                       const Divider(),
                       ListTile(
                         contentPadding: EdgeInsets.zero,

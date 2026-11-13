@@ -380,16 +380,3 @@ test('legacy conflicting username can be replaced without deleting another accou
   const index = (await assertSucceeds(getDoc(doc(db, 'usernames', 'shared_old')))).data();
   if (index.uid !== ownerUid) throw new Error('Another account index was altered');
 });
-
-
-test('new expense email creator and creation timestamp cannot be forged or changed', async () => {
-  const ref = doc(ownerDb(), 'trips', tripId, 'expenses', 'email-expense');
-  await assertFails(setDoc(ref, {amount: 30, createdByUid: uid, createdAt: serverTimestamp()}));
-  await assertFails(setDoc(ref, {amount: 30, createdByUid: ownerUid, createdAt: new Date(0)}));
-  await assertSucceeds(setDoc(ref, {amount: 30, createdByUid: ownerUid, createdAt: serverTimestamp()}));
-  await assertSucceeds(updateDoc(ref, {amount: 40}));
-  await assertFails(updateDoc(ref, {createdByUid: uid}));
-  await assertFails(updateDoc(ref, {createdAt: serverTimestamp()}));
-  const legacy = doc(ownerDb(), 'trips', tripId, 'expenses', 'e1');
-  await assertFails(updateDoc(legacy, {createdByUid: ownerUid, createdAt: serverTimestamp()}));
-});
