@@ -1,5 +1,7 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:waypoint/features/trips/services/trip_members_service.dart';
+import 'package:waypoint/features/trips/widgets/trip_members_sheet.dart';
 
 void main() {
   test('accepted tripmates are automatically in the shared expense roster', () {
@@ -73,4 +75,28 @@ void main() {
     expect(members.last.name, 'Tripmate');
     expect(members.last.initial, 'T');
   });
+
+  test('budget participant email is required and must have a valid format', () {
+    for (final email in ['', ' ', 'elena', 'elena@', 'a b@example.com', 'a@b']) {
+      expect(isValidBudgetParticipantEmail(email), isFalse);
+    }
+    expect(isValidBudgetParticipantEmail(' Elena+trip@example.com '), isTrue);
+  });
+
+  testWidgets('budget participant dialog requires both name and email', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: BudgetParticipantDialog())));
+    final button = find.widgetWithText(FilledButton, 'Add participant');
+    expect(tester.widget<FilledButton>(button).onPressed, isNull);
+    await tester.enterText(find.byKey(const Key('budget-participant-name')), 'Elena');
+    await tester.pump();
+    expect(tester.widget<FilledButton>(button).onPressed, isNull);
+    await tester.enterText(find.byKey(const Key('budget-participant-email')), 'invalid');
+    await tester.pump();
+    expect(tester.widget<FilledButton>(button).onPressed, isNull);
+    await tester.enterText(find.byKey(const Key('budget-participant-email')), 'elena@example.com');
+    await tester.pump();
+    expect(tester.widget<FilledButton>(button).onPressed, isNotNull);
+    expect(tester.takeException(), isNull);
+  });
+
 }

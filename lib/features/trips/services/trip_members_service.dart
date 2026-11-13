@@ -129,6 +129,10 @@ String? canonicalTripMemberId(List<TripMember> members, String? id) {
   return null;
 }
 
+/// Basic email format validation; this does not verify mailbox ownership.
+bool isValidBudgetParticipantEmail(String email) =>
+    RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email.trim());
+
 class TripMembersService {
   final _db = FirebaseFirestore.instance;
   final _auth = FirebaseAuth.instance;
@@ -142,40 +146,39 @@ class TripMembersService {
   Future<void> addMember({
     required String tripId,
     required String name,
-    String? email,
+    required String email,
   }) async {
     final currentUser = _auth.currentUser;
     if (currentUser == null) throw StateError('Sign in first.');
 
     final trimmedName = name.trim();
-    final trimmedEmail = email?.trim();
+    final trimmedEmail = email.trim().toLowerCase();
     if (trimmedName.isEmpty) {
-      throw ArgumentError('Enter a name for this trip member.');
+      throw ArgumentError('Enter a name for this participant.');
+    }
+    if (!isValidBudgetParticipantEmail(trimmedEmail)) {
+      throw ArgumentError('Enter a valid email address.');
     }
 
     final tripRef = _db.collection('trips').doc(tripId);
-    final trip = await tripRef.get();
-    final data = trip.data();
-
-    if (data == null || data['userId'] != currentUser.uid) {
-      throw StateError('Only the trip owner can manage these members.');
-    }
-    if (fromTripData(data).any(
-      (member) => member.name.toLowerCase() == trimmedName.toLowerCase() ||
-          (trimmedEmail != null && trimmedEmail.isNotEmpty &&
-              member.email?.toLowerCase() == trimmedEmail.toLowerCase()),
-    )) {
-      throw StateError('That member is already on this trip.');
-    }
-
-    final memberId = _db.collection('_ids').doc().id;
     final member = TripMember(
-      id: memberId,
+      id: _db.collection('_ids').doc().id,
       name: trimmedName,
-      email: trimmedEmail?.isEmpty == true ? null : trimmedEmail,
+      email: trimmedEmail,
     );
-    await tripRef.update({
-      'budgetMembers': FieldValue.arrayUnion([member.toMap()]),
+    await _db.runTransaction((transaction) async {
+      final data = (await transaction.get(tripRef)).data();
+      if (data == null || data['userId'] != currentUser.uid) {
+        throw StateError('Only the trip owner can manage these members.');
+      }
+      if (fromTripData(data).any(
+        (existing) => existing.email?.trim().toLowerCase() == trimmedEmail,
+      )) {
+        throw StateError('A participant with this email is already on this trip.');
+      }
+      transaction.update(tripRef, {
+        'budgetMembers': FieldValue.arrayUnion([member.toMap()]),
+      });
     });
   }
 }

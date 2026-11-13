@@ -27,60 +27,9 @@ class TripMembersSheet extends StatelessWidget {
   static const muted = Color(0xFF527487);
 
   Future<void> _addMember(BuildContext context) async {
-    var name = '';
-    var email = '';
-
     final result = await showDialog<({String name, String email})>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Add tripmate'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              onChanged: (value) => name = value,
-              textCapitalization: TextCapitalization.words,
-              autofocus: true,
-              decoration: const InputDecoration(
-                labelText: 'Name',
-                hintText: 'e.g. Elena',
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              onChanged: (value) => email = value,
-              keyboardType: TextInputType.emailAddress,
-              decoration: const InputDecoration(
-                labelText: 'Email (optional)',
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (name.trim().isEmpty) {
-                ScaffoldMessenger.of(dialogContext).showSnackBar(
-                  const SnackBar(content: Text('Enter a member name.')),
-                );
-                return;
-              }
-              Navigator.pop(
-                dialogContext,
-                (
-                  name: name.trim(),
-                  email: email.trim(),
-                ),
-              );
-            },
-            child: const Text('Add'),
-          ),
-        ],
-      ),
+      builder: (_) => const BudgetParticipantDialog(),
     );
 
     if (result == null || !context.mounted) return;
@@ -90,10 +39,15 @@ class TripMembersSheet extends StatelessWidget {
         name: result.name,
         email: result.email,
       );
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Budget participant added.')),
+      );
     } catch (error) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not add member: $error')),
+        SnackBar(content: Text(error is StateError
+            ? error.message : 'Could not add participant. Please try again.')),
       );
     }
   }
@@ -110,7 +64,7 @@ class TripMembersSheet extends StatelessWidget {
               children: [
                 const Expanded(
                   child: Text(
-                    'Tripmates',
+                    'Expense participants',
                     style: TextStyle(
                       color: darkTeal,
                       fontSize: 22,
@@ -130,10 +84,9 @@ class TripMembersSheet extends StatelessWidget {
           const Padding(
             padding: EdgeInsets.fromLTRB(22, 0, 22, 16),
             child: Text(
-              'Add the people you are traveling with to choose who paid '
-              'and split expenses by person. Accepted account invitations '
-              'appear here automatically. You can also add a budget-only '
-              'participant.',
+              'Choose who paid and split expenses with your travelmates. '
+              'Add someone for budget tracking only, without giving them '
+              'access to your trip.',
               style: TextStyle(color: muted, fontSize: 12, height: 1.5),
             ),
           ),
@@ -181,7 +134,20 @@ class TripMembersSheet extends StatelessWidget {
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      subtitle: member.email == null ? null : Text(member.email!),
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (member.email != null) Text(member.email!),
+                          const SizedBox(height: 3),
+                          Text(
+                            !member.isActive ? 'Former tripmate'
+                                : member.accountUid == null ? 'Budget only'
+                                : member.isOwner ? 'Trip owner' : 'Tripmate',
+                            style: const TextStyle(color: muted, fontSize: 12),
+                          ),
+                        ],
+                      ),
+                      isThreeLine: member.email != null,
                     );
                   },
                 );
@@ -204,9 +170,19 @@ class TripMembersSheet extends StatelessWidget {
                         label: const Text('Invite tripmate by email'),
                       ),
                     ),
-                    TextButton(
-                      onPressed: () => _addMember(context),
-                      child: const Text('Add budget-only participant'),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: () => _addMember(context),
+                        icon: const Icon(Icons.person_add_alt_1_outlined),
+                        label: const Text('Add budget-only participant'),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(48),
+                          foregroundColor: teal,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                      ),
                     ),
                   ],
                 ],
@@ -214,6 +190,139 @@ class TripMembersSheet extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+
+/// A budget participant is a record for expense splitting, not an invitation.
+class BudgetParticipantDialog extends StatefulWidget {
+  const BudgetParticipantDialog({super.key});
+
+  @override
+  State<BudgetParticipantDialog> createState() => _BudgetParticipantDialogState();
+}
+
+class _BudgetParticipantDialogState extends State<BudgetParticipantDialog> {
+  final _formKey = GlobalKey<FormState>();
+  String _name = '';
+  String _email = '';
+
+  InputDecoration _decoration(String label, IconData icon) => InputDecoration(
+    labelText: label,
+    prefixIcon: Icon(icon, color: TripMembersSheet.teal, size: 21),
+    filled: true,
+    fillColor: const Color(0xFFF6F9FA),
+    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: Color(0xFFDCE8ED)),
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: TripMembersSheet.teal, width: 1.5),
+    ),
+  );
+
+  void _submit() {
+    if (!_formKey.currentState!.validate()) return;
+    Navigator.pop(context, (name: _name.trim(), email: _email.trim().toLowerCase()));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final valid = _name.trim().isNotEmpty && isValidBudgetParticipantEmail(_email);
+    return Dialog(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(child: Container(
+                  width: 58, height: 58,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFD7EDF1), shape: BoxShape.circle),
+                  child: const Icon(Icons.account_balance_wallet_outlined,
+                    color: TripMembersSheet.teal, size: 28),
+                )),
+                const SizedBox(height: 16),
+                const Text('Add budget participant',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: TripMembersSheet.darkTeal,
+                    fontSize: 22, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 10),
+                const Text('Include someone in expense splitting, even if they do not use Waypoint.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: TripMembersSheet.muted, fontSize: 14, height: 1.5)),
+                const SizedBox(height: 18),
+                TextFormField(
+                  key: const Key('budget-participant-name'),
+                  textCapitalization: TextCapitalization.words,
+                  textInputAction: TextInputAction.next,
+                  decoration: _decoration('Full name', Icons.person_outline),
+                  onChanged: (value) => setState(() => _name = value),
+                  validator: (value) => value == null || value.trim().isEmpty
+                      ? 'Enter a name.' : null,
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  key: const Key('budget-participant-email'),
+                  keyboardType: TextInputType.emailAddress,
+                  textInputAction: TextInputAction.done,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  decoration: _decoration('Email address', Icons.alternate_email),
+                  onChanged: (value) => setState(() => _email = value),
+                  validator: (value) => !isValidBudgetParticipantEmail(value ?? '')
+                      ? 'Enter a valid email address.' : null,
+                  onFieldSubmitted: (_) => _submit(),
+                ),
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF0F7FA), borderRadius: BorderRadius.circular(13)),
+                  child: const Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.info_outline, color: TripMembersSheet.teal, size: 19),
+                      SizedBox(width: 9),
+                      Expanded(child: Text(
+                        'No invitation is sent and no trip access is granted. If they join later with the same email, their expenses stay linked.',
+                        style: TextStyle(color: TripMembersSheet.muted, fontSize: 12, height: 1.5))),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 22),
+                FilledButton.icon(
+                  onPressed: valid ? _submit : null,
+                  icon: const Icon(Icons.person_add_alt_1_rounded, size: 20),
+                  label: const Text('Add participant'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: TripMembersSheet.teal,
+                    minimumSize: const Size.fromHeight(50),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Cancel'),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
