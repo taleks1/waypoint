@@ -6,6 +6,8 @@ import '../models/itinerary_activity.dart';
 import '../models/trip.dart';
 import '../services/trip_members_service.dart';
 import '../services/trip_expense_payment_service.dart';
+import '../services/trip_expense_email_service.dart';
+import 'trip_expense_email_dialog.dart';
 import '../services/trip_budget_settings_service.dart';
 import 'trip_members_sheet.dart';
 import 'trip_currency_picker.dart';
@@ -36,7 +38,7 @@ Future<bool> showTripExpenseSheet(
   String? preferredCurrency,
   DocumentSnapshot<Map<String, dynamic>>? expense,
 }) async {
-  return await showModalBottomSheet<bool>(
+  final result = await showModalBottomSheet<_ExpenseSaveResult>(
         context: context,
         isScrollControlled: true,
         useSafeArea: true,
@@ -48,8 +50,17 @@ Future<bool> showTripExpenseSheet(
           preferredCurrency: preferredCurrency,
           expense: expense,
         ),
-      ) ??
-      false;
+      );
+  if (result == null) return false;
+  if (context.mounted && result.emails.isNotEmpty) {
+    await showExpenseUpdateEmails(context, result.emails);
+  }
+  return true;
+}
+
+class _ExpenseSaveResult {
+  const _ExpenseSaveResult({this.emails = const []});
+  final List<ExpenseUpdateEmail> emails;
 }
 
 class TripExpenseSheet extends StatefulWidget {
@@ -518,6 +529,12 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
         'date': Timestamp.fromDate(_date),
       };
 
+      final emails = widget.expense == null
+          ? buildExpenseUpdateEmails(
+              expense: data, members: members,
+              tripTitle: widget.trip.displayTitle, senderUid: user.uid)
+          : <ExpenseUpdateEmail>[];
+
       if (widget.expense == null) {
         data['activityId'] = widget.activity?.id;
         data['activityTitle'] = widget.activity?.title;
@@ -544,7 +561,9 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
         });
       }
 
-      if (mounted) Navigator.pop(context, true);
+      if (mounted) {
+        Navigator.pop(context, _ExpenseSaveResult(emails: emails));
+      }
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -582,7 +601,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
     setState(() => _saving = true);
     try {
       await expense.reference.delete();
-      if (mounted) Navigator.pop(context, true);
+      if (mounted) Navigator.pop(context, const _ExpenseSaveResult());
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
