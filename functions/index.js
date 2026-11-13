@@ -259,3 +259,6 @@ exports.googleTopPlaces = onRequest(
 );
 
 exports.tripCollaboration = require('./collaboration').tripCollaboration;
+
+Object.assign(exports, require('./account'));
+Object.assign(exports, require('./notifications'));

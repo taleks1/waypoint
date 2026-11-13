@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../models/trip.dart';
+import '../../home/services/profile_push_service.dart';
 import '../services/trip_members_service.dart';
 import '../services/trip_expense_payment_service.dart';
 
@@ -26,6 +27,7 @@ class TripPaymentDot extends StatefulWidget {
 
 class _TripPaymentDotState extends State<TripPaymentDot> {
   late Stream<DocumentSnapshot<Map<String, dynamic>>> _tripStream;
+  late final Stream<DocumentSnapshot<Map<String, dynamic>>> _profileStream;
   late Stream<QuerySnapshot<Map<String, dynamic>>> _expensesStream;
 
   void _subscribe() {
@@ -37,6 +39,8 @@ class _TripPaymentDotState extends State<TripPaymentDot> {
   @override
   void initState() {
     super.initState();
+    final uid = FirebaseAuth.instance.currentUser!.uid;
+    _profileStream = FirebaseFirestore.instance.collection('users').doc(uid).snapshots();
     _subscribe();
   }
 
@@ -50,6 +54,12 @@ class _TripPaymentDotState extends State<TripPaymentDot> {
   Widget build(BuildContext context) {
     if (!widget.trip.canReadExpenses) return const SizedBox.shrink();
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: _profileStream,
+      builder: (context, profileSnapshot) {
+        if (!notificationEnabled(profileSnapshot.data?.data(), 'payments')) {
+          return const SizedBox.shrink();
+        }
+        return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
       stream: _tripStream,
       builder: (context, snapshot) {
         final data = snapshot.data?.data();
@@ -92,6 +102,8 @@ class _TripPaymentDotState extends State<TripPaymentDot> {
               ),
             );
           },
+        );
+      },
         );
       },
     );

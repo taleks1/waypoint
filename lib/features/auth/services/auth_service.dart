@@ -1,4 +1,5 @@
-
+import 'dart:convert';
+import 'package:http/http.dart' as http;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -36,10 +37,19 @@ class AuthService {
     required String email,
     required String password,
   }) async {
-    return await _auth.signInWithEmailAndPassword(
-      email: email,
-      password: password,
-    );
+    if (email.contains('@')) {
+      return _auth.signInWithEmailAndPassword(email: email, password: password);
+    }
+    final response = await http.post(
+      Uri.parse('https://us-central1-waypoint-app-aleks.cloudfunctions.net/usernameLogin'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({'username': email.trim().toLowerCase(), 'password': password}),
+    ).timeout(const Duration(seconds: 30));
+    if (response.statusCode != 200) {
+      throw FirebaseAuthException(code: response.statusCode == 429 ? 'too-many-requests' : 'invalid-credential');
+    }
+    final result = jsonDecode(response.body) as Map<String, dynamic>;
+    return _auth.signInWithCustomToken(result['token'] as String);
   }
 
   Future<void> logout() async {

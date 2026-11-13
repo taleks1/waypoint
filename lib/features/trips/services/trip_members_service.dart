@@ -54,13 +54,16 @@ List<TripMember> buildTripMembers(
     return value.isNotEmpty ? value : email.isNotEmpty ? email : fallback;
   }
 
+  final profiles = data['memberProfiles'] as Map? ?? {};
   final ownerId = clean(data['userId']);
-  final ownerEmail = clean(data['ownerEmail']).isNotEmpty
-      ? clean(data['ownerEmail'])
-      : currentUid == ownerId ? clean(currentEmail) : '';
+  final ownerProfile = profiles[ownerId] as Map? ?? {};
+  final ownerEmail = currentUid == ownerId && clean(currentEmail).isNotEmpty
+      ? clean(currentEmail)
+      : clean(ownerProfile['email']).isNotEmpty
+          ? clean(ownerProfile['email']) : clean(data['ownerEmail']);
   final ownerName = currentUid == ownerId
       ? display(currentName, ownerEmail, 'You')
-      : display(data['ownerName'], ownerEmail, 'Trip owner');
+      : display(ownerProfile['name'] ?? data['ownerName'], ownerEmail, 'Trip owner');
   final members = <TripMember>[
     if (ownerId.isNotEmpty)
       TripMember(id: ownerId, name: ownerName, email: ownerEmail.isEmpty ? null : ownerEmail,
@@ -87,13 +90,18 @@ List<TripMember> buildTripMembers(
     if (uid.isEmpty || uid == ownerId) continue;
     final live = active[uid] is Map ? active[uid] as Map : null;
     final saved = historical[uid] is Map ? historical[uid] as Map : null;
-    final email = clean(live?['email'] ?? saved?['email']);
+    final profile = live != null ? profiles[uid] as Map? ?? {} : <String, dynamic>{};
+    final previousEmail = clean(live?['email'] ?? saved?['email']);
+    final email = uid == currentUid && clean(currentEmail).isNotEmpty
+        ? clean(currentEmail)
+        : clean(profile['email']).isNotEmpty ? clean(profile['email']) : previousEmail;
     final name = uid == currentUid
         ? display(currentName, email, 'Tripmate')
-        : display(live?['name'] ?? saved?['name'], email, 'Tripmate');
+        : display(profile['name'] ?? live?['name'] ?? saved?['name'], email, 'Tripmate');
     final index = members.indexWhere((member) => member.matchesId(uid) ||
         (!member.isOwner && email.isNotEmpty &&
-            normalized(member.email) == normalized(email)));
+            (normalized(member.email) == normalized(email) ||
+                (previousEmail.isNotEmpty && normalized(member.email) == normalized(previousEmail)))));
     if (index >= 0) {
       final previous = members[index];
       // Retain the manual ID so old expenses and personal targets stay valid.

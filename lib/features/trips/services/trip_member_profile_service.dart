@@ -18,7 +18,7 @@ class TripMemberProfileService {
       final profile = (await _db.collection('users').doc(user.uid).get()).data();
       final storedName = profile?['name']?.toString().trim() ?? '';
       if (storedName.isNotEmpty) name = storedName;
-      if (photo.isEmpty) {
+      if (profile?.containsKey('photoUrl') == true) {
         photo = profile?['photoUrl']?.toString().trim() ?? '';
       }
       if (name.isEmpty) name = email;

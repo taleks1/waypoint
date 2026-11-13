@@ -1,4 +1,7 @@
+import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../explore/services/google_top_places_service.dart';
@@ -15,6 +18,8 @@ import '../../trips/services/trip_collaboration_service.dart';
 import '../../trips/widgets/trip_invitation_nav_icon.dart';
 import '../../trips/widgets/trip_preview_card.dart';
 import 'profile_screen.dart';
+import '../services/profile_service.dart';
+import '../services/profile_push_service.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -32,6 +37,9 @@ class _HomeScreenState extends State<HomeScreen> {
   late final Stream<List<Trip>> _tripsStream;
   late final Stream<Map<String, dynamic>> _invitationStream;
   late final Stream<bool> _paymentAttentionStream;
+  late final Stream<DocumentSnapshot<Map<String, dynamic>>> _profileStream;
+  StreamSubscription<RemoteMessage>? _foregroundPush;
+  StreamSubscription<RemoteMessage>? _openedPush;
 
   int _selectedTab = 0;
   Future<List<GoogleTopPlace>>? _popularPlaces;
@@ -60,10 +68,55 @@ class _HomeScreenState extends State<HomeScreen> {
     _tripsStream = _tripService.getMyTrips();
     _invitationStream = TripCollaborationService().watchInbox();
     _paymentAttentionStream = TripPaymentAttentionService().watch(_tripsStream);
+    _profileStream = ProfileService().profile.snapshots();
+    _setupProfile();
     _repairSentInvitations();
     if (GoogleTopPlacesService.isConfigured) {
       _popularPlaces = GoogleTopPlacesService().popularDestinations();
     }
+  }
+
+  Future<void> _setupProfile() async {
+    final service = ProfileService();
+    try {
+      await service.ensureProfile();
+      if (!mounted) return;
+      final data = (await service.profile.get()).data() ?? {};
+      if (!mounted || !ProfilePushService.instance.supported) return;
+      if (notificationEnabled(data, 'enabled')) {
+        final asked = data['pushPermissionAsked'] == true;
+        if (!asked) {
+          await service.profile.set({'pushPermissionAsked': true}, SetOptions(merge: true));
+        }
+        await ProfilePushService.instance.start(request: !asked);
+      }
+      if (!mounted) return;
+      _foregroundPush = FirebaseMessaging.onMessage.listen((message) async {
+        if (!mounted || FirebaseAuth.instance.currentUser == null) return;
+        try {
+          final latest = (await service.profile.get()).data();
+          if (!mounted || !notificationEnabled(latest, message.data['category'] ?? 'enabled')) return;
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(message.notification?.body ?? 'You have a new trip update.'),
+            action: SnackBarAction(label: 'View', onPressed: () => setState(() => _selectedTab = 1)),
+          ));
+        } catch (_) {}
+      });
+      _openedPush = FirebaseMessaging.onMessageOpenedApp.listen((_) {
+        if (mounted) setState(() => _selectedTab = 1);
+      });
+      final initial = await FirebaseMessaging.instance.getInitialMessage();
+      if (initial != null && mounted) setState(() => _selectedTab = 1);
+    } catch (error) {
+      debugPrint('Profile setup unavailable: ${error.runtimeType}');
+    }
+  }
+
+  @override
+  void dispose() {
+    _foregroundPush?.cancel();
+    _openedPush?.cancel();
+    super.dispose();
   }
 
   Future<void> _repairSentInvitations() async {
@@ -182,16 +235,20 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       backgroundColor: cream,
       body: SafeArea(child: _pageForTab()),
-      bottomNavigationBar: StreamBuilder<Map<String, dynamic>>(
+      bottomNavigationBar: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+        stream: _profileStream,
+        builder: (context, profileSnapshot) {
+          final profile = profileSnapshot.data?.data();
+          return StreamBuilder<Map<String, dynamic>>(
         stream: _invitationStream,
         builder: (context, snapshot) {
-          final pendingCount = snapshot.hasError
+          final pendingCount = snapshot.hasError || !notificationEnabled(profile, 'invitations')
               ? 0
               : (snapshot.data?['invitations'] as List? ?? []).length;
           return StreamBuilder<bool>(
             stream: _paymentAttentionStream,
             builder: (context, paymentSnapshot) {
-              final hasPaymentAttention = paymentSnapshot.data == true;
+              final hasPaymentAttention = notificationEnabled(profile, 'payments') && paymentSnapshot.data == true;
               return NavigationBar(
                 selectedIndex: _selectedTab >= 2 ? _selectedTab + 1 : _selectedTab,
                 height: 76,
@@ -242,6 +299,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               );
             },
+          );
+        },
           );
         },
       ),

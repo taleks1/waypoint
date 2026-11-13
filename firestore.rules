@@ -179,7 +179,15 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      allow read, create, update, delete: if signedIn() && request.auth.uid == userId;
+      allow read: if signedIn() && request.auth.uid == userId;
+      // Account deletion is server-side so nested data and the username are removed together.
+      allow delete: if false;
+      allow create: if signedIn() && request.auth.uid == userId && !request.resource.data.keys().hasAny(['username', 'deleting']);
+      allow update: if signedIn() && request.auth.uid == userId && !resource.data.get('deleting', false)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['username', 'deleting']);
+      match /devices/{deviceId} {
+        allow read, write: if signedIn() && request.auth.uid == userId;
+      }
       match /savedPlaces/{placeId} {
         allow read, write: if signedIn() && request.auth.uid == userId;
       }
