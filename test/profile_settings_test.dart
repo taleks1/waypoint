@@ -77,6 +77,9 @@ void main() {
     await tester.enterText(find.byKey(const Key('delete-confirm-username')), 'traveler_123');
     await tester.pumpAndSettle();
     expect(tester.widget<FilledButton>(button).onPressed, isNotNull);
+    // The confirmation dialog scrolls on short viewports.
+    await tester.ensureVisible(button);
+    await tester.pumpAndSettle();
     await tester.tap(button);
     await tester.pumpAndSettle();
     expect(confirmed, isTrue);
