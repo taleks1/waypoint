@@ -128,12 +128,37 @@ class _PersonalDetailsSheetState extends State<PersonalDetailsSheet> {
               validator: (v) => v == null || v.trim().isEmpty ? 'Enter your last name' : null,
             ),
             const SizedBox(height: 20),
-            ProfileFieldPicker(
+            InputDecorator(
               key: const Key('profile-birthday'),
-              label: 'Date of birth (optional)', value: profileDate(_birthday),
-              placeholder: 'DD/MM/YYYY', icon: Icons.calendar_today_outlined,
-              onTap: _saving ? null : _pickBirthday,
-              onClear: _saving ? null : () => setState(() => _birthday = null),
+              decoration: profileFieldDecoration('Date of birth (optional)')
+                  .copyWith(enabled: !_saving),
+              child: Row(
+                children: [
+                  IconButton(
+                    key: const Key('profile-birthday-calendar'),
+                    tooltip: 'Choose date of birth',
+                    onPressed: _saving ? null : _pickBirthday,
+                    icon: const Icon(Icons.calendar_today_outlined,
+                      color: profileTeal, size: 20),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(width: 40, height: 32),
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(child: Text(
+                    _birthday == null ? 'DD/MM/YYYY' : profileDate(_birthday),
+                    style: profileInputStyle.copyWith(
+                      color: _birthday == null ? profileMuted : profileDark),
+                  )),
+                  if (_birthday != null)
+                    IconButton(
+                      tooltip: 'Clear date of birth',
+                      onPressed: _saving ? null : () => setState(() => _birthday = null),
+                      icon: const Icon(Icons.close, color: profileMuted, size: 18),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+                    ),
+                ],
+              ),
             ),
             const SizedBox(height: 20),
             ProfileFieldPicker(

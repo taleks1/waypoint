@@ -40,4 +40,24 @@ void main() {
     expect(result?['nationality'], 'Macedonian');
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('birthday picker opens only from the calendar icon', (tester) async {
+    await tester.pumpWidget(MaterialApp(home: PersonalDetailsSheet(
+      firstName: 'Elena', lastName: 'Markova', nationality: '',
+      birthday: DateTime(2000, 1, 15), gender: '',
+    )));
+    final date = find.text('15/01/2000');
+    await tester.ensureVisible(date);
+    await tester.tap(date);
+    await tester.pumpAndSettle();
+    expect(find.byType(DatePickerDialog), findsNothing);
+    await tester.tap(find.byKey(const Key('profile-birthday-calendar')));
+    await tester.pumpAndSettle();
+    expect(find.byType(DatePickerDialog), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(date, findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
 }

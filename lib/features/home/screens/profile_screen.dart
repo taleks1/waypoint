@@ -236,11 +236,37 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   else if (photo.isNotEmpty)
                     Image.network(photo, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink()),
                 ]))),
-                Material(color: teal, shape: const CircleBorder(), child: IconButton(tooltip: 'Change profile photo',
-                  onPressed: _busy ? null : () => _photo(hasPhoto), icon: const Icon(Icons.camera_alt_outlined, color: Colors.white, size: 19))),
+                Tooltip(
+                  message: 'Change profile photo',
+                  child: SizedBox(
+                    width: 40,
+                    height: 40,
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        key: const Key('profile-change-photo'),
+                        customBorder: const CircleBorder(),
+                        onTap: _busy ? null : () => _photo(hasPhoto),
+                        child: Align(
+                          alignment: Alignment.bottomRight,
+                          child: Container(
+                            width: 30,
+                            height: 30,
+                            decoration: BoxDecoration(
+                              color: teal,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Colors.white, width: 2),
+                            ),
+                            child: const Icon(Icons.camera_alt_outlined,
+                              color: Colors.white, size: 15),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ]),
-              const SizedBox(height: 10),
-              TextButton(onPressed: _busy ? null : () => _photo(hasPhoto), child: const Text('Change photo')),
+              const SizedBox(height: 16),
               Text(name, textAlign: TextAlign.center, style: const TextStyle(color: dark, fontSize: 24, fontWeight: FontWeight.w800)),
               const SizedBox(height: 5),
               Text(user.email ?? 'No email set', textAlign: TextAlign.center, style: const TextStyle(color: muted)),
