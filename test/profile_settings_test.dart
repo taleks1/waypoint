@@ -65,8 +65,12 @@ void main() {
     ))));
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
-    final button = find.widgetWithText(FilledButton, 'Continue');
+    final button = find.widgetWithText(FilledButton, 'Delete account');
     expect(tester.widget<FilledButton>(button).onPressed, isNull);
+    final field = tester.widget<TextField>(find.descendant(
+      of: find.byKey(const Key('delete-confirm-username')), matching: find.byType(TextField)));
+    expect(field.decoration?.labelText, isNull);
+    expect(field.decoration?.hintText, isNull);
     await tester.enterText(find.byKey(const Key('delete-confirm-username')), 'DELETE');
     await tester.pumpAndSettle();
     expect(tester.widget<FilledButton>(button).onPressed, isNull);

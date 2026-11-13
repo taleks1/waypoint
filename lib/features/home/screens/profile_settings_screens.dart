@@ -408,7 +408,100 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
 }
 
 
-/// Requires the actual account username, not a generic confirmation word.
+const _deleteRed = Color(0xFFC62828);
+const _deleteSoft = Color(0xFFFFEEEE);
+
+/// A scrollable dialog that stays usable on small screens and with the keyboard.
+class _DeleteDialogFrame extends StatelessWidget {
+  const _DeleteDialogFrame({
+    required this.icon, required this.title, required this.children,
+    required this.primaryLabel, required this.onConfirm,
+  });
+
+  final IconData icon;
+  final String title;
+  final List<Widget> children;
+  final String primaryLabel;
+  final VoidCallback? onConfirm;
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 400),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(child: Container(
+                width: 56, height: 56,
+                decoration: const BoxDecoration(
+                  color: _deleteSoft, shape: BoxShape.circle),
+                child: Icon(icon, color: _deleteRed, size: 27),
+              )),
+              const SizedBox(height: 18),
+              Text(title, textAlign: TextAlign.center, style: const TextStyle(
+                color: profileDark, fontWeight: FontWeight.w800, fontSize: 22)),
+              const SizedBox(height: 12),
+              ...children,
+              const SizedBox(height: 24),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: _deleteRed,
+                  foregroundColor: Colors.white,
+                  disabledBackgroundColor: const Color(0xFFE9EDF0),
+                  disabledForegroundColor: const Color(0xFF89949B),
+                  minimumSize: const Size.fromHeight(50),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14)),
+                ),
+                onPressed: onConfirm,
+                child: Text(primaryLabel,
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
+              ),
+              const SizedBox(height: 6),
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                style: TextButton.styleFrom(
+                  foregroundColor: profileMuted,
+                  minimumSize: const Size.fromHeight(44)),
+                child: const Text('Cancel',
+                  style: TextStyle(fontWeight: FontWeight.w600)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+InputDecoration _deleteInputDecoration({Widget? suffix}) => InputDecoration(
+  filled: true,
+  fillColor: const Color(0xFFF6F9FA),
+  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+  suffixIcon: suffix,
+  border: OutlineInputBorder(
+    borderRadius: BorderRadius.circular(13),
+    borderSide: const BorderSide(color: Color(0xFFDCE8ED)),
+  ),
+  enabledBorder: OutlineInputBorder(
+    borderRadius: BorderRadius.circular(13),
+    borderSide: const BorderSide(color: Color(0xFFDCE8ED)),
+  ),
+  focusedBorder: OutlineInputBorder(
+    borderRadius: BorderRadius.circular(13),
+    borderSide: const BorderSide(color: profileTeal, width: 1.5),
+  ),
+);
+
+/// Combines the irreversible-action warning and username confirmation.
 class DeleteUsernameConfirmation extends StatefulWidget {
   const DeleteUsernameConfirmation({super.key, required this.username});
   final String username;
@@ -423,32 +516,109 @@ class _DeleteUsernameConfirmationState extends State<DeleteUsernameConfirmation>
   @override
   Widget build(BuildContext context) {
     final matches = _typed.trim() == widget.username && widget.username.isNotEmpty;
-    return AlertDialog(
-      title: const Text('Delete account?'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Enter your username to confirm: @${widget.username}'),
-          const SizedBox(height: 16),
-          TextFormField(
+    return _DeleteDialogFrame(
+      icon: Icons.delete_outline_rounded,
+      title: 'Delete account?',
+      primaryLabel: 'Delete account',
+      onConfirm: matches ? () => Navigator.pop(context, true) : null,
+      children: [
+        const Text(
+          'Your profile, photo, saved places and trips you own, including shared trips, will be permanently deleted. You will leave other trips.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: profileMuted, fontSize: 14, height: 1.5),
+        ),
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: _deleteSoft, borderRadius: BorderRadius.circular(12)),
+          child: const Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.info_outline, color: _deleteRed, size: 18),
+              SizedBox(width: 8),
+              Expanded(child: Text('This cannot be undone. Shared payment history may retain historical names.',
+                style: TextStyle(color: _deleteRed, fontSize: 12, height: 1.4))),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        const Text('Type your username to confirm',
+          style: TextStyle(color: profileMuted, fontSize: 13)),
+        const SizedBox(height: 5),
+        SelectableText(widget.username, style: const TextStyle(
+          color: profileDark, fontSize: 16, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 10),
+        Semantics(
+          label: 'Confirm your username',
+          child: TextFormField(
             key: const Key('delete-confirm-username'),
             autocorrect: false,
             enableSuggestions: false,
-            decoration: profileFieldDecoration('Username'),
+            textInputAction: TextInputAction.done,
+            style: profileInputStyle,
+            decoration: _deleteInputDecoration(
+              suffix: matches ? const Icon(Icons.check_circle_outline,
+                color: profileTeal, size: 21) : null),
             onChanged: (value) => setState(() => _typed = value),
+            onFieldSubmitted: (_) {
+              if (matches) Navigator.pop(context, true);
+            },
           ),
-        ],
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false),
-          child: const Text('Cancel')),
-        FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
-          onPressed: matches ? () => Navigator.pop(context, true) : null,
-          child: const Text('Continue'),
         ),
       ],
     );
   }
+}
+
+/// Separate credential verification before the irreversible operation.
+class DeletePasswordConfirmation extends StatefulWidget {
+  const DeletePasswordConfirmation({super.key});
+
+  @override
+  State<DeletePasswordConfirmation> createState() => _DeletePasswordConfirmationState();
+}
+
+class _DeletePasswordConfirmationState extends State<DeletePasswordConfirmation> {
+  String _password = '';
+  bool _visible = false;
+
+  @override
+  Widget build(BuildContext context) => _DeleteDialogFrame(
+    icon: Icons.lock_outline_rounded,
+    title: 'Verify your identity',
+    primaryLabel: 'Verify & delete',
+    onConfirm: _password.isEmpty ? null : () => Navigator.pop(context, _password),
+    children: [
+      const Text('Enter your current password to permanently delete your account.',
+        textAlign: TextAlign.center,
+        style: TextStyle(color: profileMuted, fontSize: 14, height: 1.5)),
+      const SizedBox(height: 20),
+      const Text('Current password',
+        style: TextStyle(color: profileMuted, fontSize: 13)),
+      const SizedBox(height: 8),
+      Semantics(
+        label: 'Current password',
+        child: TextFormField(
+          key: const Key('delete-current-password'),
+          obscureText: !_visible,
+          autocorrect: false, enableSuggestions: false,
+          textInputAction: TextInputAction.done,
+          style: profileInputStyle,
+          decoration: _deleteInputDecoration(
+            suffix: IconButton(
+              tooltip: _visible ? 'Hide password' : 'Show password',
+              onPressed: () => setState(() => _visible = !_visible),
+              icon: Icon(_visible ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                color: profileMuted),
+            ),
+          ),
+          onChanged: (value) => setState(() => _password = value),
+          onFieldSubmitted: (_) {
+            if (_password.isNotEmpty) Navigator.pop(context, _password);
+          },
+        ),
+      ),
+    ],
+  );
 }

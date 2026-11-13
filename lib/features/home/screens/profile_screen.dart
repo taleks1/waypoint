@@ -89,20 +89,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
-  Future<String?> _ask(String title, String label, String initial, {TextInputType? keyboard, bool secret = false}) async {
-    var value = initial;
-    return showDialog<String>(context: context, builder: (dialog) => AlertDialog(
-      title: Text(title),
-      content: TextFormField(initialValue: initial, autofocus: true, obscureText: secret,
-        keyboardType: keyboard, decoration: InputDecoration(labelText: label),
-        onChanged: (v) => value = v),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(dialog, secret ? value : value.trim()), child: const Text('Save')),
-      ],
-    ));
-  }
-
   Future<void> _openContact(Map<String, dynamic> data) async {
     final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
       builder: (_) => ContactDetailsScreen(service: _service, phone: _string(data, 'phoneNumber'),
@@ -167,17 +153,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
       builder: (_) => DeleteUsernameConfirmation(username: username),
     );
     if (confirmed != true || !mounted) return;
-    final yes = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
-      title: const Text('Delete account and data?'),
-      content: const Text('Your profile, photo, saved places and trips you own will be permanently deleted, including trips shared with other people. You will leave other trips. Other members’ shared payment records may retain historical names. Your active membership and shared profile will be removed. This cannot be undone.'),
-      actions: [TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Cancel')),
-        FilledButton(style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700), onPressed: () => Navigator.pop(dialog, true), child: const Text('Delete permanently'))],
-    ));
-    if (yes != true || !mounted) return;
     final account = _service.user;
     String? password;
     if (account.providerData.any((p) => p.providerId == 'password')) {
-      password = await _ask('Verify your identity', 'Current password', '', secret: true);
+      password = await showDialog<String>(
+        context: context,
+        builder: (_) => const DeletePasswordConfirmation(),
+      );
       if (password == null || !mounted) return;
     }
     await _run(() async {
