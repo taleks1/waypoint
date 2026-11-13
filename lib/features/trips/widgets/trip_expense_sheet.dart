@@ -9,6 +9,7 @@ import '../services/trip_expense_payment_service.dart';
 import '../services/trip_budget_settings_service.dart';
 import 'trip_members_sheet.dart';
 import 'trip_currency_picker.dart';
+import 'expense_editor_frame.dart';
 
 double tripExpenseAmount(Map<String, dynamic> data) =>
     (data['amount'] as num?)?.toDouble() ??
@@ -593,10 +594,384 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
     }
   }
 
+
+  static const _muted = Color(0xFF527487);
+  static const _canvas = Color(0xFFF0F7FA);
+  static const _line = Color(0xFFE0EBEF);
+
+  InputDecoration _fieldDecoration(String hint) => InputDecoration(
+    hintText: hint,
+    hintStyle: const TextStyle(color: _muted, fontSize: 14),
+    filled: true,
+    fillColor: const Color(0xFFF7FAFB),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(13),
+      borderSide: const BorderSide(color: _line),
+    ),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(13),
+      borderSide: const BorderSide(color: _line),
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(13),
+      borderSide: const BorderSide(color: teal, width: 1.5),
+    ),
+  );
+
+  Widget _fieldLabel(String title) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Text(title, style: const TextStyle(
+      color: darkTeal, fontSize: 13, fontWeight: FontWeight.w700,
+    )),
+  );
+
+  Widget _section(String title, List<Widget> children) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Padding(
+        padding: const EdgeInsets.only(left: 2, bottom: 10),
+        child: Text(title, style: const TextStyle(
+          color: darkTeal, fontSize: 16, fontWeight: FontWeight.w800,
+        )),
+      ),
+      Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          border: Border.all(color: _line),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: children,
+        ),
+      ),
+    ],
+  );
+
+  Future<void> _pickCurrency() async {
+    FocusScope.of(context).unfocus();
+    final code = await showTripCurrencyPicker(context, _currency);
+    if (code != null && mounted) {
+      setState(() => _currency = code);
+    }
+  }
+
+  Widget _amountCard() => Container(
+    padding: const EdgeInsets.all(18),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      border: Border.all(color: _line),
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Total amount', style: TextStyle(
+          color: _muted, fontSize: 13, fontWeight: FontWeight.w600,
+        )),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                label: 'Amount',
+                child: TextField(
+                  key: const Key('expense-amount'),
+                  controller: _amount,
+                  onChanged: (_) => setState(() {}),
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  textInputAction: TextInputAction.done,
+                  style: const TextStyle(
+                    color: darkTeal, fontSize: 36, fontWeight: FontWeight.w800,
+                    letterSpacing: -1.4,
+                  ),
+                  decoration: const InputDecoration(
+                    hintText: '0.00',
+                    hintStyle: TextStyle(color: Color(0xFF9EB5C1),
+                      fontSize: 36, fontWeight: FontWeight.w700, letterSpacing: -1.4),
+                    filled: false,
+                    isDense: true,
+                    contentPadding: EdgeInsets.symmetric(vertical: 6),
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            OutlinedButton(
+              onPressed: _saving ? null : _pickCurrency,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: teal,
+                backgroundColor: _canvas,
+                side: const BorderSide(color: _line),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Text(_currency, style: const TextStyle(fontWeight: FontWeight.w800)),
+                const SizedBox(width: 4),
+                const Icon(Icons.keyboard_arrow_down_rounded, size: 20),
+              ]),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        const Text('Enter the full cost before splitting.', style: TextStyle(
+          color: _muted, fontSize: 12,
+        )),
+      ],
+    ),
+  );
+
+  Widget _settingRow({
+    required String label,
+    required String value,
+    required IconData icon,
+    required VoidCallback onTap,
+    String? detail,
+    Widget? leading,
+  }) => InkWell(
+    onTap: _saving ? null : onTap,
+    borderRadius: BorderRadius.circular(12),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 9),
+      child: Row(
+        children: [
+          leading ?? Container(
+            width: 40, height: 40,
+            decoration: BoxDecoration(
+              color: _canvas, borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, color: teal, size: 21),
+          ),
+          const SizedBox(width: 12),
+          Expanded(child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: const TextStyle(
+                color: _muted, fontSize: 12, fontWeight: FontWeight.w500,
+              )),
+              const SizedBox(height: 3),
+              Text(value, style: const TextStyle(
+                color: darkTeal, fontSize: 14, fontWeight: FontWeight.w700,
+              )),
+              if (detail != null) ...[
+                const SizedBox(height: 4),
+                Text(detail, style: const TextStyle(
+                  color: _muted, fontSize: 12, height: 1.3,
+                )),
+              ],
+            ],
+          )),
+          const SizedBox(width: 8),
+          const Icon(Icons.chevron_right_rounded, color: _muted, size: 22),
+        ],
+      ),
+    ),
+  );
+
+  Widget _notice(String message, {bool warning = false}) {
+    final color = warning ? const Color(0xFF956317) : _muted;
+    return Container(
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        color: warning ? const Color(0xFFFFF5DF) : Colors.white,
+        border: Border.all(color: warning ? const Color(0xFFF2E1B7) : _line),
+        borderRadius: BorderRadius.circular(13),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.info_outline_rounded, color: color, size: 19),
+          const SizedBox(width: 9),
+          Expanded(child: Text(message, style: TextStyle(
+            color: color, fontSize: 12, height: 1.45,
+          ))),
+        ],
+      ),
+    );
+  }
+
+  String _sharePreview(double? amount, List<String> ids) {
+    if (ids.isEmpty) return 'Choose at least one participant';
+    final count = ids.length;
+    if (_splitMode == 'dont_split') return 'The payer covers the full cost';
+    if (amount == null || !amount.isFinite || amount <= 0) {
+      return '$count ${count == 1 ? 'person' : 'people'} selected';
+    }
+    final perPerson = amount / count;
+    return '${formatTripMoney(perPerson, _currency)} per person (approx.)';
+  }
+
+  Widget _buildEditor(List<TripMember> members) {
+    final amount = double.tryParse(_amount.text.trim().replaceAll(',', '.'));
+    final payer = members.firstWhere((member) => member.id == _payerId(members));
+    final splitIds = _splitIds(members);
+    final splitSummary = switch (_splitMode) {
+      'everyone' => '${_preserveSavedEveryone ? 'Saved group' : 'Everyone'} (${splitIds.length})',
+      'individuals' => 'Selected people (${splitIds.length})',
+      _ => "Don't split",
+    };
+    final editing = widget.expense != null;
+
+    return ExpenseEditorFrame(
+      title: editing ? 'Edit expense' : 'Add expense',
+      subtitle: editing ? 'Update your trip expense' : 'Keep track of your trip spending',
+      saveLabel: editing ? 'Save changes' : 'Save expense',
+      saving: _saving,
+      onSave: () {
+        FocusScope.of(context).unfocus();
+        _save(members);
+      },
+      onClose: () => Navigator.pop(context),
+      children: [
+        _amountCard(),
+        const SizedBox(height: 22),
+        _section('Expense details', [
+          _fieldLabel('Description'),
+          TextField(
+            key: const Key('expense-description'),
+            controller: _title,
+            textCapitalization: TextCapitalization.sentences,
+            textInputAction: TextInputAction.next,
+            decoration: _fieldDecoration('e.g. Dinner in Paris'),
+            style: const TextStyle(color: darkTeal, fontSize: 15),
+          ),
+          const SizedBox(height: 16),
+          _fieldLabel('Category'),
+          DropdownButtonFormField<String>(
+            key: const Key('expense-category'),
+            initialValue: _category,
+            isExpanded: true,
+            dropdownColor: Colors.white,
+            style: const TextStyle(color: darkTeal, fontSize: 14, fontWeight: FontWeight.w600),
+            icon: const Icon(Icons.keyboard_arrow_down_rounded, color: _muted),
+            decoration: _fieldDecoration('Select a category'),
+            items: [
+              if (!categories.containsKey(_category))
+                DropdownMenuItem(value: _category, child: Text(_category)),
+              for (final entry in categories.entries)
+                DropdownMenuItem(
+                  value: entry.key,
+                  child: Row(children: [
+                    Icon(entry.value, size: 19, color: teal),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text(entry.key)),
+                  ]),
+                ),
+            ],
+            onChanged: _saving ? null : (value) {
+              if (value != null) {
+                setState(() => _category = value);
+              }
+            },
+          ),
+          const SizedBox(height: 14),
+          const Divider(height: 1, color: _line),
+          _settingRow(
+            label: 'Expense date',
+            value: MaterialLocalizations.of(context).formatMediumDate(_date),
+            icon: Icons.calendar_month_outlined,
+            onTap: () {
+              FocusScope.of(context).unfocus();
+              _pickDate();
+            },
+          ),
+        ]),
+        const SizedBox(height: 22),
+        _section('Payment & split', [
+          _settingRow(
+            label: 'Paid by',
+            value: payer.labelFor(_currentUid),
+            icon: Icons.person_outline_rounded,
+            leading: CircleAvatar(
+              radius: 20,
+              backgroundColor: const Color(0xFFD7EDF1),
+              child: Text(payer.initial, style: const TextStyle(
+                color: teal, fontWeight: FontWeight.w800,
+              )),
+            ),
+            onTap: () {
+              FocusScope.of(context).unfocus();
+              _choosePayer(members);
+            },
+          ),
+          const Divider(height: 16, color: _line),
+          _settingRow(
+            label: 'Split between',
+            value: splitSummary,
+            detail: _sharePreview(amount, splitIds),
+            icon: Icons.groups_outlined,
+            onTap: () {
+              FocusScope.of(context).unfocus();
+              _chooseSplit(members);
+            },
+          ),
+          if (widget.trip.isOwner) ...[
+            const SizedBox(height: 8),
+            const Divider(height: 1, color: _line),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: _saving ? null : () {
+                  FocusScope.of(context).unfocus();
+                  showTripMembersSheet(context, widget.trip);
+                },
+                style: TextButton.styleFrom(
+                  foregroundColor: teal,
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+                ),
+                icon: const Icon(Icons.person_add_alt_1_rounded, size: 19),
+                label: const Text('Manage participants'),
+              ),
+            ),
+          ],
+        ]),
+        const SizedBox(height: 22),
+        _section('Notes (optional)', [
+          TextField(
+            key: const Key('expense-notes'),
+            controller: _note,
+            textCapitalization: TextCapitalization.sentences,
+            minLines: 3,
+            maxLines: 5,
+            decoration: _fieldDecoration('Add a note or link...'),
+            style: const TextStyle(color: darkTeal, fontSize: 14),
+          ),
+        ]),
+        if (editing) ...[
+          const SizedBox(height: 16),
+          if (_hasLegacySplit) ...[
+            _notice('This older expense has no saved individual allocation. '
+              'Review Paid by and Split between before saving.', warning: true),
+            const SizedBox(height: 10),
+          ],
+          _notice('Changing the payer, currency, amount or split may reset '
+            'confirmed payments. Review payment status after saving.'),
+          const SizedBox(height: 20),
+          OutlinedButton.icon(
+            onPressed: _saving ? null : _deleteExpense,
+            icon: const Icon(Icons.delete_outline_rounded, size: 20),
+            label: const Text('Delete expense'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: const Color(0xFFC62828),
+              backgroundColor: Colors.white,
+              side: const BorderSide(color: Color(0xFFF0D4D4)),
+              minimumSize: const Size.fromHeight(48),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final amount = double.tryParse(_amount.text.replaceAll(',', '.'));
-
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
       stream: _tripStream,
       builder: (context, snapshot) {
@@ -606,7 +981,6 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
         if (!snapshot.hasData) {
           return const Center(child: CircularProgressIndicator());
         }
-
         final tripData = snapshot.data?.data();
         if (tripData == null || !Trip.fromMap(widget.trip.id, tripData).canEditExpenses) {
           return const Center(child: Text('You do not have permission to edit expenses.'));
@@ -624,261 +998,12 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
             final settings = _budgetSettings.merged(tripData,
                 settingsSnapshot.hasError ? null : settingsSnapshot.data?.data());
             final preferred = settings['budgetCurrency'] as String?;
-        if (widget.expense == null &&
-            widget.preferredCurrency == null &&
-            preferred != null &&
-            !_currencyInitialized) {
-          _currency = preferred;
-        }
-        _currencyInitialized = true;
-
-        final payer = members.firstWhere(
-          (member) => member.id == _payerId(members),
-        );
-        final splitIds = _splitIds(members);
-        final splitSummary = switch (_splitMode) {
-          'everyone' => '${_preserveSavedEveryone ? 'Saved group' : 'Everyone'} (${splitIds.length})',
-          'individuals' => 'Individuals (${splitIds.length})',
-          _ => "Don't split",
-        };
-
-        return Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.viewInsetsOf(context).bottom,
-          ),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.sizeOf(context).height * 0.90,
-            ),
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 7, 15, 12),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          widget.expense == null
-                              ? 'Add expense'
-                              : 'Edit expense',
-                          style: const TextStyle(
-                            color: darkTeal,
-                            fontSize: 22,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: _saving ? null : () => _save(members),
-                        child: const Text('Done'),
-                      ),
-                    ],
-                  ),
-                ),
-                const Divider(height: 1),
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(22, 23, 22, 25),
-                    children: [
-                      Row(
-                        children: [
-                          SizedBox(
-                            width: 105,
-                            child: OutlinedButton(
-                              onPressed: () async {
-                                final code = await showTripCurrencyPicker(
-                                  context, _currency,
-                                );
-                                if (code != null && mounted) {
-                                  setState(() => _currency = code);
-                                }
-                              },
-                              style: OutlinedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(horizontal: 8),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(_currency),
-                                  const Icon(Icons.arrow_drop_down),
-                                ],
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: TextField(
-                              controller: _amount,
-                              autofocus: widget.expense == null,
-                              onChanged: (_) => setState(() {}),
-                              keyboardType:
-                                  const TextInputType.numberWithOptions(
-                                decimal: true,
-                              ),
-                              decoration: const InputDecoration(
-                                labelText: 'Amount',
-                                hintText: '0.00',
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      TextField(
-                        controller: _title,
-                        textCapitalization: TextCapitalization.sentences,
-                        decoration: const InputDecoration(
-                          labelText: 'Description',
-                          hintText: 'What was this expense for?',
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      DropdownButtonFormField<String>(
-                        initialValue: _category,
-                        decoration: const InputDecoration(labelText: 'Category'),
-                        items: [
-                          if (!categories.containsKey(_category))
-                            DropdownMenuItem(
-                              value: _category,
-                              child: Text(_category),
-                            ),
-                          for (final entry in categories.entries)
-                            DropdownMenuItem(
-                              value: entry.key,
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(entry.value, size: 18, color: teal),
-                                  const SizedBox(width: 9),
-                                  Text(entry.key),
-                                ],
-                              ),
-                            ),
-                        ],
-                        onChanged: (value) {
-                          if (value != null) {
-                            setState(() => _category = value);
-                          }
-                        },
-                      ),
-                      const SizedBox(height: 16),
-                      TextField(
-                        controller: _note,
-                        maxLines: 2,
-                        minLines: 1,
-                        decoration: const InputDecoration(
-                          labelText: 'Notes',
-                          hintText: 'Add notes or a link',
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      const Divider(),
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: const Icon(Icons.person_outline_rounded,
-                            color: teal),
-                        title: Text('Paid by: ${payer.labelFor(_currentUid)}'),
-                        trailing: const Icon(Icons.chevron_right_rounded),
-                        onTap: () => _choosePayer(members),
-                      ),
-                      const Divider(),
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: const Icon(Icons.people_outline_rounded,
-                            color: teal),
-                        title: Text('Split: $splitSummary'),
-                        subtitle: Text(
-                          splitIds.isEmpty
-                              ? 'Choose members'
-                              : amount == null || amount <= 0
-                                  ? '${splitIds.length} person(s)'
-                                  : '${formatTripMoney(amount / splitIds.length, _currency)} per person',
-                        ),
-                        trailing: const Icon(Icons.chevron_right_rounded),
-                        onTap: () => _chooseSplit(members),
-                      ),
-                      const Divider(),
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: const Icon(Icons.calendar_month_outlined,
-                            color: teal),
-                        title: const Text('Date'),
-                        subtitle: Text(
-                          '${_date.day}/${_date.month}/${_date.year}',
-                        ),
-                        trailing: const Icon(Icons.chevron_right_rounded),
-                        onTap: _pickDate,
-                      ),
-                      const SizedBox(height: 8),
-                      if (widget.trip.isOwner)
-                      TextButton.icon(
-                        onPressed: () =>
-                            showTripMembersSheet(context, widget.trip),
-                        icon: const Icon(Icons.person_add_alt_1_rounded),
-                        label: const Text('Manage tripmates'),
-                      ),
-                      if (widget.expense != null)
-                        const Padding(
-                          padding: EdgeInsets.fromLTRB(0, 8, 0, 12),
-                          child: Text('Changing the payer, currency, amount or split may reset confirmed payments. Review payment status after saving.',
-                              style: TextStyle(color: Color(0xFF527487), fontSize: 12)),
-                        ),
-                      if (widget.expense != null && _hasLegacySplit)
-                        const Padding(
-                          padding: EdgeInsets.fromLTRB(0, 8, 0, 12),
-                          child: Text(
-                            'This older expense was saved without individual '
-                            'participant details. Review Paid by and Split '
-                            'before saving changes.',
-                            style: TextStyle(
-                              color: Color(0xFF956317),
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                      if (widget.expense != null) ...[
-                        const Divider(),
-                        Center(
-                          child: TextButton.icon(
-                            onPressed: _saving ? null : _deleteExpense,
-                            icon: const Icon(Icons.delete_outline_rounded),
-                            label: const Text('Delete expense'),
-                            style: TextButton.styleFrom(
-                              foregroundColor: Colors.redAccent,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(22, 12, 22, 18),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      onPressed: _saving ? null : () => _save(members),
-                      child: _saving
-                          ? const SizedBox(
-                              height: 19,
-                              width: 19,
-                              child: CircularProgressIndicator(
-                                color: Colors.white,
-                                strokeWidth: 2,
-                              ),
-                            )
-                          : Text(
-                              widget.expense == null
-                                  ? 'Save expense'
-                                  : 'Save changes',
-                            ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
+            if (widget.expense == null && widget.preferredCurrency == null &&
+                preferred != null && !_currencyInitialized) {
+              _currency = preferred;
+            }
+            _currencyInitialized = true;
+            return _buildEditor(members);
           },
         );
       },
