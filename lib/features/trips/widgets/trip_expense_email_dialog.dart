@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../services/trip_expense_email_service.dart';
+import '../services/trip_expense_auto_email_service.dart';
 
 Future<void> showExpenseUpdateEmails(
   BuildContext context, List<ExpenseUpdateEmail> emails,
@@ -121,4 +123,34 @@ class _ExpenseUpdateEmailDialogState extends State<ExpenseUpdateEmailDialog> {
       ),
     ),
   );
+}
+
+
+/// Normal sending requires no extra confirmation. Verification is a one-time
+/// anti-abuse step for email/password accounts that have not verified yet.
+void showAutomaticExpenseEmailResult(
+  BuildContext context, AutomaticExpenseEmailResult result,
+) {
+  final messenger = ScaffoldMessenger.of(context);
+  messenger.showSnackBar(SnackBar(
+    content: Text(result.message),
+    duration: const Duration(seconds: 7),
+    action: result.code == 'verify_email' ? SnackBarAction(
+      label: 'Verify email',
+      onPressed: () async {
+        try {
+          final user = FirebaseAuth.instance.currentUser;
+          if (user == null) return;
+          await user.sendEmailVerification();
+          if (!context.mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Verification email sent. Verify it, then retry from the expense menu.')));
+        } catch (_) {
+          if (!context.mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Could not send verification email. Try again later.')));
+        }
+      },
+    ) : null,
+  ));
 }

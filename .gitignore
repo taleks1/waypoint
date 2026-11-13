@@ -46,3 +46,9 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Expense email Worker — local secrets and generated state
+/email-worker/node_modules/
+/email-worker/.wrangler/
+/email-worker/.dev.vars*
+/email-worker/.env*

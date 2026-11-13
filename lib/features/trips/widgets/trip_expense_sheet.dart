@@ -7,6 +7,7 @@ import '../models/trip.dart';
 import '../services/trip_members_service.dart';
 import '../services/trip_expense_payment_service.dart';
 import '../services/trip_expense_email_service.dart';
+import '../services/trip_expense_auto_email_service.dart';
 import 'trip_expense_email_dialog.dart';
 import '../services/trip_budget_settings_service.dart';
 import 'trip_members_sheet.dart';
@@ -52,15 +53,20 @@ Future<bool> showTripExpenseSheet(
         ),
       );
   if (result == null) return false;
-  if (context.mounted && result.emails.isNotEmpty) {
-    await showExpenseUpdateEmails(context, result.emails);
+  if (context.mounted) {
+    if (result.delivery != null) {
+      showAutomaticExpenseEmailResult(context, result.delivery!);
+    } else if (result.emails.isNotEmpty) {
+      await showExpenseUpdateEmails(context, result.emails);
+    }
   }
   return true;
 }
 
 class _ExpenseSaveResult {
-  const _ExpenseSaveResult({this.emails = const []});
+  const _ExpenseSaveResult({this.emails = const [], this.delivery});
   final List<ExpenseUpdateEmail> emails;
+  final AutomaticExpenseEmailResult? delivery;
 }
 
 class TripExpenseSheet extends StatefulWidget {
@@ -535,18 +541,26 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
               tripTitle: widget.trip.displayTitle, senderUid: user.uid)
           : <ExpenseUpdateEmail>[];
 
+      AutomaticExpenseEmailResult? delivery;
       if (widget.expense == null) {
+        data['createdByUid'] = user.uid;
         data['activityId'] = widget.activity?.id;
         data['activityTitle'] = widget.activity?.title;
         data['createdAt'] = FieldValue.serverTimestamp();
         data['settledMemberIds'] = <String>[];
         data['paymentReports'] = <String, dynamic>{};
 
-        await FirebaseFirestore.instance
+        final created = await FirebaseFirestore.instance
             .collection('trips')
             .doc(widget.trip.id)
             .collection('expenses')
             .add(data);
+        // The expense is committed before asking the mail service to send.
+        // Email failures never cause another expense to be created.
+        if (emails.isNotEmpty && TripExpenseAutoEmailService.configured) {
+          delivery = await TripExpenseAutoEmailService().send(
+            tripId: widget.trip.id, expenseId: created.id);
+        }
       } else {
         data['updatedAt'] = FieldValue.serverTimestamp();
         final ref = widget.expense!.reference;
@@ -562,7 +576,8 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
       }
 
       if (mounted) {
-        Navigator.pop(context, _ExpenseSaveResult(emails: emails));
+        Navigator.pop(context, _ExpenseSaveResult(
+          emails: delivery == null ? emails : const [], delivery: delivery));
       }
     } catch (error) {
       if (!mounted) return;

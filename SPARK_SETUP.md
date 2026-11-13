@@ -24,3 +24,7 @@ npm install
 cd ..
 firebase emulators:exec --only firestore --project demo-waypoint "npm --prefix rules-tests test"
 ```
+
+## Automatic budget-only expense emails (optional)
+
+The separate Cloudflare Worker uses Resend and Firebase ID-token authorized Firestore REST reads. See [EMAIL_SETUP.md](EMAIL_SETUP.md). Firebase can remain on Spark. Without an endpoint the app retains the manual email composer. The Worker and sending domain must be configured before automatic sending is available.
