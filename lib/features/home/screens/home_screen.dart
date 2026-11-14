@@ -7,7 +7,7 @@ import '../../explore/services/google_top_places_service.dart';
 import '../../explore/screens/explore_screen.dart';
 import '../../saved/screens/saved_places_screen.dart';
 import '../../trips/models/trip.dart';
-import '../../trips/screens/create_trip_screen.dart';
+import '../../trips/screens/trip_creation_choice_screen.dart';
 import '../../trips/screens/my_trips_screen.dart';
 import '../../trips/screens/trip_details_screen.dart';
 import '../../trips/services/trip_service.dart';
@@ -92,7 +92,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _createTrip() async {
     await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => const CreateTripScreen()),
+      MaterialPageRoute(builder: (_) => const TripCreationChoiceScreen()),
     );
   }
 

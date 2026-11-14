@@ -5,7 +5,7 @@ import '../services/trip_service.dart';
 import '../widgets/trip_collaboration_sheet.dart';
 import '../widgets/trip_preview_card.dart';
 import '../widgets/leave_trip_dialog.dart';
-import 'create_trip_screen.dart';
+import 'trip_creation_choice_screen.dart';
 import 'trip_details_screen.dart';
 
 class MyTripsScreen extends StatefulWidget {
@@ -35,7 +35,7 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
   Future<void> _createTrip() async {
     await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => const CreateTripScreen()),
+      MaterialPageRoute(builder: (_) => const TripCreationChoiceScreen()),
     );
   }
 

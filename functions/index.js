@@ -259,4 +259,3 @@ exports.googleTopPlaces = onRequest(
 );
 
 exports.tripCollaboration = require('./collaboration').tripCollaboration;
-

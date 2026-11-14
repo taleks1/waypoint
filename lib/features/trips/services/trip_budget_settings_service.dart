@@ -51,6 +51,22 @@ class TripBudgetSettingsService {
     });
   }
 
+  /// A new trip has no legacy budget to migrate. Keep its target private
+  /// and write it directly once the parent trip exists.
+  Future<void> setInitialTarget(String tripId, {
+    required double amount,
+    required String currency,
+  }) async {
+    if (!amount.isFinite || amount <= 0 ||
+        !RegExp(r'^[A-Z]{3}$').hasMatch(currency)) {
+      throw ArgumentError('Enter a valid budget and currency.');
+    }
+    await document(tripId).set({
+      'budgetCurrency': currency,
+      'budgetTargets': {currency: amount},
+    }, SetOptions(merge: true));
+  }
+
   Future<void> update(String tripId, Map<String, dynamic> values) async {
     await migrate(tripId);
     await document(tripId).set(values, SetOptions(merge: true));

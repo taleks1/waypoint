@@ -5,17 +5,29 @@ import 'package:flutter/material.dart';
 import '../../explore/models/explore_place.dart';
 import '../../explore/services/explore_place_service.dart';
 import '../models/trip.dart';
+import '../models/ai_trip_preferences.dart';
+import '../models/trip_pace.dart';
+import '../services/trip_budget_settings_service.dart';
 import '../models/itinerary_activity.dart';
 import '../services/destination_search_service.dart';
+import '../services/ai_itinerary_service.dart';
 import '../services/smart_itinerary_service.dart';
 import '../services/trip_service.dart';
 import '../widgets/destination_search_field.dart';
 import '../widgets/trip_creation_calendar.dart';
+import '../widgets/trip_currency_picker.dart';
 import '../widgets/trip_planning_illustration.dart';
 import 'trip_details_screen.dart';
 
 class CreateTripScreen extends StatefulWidget {
-  const CreateTripScreen({super.key});
+  const CreateTripScreen({
+    super.key,
+    this.aiPreferences,
+    this.initialDestination,
+  });
+
+  final AiTripPreferences? aiPreferences;
+  final Destination? initialDestination;
 
   @override
   State<CreateTripScreen> createState() => _CreateTripScreenState();
@@ -28,6 +40,8 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
   static const muted = Color(0xFF527487);
 
   final _destinationController = TextEditingController();
+  final _budgetController = TextEditingController();
+  String _budgetCurrency = 'EUR';
   final _destinationService = DestinationSearchService();
   final _exploreService = ExplorePlaceService();
   final _tripService = TripService();
@@ -41,7 +55,9 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
   DateTime? _startDate;
   DateTime? _endDate;
   int _step = 0;
+  late final List<int> _wizardSteps;
   int _travelers = 1;
+  TripPace _pace = TripPace.balanced;
   bool _addingDestination = true;
   bool _findingPopular = false;
   bool _loadingPlaces = false;
@@ -81,8 +97,44 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
   ];
 
   @override
+  void initState() {
+    super.initState();
+    final preferences = widget.aiPreferences;
+    final destination = widget.initialDestination;
+    if (destination != null) {
+      _destinations.add(destination);
+      _addingDestination = false;
+    } else if (preferences?.destination != null) {
+      _destinationController.text = preferences!.destination!;
+    }
+    if (preferences != null) {
+      _startDate = preferences.startDate;
+      _endDate = preferences.endDate;
+      _travelers = preferences.travelers ?? 1;
+      _pace = TripPace.fromName(preferences.travelStyle);
+      _interests.addAll(preferences.interests);
+      if (preferences.budget != null && preferences.currency != null) {
+        _budgetController.text = preferences.budget!.toString();
+        _budgetCurrency = preferences.currency!;
+      }
+    }
+    _wizardSteps = preferences?.remainingWizardSteps(
+      destinationResolved: destination != null,
+    ) ?? [0, 1, 2, 3, 7, 8, 4, 5];
+    _step = _wizardSteps.first;
+    if (_step == 4) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _step == 4) {
+          _loadRecommendations();
+        }
+      });
+    }
+  }
+
+  @override
   void dispose() {
     _destinationController.dispose();
+    _budgetController.dispose();
     _destinationService.dispose();
     _exploreService.dispose();
     super.dispose();
@@ -92,8 +144,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
     if (_startDate == null || _endDate == null) return 1;
     final start = _startDate!;
     final end = _endDate!;
-    return DateTime.utc(end.year, end.month, end.day)
-        .difference(DateTime.utc(start.year, start.month, start.day)).inDays + 1;
+    return AiTripPreferences.daysBetween(start, end);
   }
 
   String _formatDate(DateTime date) {
@@ -192,9 +243,19 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
     }
   }
 
+  int? get _fixedDuration => widget.aiPreferences?.durationDays;
+
+  bool get _datesMatchDuration =>
+      _startDate != null && _endDate != null &&
+      (_fixedDuration == null || _tripDays == _fixedDuration);
+
   void _selectCalendarDate(DateTime date) {
     setState(() {
-      if (_startDate == null || _endDate != null || date.isBefore(_startDate!)) {
+      final days = _fixedDuration;
+      if (days != null) {
+        _startDate = date;
+        _endDate = AiTripPreferences.endForDuration(date, days);
+      } else if (_startDate == null || _endDate != null || date.isBefore(_startDate!)) {
         _startDate = date;
         _endDate = null;
       } else {
@@ -203,18 +264,39 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
     });
   }
 
+  double? get _budgetAmount => double.tryParse(
+    _budgetController.text.trim().replaceAll(',', '.'),
+  );
+
+  bool get _validBudget {
+    if (_budgetController.text.trim().isEmpty) return true;
+    final amount = _budgetAmount;
+    return amount != null && amount.isFinite && amount > 0 && amount <= 10000000;
+  }
+
   void _nextStep() {
+    if (_step == 8 && !_validBudget) {
+      _showMessage('Enter a valid budget or leave the amount empty.');
+      return;
+    }
     if (_step == 0 && _destinations.isEmpty) {
       _showMessage('Select at least one destination.');
       return;
     }
-    if (_step == 1 && (_startDate == null || _endDate == null)) {
-      _showMessage('Select your departure and return dates.');
+    if (_step == 1 && !_datesMatchDuration) {
+      _showMessage(_fixedDuration == null
+          ? 'Select your departure and return dates.'
+          : 'Choose dates for exactly $_fixedDuration days.');
       return;
     }
-    if (_step >= 5) return;
+    if (_step == 4 && _selectedPlaces.length > _placeLimit) {
+      _showMessage('Remove some places to match your travel pace (up to $_placeLimit).');
+      return;
+    }
+    final current = _wizardSteps.indexOf(_step);
+    if (current < 0 || current == _wizardSteps.length - 1) return;
 
-    setState(() => _step++);
+    setState(() => _step = _wizardSteps[current + 1]);
 
     if (_step == 4) {
       _loadRecommendations();
@@ -223,11 +305,12 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
 
   void _previousStep() {
     if (_isSaving) return;
-    if (_step == 0) {
+    final current = _wizardSteps.indexOf(_step);
+    if (current <= 0) {
       Navigator.pop(context);
       return;
     }
-    setState(() => _step--);
+    setState(() => _step = _wizardSteps[current - 1]);
   }
 
   void _showMessage(String message) {
@@ -290,7 +373,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
       if (!mounted) return;
 
       final unique = <String, ExplorePlace>{};
-      for (var index = 0; index < 80 && unique.length < 45; index++) {
+      for (var index = 0; index < 80 && unique.length < 60; index++) {
         for (final group in results) {
           if (index < group.length) {
             final place = group[index];
@@ -300,7 +383,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
       }
 
       setState(() {
-        _recommendations = unique.values.take(45).toList();
+        _recommendations = unique.values.take(60).toList();
         _placesError = _recommendations.isEmpty
             ? 'No places found. Check your Geoapify key or try another city.'
             : null;
@@ -338,13 +421,26 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
         imageUrl: _imageUrls[place.id] ?? place.imageUrl,
       );
 
+  int get _placeLimit => _pace.placeLimit(_tripDays);
+
+  // Keep explicitly selected stops visible when changing the pace so the
+  // traveler can deselect them rather than losing them silently.
+  List<ExplorePlace> get _visibleRecommendations {
+    final places = <String, ExplorePlace>{..._selectedPlaces};
+    for (final place in _recommendations) {
+      if (places.length >= _placeLimit) break;
+      places.putIfAbsent(place.id, () => place);
+    }
+    return places.values.toList();
+  }
+
   void _togglePlace(ExplorePlace place) {
     if (_selectedPlaces.containsKey(place.id)) {
       setState(() => _selectedPlaces.remove(place.id));
       return;
     }
 
-    final cap = (_tripDays * 5).clamp(5, 60);
+    final cap = _placeLimit;
     if (_selectedPlaces.length >= cap) {
       _showMessage('Select up to $cap places for this trip.');
       return;
@@ -355,18 +451,25 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
   }
 
   void _selectAllPlaces() {
-    final cap = (_tripDays * 5).clamp(5, 60);
+    final cap = _placeLimit;
     setState(() {
-      for (final place in _recommendations) {
+      for (final place in _visibleRecommendations) {
         if (_selectedPlaces.length >= cap) break;
         _selectedPlaces[place.id] = place;
       }
     });
   }
 
-  Future<void> _createTrip({required bool automatic}) async {
-    if (_isSaving || _destinations.isEmpty || _startDate == null ||
-        _endDate == null) {
+  Future<void> _createTrip({required bool automatic, bool offline = false}) async {
+    if (_isSaving || _destinations.isEmpty || !_datesMatchDuration) {
+      if (!_isSaving && !_datesMatchDuration) {
+        _showMessage('Select valid dates before creating your trip.');
+      }
+      return;
+    }
+
+    if (!_validBudget) {
+      _showMessage('Enter a valid budget or leave the amount empty.');
       return;
     }
 
@@ -376,30 +479,49 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
       _creationPhase = 0;
       _creationError = null;
       _creationStatus = automatic
-          ? 'Organizing places by distance and day'
+          ? (offline ? 'Organizing places by distance and day' : 'Gemini is building your daily itinerary')
           : 'Preparing your trip';
       _step = 6;
     });
 
     String? createdId;
+    bool budgetSaved = false;
+    final budget = _budgetAmount;
+    final currency = _budgetCurrency;
 
     try {
       final primary = _destinations.first;
       final selected = _selectedPlaces.values.map(_withImage).toList();
-      final recommended = _recommendations.map(_withImage).toList();
+      final recommended = _visibleRecommendations.map(_withImage).toList();
 
-      final activities = automatic
-          ? _smartService.buildPlan(
-              startDate: _startDate!,
-              endDate: _endDate!,
-              latitude: primary.latitude,
-              longitude: primary.longitude,
-              selectedPlaces: selected,
-              recommendations: recommended,
-              addRecommendedPlaces: _includeMorePlaces,
-            )
-          : <ItineraryActivity>[];
+      final activities = !automatic
+          ? <ItineraryActivity>[]
+          : offline
+              ? _smartService.buildPlan(
+                  startDate: _startDate!,
+                  endDate: _endDate!,
+                  latitude: primary.latitude,
+                  longitude: primary.longitude,
+                  selectedPlaces: selected,
+                  recommendations: recommended,
+                  addRecommendedPlaces: _includeMorePlaces,
+                  pace: _pace,
+                )
+              : await AiItineraryService().generate(
+                  destination: primary.displayName,
+                  startDate: _startDate!,
+                  endDate: _endDate!,
+                  travelers: _travelers,
+                  interests: _interests.toList(),
+                  pace: _pace,
+                  selectedPlaces: selected,
+                  recommendations: recommended,
+                  addRecommendedPlaces: _includeMorePlaces,
+                  budget: budget,
+                  currency: currency,
+                );
 
+      if (!mounted) return;
       setState(() {
         _creationPhase = 1;
         _creationStatus = 'Creating your trip';
@@ -411,6 +533,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
         endDate: _endDate!,
         travelers: _travelers,
         interests: _interests.toList(),
+        travelStyle: _pace.name,
         geocodingId: primary.id,
         city: primary.city,
         country: primary.country,
@@ -418,6 +541,15 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
         latitude: primary.latitude,
         longitude: primary.longitude,
       );
+
+      // Persist the budget first, after the parent exists, so a failure
+      // saving the itinerary cannot silently discard the target.
+      if (budget != null) {
+        await TripBudgetSettingsService().setInitialTarget(
+          createdId, amount: budget, currency: currency,
+        );
+        budgetSaved = true;
+      }
 
       if (!mounted) return;
       setState(() {
@@ -444,6 +576,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
             },
         ],
         'planningMethod': automatic ? 'automatic' : 'manual',
+        if (automatic) 'itineraryGenerator': offline ? 'local' : 'gemini',
       });
 
       if (!mounted) return;
@@ -472,8 +605,9 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
 
       if (createdId != null) {
         _showMessage(
-          'Trip created, but some details could not be saved. '
-          'Find it under My Trips.',
+          budget != null && !budgetSaved
+              ? 'Trip created, but its budget could not be saved. Open Budget in My Trips to set it.'
+              : 'Trip created, but some details could not be saved. Find it under My Trips.',
         );
         Navigator.pop(context, true);
         return;
@@ -524,7 +658,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
             child: ClipRRect(
               borderRadius: BorderRadius.circular(8),
               child: LinearProgressIndicator(
-                value: ((_step + 1).clamp(1, 6)) / 6,
+                value: (_wizardSteps.indexOf(_step) + 1) / _wizardSteps.length,
                 backgroundColor: Colors.white.withValues(alpha: 0.65),
                 color: darkTeal,
                 minHeight: 5,
@@ -734,7 +868,13 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 22),
-          child: _title('Select dates'),
+          child: _title(
+            'Select dates',
+            description: _fixedDuration == null
+                ? null
+                : 'Your AI plan is for $_fixedDuration days. '
+                  'Choose the departure date and we will select the return date automatically.',
+          ),
         ),
         if (_startDate != null)
           Padding(
@@ -743,15 +883,17 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
               children: [
                 const Icon(Icons.calendar_month_outlined, color: teal),
                 const SizedBox(width: 8),
-                Text(
-                  _endDate == null
-                      ? 'Departure: ${_formatDate(_startDate!)}'
-                      : '${_formatDate(_startDate!)} – '
-                        '${_formatDate(_endDate!)}',
-                  style: const TextStyle(
-                    color: darkTeal,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
+                Expanded(
+                  child: Text(
+                    _endDate == null
+                        ? 'Departure: ${_formatDate(_startDate!)}'
+                        : '${_formatDate(_startDate!)} – '
+                          '${_formatDate(_endDate!)} · $_tripDays days',
+                    style: const TextStyle(
+                      color: darkTeal,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ],
@@ -926,6 +1068,84 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
     );
   }
 
+  Widget _pacePage() => ListView(
+    padding: const EdgeInsets.fromLTRB(22, 0, 22, 32),
+    children: [
+      _title('Choose your travel pace',
+        description: 'How much do you want to explore each day?'),
+      for (final pace in TripPace.values)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Material(
+            color: _pace == pace ? const Color(0xFFE0F2F3) : Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            child: ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              leading: Icon(
+                pace == TripPace.relaxed ? Icons.spa_outlined
+                    : pace == TripPace.balanced ? Icons.explore_outlined
+                    : Icons.bolt_rounded,
+                color: teal,
+              ),
+              title: Text(pace.label,
+                style: const TextStyle(color: darkTeal, fontWeight: FontWeight.w800)),
+              subtitle: Text('${pace.description}\nUp to ${pace.placesPerDay} places per day',
+                style: const TextStyle(color: muted, height: 1.5)),
+              trailing: Icon(_pace == pace ? Icons.check_circle_rounded
+                  : Icons.radio_button_unchecked, color: teal),
+              onTap: () => setState(() => _pace = pace),
+            ),
+          ),
+        ),
+      const SizedBox(height: 8),
+      Text('Up to $_placeLimit places for your $_tripDays-day trip.',
+        style: const TextStyle(color: teal, fontWeight: FontWeight.w700)),
+    ],
+  );
+
+  Widget _budgetPage() => ListView(
+    padding: const EdgeInsets.fromLTRB(22, 0, 22, 32),
+    children: [
+      _title('Set a trip budget',
+        description: 'Optional. Set a total budget for everyone traveling, or leave it empty.'),
+      TextField(
+        controller: _budgetController,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        decoration: InputDecoration(
+          labelText: 'Total budget',
+          hintText: '800',
+          filled: true,
+          fillColor: Colors.white,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+        ),
+      ),
+      const SizedBox(height: 14),
+      OutlinedButton.icon(
+        icon: const Icon(Icons.currency_exchange),
+        label: Text('Currency: $_budgetCurrency'),
+        onPressed: () async {
+          final code = await showTripCurrencyPicker(context, _budgetCurrency);
+          if (mounted && code != null) {
+            setState(() => _budgetCurrency = code);
+          }
+        },
+      ),
+      const SizedBox(height: 18),
+      const Text(
+        'Your budget will be saved in the Budget tab. AI will use it as a preference, '
+        'but actual prices are not verified.',
+        style: TextStyle(color: muted, height: 1.5),
+      ),
+      TextButton(
+        onPressed: () {
+          _budgetController.clear();
+          _nextStep();
+        },
+        child: const Text('Skip for now'),
+      ),
+    ],
+  );
+
   Widget _placeThumbnail(ExplorePlace place) {
     final url = _imageUrls[place.id] ?? place.imageUrl;
     return ClipRRect(
@@ -951,6 +1171,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
   }
 
   Widget _placesPage() {
+    final recommendations = _visibleRecommendations;
     return Column(
       children: [
         Padding(
@@ -958,7 +1179,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
           child: Align(
             alignment: Alignment.centerLeft,
             child: _title('Pick your own places',
-              description: 'Save the places you love. We’ll use them to build your trip.'),
+              description: '${_pace.label} pace · Up to $_placeLimit places. Choose the stops you love.'),
           ),
         ),
         Padding(
@@ -966,7 +1187,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
           child: Row(
             children: [
               Text(
-                '${_selectedPlaces.length} selected',
+                '${_selectedPlaces.length} / $_placeLimit selected',
                 style: const TextStyle(
                   color: darkTeal,
                   fontWeight: FontWeight.w800,
@@ -974,7 +1195,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
               ),
               const Spacer(),
               TextButton(
-                onPressed: _recommendations.isEmpty
+                onPressed: recommendations.isEmpty
                     ? null
                     : _selectAllPlaces,
                 child: const Text('Select all'),
@@ -986,7 +1207,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
           const Expanded(
             child: Center(child: CircularProgressIndicator()),
           )
-        else if (_recommendations.isEmpty)
+        else if (recommendations.isEmpty)
           Expanded(
             child: Center(
               child: Padding(
@@ -1020,9 +1241,9 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
           Expanded(
             child: ListView.builder(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 25),
-              itemCount: _recommendations.length,
+              itemCount: recommendations.length,
               itemBuilder: (context, index) {
-                final place = _recommendations[index];
+                final place = recommendations[index];
                 final selected = _selectedPlaces.containsKey(place.id);
 
                 return Padding(
@@ -1105,15 +1326,30 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
         _title(
           'Your trip, day by day',
           description:
-              'We will organize your selected places into a daily route. '
-              'You can edit every stop afterward.',
+              AiItineraryService.isConfigured
+                  ? 'Gemini will organize your selected places into daily routes using your preferences. You can edit every stop afterward.'
+                  : 'Create a manual trip or use the local route planner.',
         ),
         const TripPlanningIllustration(),
+        const SizedBox(height: 8),
+        Center(child: Text('${_pace.label} · Up to ${_pace.placesPerDay} places per day',
+          style: const TextStyle(color: teal, fontWeight: FontWeight.w700))),
         const SizedBox(height: 12),
         const Center(child: Text('Your places, one beautiful journey',
           textAlign: TextAlign.center,
           style: TextStyle(color: darkTeal, fontSize: 17, fontWeight: FontWeight.w800))),
         const SizedBox(height: 18),
+        if (_budgetAmount != null)
+          Text('Total budget: $_budgetAmount $_budgetCurrency',
+            textAlign: TextAlign.center, style: const TextStyle(color: darkTeal)),
+        if (AiItineraryService.isConfigured)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: Text(
+              'Your trip dates, preferences, places and optional budget are sent to Google Gemini to build the itinerary. Prices and opening hours are not verified.',
+              style: TextStyle(color: muted, fontSize: 12, height: 1.4),
+            ),
+          ),
         SwitchListTile.adaptive(
           value: _includeMorePlaces,
           activeTrackColor: teal,
@@ -1221,6 +1457,10 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
         return _travelersPage();
       case 3:
         return _preferencesPage();
+      case 7:
+        return _pacePage();
+      case 8:
+        return _budgetPage();
       case 4:
         return _placesPage();
       case 5:
@@ -1247,7 +1487,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
                 onPressed: _isSaving
                     ? null
                     : _step == 5
-                        ? () => _createTrip(automatic: true)
+                        ? () => _createTrip(automatic: true, offline: !AiItineraryService.isConfigured)
                         : _nextStep,
                 icon: _step == 5
                     ? const Icon(Icons.auto_awesome_rounded)
@@ -1256,7 +1496,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
                   _step == 4
                       ? 'Continue'
                       : _step == 5
-                          ? 'Build daily itinerary for me'
+                          ? (AiItineraryService.isConfigured ? 'Build itinerary with AI' : 'Build itinerary locally')
                           : 'Continue',
                   style: const TextStyle(
                     fontSize: 16,
@@ -1272,6 +1512,11 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
               ),
             ),
             if (_step == 5) ...[
+              if (AiItineraryService.isConfigured && _creationError != null)
+                TextButton(
+                  onPressed: () => _createTrip(automatic: true, offline: true),
+                  child: const Text('Use local planner instead'),
+                ),
               const SizedBox(height: 11),
               TextButton(
                 onPressed: () => _createTrip(automatic: false),

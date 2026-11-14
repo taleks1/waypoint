@@ -38,7 +38,8 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _expenseStream;
 
   String _currency = 'EUR';
-  bool _currencyInitialized = false;
+  String? _lastSavedCurrency;
+  bool _currencyChosenLocally = false;
   bool _showBreakdown = false;
   TripExchangeRates _rates = TripExchangeRates.fallback;
   bool _loadingRates = true;
@@ -107,7 +108,10 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
   }
 
   Future<void> _changeCurrency(String currency) async {
-    setState(() => _currency = currency);
+    setState(() {
+      _currency = currency;
+      _currencyChosenLocally = true;
+    });
     if (!widget.trip.isOwner) return;
     try {
       await _budgetSettings.update(widget.trip.id, {'budgetCurrency': currency});
@@ -678,12 +682,14 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                 }
                 final settings = _budgetSettings.merged(tripData,
                     settingsUnavailable ? null : settingsSnapshot.data?.data());
-            if (!_currencyInitialized) {
-              final saved = settings['budgetCurrency'] as String?;
-              if (saved != null && saved.isNotEmpty) {
+            final saved = settings['budgetCurrency'];
+            if (saved is String && saved.isNotEmpty && saved != _lastSavedCurrency) {
+              // The private settings may arrive after a cached empty snapshot.
+              // Do not leave the budget showing a different currency by default.
+              if (!_currencyChosenLocally) {
                 _currency = saved;
               }
-              _currencyInitialized = true;
+              _lastSavedCurrency = saved;
             }
 
             final expenses = expenseSnapshot.data!.docs;

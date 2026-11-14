@@ -31,6 +31,7 @@ class TripService {
     required DateTime endDate,
     required int travelers,
     required List<String> interests,
+    String travelStyle = 'balanced',
     int? geocodingId,
     String? city,
     String? country,
@@ -70,6 +71,7 @@ class TripService {
     final name = user.displayName?.trim() ?? '';
     await document.set({
       ...trip.toMap(),
+      'travelStyle': travelStyle,
       'ownerName': name.isEmpty ? email : name,
       'ownerEmail': email,
     });
