@@ -166,7 +166,7 @@ class _AiTripPlannerScreenState extends State<AiTripPlannerScreen> {
         const Text('Describe your destination, dates, budget and interests. We will prepare a trip you can review.',
           textAlign: TextAlign.center, style: TextStyle(color: _muted, height: 1.5)),
         const SizedBox(height: 8),
-        const Text('Your prompt is sent to the AI service. Do not include private documents or payment details.',
+        const Text('Your prompt is sent to Google Gemini. Do not include private documents or payment details.',
           textAlign: TextAlign.center, style: TextStyle(color: _muted, fontSize: 12)),
         const SizedBox(height: 24),
         TextField(
@@ -197,7 +197,7 @@ class _AiTripPlannerScreenState extends State<AiTripPlannerScreen> {
         const SizedBox(height: 12),
         if (!_configured)
           const Padding(padding: EdgeInsets.only(bottom: 12),
-            child: Text('AI service is not configured yet. You can still plan your trip manually.',
+            child: Text('AI planning is currently available on Android and iOS. You can still plan your trip manually.',
               style: TextStyle(color: _muted))),
         if (_error != null)
           Padding(padding: const EdgeInsets.only(bottom: 12),

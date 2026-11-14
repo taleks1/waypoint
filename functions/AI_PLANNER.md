@@ -1,32 +1,45 @@
-# AI Trip Planner — first integration
+# Waypoint AI Planner — Firebase AI Logic
 
-The Create Trip entry point now offers the existing wizard or an AI prompt.
-AI extracts preferences, not locations or bookings. Confirm the destination
-using the existing Open-Meteo geocoding search. The normal wizard then gets
-real places from Geoapify and uses SmartItineraryService to save the trip.
-Travel style is recorded for a later scheduling upgrade; it does not yet
-change route ordering. Budget is optional and stored in the private budget
-settings document, not the shared trip.
+AI uses Gemini Developer API through the Flutter Firebase AI Logic SDK.
+Firebase remains on Spark. No OpenAI key, Cloud Function deployment or
+separate AI endpoint is needed. The existing Google Places and collaboration
+functions are unchanged. Use a free-tier model (default gemini-3.5-flash-lite);
+do not link billing or use paid-only models.
 
-The manual wizard works without AI configuration. For actual AI requests,
-you need an OpenAI API account with billing/access and a Firebase project
-that supports Cloud Functions (typically Blaze). ChatGPT Plus is not API credit.
+## Local Android test
+1. In Firebase console for waypoint-app-aleks, complete AI Logic setup with
+   Gemini Developer API. Keep Spark.
+2. Run flutter pub get, flutter analyze, flutter test.
+3. Stop and restart the Android app in debug mode, retaining the existing
+   Geoapify configuration. App Check activates the Android debug provider.
+4. Use Plan with AI and submit a prompt. Find the debug token in the Android
+   run logs (DebugAppCheckProvider). In Firebase App Check > Apps, find
+   waypoint (android) > Manage debug tokens and add that token privately.
+5. Restart and retry. If necessary, register the Android app with Play
+   Integrity in the console first, using the appropriate signing SHA-256.
+   Do not put a debug token in source or Git. Use production attestation
+   for release builds. Debug tokens are not for distribution.
+6. Only enforce App Check for AI Logic after registered clients work; do not
+   enable enforcement for Firestore or Authentication during this change.
+   If AI Logic already enforces App Check, register the debug token before
+   testing. iOS uses the debug provider in debug builds and DeviceCheck
+   for release, requiring its own Firebase registration.
 
-1. Install dependencies: npm install --prefix functions
-2. Set the secret using the Firebase CLI (never put it in Dart or Git):
-   firebase functions:secrets:set OPENAI_API_KEY
-3. Deploy: firebase deploy --only functions:aiTripPlanner
-4. Copy the function URL and start Flutter:
-   flutter run --dart-define=GEOAPIFY_API_KEY=YOUR_KEY --dart-define=AI_TRIP_PLANNER_ENDPOINT=YOUR_FUNCTION_URL
+AI is enabled on Android/iOS in this first version. Web, Windows and macOS
+retain manual planning; web support requires separate App Check setup.
+Firebase AI Logic SDK does not officially support native Windows.
 
-The function uses Firebase ID token authentication and daily UTC request
-limits (8 per user and 60 globally). These are request-count safeguards,
-not a guarantee against infrastructure costs. Set provider spending limits
-and Firebase budget alerts. Do not send sensitive personal information in
-the prompt; the text is sent to the OpenAI API. Update the privacy notice
-before public release. Default model is gpt-4o-mini; OPENAI_TRIP_MODEL can
-override it with a compatible model. No deployment or paid request is
-performed by adding this code.
+## Behavior
+Gemini extracts a JSON preference object. Existing validation and the
+destination search resolve real places. The existing wizard reviews the
+data, fetches Geoapify recommendations and saves trips and itineraries to
+Firestore. The private budget settings document stores approved budgets.
+Travel style is recorded but does not yet control scheduling.
 
-Run flutter analyze and flutter test locally. Test manual and AI flows,
-ambiguous dates, disambiguation of cities, and budget opt-out.
+Free-tier requests are subject to Google quotas. When exhausted, retry
+later; do not switch to billing. The earlier server-side OpenAI daily caps
+are removed with the old endpoint. Configure the Firebase AI Logic per-user
+rate limit and App Check to protect the free quota. Google free-tier data
+handling differs from paid usage; do not send sensitive personal data.
+No raw prompts are intentionally saved by Waypoint. Update the app privacy
+notice before release.
