@@ -9,7 +9,7 @@ class AiTripPreferences {
     this.budget,
     this.currency,
     this.interests = const [],
-    this.travelStyle = 'balanced',
+    this.travelStyle,
   });
 
   final String? destination;
@@ -20,7 +20,7 @@ class AiTripPreferences {
   final double? budget;
   final String? currency;
   final List<String> interests;
-  final String travelStyle;
+  final String? travelStyle;
 
   /// Dates are counted inclusively, using calendar days rather than elapsed
   /// hours so daylight-saving changes do not affect trip length.
@@ -39,6 +39,7 @@ class AiTripPreferences {
     if (startDate == null || endDate == null) 1,
     if (travelers == null) 2,
     if (interests.isEmpty) 3,
+    if (travelStyle == null) 7, // Choose the travel pace.
     4, // Review real recommended places.
     5, // Confirm how to build the itinerary.
   ];
@@ -112,9 +113,15 @@ class AiTripPreferences {
           ? interests.whereType<String>().where(allowedInterests.contains).toSet().toList()
           : const [],
       travelStyle: style is String && ['relaxed', 'balanced', 'intensive'].contains(style)
-          ? style : 'balanced',
+          ? style : null,
     );
   }
+
+  AiTripPreferences withBudgetCurrency(String currency) => AiTripPreferences(
+    destination: destination, startDate: startDate, endDate: endDate,
+    durationDays: durationDays, travelers: travelers, interests: interests,
+    travelStyle: travelStyle, budget: budget, currency: currency,
+  );
 
   AiTripPreferences withoutBudget() => AiTripPreferences(
     destination: destination, startDate: startDate, endDate: endDate,

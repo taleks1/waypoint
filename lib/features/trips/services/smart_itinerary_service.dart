@@ -7,6 +7,7 @@ import 'package:latlong2/latlong.dart';
 import '../../explore/models/explore_place.dart';
 import '../../explore/services/explore_place_service.dart';
 import '../models/trip.dart';
+import '../models/trip_pace.dart';
 import 'destination_search_service.dart';
 import '../models/itinerary_activity.dart';
 
@@ -25,6 +26,7 @@ class SmartItineraryService {
     required List<ExplorePlace> selectedPlaces,
     required List<ExplorePlace> recommendations,
     required bool addRecommendedPlaces,
+    TripPace pace = TripPace.balanced,
   }) {
     final days = DateTime.utc(endDate.year, endDate.month, endDate.day)
         .difference(DateTime.utc(startDate.year, startDate.month, startDate.day)).inDays + 1;
@@ -37,8 +39,13 @@ class SmartItineraryService {
       uniquePlaces[place.id] = place;
     }
 
+    final limit = pace.placeLimit(days);
+    if (uniquePlaces.length > limit) {
+      throw StateError('Too many selected places for the ${pace.label.toLowerCase()} pace. Choose up to $limit places.');
+    }
+
     if (addRecommendedPlaces) {
-      final desired = math.max(selectedPlaces.length, math.min(days * 4, 60));
+      final desired = limit;
       for (final place in recommendations) {
         if (uniquePlaces.length >= desired) break;
         uniquePlaces.putIfAbsent(place.id, () => place);
@@ -51,17 +58,14 @@ class SmartItineraryService {
       );
     }
 
-    if (selectedPlaces.map((place) => place.id).toSet().length > days * 5) {
-      throw StateError('Too many selected places for these dates. Choose up to five places per day.');
-    }
-    final remaining = uniquePlaces.values.take(days * 5).toList();
+    final remaining = uniquePlaces.values.toList();
     final result = <ItineraryActivity>[];
     final center = LatLng(latitude, longitude);
 
     for (var dayIndex = 0; dayIndex < days && remaining.isNotEmpty; dayIndex++) {
       final daysLeft = days - dayIndex;
       final placesToday = math.min(
-        5,
+        pace.placesPerDay,
         math.max(1, (remaining.length / daysLeft).ceil()),
       );
       var currentLocation = center;
@@ -228,6 +232,10 @@ class SmartItineraryService {
       latitude: latitude, longitude: longitude,
       selectedPlaces: selected, recommendations: recommendations,
       addRecommendedPlaces: selected.isEmpty,
+      pace: data['travelStyle'] is String
+          ? TripPace.fromName(data['travelStyle'] as String)
+          : selected.length > TripPace.balanced.placeLimit(trip.durationInDays)
+              ? TripPace.intensive : TripPace.balanced,
     );
     if (activities.length > 450) {
       throw StateError('This trip is too large to plan in one step. Add places manually.');

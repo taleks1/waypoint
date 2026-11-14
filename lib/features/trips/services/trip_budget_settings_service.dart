@@ -51,6 +51,47 @@ class TripBudgetSettingsService {
     });
   }
 
+  /// A new trip has no legacy budget to migrate. Keep its target private
+  /// and write it directly once the parent trip exists.
+  Future<void> setInitialTarget(String tripId, {
+    required double amount,
+    required String currency,
+  }) async {
+    if (!amount.isFinite || amount <= 0 || !RegExp(r'^[A-Z]{3}
+    await migrate(tripId);
+    await document(tripId).set(values, SetOptions(merge: true));
+  }
+
+  Map<String, dynamic> _mergeSettings(Map<String, dynamic> legacy,
+      Map<String, dynamic> current) {
+    final result = Map<String, dynamic>.of(legacy);
+    for (final entry in current.entries) {
+      final previous = result[entry.key];
+      result[entry.key] = previous is Map && entry.value is Map
+          ? _mergeSettings(Map<String, dynamic>.from(previous),
+              Map<String, dynamic>.from(entry.value as Map))
+          : entry.value;
+    }
+    return result;
+  }
+
+  /// A legacy fallback keeps existing trips usable while their owner migrates.
+  /// Call only after checking the current user's expense-read permission.
+  Map<String, dynamic> merged(Map<String, dynamic> tripData,
+      Map<String, dynamic>? privateData) => _mergeSettings({
+    for (final field in fields)
+      if (tripData.containsKey(field)) field: tripData[field],
+  }, privateData ?? {});
+}
+).hasMatch(currency)) {
+      throw ArgumentError('Enter a valid budget and currency.');
+    }
+    await document(tripId).set({
+      'budgetCurrency': currency,
+      'budgetTargets': {currency: amount},
+    }, SetOptions(merge: true));
+  }
+
   Future<void> update(String tripId, Map<String, dynamic> values) async {
     await migrate(tripId);
     await document(tripId).set(values, SetOptions(merge: true));

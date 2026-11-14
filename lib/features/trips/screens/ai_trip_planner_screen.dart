@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../models/ai_trip_preferences.dart';
+import '../models/trip_pace.dart';
+import '../widgets/trip_currency_picker.dart';
 import '../services/ai_trip_planner_service.dart';
 import '../services/destination_search_service.dart';
 import 'create_trip_screen.dart';
@@ -80,8 +82,9 @@ class _AiTripPlannerScreenState extends State<AiTripPlannerScreen> {
     final choices = exact.isNotEmpty ? exact : matches;
     Destination? selected = exact.length == 1 ? exact.first : null;
     var keepBudget = true;
+    var budgetCurrency = preferences.currency;
 
-    final result = await showDialog<({Destination? destination, bool keepBudget})>(
+    final result = await showDialog<({Destination? destination, bool keepBudget, String? currency})>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
@@ -125,16 +128,31 @@ class _AiTripPlannerScreenState extends State<AiTripPlannerScreen> {
               preferences.travelers?.toString() ?? 'Choose in the next step'),
             _detail(Icons.favorite_border, 'Interests',
               preferences.interests.isEmpty ? 'Choose in the next step' : preferences.interests.join(', ')),
-            _detail(Icons.explore_outlined, 'Travel style', preferences.travelStyle),
-            if (preferences.budget != null && preferences.currency != null)
+            _detail(Icons.explore_outlined, 'Travel style',
+              preferences.travelStyle == null
+                  ? 'Choose in the next step'
+                  : TripPace.fromName(preferences.travelStyle).label),
+            if (preferences.budget != null) ...[
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero, value: keepBudget,
-                title: Text('Set budget: ${preferences.budget} ${preferences.currency}'),
+                title: Text('Save trip budget: ${preferences.budget} ${budgetCurrency ?? ''}'),
                 onChanged: (value) => setDialogState(() => keepBudget = value ?? false),
-              )
-            else if (preferences.budget != null)
-              _detail(Icons.account_balance_wallet_outlined, 'Budget',
-                '${preferences.budget} — choose currency in Budget after saving'),
+              ),
+              if (keepBudget)
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.currency_exchange),
+                  label: Text(budgetCurrency == null ? 'Choose currency' : 'Currency: $budgetCurrency'),
+                  onPressed: () async {
+                    final currency = await showTripCurrencyPicker(context, budgetCurrency ?? 'EUR');
+                    if (currency != null && context.mounted) {
+                      setDialogState(() => budgetCurrency = currency);
+                    }
+                  },
+                ),
+              if (keepBudget && budgetCurrency == null)
+                const Text('Choose a currency to save your budget.',
+                  style: TextStyle(color: _muted, fontSize: 12)),
+            ],
             const SizedBox(height: 6),
             const Text('No trip is saved yet. Edit your prompt if any confirmed detail is incorrect.',
               style: TextStyle(color: _muted, fontSize: 12, height: 1.4)),
@@ -143,8 +161,10 @@ class _AiTripPlannerScreenState extends State<AiTripPlannerScreen> {
             TextButton(onPressed: () => Navigator.pop(dialogContext),
               child: const Text('Edit prompt')),
             FilledButton(
-              onPressed: () => Navigator.pop(dialogContext,
-                (destination: selected, keepBudget: keepBudget)),
+              onPressed: keepBudget && preferences.budget != null && budgetCurrency == null
+                  ? null
+                  : () => Navigator.pop(dialogContext,
+                    (destination: selected, keepBudget: keepBudget, currency: budgetCurrency)),
               child: const Text('Review & continue'),
             ),
           ],
@@ -152,8 +172,14 @@ class _AiTripPlannerScreenState extends State<AiTripPlannerScreen> {
       ),
     );
     if (!mounted || result == null) return;
+    final currency = result.currency;
+    final confirmed = !result.keepBudget
+        ? preferences.withoutBudget()
+        : currency != null
+            ? preferences.withBudgetCurrency(currency)
+            : preferences;
     Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => CreateTripScreen(
-      aiPreferences: result.keepBudget ? preferences : preferences.withoutBudget(),
+      aiPreferences: confirmed,
       initialDestination: result.destination,
     )));
   }
