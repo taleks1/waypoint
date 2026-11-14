@@ -260,3 +260,5 @@ exports.googleTopPlaces = onRequest(
 
 exports.tripCollaboration = require('./collaboration').tripCollaboration;
 
+
+exports.aiTripPlanner = require('./ai_trip_planner').aiTripPlanner;

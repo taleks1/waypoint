@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import '../../explore/models/explore_place.dart';
 import '../../explore/services/explore_place_service.dart';
 import '../models/trip.dart';
+import '../models/ai_trip_preferences.dart';
+import '../services/trip_budget_settings_service.dart';
 import '../models/itinerary_activity.dart';
 import '../services/destination_search_service.dart';
 import '../services/smart_itinerary_service.dart';
@@ -15,7 +17,14 @@ import '../widgets/trip_planning_illustration.dart';
 import 'trip_details_screen.dart';
 
 class CreateTripScreen extends StatefulWidget {
-  const CreateTripScreen({super.key});
+  const CreateTripScreen({
+    super.key,
+    this.aiPreferences,
+    this.initialDestination,
+  });
+
+  final AiTripPreferences? aiPreferences;
+  final Destination? initialDestination;
 
   @override
   State<CreateTripScreen> createState() => _CreateTripScreenState();
@@ -79,6 +88,25 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
     ('📸', 'Photo spots', 'Photography'),
     ('🎢', 'Fun & activities', 'Entertainment'),
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    final preferences = widget.aiPreferences;
+    final destination = widget.initialDestination;
+    if (destination != null) {
+      _destinations.add(destination);
+      _addingDestination = false;
+    } else if (preferences?.destination != null) {
+      _destinationController.text = preferences!.destination!;
+    }
+    if (preferences != null) {
+      _startDate = preferences.startDate;
+      _endDate = preferences.endDate;
+      _travelers = preferences.travelers ?? 1;
+      _interests.addAll(preferences.interests);
+    }
+  }
 
   @override
   void dispose() {
@@ -425,6 +453,14 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
         _creationStatus = automatic ? 'Saving your places and itinerary' : 'Saving your selected places';
       });
 
+      final preferences = widget.aiPreferences;
+      if (preferences?.budget != null && preferences?.currency != null) {
+        await TripBudgetSettingsService().update(createdId, {
+          'budgetCurrency': preferences!.currency,
+          'budgetTargets': {preferences.currency!: preferences.budget!},
+        });
+      }
+
       await _smartService.savePlan(
         tripId: createdId,
         activities: activities,
@@ -444,6 +480,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
             },
         ],
         'planningMethod': automatic ? 'automatic' : 'manual',
+        if (widget.aiPreferences != null) 'travelStyle': widget.aiPreferences!.travelStyle,
       });
 
       if (!mounted) return;
