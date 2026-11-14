@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../models/itinerary_activity.dart';
 import '../models/trip.dart';
+import '../models/trip_reservation.dart';
 import '../services/trip_members_service.dart';
 import '../services/trip_expense_payment_service.dart';
 import '../services/trip_budget_settings_service.dart';
@@ -34,6 +35,7 @@ Future<bool> showTripExpenseSheet(
   BuildContext context, {
   required Trip trip,
   ItineraryActivity? activity,
+  TripReservation? reservation,
   String? preferredCurrency,
   DocumentSnapshot<Map<String, dynamic>>? expense,
 }) async {
@@ -46,6 +48,7 @@ Future<bool> showTripExpenseSheet(
         builder: (_) => TripExpenseSheet(
           trip: trip,
           activity: activity,
+          reservation: reservation,
           preferredCurrency: preferredCurrency,
           expense: expense,
         ),
@@ -58,12 +61,14 @@ class TripExpenseSheet extends StatefulWidget {
     super.key,
     required this.trip,
     this.activity,
+    this.reservation,
     this.preferredCurrency,
     this.expense,
   });
 
   final Trip trip;
   final ItineraryActivity? activity;
+  final TripReservation? reservation;
   final String? preferredCurrency;
   final DocumentSnapshot<Map<String, dynamic>>? expense;
 
@@ -117,6 +122,20 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
       _category = 'Food';
     } else if (category.contains('hotel')) {
       _category = 'Stay';
+    }
+    if (widget.activity?.reservationId != null) {
+      for (final type in ReservationType.values) {
+        if (type.label == widget.activity?.category) {
+          _category = type.expenseCategory;
+          break;
+        }
+      }
+    }
+    final reservation = widget.reservation;
+    if (reservation != null) {
+      _title.text = reservation.title;
+      _date = DateUtils.dateOnly(reservation.date);
+      _category = reservation.type.expenseCategory;
     }
     _currency = widget.preferredCurrency ?? 'EUR';
 
@@ -522,6 +541,16 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
       if (widget.expense == null) {
         data['activityId'] = widget.activity?.id;
         data['activityTitle'] = widget.activity?.title;
+        final reservation = widget.reservation;
+        if (reservation != null) {
+          data['reservationId'] = reservation.id;
+          if (reservation.addToItinerary) {
+            data['activityId'] = 'reservation_${reservation.id}';
+            data['activityTitle'] = reservation.title;
+          }
+        } else if (widget.activity?.reservationId != null) {
+          data['reservationId'] = widget.activity!.reservationId;
+        }
         data['createdAt'] = FieldValue.serverTimestamp();
         data['settledMemberIds'] = <String>[];
         data['paymentReports'] = <String, dynamic>{};

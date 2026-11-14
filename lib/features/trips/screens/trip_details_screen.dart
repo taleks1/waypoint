@@ -20,6 +20,7 @@ import '../services/trip_member_profile_service.dart';
 import '../widgets/trip_payment_reminder.dart';
 import '../widgets/leave_trip_dialog.dart';
 import 'edit_trip_screen.dart';
+import 'trip_reservations_screen.dart';
 
 class TripDetailsScreen extends StatefulWidget {
   const TripDetailsScreen({super.key, required this.trip, this.initialTab = 0});
@@ -742,6 +743,14 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
         const SizedBox(height: 17),
         _sectionHeading('Bookings & reservations'),
         const SizedBox(height: 11),
+        _actionCard(
+          icon: Icons.confirmation_number_outlined,
+          title: 'My reservations',
+          subtitle: 'Keep your confirmed flights, stays and tickets together',
+          onTap: () => Navigator.push(context, MaterialPageRoute(
+            builder: (_) => TripReservationsScreen(trip: trip),
+          )),
+        ),
         _actionCard(
           icon: Icons.flight_outlined,
           title: 'Find flights',

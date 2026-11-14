@@ -1,0 +1,558 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../models/trip.dart';
+import '../models/trip_reservation.dart';
+import '../services/trip_reservation_service.dart';
+import '../widgets/trip_expense_sheet.dart';
+
+const _teal = Color(0xFF087E8B);
+const _dark = Color(0xFF16425B);
+const _muted = Color(0xFF527487);
+const _background = Color(0xFFF0F7FA);
+const _border = Color(0xFFE0EBEF);
+
+IconData reservationIcon(ReservationType type) => switch (type) {
+  ReservationType.flight => Icons.flight_outlined,
+  ReservationType.accommodation => Icons.hotel_outlined,
+  ReservationType.trainBus => Icons.directions_railway_outlined,
+  ReservationType.carRental => Icons.directions_car_outlined,
+  ReservationType.restaurant => Icons.restaurant_outlined,
+  ReservationType.activity => Icons.confirmation_number_outlined,
+  ReservationType.other => Icons.bookmark_border_rounded,
+};
+
+String _dateLabel(BuildContext context, DateTime date) =>
+    MaterialLocalizations.of(context).formatMediumDate(date);
+
+String _when(BuildContext context, TripReservation booking) {
+  final end = booking.endDate;
+  final start = _dateLabel(context, booking.date);
+  final first = booking.startTime.isEmpty ? start : '$start · ${booking.startTime}';
+  if (end == null && booking.endTime.isEmpty) return first;
+  final last = end == null || TripReservation.dayKey(end) == TripReservation.dayKey(booking.date)
+      ? booking.endTime
+      : '${_dateLabel(context, end)}${booking.endTime.isEmpty ? '' : ' · ${booking.endTime}'}';
+  return last.isEmpty ? first : '$first → $last';
+}
+
+class TripReservationsScreen extends StatefulWidget {
+  const TripReservationsScreen({super.key, required this.trip});
+  final Trip trip;
+
+  @override
+  State<TripReservationsScreen> createState() => _TripReservationsScreenState();
+}
+
+class _TripReservationsScreenState extends State<TripReservationsScreen> {
+  final _service = TripReservationService();
+  late final Stream<List<TripReservation>> _bookings;
+  late final Stream<DocumentSnapshot<Map<String, dynamic>>> _tripStream;
+
+  @override
+  void initState() {
+    super.initState();
+    _bookings = _service.watch(widget.trip.id);
+    _tripStream = FirebaseFirestore.instance.collection('trips').doc(widget.trip.id).snapshots();
+  }
+
+  Future<void> _edit(Trip trip, [TripReservation? booking]) async {
+    if (!trip.canEdit) return;
+    await Navigator.push<bool>(context, MaterialPageRoute(
+      builder: (_) => ReservationEditorScreen(trip: trip, booking: booking),
+    ));
+  }
+
+  Future<void> _delete(Trip trip, TripReservation booking) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete reservation?'),
+        content: const Text('This removes the reservation and its linked itinerary entry, if any. Recorded expenses will not be deleted.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Delete')),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    try {
+      await _service.delete(trip.id, booking);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Reservation deleted.')));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not delete reservation.')));
+      }
+    }
+  }
+
+  Future<void> _openLink(String value) async {
+    if (!TripReservation.validUrl(value) || value.isEmpty) return;
+    try {
+      if (await launchUrl(Uri.parse(value), mode: LaunchMode.externalApplication)) return;
+    } catch (_) {
+      // Report unavailable links below.
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not open booking link.')));
+    }
+  }
+
+  Widget _detail(String label, String value) => value.isEmpty
+      ? const SizedBox.shrink()
+      : Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label, style: const TextStyle(color: _muted, fontSize: 12)),
+            const SizedBox(height: 3),
+            SelectableText(value, style: const TextStyle(color: _dark, fontWeight: FontWeight.w600)),
+          ]),
+        );
+
+  Widget _card(Trip trip, TripReservation booking) {
+    final route = [booking.from, booking.to].where((v) => v.isNotEmpty).join(' → ');
+    return Card(
+      key: ValueKey(booking.id),
+      elevation: 0,
+      color: Colors.white,
+      margin: const EdgeInsets.only(bottom: 12),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: _border)),
+      clipBehavior: Clip.antiAlias,
+      child: ExpansionTile(
+        tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+        shape: const Border(),
+        collapsedShape: const Border(),
+        leading: Container(
+          width: 44, height: 44,
+          decoration: BoxDecoration(color: const Color(0xFFD7EDF1), borderRadius: BorderRadius.circular(13)),
+          child: Icon(reservationIcon(booking.type), color: _teal),
+        ),
+        title: Text(booking.title, style: const TextStyle(color: _dark, fontSize: 16, fontWeight: FontWeight.w800)),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 5),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(booking.type.label, style: const TextStyle(color: _teal, fontSize: 12, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 3),
+            Text(_when(context, booking), style: const TextStyle(color: _muted, fontSize: 12)),
+            if (route.isNotEmpty) Text(route, style: const TextStyle(color: _dark, fontSize: 12)),
+          ]),
+        ),
+        children: [
+          const Divider(color: _border),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              _detail('Provider', booking.provider),
+              _detail('Booking reference', booking.reference),
+              _detail('Address / meeting point', booking.address),
+              _detail('Notes', booking.notes),
+              if (booking.addToItinerary)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 12),
+                  child: Text('Linked to itinerary · Start date', style: TextStyle(color: _teal, fontWeight: FontWeight.w600, fontSize: 12)),
+                ),
+              Wrap(spacing: 8, runSpacing: 6, children: [
+                if (booking.url.isNotEmpty)
+                  OutlinedButton.icon(
+                    onPressed: () => _openLink(booking.url),
+                    icon: const Icon(Icons.open_in_new_rounded, size: 17),
+                    label: const Text('Open booking'),
+                  ),
+                if (trip.canEditExpenses)
+                  OutlinedButton.icon(
+                    onPressed: () => showTripExpenseSheet(context, trip: trip, reservation: booking),
+                    icon: const Icon(Icons.payments_outlined, size: 17),
+                    label: const Text('Add expense'),
+                  ),
+                if (trip.canEdit)
+                  TextButton.icon(
+                    onPressed: () => _edit(trip, booking),
+                    icon: const Icon(Icons.edit_outlined, size: 17),
+                    label: const Text('Edit'),
+                  ),
+                if (trip.canEdit)
+                  TextButton.icon(
+                    onPressed: () => _delete(trip, booking),
+                    style: TextButton.styleFrom(foregroundColor: const Color(0xFFC62828)),
+                    icon: const Icon(Icons.delete_outline, size: 17),
+                    label: const Text('Delete'),
+                  ),
+              ]),
+            ]),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+    stream: _tripStream,
+    builder: (context, tripSnapshot) {
+      final data = tripSnapshot.data?.data();
+      final trip = data == null ? null : Trip.fromMap(widget.trip.id, data);
+      return Scaffold(
+        backgroundColor: _background,
+        appBar: AppBar(
+          backgroundColor: _background, foregroundColor: _dark,
+          title: const Text('Reservations', style: TextStyle(fontWeight: FontWeight.w800)),
+        ),
+        floatingActionButton: trip?.canEdit == true
+            ? FloatingActionButton.extended(
+                onPressed: () {
+                  if (trip != null) {
+                    _edit(trip);
+                  }
+                },
+                backgroundColor: _teal, foregroundColor: Colors.white,
+                icon: const Icon(Icons.add_rounded), label: const Text('Add booking'),
+              )
+            : null,
+        body: tripSnapshot.hasError || (tripSnapshot.hasData && trip == null)
+            ? const Center(child: Text('Trip unavailable.'))
+            : trip == null
+                ? const Center(child: CircularProgressIndicator(color: _teal))
+                : StreamBuilder<List<TripReservation>>(
+                    stream: _bookings,
+                    builder: (context, snapshot) {
+                      if (snapshot.hasError) return const Center(child: Text('Could not load reservations.'));
+                      if (!snapshot.hasData) return const Center(child: CircularProgressIndicator(color: _teal));
+                      final bookings = snapshot.data!;
+                      return ListView(
+                        padding: const EdgeInsets.fromLTRB(18, 8, 18, 100),
+                        children: [
+                          Text(trip.displayTitle, style: const TextStyle(color: _dark, fontSize: 24, fontWeight: FontWeight.w800)),
+                          const SizedBox(height: 5),
+                          const Text('Keep all your travel confirmations together.', style: TextStyle(color: _muted)),
+                          const SizedBox(height: 16),
+                          if (bookings.isEmpty)
+                            Container(
+                              padding: const EdgeInsets.all(25),
+                              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+                              child: Column(children: [
+                                const Icon(Icons.confirmation_number_outlined, color: _teal, size: 44),
+                                const SizedBox(height: 12),
+                                const Text('No reservations yet', style: TextStyle(color: _dark, fontWeight: FontWeight.w800, fontSize: 17)),
+                                const SizedBox(height: 8),
+                                const Text('Add your flights, stays, transport or tours.', textAlign: TextAlign.center, style: TextStyle(color: _muted)),
+                                if (trip.canEdit) ...[
+                                  const SizedBox(height: 16),
+                                  FilledButton.icon(onPressed: () => _edit(trip), icon: const Icon(Icons.add), label: const Text('Add your first booking')),
+                                ],
+                              ]),
+                            )
+                          else
+                            for (final booking in bookings) _card(trip, booking),
+                        ],
+                      );
+                    },
+                  ),
+      );
+    },
+  );
+}
+
+class ReservationEditorScreen extends StatefulWidget {
+  const ReservationEditorScreen({super.key, required this.trip, this.booking});
+  final Trip trip;
+  final TripReservation? booking;
+
+  @override
+  State<ReservationEditorScreen> createState() => _ReservationEditorScreenState();
+}
+
+class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
+  final _service = TripReservationService();
+  final _form = GlobalKey<FormState>();
+  late ReservationType _type;
+  late DateTime _date;
+  DateTime? _endDate;
+  late String _startTime;
+  late String _endTime;
+  late bool _linked;
+  bool _saving = false;
+
+  final _title = TextEditingController();
+  final _provider = TextEditingController();
+  final _reference = TextEditingController();
+  final _from = TextEditingController();
+  final _to = TextEditingController();
+  final _address = TextEditingController();
+  final _url = TextEditingController();
+  final _notes = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    final booking = widget.booking;
+    _type = booking?.type ?? ReservationType.flight;
+    _date = DateUtils.dateOnly(booking?.date ?? widget.trip.startDate);
+    _endDate = booking?.endDate;
+    _startTime = booking?.startTime ?? '';
+    _endTime = booking?.endTime ?? '';
+    _linked = booking?.addToItinerary ?? false;
+    _title.text = booking?.title ?? '';
+    _provider.text = booking?.provider ?? '';
+    _reference.text = booking?.reference ?? '';
+    _from.text = booking?.from ?? '';
+    _to.text = booking?.to ?? '';
+    _address.text = booking?.address ?? '';
+    _url.text = booking?.url ?? '';
+    _notes.text = booking?.notes ?? '';
+  }
+
+  @override
+  void dispose() {
+    for (final controller in [_title, _provider, _reference, _from, _to, _address, _url, _notes]) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  bool get _transport => _type == ReservationType.flight ||
+      _type == ReservationType.trainBus || _type == ReservationType.carRental;
+
+  bool get _withinTrip {
+    final first = DateUtils.dateOnly(widget.trip.startDate);
+    final last = DateUtils.dateOnly(widget.trip.endDate);
+    return !_date.isBefore(first) && !_date.isAfter(last);
+  }
+
+  String get _startLabel => switch (_type) {
+    ReservationType.flight || ReservationType.trainBus => 'Departure',
+    ReservationType.accommodation => 'Check-in',
+    ReservationType.carRental => 'Pick-up',
+    _ => 'Start',
+  };
+
+  String get _endLabel => switch (_type) {
+    ReservationType.flight || ReservationType.trainBus => 'Arrival',
+    ReservationType.accommodation => 'Check-out',
+    ReservationType.carRental => 'Drop-off',
+    _ => 'End',
+  };
+
+  Future<void> _pickDate(bool end) async {
+    FocusScope.of(context).unfocus();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: end ? _endDate ?? _date : _date,
+      firstDate: end ? _date : DateTime(1800),
+      lastDate: DateTime(2200, 12, 31),
+    );
+    if (!mounted || picked == null) return;
+    setState(() {
+      if (end) {
+        _endDate = picked;
+      } else {
+        _date = picked;
+        if (_endDate?.isBefore(picked) == true) _endDate = null;
+        if (!_withinTrip) _linked = false;
+      }
+    });
+  }
+
+  Future<void> _pickTime(bool end) async {
+    FocusScope.of(context).unfocus();
+    final current = end ? _endTime : _startTime;
+    final parts = current.split(':');
+    final initial = current.isNotEmpty && TripReservation.validTime(current)
+        ? TimeOfDay(hour: int.parse(parts[0]), minute: int.parse(parts[1]))
+        : const TimeOfDay(hour: 9, minute: 0);
+    final picked = await showTimePicker(context: context, initialTime: initial);
+    if (!mounted || picked == null) return;
+    final value = '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
+    setState(() {
+      if (end) {
+        _endTime = value;
+      } else {
+        _startTime = value;
+      }
+    });
+  }
+
+  Future<void> _save() async {
+    if (_saving || !_form.currentState!.validate()) return;
+    final booking = TripReservation(
+      id: widget.booking?.id ?? '',
+      type: _type, title: _title.text.trim(),
+      date: _date, endDate: _endDate, startTime: _startTime, endTime: _endTime,
+      provider: _provider.text.trim(), reference: _reference.text.trim(),
+      from: _transport ? _from.text.trim() : '', to: _transport ? _to.text.trim() : '',
+      address: _address.text.trim(), url: _url.text.trim(), notes: _notes.text.trim(),
+      addToItinerary: _linked && _withinTrip,
+    );
+    final error = booking.validate();
+    if (error != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    setState(() => _saving = true);
+    try {
+      await _service.save(widget.trip.id, booking);
+      if (mounted) Navigator.pop(context, true);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not save reservation. Check trip access and try again.')));
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  InputDecoration _decoration(String label, {String? hint}) => InputDecoration(
+    labelText: label,
+    hintText: hint,
+    filled: true, fillColor: const Color(0xFFF7FAFB),
+    border: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: _border)),
+    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: _border)),
+    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: _teal, width: 1.5)),
+  );
+
+  Widget _field(TextEditingController controller, String label, {
+    String? hint, bool isRequired = false, int max = 300, int lines = 1, bool url = false,
+  }) => Padding(
+    padding: const EdgeInsets.only(bottom: 13),
+    child: TextFormField(
+      controller: controller, enabled: !_saving, maxLines: lines,
+      keyboardType: url ? TextInputType.url : TextInputType.text,
+      textCapitalization: url ? TextCapitalization.none : TextCapitalization.sentences,
+      decoration: _decoration(label, hint: hint),
+      validator: (value) {
+        final text = value?.trim() ?? '';
+        if (isRequired && text.isEmpty) return 'Required';
+        if (text.length > max) return 'Enter at most $max characters';
+        if (url && !TripReservation.validUrl(text)) return 'Enter a valid web link';
+        return null;
+      },
+    ),
+  );
+
+  Widget _section(String title, List<Widget> children) => Padding(
+    padding: const EdgeInsets.only(bottom: 20),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+        padding: const EdgeInsets.only(left: 2, bottom: 9),
+        child: Text(title, style: const TextStyle(color: _dark, fontSize: 17, fontWeight: FontWeight.w800)),
+      ),
+      Container(
+        padding: const EdgeInsets.all(15),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: _border)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+      ),
+    ]),
+  );
+
+  Widget _choiceRow(String label, String value, IconData icon, VoidCallback onTap, {VoidCallback? clear}) =>
+      ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: Icon(icon, color: _teal),
+        title: Text(label, style: const TextStyle(color: _muted, fontSize: 12)),
+        subtitle: Text(value, style: const TextStyle(color: _dark, fontSize: 14, fontWeight: FontWeight.w700)),
+        trailing: clear == null
+            ? const Icon(Icons.chevron_right_rounded, color: _teal)
+            : IconButton(tooltip: 'Clear $label', onPressed: _saving ? null : clear, icon: const Icon(Icons.close, color: _muted)),
+        onTap: _saving ? null : onTap,
+      );
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: _background,
+    appBar: AppBar(
+      backgroundColor: _background, foregroundColor: _dark,
+      title: Text(widget.booking == null ? 'Add reservation' : 'Edit reservation', style: const TextStyle(fontWeight: FontWeight.w800)),
+    ),
+    body: SafeArea(
+      top: false,
+      child: Form(
+        key: _form,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(18, 10, 18, 24),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          children: [
+            _section('Booking details', [
+              DropdownButtonFormField<ReservationType>(
+                initialValue: _type,
+                isExpanded: true,
+                decoration: _decoration('Booking type'),
+                items: [
+                  for (final type in ReservationType.values)
+                    DropdownMenuItem(value: type, child: Row(children: [
+                      Icon(reservationIcon(type), color: _teal, size: 19),
+                      const SizedBox(width: 9),
+                      Expanded(child: Text(type.label)),
+                    ])),
+                ],
+                onChanged: _saving ? null : (value) {
+                  if (value != null) setState(() => _type = value);
+                },
+              ),
+              const SizedBox(height: 13),
+              _field(_title, 'Booking name', isRequired: true, max: 160,
+                hint: _type == ReservationType.flight ? 'e.g. Skopje to Rome' : 'e.g. Hotel Roma'),
+              _field(_provider, 'Provider (optional)',
+                hint: _type == ReservationType.flight ? 'Airline / flight number' : 'Company or venue'),
+              _field(_reference, 'Booking reference (optional)'),
+            ]),
+            _section('Dates & local times', [
+              _choiceRow('$_startLabel date', _dateLabel(context, _date), Icons.calendar_month_outlined, () => _pickDate(false)),
+              _choiceRow('$_startLabel time (optional)', _startTime.isEmpty ? 'Not set' : _startTime, Icons.schedule_outlined, () => _pickTime(false),
+                clear: _startTime.isEmpty ? null : () => setState(() => _startTime = '')),
+              const Divider(color: _border),
+              _choiceRow('$_endLabel date (optional)', _endDate == null ? 'Not set' : _dateLabel(context, _endDate!), Icons.calendar_month_outlined, () => _pickDate(true),
+                clear: _endDate == null ? null : () => setState(() => _endDate = null)),
+              _choiceRow('$_endLabel time (optional)', _endTime.isEmpty ? 'Not set' : _endTime, Icons.schedule_outlined, () => _pickTime(true),
+                clear: _endTime.isEmpty ? null : () => setState(() => _endTime = '')),
+              const Text('Enter the local dates and times shown on your confirmation.', style: TextStyle(color: _muted, fontSize: 12)),
+            ]),
+            _section('Location & confirmation', [
+              if (_transport) ...[
+                _field(_from, 'From (optional)', hint: 'Airport, station or pick-up'),
+                _field(_to, 'To (optional)', hint: 'Airport, station or drop-off'),
+              ],
+              _field(_address, 'Address / meeting point (optional)'),
+              _field(_url, 'Booking link (optional)', url: true, max: 2048),
+              _field(_notes, 'Notes (optional)', max: 2000, lines: 3),
+              const Text('Booking details are visible to accepted travelmates. Do not include payment card details, passwords or private sign-in links.',
+                style: TextStyle(color: _muted, fontSize: 12, height: 1.4)),
+            ]),
+            _section('Itinerary', [
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Add to itinerary', style: TextStyle(color: _dark, fontWeight: FontWeight.w700)),
+                subtitle: Text(_withinTrip
+                    ? 'Show this booking on its start day. Changing or removing the booking also updates its linked entry.'
+                    : 'The start date must be within your trip dates.',
+                    style: const TextStyle(color: _muted, fontSize: 12)),
+                value: _linked && _withinTrip,
+                onChanged: _saving || !_withinTrip ? null : (value) => setState(() => _linked = value),
+              ),
+              if (widget.booking?.addToItinerary == true && !_linked)
+                const Text('Saving removes the linked itinerary entry. Recorded expenses stay in Budget.',
+                  style: TextStyle(color: _muted, fontSize: 12)),
+            ]),
+            const Padding(
+              padding: EdgeInsets.only(bottom: 14),
+              child: Text('After saving, use Add expense to record the cost and split it with your travelmates.',
+                style: TextStyle(color: _muted, fontSize: 13)),
+            ),
+            FilledButton(
+              key: const Key('save-reservation'),
+              onPressed: _saving ? null : _save,
+              style: FilledButton.styleFrom(backgroundColor: _teal, foregroundColor: Colors.white,
+                minimumSize: const Size.fromHeight(52), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
+              child: _saving
+                  ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  : Text(widget.booking == null ? 'Save reservation' : 'Save changes', style: const TextStyle(fontWeight: FontWeight.w800)),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}

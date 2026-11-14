@@ -380,3 +380,66 @@ test('legacy conflicting username can be replaced without deleting another accou
   const index = (await assertSucceeds(getDoc(doc(db, 'usernames', 'shared_old')))).data();
   if (index.uid !== ownerUid) throw new Error('Another account index was altered');
 });
+
+
+const reservationRef = (db, id = 'booking1') => doc(db, 'trips', tripId, 'reservations', id);
+const reservationData = () => ({
+  type: 'flight', title: 'Flight to Paris', date: '2026-12-01', endDate: '2026-12-01',
+  startTime: '09:30', endTime: '12:00', provider: 'Airline', reference: 'ABC123',
+  from: 'SKP', to: 'CDG', address: '', url: 'https://example.test/booking', notes: '',
+  addToItinerary: false, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+});
+test('reservation access follows trip roles and keeps expense access separate', async () => {
+  await assertSucceeds(setDoc(reservationRef(ownerDb()), reservationData()));
+  await assertFails(getDoc(reservationRef(friendDb())));
+  await assertFails(getDoc(reservationRef(env.unauthenticatedContext().firestore())));
+  await invite('view');
+  await assertSucceeds(accept(friendDb(), 'view'));
+  await assertSucceeds(getDoc(reservationRef(friendDb())));
+  await assertFails(setDoc(reservationRef(friendDb(), 'booking2'), reservationData()));
+  await assertFails(updateDoc(reservationRef(friendDb()), { title: 'Changed', updatedAt: serverTimestamp() }));
+  await assertFails(deleteDoc(reservationRef(friendDb())));
+  await assertSucceeds(updateDoc(trip(ownerDb()), { ['collaborators.' + uid + '.role']: 'edit' }));
+  await assertSucceeds(updateDoc(reservationRef(friendDb()), { title: 'Updated flight', updatedAt: serverTimestamp() }));
+  await assertSucceeds(setDoc(reservationRef(friendDb(), 'booking2'), reservationData()));
+  await assertFails(setDoc(doc(friendDb(), 'trips', tripId, 'expenses', 'private'), { amount: 5 }));
+  await assertSucceeds(deleteDoc(reservationRef(friendDb(), 'booking2')));
+  await assertSucceeds(updateDoc(trip(ownerDb()), { tripmateAccess: 'view' }));
+  await assertFails(deleteDoc(reservationRef(friendDb())));
+  await assertSucceeds(deleteDoc(reservationRef(ownerDb())));
+});
+
+test('reservation validation rejects unknown types, invalid times and injected fields', async () => {
+  const db = ownerDb();
+  for (const invalid of [
+    { type: 'unknown' }, { title: '' }, { date: '2026-99-01' }, { date: '2026-02-30' },
+    { startTime: '24:00' }, { endDate: '2026-11-30' },
+    { url: 'javascript:alert(1)' }, { price: 10 },
+  ]) {
+    await assertFails(setDoc(reservationRef(db), { ...reservationData(), ...invalid }));
+  }
+  await assertSucceeds(setDoc(reservationRef(db), reservationData()));
+  await assertFails(updateDoc(reservationRef(db), { createdAt: new Date('2000-01-01T00:00:00Z'), updatedAt: serverTimestamp() }));
+});
+
+
+test('editor can atomically save a booking and linked itinerary entry', async () => {
+  await invite('edit');
+  await assertSucceeds(accept(friendDb(), 'edit'));
+  const db = friendDb();
+  const booking = reservationRef(db);
+  const activity = doc(db, 'trips', tripId, 'activities', 'reservation_booking1');
+  const batch = writeBatch(db);
+  batch.set(booking, { ...reservationData(), addToItinerary: true });
+  batch.set(activity, {
+    reservationId: 'booking1', title: 'Flight to Paris',
+    date: new Date('2026-12-01T00:00:00Z'), time: '09:30', hasManualTime: true,
+    category: 'Flight', position: 0,
+  });
+  await assertSucceeds(batch.commit());
+  await assertSucceeds(getDoc(activity));
+  const removal = writeBatch(db);
+  removal.delete(booking);
+  removal.delete(activity);
+  await assertSucceeds(removal.commit());
+});

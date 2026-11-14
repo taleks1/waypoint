@@ -138,6 +138,40 @@ service cloud.firestore {
     function validAvatar(data) {
       return data.keys().hasOnly(['bytes']) && data['bytes'] is bytes && data['bytes'].size() <= 100000;
     }
+
+    function validReservation(data) {
+      return data.keys().hasAll([
+        'type', 'title', 'date', 'endDate', 'startTime', 'endTime',
+        'provider', 'reference', 'from', 'to', 'address', 'url', 'notes',
+        'addToItinerary', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'type', 'title', 'date', 'endDate', 'startTime', 'endTime',
+        'provider', 'reference', 'from', 'to', 'address', 'url', 'notes',
+        'addToItinerary', 'createdAt', 'updatedAt'
+      ])
+      && data.type in ['flight', 'accommodation', 'trainBus', 'carRental', 'restaurant', 'activity', 'other']
+      && data.title is string && data.title.size() > 0 && data.title.size() <= 160
+      && validReservationDay(data.date)
+      && (data.endDate == null || (validReservationDay(data.endDate) && data.endDate >= data.date))
+      && validReservationTime(data.startTime) && validReservationTime(data.endTime)
+      && validReservationText(data.provider, 300) && validReservationText(data.reference, 300)
+      && validReservationText(data.from, 300) && validReservationText(data.to, 300)
+      && validReservationText(data.address, 300) && validReservationText(data.notes, 2000)
+      && validReservationText(data.url, 2048)
+      && (data.url == '' || data.url.matches('https?://[^ ]+'))
+      && data.addToItinerary is bool
+      && data.createdAt is timestamp && data.updatedAt == request.time;
+    }
+    function validReservationDay(value) {
+      return value is string && value.matches('[0-9]{4}-((01|03|05|07|08|10|12)-(0[1-9]|[12][0-9]|3[01])|(04|06|09|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-9]))');
+    }
+    function validReservationTime(value) {
+      return value is string && (value == '' || value.matches('([01][0-9]|2[0-3]):[0-5][0-9]'));
+    }
+    function validReservationText(value, maxLength) {
+      return value is string && value.size() <= maxLength;
+    }
+
     function validTripTitle(data) {
       return !data.keys().hasAny(['title']) || (
         data.title is string && data.title.size() > 0 && data.title.size() <= 120
@@ -279,6 +313,16 @@ service cloud.firestore {
       match /activities/{activityId} {
         allow read: if owner(tripData(tripId)) || member(tripData(tripId));
         allow create, update, delete: if owner(tripData(tripId)) || editor(tripData(tripId));
+      }
+      match /reservations/{reservationId} {
+        allow read: if owner(tripData(tripId)) || member(tripData(tripId));
+        allow create: if (owner(tripData(tripId)) || editor(tripData(tripId)))
+          && validReservation(request.resource.data)
+          && request.resource.data.createdAt == request.time;
+        allow update: if (owner(tripData(tripId)) || editor(tripData(tripId)))
+          && validReservation(request.resource.data)
+          && request.resource.data.createdAt == resource.data.createdAt;
+        allow delete: if owner(tripData(tripId)) || editor(tripData(tripId));
       }
       // Budget targets and currency are private when expense access is owner-only.
       match /budget/{settingsId} {

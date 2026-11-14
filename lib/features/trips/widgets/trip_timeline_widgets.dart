@@ -101,6 +101,16 @@ class TripTimelinePlaceCard extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(height: 7),
+                            if (activity.reservationId != null)
+                              Row(children: [
+                                const Icon(Icons.confirmation_number_outlined, size: 15, color: muted),
+                                const SizedBox(width: 5),
+                                Expanded(child: Text(
+                                  activity.time.isEmpty ? 'Reservation' : 'Reservation · ${activity.time}',
+                                  style: const TextStyle(color: teal, fontSize: 12, fontWeight: FontWeight.w700),
+                                )),
+                              ])
+                            else
                             Row(
                               children: [
                                 const Icon(

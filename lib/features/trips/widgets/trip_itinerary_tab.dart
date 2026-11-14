@@ -9,6 +9,7 @@ import '../../saved/services/saved_place_service.dart';
 import '../models/itinerary_activity.dart';
 import '../models/trip.dart';
 import '../screens/itinerary_screen.dart';
+import '../screens/trip_reservations_screen.dart';
 import '../services/itinerary_service.dart';
 import '../services/smart_itinerary_service.dart';
 import '../services/route_service.dart';
@@ -576,6 +577,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
   }
 
   Widget _swipeCard(ItineraryActivity activity, Widget child) {
+    if (activity.reservationId != null) return child;
     return Dismissible(
       key: ValueKey('activity-${activity.id}'),
       direction: widget.trip.canEdit ? DismissDirection.horizontal : DismissDirection.none,
@@ -760,12 +762,21 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
               icon: const Icon(Icons.attach_money_rounded, size: 18),
               label: const Text('Add cost'),
             ),
-            TextButton.icon(
-              onPressed: () => _openGooglePlace(activity),
-              icon: const Icon(Icons.star_outline_rounded, size: 18),
-              label: const Text('Google reviews'),
-            ),
-            if (widget.trip.canEdit)
+            if (activity.reservationId != null)
+              TextButton.icon(
+                onPressed: () => Navigator.push(context, MaterialPageRoute(
+                  builder: (_) => TripReservationsScreen(trip: widget.trip),
+                )),
+                icon: const Icon(Icons.confirmation_number_outlined, size: 18),
+                label: const Text('View reservations'),
+              )
+            else
+              TextButton.icon(
+                onPressed: () => _openGooglePlace(activity),
+                icon: const Icon(Icons.star_outline_rounded, size: 18),
+                label: const Text('Google reviews'),
+              ),
+            if (widget.trip.canEdit && activity.reservationId == null)
             PopupMenuButton<String>(
               tooltip: 'Place actions',
               icon: const Icon(
@@ -789,32 +800,34 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
             ),
           ],
         ),
-        const SizedBox(height: 6),
-        Row(
-          children: [
-            _reactionButton(
-              activity,
-              'like',
-              Icons.thumb_up_alt_rounded,
-              'Like this place',
-            ),
-            const SizedBox(width: 5),
-            _reactionButton(
-              activity,
-              'dislike',
-              Icons.thumb_down_alt_rounded,
-              'Dislike this place',
-            ),
-            const SizedBox(width: 5),
-            _savedHeart(activity),
-          ],
-        ),
-        const SizedBox(height: 8),
-        const Text(
-          'Google reviews open in Google Maps. '
-          'Google ratings are not yet imported into Waypoint.',
-          style: TextStyle(color: muted, fontSize: 10),
-        ),
+        if (activity.reservationId == null) ...[
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              _reactionButton(
+                activity,
+                'like',
+                Icons.thumb_up_alt_rounded,
+                'Like this place',
+              ),
+              const SizedBox(width: 5),
+              _reactionButton(
+                activity,
+                'dislike',
+                Icons.thumb_down_alt_rounded,
+                'Dislike this place',
+              ),
+              const SizedBox(width: 5),
+              _savedHeart(activity),
+            ],
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Google reviews open in Google Maps. '
+            'Google ratings are not yet imported into Waypoint.',
+            style: TextStyle(color: muted, fontSize: 10),
+          ),
+        ],
       ],
     );
   }
