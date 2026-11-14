@@ -10,6 +10,7 @@ import '../models/itinerary_activity.dart';
 import '../models/trip.dart';
 import '../screens/archived_trip_activities_screen.dart';
 import '../screens/ai_replanning_screen.dart';
+import '../screens/whole_trip_replanning_screen.dart';
 import '../services/ai_replanning_service.dart';
 import '../screens/itinerary_screen.dart';
 import '../screens/trip_reservations_screen.dart';
@@ -324,8 +325,41 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
 
   Future<void> _openAiAssistant() async {
     final editedDay = _selectedDate;
+    final canEditDay = !editedDay.isBefore(DateUtils.dateOnly(DateTime.now()));
+    final wholeTrip = await showModalBottomSheet<bool>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: Colors.white,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text('AI Trip Assistant', style: TextStyle(color: darkTeal,
+              fontSize: 21, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 10),
+            ListTile(
+              leading: const Icon(Icons.calendar_today_outlined, color: teal),
+              title: const Text('Improve this day'),
+              subtitle: Text(canEditDay ? _dayLabel(editedDay) : 'Past days stay unchanged'),
+              enabled: canEditDay,
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: canEditDay ? () => Navigator.pop(sheetContext, false) : null,
+            ),
+            ListTile(
+              leading: const Icon(Icons.calendar_month_outlined, color: teal),
+              title: const Text('Improve entire trip'),
+              subtitle: const Text('Reorganize the remaining days'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.pop(sheetContext, true),
+            ),
+          ]),
+        ),
+      ),
+    );
+    if (!mounted || wholeTrip == null) return;
     final changed = await Navigator.push<bool>(context, MaterialPageRoute(
-      builder: (_) => AiReplanningScreen(trip: widget.trip, date: editedDay),
+      builder: (_) => wholeTrip ? WholeTripReplanningScreen(trip: widget.trip)
+          : AiReplanningScreen(trip: widget.trip, date: editedDay),
     ));
     if (!mounted || changed != true) return;
     setState(() {
@@ -955,7 +989,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
         final canImproveDay = widget.trip.isOwner &&
             AiReplanningService.isConfigured &&
             widget.trip.destinations.length <= 1 &&
-            !_selectedDate.isBefore(DateUtils.dateOnly(DateTime.now()));
+            !DateUtils.dateOnly(widget.trip.endDate).isBefore(DateUtils.dateOnly(DateTime.now()));
         final activities = (snapshot.data ?? <ItineraryActivity>[])
             .where((item) => DateUtils.isSameDay(item.date, _selectedDate))
             .toList()
@@ -1131,7 +1165,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                           const SizedBox(height: 12),
                           FloatingActionButton(
                             heroTag: null,
-                            tooltip: 'Improve this day with AI',
+                            tooltip: 'AI Trip Assistant',
                             backgroundColor: teal,
                             foregroundColor: Colors.white,
                             shape: const CircleBorder(),

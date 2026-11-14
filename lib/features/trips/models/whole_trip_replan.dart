@@ -4,7 +4,7 @@ import 'itinerary_activity.dart';
 enum WholeTripAction {
   reorganize('Reorganize itinerary', 'Keep every existing stop. Redistribute flexible stops across the remaining days according to the request.'),
   relax('Make it relaxed', 'Make the remaining days less busy. Redistribute stops and, if necessary, omit only flexible stops.'),
-  add('Add places', 'Keep every existing stop and include every selected new place. Distribute the new places on suitable days.');
+  add('Add places', 'Keep every existing stop on its original day and in its original relative order. Include every selected new place on suitable days.');
 
   const WholeTripAction(this.label, this.instruction);
   final String label;
@@ -80,6 +80,10 @@ class WholeTripPlan {
       if (item.locked && dayNumber(start, item.activity!.date) != day) {
         throw StateError('AI moved a protected activity to another day.');
       }
+      if (action == WholeTripAction.add && item.activity != null &&
+          dayNumber(start, item.activity!.date) != day) {
+        throw StateError('AI moved an existing activity while adding places.');
+      }
       final position = positions[day] ?? 0;
       stops.add(WholeTripStop(item, day, position));
       positions[day] = position + 1;
@@ -101,6 +105,15 @@ class WholeTripPlan {
           .map((stop) => stop.candidate).toList();
       if (!ReplanOrder.sameOrder(original, proposed)) {
         throw StateError('AI changed the order of protected activities.');
+      }
+      if (action == WholeTripAction.add) {
+        final existing = candidates.where((item) => item.activity != null &&
+          dayNumber(start, item.activity!.date) == day).toList();
+        final retained = stops.where((stop) => stop.day == day && stop.candidate.activity != null)
+            .map((stop) => stop.candidate).toList();
+        if (!ReplanOrder.sameOrder(existing, retained)) {
+          throw StateError('AI reordered your existing activities while adding places.');
+        }
       }
     }
     if (action != WholeTripAction.add &&

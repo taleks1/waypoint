@@ -42,6 +42,8 @@ void main() {
     expect(plan.removed, isEmpty);
     expect(() => parse([(2, 1), (3, 3), (4, 4)], WholeTripAction.add, candidates: candidates), throwsStateError);
     expect(() => parse([(2, 1), (2, 2), (3, 3)], WholeTripAction.add, candidates: candidates), throwsStateError);
+    expect(() => parse([(2, 1), (3, 3), (4, 2), (4, 4)], WholeTripAction.add, candidates: candidates), throwsStateError);
+    expect(() => parse([(2, 2), (2, 1), (3, 3), (4, 4)], WholeTripAction.add, candidates: candidates), throwsStateError);
   });
   test('only relax may omit flexible activities', () {
     expect(parse([(2, 1), (3, 3)], WholeTripAction.relax).removed.single.activity!.id, 'museum');
