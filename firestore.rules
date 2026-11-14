@@ -10,6 +10,14 @@ service cloud.firestore {
       return member(data) && data.get('tripmateAccess', 'edit') == 'edit'
         && data.get('collaborators', {}).get(request.auth.uid, {}).get('role', 'view') == 'edit';
     }
+    // Departure is stored as a local calendar midnight timestamp.
+    // Use the saved departure and trusted server time, not the proposed date.
+    function validDestinationEdit(old, next) {
+      return !next.diff(old).affectedKeys().hasAny([
+        'destination', 'geocodingId', 'city', 'country', 'countryCode',
+        'latitude', 'longitude', 'destinations'
+      ]) || (old.startDate is timestamp && request.time < old.startDate);
+    }
     function tripData(tripId) {
       return get(/databases/$(database)/documents/trips/$(tripId)).data;
     }
@@ -292,7 +300,9 @@ service cloud.firestore {
         && !request.resource.data.keys().hasAny(legacyBudgetFields());
       allow read: if owner(resource.data) || member(resource.data);
       allow delete: if owner(resource.data);
-      allow update: if validTripTitle(request.resource.data) && (ownerUpdate(resource.data, request.resource.data)
+      allow update: if validTripTitle(request.resource.data)
+        && validDestinationEdit(resource.data, request.resource.data)
+        && (ownerUpdate(resource.data, request.resource.data)
         || (editor(resource.data)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'title', 'destination', 'startDate', 'endDate', 'travelers', 'interests',
