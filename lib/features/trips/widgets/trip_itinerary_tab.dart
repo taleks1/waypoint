@@ -9,6 +9,8 @@ import '../../saved/services/saved_place_service.dart';
 import '../models/itinerary_activity.dart';
 import '../models/trip.dart';
 import '../screens/archived_trip_activities_screen.dart';
+import '../screens/ai_replanning_screen.dart';
+import '../services/ai_replanning_service.dart';
 import '../screens/itinerary_screen.dart';
 import '../screens/trip_reservations_screen.dart';
 import '../services/itinerary_service.dart';
@@ -304,6 +306,21 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
     } finally {
       if (mounted) setState(() => _buildingItinerary = false);
     }
+  }
+
+  Future<void> _openAiAssistant() async {
+    final changed = await Navigator.push<bool>(context, MaterialPageRoute(
+      builder: (_) => AiReplanningScreen(trip: widget.trip, date: _selectedDate),
+    ));
+    if (!mounted || changed != true) return;
+    setState(() {
+      _requestedDayRoutes.clear();
+      _routeLegs.clear();
+      _routeErrors.clear();
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('AI itinerary changes saved.')),
+    );
   }
 
   Future<void> _openPlanner() async {
@@ -942,6 +959,20 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                     SliverToBoxAdapter(
                       child: Column(children: [
                         ..._dayHeader(),
+                        if (widget.trip.isOwner && AiReplanningService.isConfigured &&
+                            widget.trip.destinations.length <= 1 &&
+                            !_selectedDate.isBefore(DateUtils.dateOnly(DateTime.now())))
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                            child: SizedBox(
+                              width: double.infinity,
+                              child: FilledButton.icon(
+                                onPressed: _openAiAssistant,
+                                icon: const Icon(Icons.auto_awesome_rounded),
+                                label: const Text('Improve this day with AI'),
+                              ),
+                            ),
+                          ),
                         Align(
                           alignment: Alignment.centerRight,
                           child: Padding(
