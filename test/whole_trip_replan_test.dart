@@ -77,6 +77,21 @@ void main() {
       throwsStateError);
   });
 
+  test('multi-city moves and AI assignments cannot cross city boundaries', () {
+    const cities = {2: 'Rome', 3: 'Rome', 4: 'Florence', 5: 'Florence'};
+    expect(() => WholeTripPlan.moveSelected(before, start: start, firstDay: 2,
+      lastDay: 5, activityIds: {'museum'}, targetDay: 4, dayCities: cities), throwsStateError);
+    expect(WholeTripPlan.moveSelected(before, start: start, firstDay: 2,
+      lastDay: 5, activityIds: {'museum'}, targetDay: 3, dayCities: cities).movedCount(start), 1);
+    expect(() => WholeTripPlan.parse({'stops': [
+      {'day': 2, 'number': 1}, {'day': 3, 'number': 3}, {'day': 4, 'number': 2},
+    ]}, before, start: start, firstDay: 2, lastDay: 5,
+      action: WholeTripAction.reorganize, dayCities: cities), throwsStateError);
+    expect(() => WholeTripPlan.addSelected(before, [added], start: start,
+      firstDay: 2, lastDay: 5, assignments: {'stops': [{'number': 1, 'day': 4}]},
+      allowedDays: {2, 3}), throwsStateError);
+  });
+
   test('rejects duplicate and unknown candidate numbers', () {
     expect(() => parse([(2, 1), (2, 2), (3, 3), (4, 3)], WholeTripAction.reorganize), throwsStateError);
     expect(() => parse([(2, 1), (2, 2), (3, 4)], WholeTripAction.reorganize), throwsStateError);

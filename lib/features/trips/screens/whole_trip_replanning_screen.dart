@@ -27,6 +27,17 @@ class _WholeTripReplanningScreenState extends State<WholeTripReplanningScreen> {
   WholeTripPreview? _preview;
   final _selected = <String>{};
   int? _targetDay;
+  int? _cityIndex;
+
+  List<int> get _remainingCities {
+    final schedule = widget.trip.citySchedule;
+    if (schedule == null) return [];
+    final today = DateUtils.dateOnly(DateTime.now());
+    return [for (var i = 0; i < schedule.destinations.length; i++)
+      if (!WholeTripPlan.dateFor(widget.trip.startDate, schedule.lastDay(i)).isBefore(today)) i];
+  }
+
+  int? get _selectedCity => _cityIndex ?? (_remainingCities.isEmpty ? null : _remainingCities.first);
   bool _loading = false;
   bool _saving = false;
   String? _error;
@@ -59,7 +70,7 @@ class _WholeTripReplanningScreenState extends State<WholeTripReplanningScreen> {
     setState(() { _loading = true; _error = null; });
     try {
       final draft = await _service.prepareWholeTrip(tripId: widget.trip.id,
-        action: _action, request: _controller.text.trim(), type: _type);
+        action: _action, request: _controller.text.trim(), type: _type, cityIndex: _selectedCity);
       if (!mounted) return;
       if (draft.action == WholeTripAction.add || draft.action == WholeTripAction.move) {
         setState(() { _draft = draft; _selected.clear(); _targetDay = null; });
@@ -160,7 +171,7 @@ class _WholeTripReplanningScreenState extends State<WholeTripReplanningScreen> {
     key: const ValueKey('request'),
     padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
     children: [
-      _heading('Improve your entire trip', widget.trip.destination),
+      _heading('Improve your entire trip', widget.trip.displayTitle),
       const SizedBox(height: 20),
       Wrap(spacing: 8, runSpacing: 8, children: [
         for (final action in WholeTripAction.values)
@@ -180,6 +191,18 @@ class _WholeTripReplanningScreenState extends State<WholeTripReplanningScreen> {
       ]),
       const SizedBox(height: 24),
       if (_action == WholeTripAction.add) ...[
+        if (widget.trip.citySchedule != null) ...[
+          DropdownButtonFormField<int>(
+            initialValue: _selectedCity,
+            isExpanded: true,
+            decoration: InputDecoration(labelText: 'City', filled: true, fillColor: Colors.white,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(16))),
+            items: [for (final i in _remainingCities)
+              DropdownMenuItem(value: i, child: Text(widget.trip.citySchedule!.destinations[i].displayName))],
+            onChanged: _busy ? null : (value) => setState(() { _cityIndex = value; _error = null; }),
+          ),
+          const SizedBox(height: 16),
+        ],
         const Text('Type of place', style: TextStyle(color: _dark, fontWeight: FontWeight.w700)),
         const SizedBox(height: 8),
         DropdownButtonFormField<ReplanPlaceType>(
@@ -234,9 +257,9 @@ class _WholeTripReplanningScreenState extends State<WholeTripReplanningScreen> {
         items: [
           DropdownMenuItem(value: 0, child: Text(allowAuto ? 'Let AI choose' : 'Choose a day')),
           for (var day = draft.firstDay; day <= draft.trip.durationInDays; day++)
-            DropdownMenuItem(value: day, child: Text(
-              'Day $day · ${MaterialLocalizations.of(context).formatMediumDate(
-                  WholeTripPlan.dateFor(draft.trip.startDate, day))}')),
+            if (!allowAuto || draft.addDays.contains(day))
+              DropdownMenuItem(value: day, child: Text(
+                'Day $day · ${draft.trip.citySchedule?.destinationForDay(day)?.city ?? MaterialLocalizations.of(context).formatMediumDate(WholeTripPlan.dateFor(draft.trip.startDate, day))}')),
         ],
         onChanged: _busy ? null : (value) => setState(() {
           _targetDay = value == null || value == 0 ? null : value;
@@ -244,7 +267,8 @@ class _WholeTripReplanningScreenState extends State<WholeTripReplanningScreen> {
           if (!allowAuto) {
             _selected.removeWhere((id) => draft.before.any((item) =>
               item.activity?.id == id &&
-              WholeTripPlan.dayNumber(draft.trip.startDate, item.activity!.date) == _targetDay));
+              (WholeTripPlan.dayNumber(draft.trip.startDate, item.activity!.date) == _targetDay ||
+                (_targetDay != null && draft.trip.citySchedule?.destinationForDay(_targetDay!) != draft.trip.destinationForDate(item.activity!.date)))));
           }
         }),
       );
@@ -258,7 +282,7 @@ class _WholeTripReplanningScreenState extends State<WholeTripReplanningScreen> {
       _dayPicker(draft, allowAuto: false),
       const SizedBox(height: 20),
       for (var day = draft.firstDay; day <= draft.trip.durationInDays; day++)
-        if (day != _targetDay && WholeTripPlan.onDay(draft.before, draft.trip.startDate, day)
+        if (day != _targetDay && (_targetDay == null || draft.trip.citySchedule?.destinationForDay(day) == draft.trip.citySchedule?.destinationForDay(_targetDay!)) && WholeTripPlan.onDay(draft.before, draft.trip.startDate, day)
             .any((item) => !item.locked)) ...[
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
@@ -410,7 +434,7 @@ class _WholeTripReplanningScreenState extends State<WholeTripReplanningScreen> {
       key: const ValueKey('preview'),
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
       children: [
-        _heading('Your updated trip', widget.trip.destination),
+        _heading('Your updated trip', widget.trip.displayTitle),
         const SizedBox(height: 16),
         Text(changed.isEmpty ? 'No changes suggested. Try another request.'
             : '${changed.length} days updated', style: const TextStyle(

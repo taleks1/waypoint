@@ -57,6 +57,7 @@ class WholeTripPlan {
   static WholeTripPlan moveSelected(List<ReplanCandidate> before, {
     required DateTime start, required int firstDay, required int lastDay,
     required Set<String> activityIds, required int targetDay,
+    Map<int, String> dayCities = const {},
   }) {
     if (targetDay < firstDay || targetDay > lastDay || activityIds.isEmpty) {
       throw StateError('Choose activities and an available destination day.');
@@ -66,6 +67,9 @@ class WholeTripPlan {
         item.locked || item.activity == null ||
         dayNumber(start, item.activity!.date) == targetDay)) {
       throw StateError('Choose flexible activities from another day.');
+    }
+    if (selected.any((item) => dayCities[dayNumber(start, item.activity!.date)] != dayCities[targetDay])) {
+      throw StateError('Activities can only move to another day in the same city.');
     }
     final stops = <WholeTripStop>[];
     for (var day = firstDay; day <= lastDay; day++) {
@@ -86,6 +90,7 @@ class WholeTripPlan {
       List<ReplanCandidate> added, {
     required DateTime start, required int firstDay, required int lastDay,
     required Object? assignments,
+    Set<int>? allowedDays,
   }) {
     if (added.isEmpty || added.any((item) => item.activity != null ||
         item.placeId == null || item.placeId!.isEmpty)) {
@@ -109,7 +114,8 @@ class WholeTripPlan {
       final day = entry['day'] as int;
       final number = entry['number'] as int;
       if (day < firstDay || day > lastDay || number < 1 ||
-          number > added.length || !used.add(number)) {
+          number > added.length || !used.add(number) ||
+          (allowedDays != null && !allowedDays.contains(day))) {
         throw StateError('AI returned an unavailable day or duplicate place.');
       }
       byDay.putIfAbsent(day, () => []).add(added[number - 1]);
@@ -132,6 +138,7 @@ class WholeTripPlan {
   static WholeTripPlan parse(Object? response, List<ReplanCandidate> candidates, {
     required DateTime start, required int firstDay, required int lastDay,
     required WholeTripAction action,
+    Map<int, String> dayCities = const {},
   }) {
     if (response is! Map || response['stops'] is! List) {
       throw StateError('AI returned an invalid trip plan.');
@@ -152,6 +159,9 @@ class WholeTripPlan {
         throw StateError('AI returned an invalid day or repeated stop.');
       }
       final item = candidates[number - 1];
+      if (item.activity != null && dayCities[dayNumber(start, item.activity!.date)] != dayCities[day]) {
+        throw StateError('AI moved an activity to a different city. Try again.');
+      }
       if (item.locked && dayNumber(start, item.activity!.date) != day) {
         throw StateError('AI moved a protected activity to another day.');
       }

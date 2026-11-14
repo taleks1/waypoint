@@ -926,7 +926,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
       builder: (context, snapshot) {
         final canImproveDay = widget.trip.isOwner &&
             AiReplanningService.isConfigured &&
-            widget.trip.destinations.length <= 1 &&
+            (widget.trip.destinations.length <= 1 || widget.trip.citySchedule != null) &&
             !DateUtils.dateOnly(widget.trip.endDate).isBefore(DateUtils.dateOnly(DateTime.now()));
         final activities = (snapshot.data ?? <ItineraryActivity>[])
             .where((item) => DateUtils.isSameDay(item.date, _selectedDate))

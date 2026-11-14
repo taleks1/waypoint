@@ -430,7 +430,7 @@ class _AiReplanningScreenState extends State<AiReplanningScreen> {
     key: const ValueKey('suggestions'),
     padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
     children: [
-      _heading('Choose a place', widget.trip.destination),
+      _heading('Choose a place', (widget.trip.destinationForDate(widget.date)?.displayName ?? widget.trip.destination)),
       const SizedBox(height: 8),
       Text('${suggestions.places.length} matching suggestions · ${suggestions.type.label}',
         style: const TextStyle(color: teal, fontWeight: FontWeight.w600)),
