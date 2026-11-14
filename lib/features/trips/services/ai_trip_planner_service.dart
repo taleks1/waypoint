@@ -7,6 +7,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
 import '../models/ai_trip_preferences.dart';
+import '../models/trip_city_schedule.dart';
+import 'destination_search_service.dart';
 
 class AiTripPlannerService {
   // A text model available on the Gemini Developer API free tier.
@@ -23,6 +25,7 @@ class AiTripPlannerService {
   static final _schema = Schema.object(
     properties: {
       'destination': Schema.string(nullable: true),
+      'destinations': Schema.array(items: Schema.string()),
       'startDate': Schema.string(nullable: true),
       'endDate': Schema.string(nullable: true),
       'durationDays': Schema.integer(nullable: true),
@@ -41,6 +44,46 @@ class AiTripPlannerService {
       ),
     },
   );
+
+  Future<List<int>> suggestCityDays({
+    required List<Destination> cities, required int totalDays,
+    required List<String> interests, required String pace,
+  }) async {
+    if (!isConfigured || FirebaseAuth.instance.currentUser == null) {
+      throw StateError('AI allocation is available on signed-in mobile devices.');
+    }
+    if (cities.length < 2 || totalDays < cities.length || cities.length > TripCitySchedule.maxCities) {
+      throw StateError('Choose at least one day per city.');
+    }
+    final token = await FirebaseAppCheck.instance.getToken();
+    if (token == null || token.isEmpty) throw StateError('App Check verification failed.');
+    final model = FirebaseAI.googleAI().generativeModel(
+      model: modelName,
+      generationConfig: GenerationConfig(responseMimeType: 'application/json',
+        responseSchema: Schema.object(properties: {
+          'days': Schema.array(items: Schema.integer()),
+        }), maxOutputTokens: 1024),
+      systemInstruction: Content.system(
+        'Allocate the total inclusive trip days to the supplied cities in their exact order. '
+        'Return one positive integer per city, summing exactly to totalDays. '
+        'Consider interests and pace; leave room for intercity travel on arrival days. '
+        'Never add cities or invent transport schedules or prices.'),
+    );
+    final response = await model.generateContent([Content.text(jsonEncode({
+      'cities': cities.map((city) => city.displayName).toList(),
+      'totalDays': totalDays, 'interests': interests, 'pace': pace,
+    }))]).timeout(const Duration(seconds: 45));
+    final raw = jsonDecode(response.text ?? '{}');
+    final values = raw is Map ? raw['days'] : null;
+    if (values is! List || values.any((value) => value is! int)) {
+      throw StateError('AI returned an invalid allocation. Try again or edit the days.');
+    }
+    final days = values.cast<int>().toList();
+    if (!TripCitySchedule.valid(days, cities.length, totalDays)) {
+      throw StateError('AI returned an invalid allocation. Try again or edit the days.');
+    }
+    return days;
+  }
 
   Future<AiTripPreferences> interpret(String prompt) async {
     if (!isConfigured) {
@@ -65,7 +108,9 @@ class AiTripPlannerService {
       systemInstruction: Content.system(
         'Extract travel preferences only. Today is $today. '
         'Use English city and country (City, Country) when known. '
-        'Extract one primary destination. Use null for missing or ambiguous '
+        'Extract all explicitly requested cities in visit order (up to five), with country when known. '
+        'Set destination to the first city and destinations to the ordered list, or empty if none. '
+        'Do not invent additional cities. Use null for missing or ambiguous '
         'details. Exact dates must be YYYY-MM-DD; do not invent dates or years. '
         'Duration is inclusive days, not nights. If the user gives a number of days, '
         'preserve that exact duration. Do not invent a start date for duration alone. '

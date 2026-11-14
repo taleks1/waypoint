@@ -2,6 +2,7 @@
 class AiTripPreferences {
   const AiTripPreferences({
     this.destination,
+    this.destinations = const [],
     this.startDate,
     this.endDate,
     this.durationDays,
@@ -13,6 +14,10 @@ class AiTripPreferences {
   });
 
   final String? destination;
+  final List<String> destinations;
+
+  List<String> get requestedDestinations => destinations.isNotEmpty
+      ? destinations : (destination == null ? const [] : [destination!]);
   final DateTime? startDate;
   final DateTime? endDate;
   final int? durationDays;
@@ -72,6 +77,10 @@ class AiTripPreferences {
 
   factory AiTripPreferences.fromJson(Map<String, dynamic> json, {DateTime? now}) {
     final destination = json['destination'];
+    final rawCities = json['destinations'];
+    final cities = rawCities is List ? rawCities.whereType<String>()
+        .map((item) => item.trim()).where((item) => item.isNotEmpty).toSet().take(5).toList()
+        : <String>[];
     final today = now ?? DateTime.now();
     final firstDay = DateTime(today.year, today.month, today.day);
     final start = _date(json['startDate']);
@@ -100,8 +109,9 @@ class AiTripPreferences {
     final style = json['travelStyle'];
     final interests = json['interests'];
     return AiTripPreferences(
-      destination: destination is String && destination.trim().isNotEmpty
+      destination: cities.isNotEmpty ? cities.first : destination is String && destination.trim().isNotEmpty
           ? destination.trim() : null,
+      destinations: cities,
       startDate: validStart,
       endDate: validEnd,
       durationDays: duration,
@@ -119,13 +129,13 @@ class AiTripPreferences {
   }
 
   AiTripPreferences withBudgetCurrency(String currency) => AiTripPreferences(
-    destination: destination, startDate: startDate, endDate: endDate,
+    destination: destination, destinations: destinations, startDate: startDate, endDate: endDate,
     durationDays: durationDays, travelers: travelers, interests: interests,
     travelStyle: travelStyle, budget: budget, currency: currency,
   );
 
   AiTripPreferences withoutBudget() => AiTripPreferences(
-    destination: destination, startDate: startDate, endDate: endDate,
+    destination: destination, destinations: destinations, startDate: startDate, endDate: endDate,
     durationDays: durationDays, travelers: travelers, interests: interests,
     travelStyle: travelStyle,
   );

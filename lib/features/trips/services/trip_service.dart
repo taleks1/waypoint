@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../models/trip.dart';
+import '../models/trip_city_schedule.dart';
 import '../models/itinerary_activity.dart';
 import 'destination_search_service.dart';
 import 'trip_edit_plan.dart';
@@ -38,6 +39,8 @@ class TripService {
     String? countryCode,
     double? latitude,
     double? longitude,
+    List<Destination> destinations = const [],
+    TripCitySchedule? citySchedule,
   }) async {
     final userId = _currentUserId;
 
@@ -54,6 +57,8 @@ class TripService {
       id: document.id,
       userId: userId,
       destination: destination.trim(),
+      destinations: destinations,
+      citySchedule: citySchedule,
       startDate: startDate,
       endDate: endDate,
       travelers: travelers,

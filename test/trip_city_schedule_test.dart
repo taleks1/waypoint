@@ -1,0 +1,38 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:waypoint/features/trips/models/trip_city_schedule.dart';
+import 'package:waypoint/features/trips/models/ai_trip_preferences.dart';
+import 'package:waypoint/features/trips/services/destination_search_service.dart';
+
+void main() {
+  const rome = Destination(city: 'Rome', country: 'Italy', countryCode: 'IT',
+    latitude: 41.9, longitude: 12.5);
+  const florence = Destination(city: 'Florence', country: 'Italy', countryCode: 'IT',
+    latitude: 43.77, longitude: 11.25);
+  const venice = Destination(city: 'Venice', country: 'Italy', countryCode: 'IT',
+    latitude: 45.44, longitude: 12.33);
+  const cities = [rome, florence, venice];
+  test('allocates contiguous inclusive city stays', () {
+    final schedule = TripCitySchedule.create(cities, [4, 2, 3], 9);
+    expect(schedule.firstDay(1), 5);
+    expect(schedule.lastDay(1), 6);
+    expect(schedule.destinationForDay(4), rome);
+    expect(schedule.destinationForDay(5), florence);
+    expect(schedule.destinationForDay(9), venice);
+    expect(schedule.destinationForDay(10), isNull);
+    expect(TripCitySchedule.fromMap(schedule.toMap(), cities, 9)?.days, [4, 2, 3]);
+    expect(TripCitySchedule.fromMap(schedule.toMap(), cities.reversed.toList(), 9), isNull);
+    expect(TripCitySchedule.fromMap(schedule.toMap(), cities, 8), isNull);
+  });
+  test('rejects missing and excessive days', () {
+    expect(() => TripCitySchedule.create(cities, [4, 0, 5], 9), throwsStateError);
+    expect(() => TripCitySchedule.create(cities, [4, 2, 2], 9), throwsStateError);
+    expect(TripCitySchedule.balanced(3, 10), [4, 3, 3]);
+  });
+  test('AI preferences keep ordered destinations when budget changes', () {
+    final p = AiTripPreferences.fromJson({'destinations': ['Rome, Italy', 'Florence, Italy', 'Venice, Italy'],
+      'durationDays': 9, 'budget': 1800, 'currency': 'EUR'});
+    expect(p.destination, 'Rome, Italy');
+    expect(p.withoutBudget().requestedDestinations, p.requestedDestinations);
+    expect(p.withBudgetCurrency('USD').requestedDestinations, p.requestedDestinations);
+  });
+}
