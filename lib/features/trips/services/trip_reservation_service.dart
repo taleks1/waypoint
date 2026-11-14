@@ -10,8 +10,8 @@ class TripReservationService {
   DocumentReference<Map<String, dynamic>> _trip(String tripId) =>
       _db.collection('trips').doc(tripId);
 
-  Stream<List<TripReservation>> watch(String tripId) =>
-      _trip(tripId).collection('reservations').orderBy('date').snapshots().map((snapshot) {
+  Stream<List<TripReservation>> watch(String tripId, {bool options = false}) =>
+      _trip(tripId).collection(options ? 'travelOptions' : 'reservations').orderBy('date').snapshots().map((snapshot) {
         final items = snapshot.docs.map(TripReservation.fromDocument).toList();
         items.sort((a, b) {
           final day = a.date.compareTo(b.date);
@@ -24,7 +24,7 @@ class TripReservationService {
 
   static String itineraryId(String reservationId) => 'reservation_$reservationId';
 
-  Future<void> save(String tripId, TripReservation booking) async {
+  Future<void> save(String tripId, TripReservation booking, {String? sourceOptionId}) async {
     final error = booking.validate();
     if (error != null) throw ArgumentError(error);
     if (FirebaseAuth.instance.currentUser == null) throw StateError('Sign in first.');
@@ -54,6 +54,12 @@ class TripReservationService {
       }
       final existing = await transaction.get(ref);
       final activity = await transaction.get(activityRef);
+      final optionRef = sourceOptionId == null ? null : parent.collection('travelOptions').doc(sourceOptionId);
+      if (optionRef != null) {
+        if (booking.id.isNotEmpty || !(await transaction.get(optionRef)).exists) {
+          throw StateError('This saved option is no longer available.');
+        }
+      }
       if (booking.id.isNotEmpty && !existing.exists) {
         throw StateError('This booking no longer exists.');
       }
@@ -69,6 +75,7 @@ class TripReservationService {
         data['createdAt'] = FieldValue.serverTimestamp();
       }
       transaction.set(ref, data, SetOptions(merge: true));
+      if (optionRef != null) transaction.delete(optionRef);
       final old = activity.data();
       if (booking.addToItinerary) {
         if (activity.exists && old?['reservationId'] != ref.id) {
@@ -93,6 +100,45 @@ class TripReservationService {
       } else if (activity.exists && old?['reservationId'] == ref.id) {
         transaction.delete(activityRef);
       }
+    });
+  }
+
+  /// Shortlisted options are not bookings, expenses or itinerary entries.
+  Future<void> saveOption(String tripId, TripReservation option) async {
+    final error = option.validate();
+    if (error != null) throw ArgumentError(error);
+    if (option.addToItinerary || option.reference.isNotEmpty ||
+        ![ReservationType.flight, ReservationType.accommodation].contains(option.type)) {
+      throw ArgumentError('Only flight and accommodation options can be saved.');
+    }
+    final parent = _trip(tripId);
+    final collection = parent.collection('travelOptions');
+    final ref = option.id.isEmpty ? collection.doc() : collection.doc(option.id);
+    await _db.runTransaction((transaction) async {
+      final data = (await transaction.get(parent)).data();
+      if (data == null || !Trip.fromMap(tripId, data).canEdit) {
+        throw StateError('You do not have permission to edit travel options.');
+      }
+      final existing = await transaction.get(ref);
+      if (option.id.isNotEmpty && !existing.exists) {
+        throw StateError('This saved option no longer exists.');
+      }
+      transaction.set(ref, {
+        ...option.toMap(),
+        'updatedAt': FieldValue.serverTimestamp(),
+        if (!existing.exists) 'createdAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    });
+  }
+
+  Future<void> deleteOption(String tripId, String optionId) async {
+    final parent = _trip(tripId);
+    await _db.runTransaction((transaction) async {
+      final data = (await transaction.get(parent)).data();
+      if (data == null || !Trip.fromMap(tripId, data).canEdit) {
+        throw StateError('You do not have permission to delete travel options.');
+      }
+      transaction.delete(parent.collection('travelOptions').doc(optionId));
     });
   }
 

@@ -443,3 +443,29 @@ test('editor can atomically save a booking and linked itinerary entry', async ()
   removal.delete(activity);
   await assertSucceeds(removal.commit());
 });
+
+
+const optionRef = (db, id = 'option1') => doc(db, 'trips', tripId, 'travelOptions', id);
+const optionData = () => ({ ...reservationData(), reference: '', addToItinerary: false });
+
+test('saved travel options are separate from bookings and respect trip roles', async () => {
+  await assertSucceeds(setDoc(optionRef(ownerDb()), optionData()));
+  await assertFails(getDoc(optionRef(friendDb())));
+  await invite('view');
+  await assertSucceeds(accept(friendDb(), 'view'));
+  await assertSucceeds(getDoc(optionRef(friendDb())));
+  await assertFails(updateDoc(optionRef(friendDb()), { title: 'Changed', updatedAt: serverTimestamp() }));
+  await assertFails(setDoc(optionRef(friendDb(), 'other'), optionData()));
+  await assertFails(setDoc(optionRef(ownerDb(), 'invalid'), { ...optionData(), addToItinerary: true }));
+  await assertFails(setDoc(optionRef(ownerDb(), 'invalid'), { ...optionData(), reference: 'ABC123' }));
+  await assertFails(setDoc(optionRef(ownerDb(), 'invalid'), { ...optionData(), type: 'restaurant' }));
+  await assertSucceeds(updateDoc(trip(ownerDb()), { ['collaborators.' + uid + '.role']: 'edit' }));
+  await assertSucceeds(updateDoc(optionRef(friendDb()), { title: 'Shortlisted flight', updatedAt: serverTimestamp() }));
+  const batch = writeBatch(friendDb());
+  batch.set(reservationRef(friendDb(), 'confirmed'), reservationData());
+  batch.delete(optionRef(friendDb()));
+  await assertSucceeds(batch.commit());
+  const snapshot = await getDoc(optionRef(friendDb()));
+  if (snapshot.exists()) throw new Error('Converted option was not removed');
+  await assertSucceeds(getDoc(reservationRef(friendDb(), 'confirmed')));
+});

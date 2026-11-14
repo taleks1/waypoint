@@ -38,8 +38,9 @@ String _when(BuildContext context, TripReservation booking) {
 }
 
 class TripReservationsScreen extends StatefulWidget {
-  const TripReservationsScreen({super.key, required this.trip});
+  const TripReservationsScreen({super.key, required this.trip, this.options = false});
   final Trip trip;
+  final bool options;
 
   @override
   State<TripReservationsScreen> createState() => _TripReservationsScreenState();
@@ -53,23 +54,35 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
   @override
   void initState() {
     super.initState();
-    _bookings = _service.watch(widget.trip.id);
+    _bookings = _service.watch(widget.trip.id, options: widget.options);
     _tripStream = FirebaseFirestore.instance.collection('trips').doc(widget.trip.id).snapshots();
   }
 
   Future<void> _edit(Trip trip, [TripReservation? booking]) async {
     if (!trip.canEdit) return;
     await Navigator.push<bool>(context, MaterialPageRoute(
-      builder: (_) => ReservationEditorScreen(trip: trip, booking: booking),
+      builder: (_) => ReservationEditorScreen(trip: trip, booking: booking, optionMode: widget.options),
     ));
+  }
+
+  Future<void> _confirm(Trip trip, TripReservation option) async {
+    if (!trip.canEdit) return;
+    final saved = await Navigator.push<bool>(context, MaterialPageRoute(
+      builder: (_) => ReservationEditorScreen(trip: trip, draft: option, sourceOptionId: option.id),
+    ));
+    if (mounted && saved == true) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Reservation added to My reservations.')));
+    }
   }
 
   Future<void> _delete(Trip trip, TripReservation booking) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Delete reservation?'),
-        content: const Text('This removes the reservation and its linked itinerary entry, if any. Recorded expenses will not be deleted.'),
+        title: Text(widget.options ? 'Remove saved option?' : 'Delete reservation?'),
+        content: Text(widget.options
+            ? 'This removes the shortlisted option only.'
+            : 'This removes the reservation and its linked itinerary entry, if any. Recorded expenses will not be deleted.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
           FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Delete')),
@@ -78,13 +91,17 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
     );
     if (!mounted || confirmed != true) return;
     try {
-      await _service.delete(trip.id, booking);
+      if (widget.options) {
+        await _service.deleteOption(trip.id, booking.id);
+      } else {
+        await _service.delete(trip.id, booking);
+      }
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Reservation deleted.')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(widget.options ? 'Option removed.' : 'Reservation deleted.')));
       }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not delete reservation.')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(widget.options ? 'Could not remove option.' : 'Could not delete reservation.')));
       }
     }
   }
@@ -135,7 +152,7 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
         subtitle: Padding(
           padding: const EdgeInsets.only(top: 5),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(booking.type.label, style: const TextStyle(color: _teal, fontSize: 12, fontWeight: FontWeight.w700)),
+            Text(widget.options ? '${booking.type.label} · Not booked' : booking.type.label, style: const TextStyle(color: _teal, fontSize: 12, fontWeight: FontWeight.w700)),
             const SizedBox(height: 3),
             Text(_when(context, booking), style: const TextStyle(color: _muted, fontSize: 12)),
             if (route.isNotEmpty) Text(route, style: const TextStyle(color: _dark, fontSize: 12)),
@@ -160,13 +177,19 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
                   OutlinedButton.icon(
                     onPressed: () => _openLink(booking.url),
                     icon: const Icon(Icons.open_in_new_rounded, size: 17),
-                    label: const Text('Open booking'),
+                    label: Text(widget.options ? 'Open offer / search' : 'Open booking'),
                   ),
-                if (trip.canEditExpenses)
+                if (!widget.options && trip.canEditExpenses)
                   OutlinedButton.icon(
                     onPressed: () => showTripExpenseSheet(context, trip: trip, reservation: booking),
                     icon: const Icon(Icons.payments_outlined, size: 17),
                     label: const Text('Add expense'),
+                  ),
+                if (widget.options && trip.canEdit)
+                  FilledButton.icon(
+                    onPressed: () => _confirm(trip, booking),
+                    icon: const Icon(Icons.check_circle_outline, size: 17),
+                    label: const Text('I booked this'),
                   ),
                 if (trip.canEdit)
                   TextButton.icon(
@@ -199,7 +222,7 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
         backgroundColor: _background,
         appBar: AppBar(
           backgroundColor: _background, foregroundColor: _dark,
-          title: const Text('Reservations', style: TextStyle(fontWeight: FontWeight.w800)),
+          title: Text(widget.options ? 'Saved travel options' : 'Reservations', style: const TextStyle(fontWeight: FontWeight.w800)),
         ),
         floatingActionButton: trip?.canEdit == true
             ? FloatingActionButton.extended(
@@ -209,7 +232,7 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
                   }
                 },
                 backgroundColor: _teal, foregroundColor: Colors.white,
-                icon: const Icon(Icons.add_rounded), label: const Text('Add booking'),
+                icon: const Icon(Icons.add_rounded), label: Text(widget.options ? 'Save option' : 'Add booking'),
               )
             : null,
         body: tripSnapshot.hasError || (tripSnapshot.hasData && trip == null)
@@ -227,7 +250,17 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
                         children: [
                           Text(trip.displayTitle, style: const TextStyle(color: _dark, fontSize: 24, fontWeight: FontWeight.w800)),
                           const SizedBox(height: 5),
-                          const Text('Keep all your travel confirmations together.', style: TextStyle(color: _muted)),
+                          Text(widget.options
+                              ? 'Shortlist flights and stays. These are not confirmed bookings and prices may change.'
+                              : 'Keep all your travel confirmations together.', style: const TextStyle(color: _muted)),
+                          if (!widget.options)
+                            TextButton.icon(
+                              onPressed: () => Navigator.push(context, MaterialPageRoute(
+                                builder: (_) => TripReservationsScreen(trip: trip, options: true),
+                              )),
+                              icon: const Icon(Icons.bookmark_border_rounded),
+                              label: const Text('Saved travel options'),
+                            ),
                           const SizedBox(height: 16),
                           if (bookings.isEmpty)
                             Container(
@@ -236,12 +269,12 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
                               child: Column(children: [
                                 const Icon(Icons.confirmation_number_outlined, color: _teal, size: 44),
                                 const SizedBox(height: 12),
-                                const Text('No reservations yet', style: TextStyle(color: _dark, fontWeight: FontWeight.w800, fontSize: 17)),
+                                Text(widget.options ? 'No saved options yet' : 'No reservations yet', style: const TextStyle(color: _dark, fontWeight: FontWeight.w800, fontSize: 17)),
                                 const SizedBox(height: 8),
-                                const Text('Add your flights, stays, transport or tours.', textAlign: TextAlign.center, style: TextStyle(color: _muted)),
+                                Text(widget.options ? 'Save a flight or hotel link to compare later.' : 'Add your flights, stays, transport or tours.', textAlign: TextAlign.center, style: const TextStyle(color: _muted)),
                                 if (trip.canEdit) ...[
                                   const SizedBox(height: 16),
-                                  FilledButton.icon(onPressed: () => _edit(trip), icon: const Icon(Icons.add), label: const Text('Add your first booking')),
+                                  FilledButton.icon(onPressed: () => _edit(trip), icon: const Icon(Icons.add), label: Text(widget.options ? 'Save your first option' : 'Add your first booking')),
                                 ],
                               ]),
                             )
@@ -257,9 +290,12 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
 }
 
 class ReservationEditorScreen extends StatefulWidget {
-  const ReservationEditorScreen({super.key, required this.trip, this.booking});
+  const ReservationEditorScreen({super.key, required this.trip, this.booking, this.draft, this.optionMode = false, this.sourceOptionId});
   final Trip trip;
   final TripReservation? booking;
+  final TripReservation? draft;
+  final bool optionMode;
+  final String? sourceOptionId;
 
   @override
   State<ReservationEditorScreen> createState() => _ReservationEditorScreenState();
@@ -275,6 +311,8 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
   late String _endTime;
   late bool _linked;
   bool _saving = false;
+  bool _confirmed = false;
+  bool get _converting => widget.sourceOptionId != null;
 
   final _title = TextEditingController();
   final _provider = TextEditingController();
@@ -288,20 +326,22 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
   @override
   void initState() {
     super.initState();
-    final booking = widget.booking;
+    final booking = widget.booking ?? widget.draft;
     _type = booking?.type ?? ReservationType.flight;
     _date = DateUtils.dateOnly(booking?.date ?? widget.trip.startDate);
     _endDate = booking?.endDate;
     _startTime = booking?.startTime ?? '';
     _endTime = booking?.endTime ?? '';
-    _linked = booking?.addToItinerary ?? false;
+    _linked = !widget.optionMode && (booking?.addToItinerary ?? false);
     _title.text = booking?.title ?? '';
-    _provider.text = booking?.provider ?? '';
+    final provider = booking?.provider ?? '';
+    _provider.text = _converting && (provider == 'Skyscanner' || provider == 'Booking.com') ? '' : provider;
     _reference.text = booking?.reference ?? '';
     _from.text = booking?.from ?? '';
     _to.text = booking?.to ?? '';
     _address.text = booking?.address ?? '';
-    _url.text = booking?.url ?? '';
+    // A saved search link is not a booking confirmation link.
+    _url.text = _converting ? '' : booking?.url ?? '';
     _notes.text = booking?.notes ?? '';
   }
 
@@ -376,15 +416,15 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
   }
 
   Future<void> _save() async {
-    if (_saving || !_form.currentState!.validate()) return;
+    if (_saving || (_converting && !_confirmed) || !_form.currentState!.validate()) return;
     final booking = TripReservation(
       id: widget.booking?.id ?? '',
       type: _type, title: _title.text.trim(),
       date: _date, endDate: _endDate, startTime: _startTime, endTime: _endTime,
-      provider: _provider.text.trim(), reference: _reference.text.trim(),
+      provider: _provider.text.trim(), reference: widget.optionMode ? '' : _reference.text.trim(),
       from: _transport ? _from.text.trim() : '', to: _transport ? _to.text.trim() : '',
       address: _address.text.trim(), url: _url.text.trim(), notes: _notes.text.trim(),
-      addToItinerary: _linked && _withinTrip,
+      addToItinerary: !widget.optionMode && _linked && _withinTrip,
     );
     final error = booking.validate();
     if (error != null) {
@@ -394,11 +434,15 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
     FocusScope.of(context).unfocus();
     setState(() => _saving = true);
     try {
-      await _service.save(widget.trip.id, booking);
+      if (widget.optionMode) {
+        await _service.saveOption(widget.trip.id, booking);
+      } else {
+        await _service.save(widget.trip.id, booking, sourceOptionId: widget.sourceOptionId);
+      }
       if (mounted) Navigator.pop(context, true);
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not save reservation. Check trip access and try again.')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(widget.optionMode ? 'Could not save option. Check trip access and try again.' : 'Could not save reservation. Check trip access and try again.')));
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -465,7 +509,9 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
     backgroundColor: _background,
     appBar: AppBar(
       backgroundColor: _background, foregroundColor: _dark,
-      title: Text(widget.booking == null ? 'Add reservation' : 'Edit reservation', style: const TextStyle(fontWeight: FontWeight.w800)),
+      title: Text(widget.optionMode ? (widget.booking == null ? 'Save travel option' : 'Edit travel option')
+          : _converting ? 'Confirm reservation'
+          : widget.booking == null ? 'Add reservation' : 'Edit reservation', style: const TextStyle(fontWeight: FontWeight.w800)),
     ),
     body: SafeArea(
       top: false,
@@ -475,13 +521,18 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
           padding: const EdgeInsets.fromLTRB(18, 10, 18, 24),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           children: [
-            _section('Booking details', [
+            if (widget.optionMode)
+              const Padding(padding: EdgeInsets.only(bottom: 16), child: Text('Save a public offer or search link for later. This does not make a booking.', style: TextStyle(color: _muted, height: 1.4))),
+            if (_converting)
+              const Padding(padding: EdgeInsets.only(bottom: 16), child: Text('Review the actual booking confirmation. Correct dates, times and provider details before saving. A round trip may need two flight reservations.', style: TextStyle(color: _muted, height: 1.4))),
+            _section(widget.optionMode ? 'Option details' : 'Booking details', [
               DropdownButtonFormField<ReservationType>(
                 initialValue: _type,
                 isExpanded: true,
                 decoration: _decoration('Booking type'),
                 items: [
                   for (final type in ReservationType.values)
+                    if (!widget.optionMode || type == ReservationType.flight || type == ReservationType.accommodation)
                     DropdownMenuItem(value: type, child: Row(children: [
                       Icon(reservationIcon(type), color: _teal, size: 19),
                       const SizedBox(width: 9),
@@ -493,11 +544,11 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
                 },
               ),
               const SizedBox(height: 13),
-              _field(_title, 'Booking name', isRequired: true, max: 160,
+              _field(_title, widget.optionMode ? 'Option name' : 'Booking name', isRequired: true, max: 160,
                 hint: _type == ReservationType.flight ? 'e.g. Skopje to Rome' : 'e.g. Hotel Roma'),
               _field(_provider, 'Provider (optional)',
                 hint: _type == ReservationType.flight ? 'Airline / flight number' : 'Company or venue'),
-              _field(_reference, 'Booking reference (optional)'),
+              if (!widget.optionMode) _field(_reference, 'Booking reference (optional)'),
             ]),
             _section('Dates & local times', [
               _choiceRow('$_startLabel date', _dateLabel(context, _date), Icons.calendar_month_outlined, () => _pickDate(false)),
@@ -516,12 +567,13 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
                 _field(_to, 'To (optional)', hint: 'Airport, station or drop-off'),
               ],
               _field(_address, 'Address / meeting point (optional)'),
-              _field(_url, 'Booking link (optional)', url: true, max: 2048),
-              _field(_notes, 'Notes (optional)', max: 2000, lines: 3),
+              _field(_url, widget.optionMode ? 'Public offer / search link (optional)' : 'Booking link (optional)', url: true, max: 2048),
+              _field(_notes, 'Notes (optional)', max: 2000, lines: 3,
+                hint: widget.optionMode ? 'Quoted price, baggage, room details...' : null),
               const Text('Booking details are visible to accepted travelmates. Do not include payment card details, passwords or private sign-in links.',
                 style: TextStyle(color: _muted, fontSize: 12, height: 1.4)),
             ]),
-            _section('Itinerary', [
+            if (!widget.optionMode) _section('Itinerary', [
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Add to itinerary', style: TextStyle(color: _dark, fontWeight: FontWeight.w700)),
@@ -536,19 +588,30 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
                 const Text('Saving removes the linked itinerary entry. Recorded expenses stay in Budget.',
                   style: TextStyle(color: _muted, fontSize: 12)),
             ]),
-            const Padding(
+            if (!widget.optionMode) const Padding(
               padding: EdgeInsets.only(bottom: 14),
               child: Text('After saving, use Add expense to record the cost and split it with your travelmates.',
                 style: TextStyle(color: _muted, fontSize: 13)),
             ),
+            if (_converting)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: _confirmed,
+                  onChanged: _saving ? null : (value) => setState(() => _confirmed = value ?? false),
+                  title: const Text('I have booked this with the provider.', style: TextStyle(color: _dark, fontWeight: FontWeight.w700)),
+                  subtitle: const Text('Waypoint does not verify or complete the booking.', style: TextStyle(color: _muted, fontSize: 12)),
+                ),
+              ),
             FilledButton(
               key: const Key('save-reservation'),
-              onPressed: _saving ? null : _save,
+              onPressed: _saving || (_converting && !_confirmed) ? null : _save,
               style: FilledButton.styleFrom(backgroundColor: _teal, foregroundColor: Colors.white,
                 minimumSize: const Size.fromHeight(52), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
               child: _saving
                   ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                  : Text(widget.booking == null ? 'Save reservation' : 'Save changes', style: const TextStyle(fontWeight: FontWeight.w800)),
+                  : Text(widget.optionMode ? (widget.booking == null ? 'Save option' : 'Save changes') : _converting ? 'Confirm reservation' : widget.booking == null ? 'Save reservation' : 'Save changes', style: const TextStyle(fontWeight: FontWeight.w800)),
             ),
           ],
         ),

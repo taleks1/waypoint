@@ -180,7 +180,7 @@ class TripService {
     }
 
     // Delete children before the parent; Firestore does not cascade deletes.
-    for (final name in ['activities', 'expenses', 'memberPhotos', 'reservations']) {
+    for (final name in ['activities', 'expenses', 'memberPhotos', 'reservations', 'travelOptions']) {
       final collection = document.reference.collection(name);
       while (true) {
         final snapshot = await collection.limit(200).get(const GetOptions(source: Source.server));

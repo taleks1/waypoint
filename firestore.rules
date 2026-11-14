@@ -314,6 +314,23 @@ service cloud.firestore {
         allow read: if owner(tripData(tripId)) || member(tripData(tripId));
         allow create, update, delete: if owner(tripData(tripId)) || editor(tripData(tripId));
       }
+      // A shortlisted offer is never a confirmed reservation or budget item.
+      match /travelOptions/{optionId} {
+        allow read: if owner(tripData(tripId)) || member(tripData(tripId));
+        allow create: if (owner(tripData(tripId)) || editor(tripData(tripId)))
+          && validReservation(request.resource.data)
+          && request.resource.data.type in ['flight', 'accommodation']
+          && request.resource.data.addToItinerary == false
+          && request.resource.data.reference == ''
+          && request.resource.data.createdAt == request.time;
+        allow update: if (owner(tripData(tripId)) || editor(tripData(tripId)))
+          && validReservation(request.resource.data)
+          && request.resource.data.type in ['flight', 'accommodation']
+          && request.resource.data.addToItinerary == false
+          && request.resource.data.reference == ''
+          && request.resource.data.createdAt == resource.data.createdAt;
+        allow delete: if owner(tripData(tripId)) || editor(tripData(tripId));
+      }
       match /reservations/{reservationId} {
         allow read: if owner(tripData(tripId)) || member(tripData(tripId));
         allow create: if (owner(tripData(tripId)) || editor(tripData(tripId)))

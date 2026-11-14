@@ -21,6 +21,7 @@ import '../widgets/trip_payment_reminder.dart';
 import '../widgets/leave_trip_dialog.dart';
 import 'edit_trip_screen.dart';
 import 'trip_reservations_screen.dart';
+import 'trip_travel_search_screen.dart';
 
 class TripDetailsScreen extends StatefulWidget {
   const TripDetailsScreen({super.key, required this.trip, this.initialTab = 0});
@@ -752,16 +753,28 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
           )),
         ),
         _actionCard(
+          icon: Icons.bookmark_border_rounded,
+          title: 'Saved travel options',
+          subtitle: 'Compare shortlisted flights and stays before booking',
+          onTap: () => Navigator.push(context, MaterialPageRoute(
+            builder: (_) => TripReservationsScreen(trip: trip, options: true),
+          )),
+        ),
+        _actionCard(
           icon: Icons.flight_outlined,
           title: 'Find flights',
-          subtitle: 'Search flights on Skyscanner',
-          onTap: () => _openExternal('https://www.skyscanner.net/flights'),
+          subtitle: 'Search real flights with your trip dates on Skyscanner',
+          onTap: () => Navigator.push(context, MaterialPageRoute(
+            builder: (_) => TripTravelSearchScreen(trip: trip, flights: true),
+          )),
         ),
         _actionCard(
           icon: Icons.hotel_outlined,
           title: 'Find hotels',
-          subtitle: 'Search accommodation on Skyscanner',
-          onTap: () => _openExternal('https://www.skyscanner.net/hotels'),
+          subtitle: 'Search available stays on Booking.com',
+          onTap: () => Navigator.push(context, MaterialPageRoute(
+            builder: (_) => TripTravelSearchScreen(trip: trip, flights: false),
+          )),
         ),
         _actionCard(
           icon: Icons.directions_car_outlined,
