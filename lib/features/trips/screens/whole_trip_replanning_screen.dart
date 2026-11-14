@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../models/replan_order.dart';
 import '../models/replan_place_type.dart';
 import '../models/trip.dart';
 import '../models/whole_trip_replan.dart';
@@ -252,7 +251,8 @@ class _WholeTripReplanningScreenState extends State<WholeTripReplanningScreen> {
   Widget _stop(WholeTripStop stop, DateTime start) {
     final item = stop.candidate;
     final activity = item.activity;
-    final moved = activity != null && WholeTripPlan.dayNumber(start, activity.date) != stop.day;
+    final originalDay = activity == null ? null : WholeTripPlan.dayNumber(start, activity.date);
+    final moved = originalDay != null && originalDay != stop.day;
     return ListTile(
       dense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 12),
@@ -260,7 +260,7 @@ class _WholeTripReplanningScreenState extends State<WholeTripReplanningScreen> {
         child: Text('${stop.position + 1}', style: const TextStyle(color: _teal, fontSize: 12))),
       title: Text(item.title, style: const TextStyle(color: _dark, fontWeight: FontWeight.w600)),
       subtitle: activity?.time.isNotEmpty == true ? Text(activity!.time)
-        : moved ? Text('From Day ${WholeTripPlan.dayNumber(start, activity.date)}')
+        : moved ? Text('From Day $originalDay')
         : null,
       trailing: item.locked ? const Icon(Icons.lock_outline, size: 17, color: _muted)
           : activity == null ? const Text('New', style: TextStyle(color: _teal,
