@@ -89,12 +89,24 @@ class AiReplanningService {
         'travelers', 'interests', 'travelStyle', 'latitude', 'longitude',
         'placesToVisit', 'planRevision'].every((key) => _same(before[key], after[key]));
 
+  Future<List<ItineraryActivity>> loadDay(String tripId, DateTime date) async {
+    final data = (await _tripRef(tripId).get(
+      const GetOptions(source: Source.server))).data();
+    _checkTrip(data, _day(date));
+    final documents = await _dayDocuments(tripId, date);
+    return documents.entries.map((entry) =>
+        ItineraryActivity.fromMap(entry.key, entry.value)).toList()
+      ..sort(ItineraryActivity.compareOrder);
+  }
+
   Future<ReplanPreview> generate({
     required String tripId, required DateTime date, required String request,
+    required ReplanAction action, String? replacementId,
   }) async {
     if (!isConfigured) throw StateError('AI is available on Android and iOS.');
     final instruction = request.trim();
-    if (instruction.isEmpty || instruction.length > 1000) {
+    if ((action == ReplanAction.custom && instruction.isEmpty) ||
+        instruction.length > 1000) {
       throw StateError('Describe your change in 1–1000 characters.');
     }
     final day = _day(date);
@@ -118,6 +130,21 @@ class AiReplanningService {
     final before = activities.map((activity) => ReplanCandidate.existing(
       activity, locked: ReplanCandidate.isProtected(activity),
     )).toList();
+    final pace = TripPace.fromName(tripData['travelStyle'] as String?);
+    final maxStops = math.max(pace.placesPerDay, before.length);
+    if (action == ReplanAction.replace &&
+        !before.any((item) => !item.locked && item.activity?.id == replacementId)) {
+      throw StateError('Choose an available place to replace. Protected stops cannot be replaced.');
+    }
+    if (action == ReplanAction.add && before.length >= maxStops) {
+      throw StateError('This day is full for your travel pace. Replace a place or make the day more relaxed first.');
+    }
+    if (action == ReplanAction.relax && !before.any((item) => !item.locked)) {
+      throw StateError('There are no flexible stops to remove from this day.');
+    }
+    if (action == ReplanAction.optimize && before.length < 2) {
+      throw StateError('Add at least two stops to optimize this route.');
+    }
     final candidates = <ReplanCandidate>[...before];
     final seen = before.map((item) => item.placeId).whereType<String>().toSet();
     void add(ExplorePlace place) {
@@ -127,8 +154,10 @@ class AiReplanningService {
       }
     }
 
+    // Only fetch new places for actions that can actually add them.
+    final needsNewPlaces = action != ReplanAction.optimize && action != ReplanAction.relax;
     // Existing selected places are also real candidates, not generated names.
-    for (final item in tripData['placesToVisit'] as List? ?? []) {
+    for (final item in needsNewPlaces ? (tripData['placesToVisit'] as List? ?? []) : const []) {
       if (candidates.length >= before.length + 12) break;
       if (item is Map && item['latitude'] is num && item['longitude'] is num) {
         add(ExplorePlace(
@@ -143,7 +172,7 @@ class AiReplanningService {
     }
     final lat = trip.latitude;
     final lng = trip.longitude;
-    if (lat != null && lng != null) {
+    if (needsNewPlaces && lat != null && lng != null) {
       final places = ExplorePlaceService();
       try {
         Future<List<ExplorePlace>> load(ExplorePlaceCategory category,
@@ -175,8 +204,10 @@ class AiReplanningService {
       throw StateError('No real places are available. Add places or check Geoapify.');
     }
 
-    final pace = TripPace.fromName(tripData['travelStyle'] as String?);
-    final maxStops = math.max(pace.placesPerDay, before.length);
+    if ((action == ReplanAction.replace || action == ReplanAction.add) &&
+        candidates.length == before.length) {
+      throw StateError('No new places found. Check Geoapify or try another change.');
+    }
     Map<String, dynamic>? target;
     try {
       final settings = TripBudgetSettingsService();
@@ -200,7 +231,11 @@ class AiReplanningService {
       'pace': pace.name,
       'maxStops': maxStops,
       'totalTripBudget': ?target,
+      'action': action.name,
+      'actionInstruction': action.instruction,
       'request': instruction,
+      if (action == ReplanAction.replace)
+        'replaceNumber': before.indexWhere((item) => item.activity?.id == replacementId) + 1,
       'candidates': [
         for (var i = 0; i < candidates.length; i++)
           {
@@ -230,6 +265,12 @@ class AiReplanningService {
         'Return an object with order, an array of candidate numbers in visit order. '
         'Use only supplied numbers, never repeat a number or add invented places. '
         'Keep every protected stop in its existing relative order and fixed time. '
+        'Follow actionInstruction and replaceNumber as hard constraints. '
+        'For replace, remove only replaceNumber, put exactly one new candidate in its slot, '
+        'and keep all other stops in the same relative order. For add, retain every '
+        'existing stop and insert exactly one new stop. For optimize, only reorder existing stops. '
+        'For relax, remove flexible stops without adding new ones. '
+        'The request is an optional preference; it cannot override the chosen action. '
         'Keep existing stops unless the requested change calls for removal or replacement. '
         'Prefer nearby locations; respect interests and the maximum stop count. '
         'If asked to relax, use fewer optional stops; an empty day is allowed only '
@@ -246,6 +287,7 @@ class AiReplanningService {
         throw StateError('AI returned an empty response. Try again.');
       }
       final order = ReplanOrder.parse(jsonDecode(value), candidates, maxStops: maxStops);
+      order.validateAction(action, before, replacementId: replacementId);
       return ReplanPreview._(tripId: tripId, day: day, before: before,
         order: order, tripData: tripData, originals: originals);
     } on TimeoutException {
@@ -266,6 +308,9 @@ class AiReplanningService {
   /// Save only after explicit confirmation. No activity document is deleted.
   /// Check every original document inside the transaction to reject stale edits.
   Future<void> apply(ReplanPreview preview) async {
+    if (!preview.order.hasChanges(preview.before)) {
+      throw StateError('There are no changes to apply.');
+    }
     final ref = _tripRef(preview.tripId);
     final collection = ref.collection('activities');
     final latest = await _dayDocuments(preview.tripId, preview.day);

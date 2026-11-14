@@ -1,6 +1,18 @@
 import '../../explore/models/explore_place.dart';
 import 'itinerary_activity.dart';
 
+enum ReplanAction {
+  replace('Replace a place', 'Replace exactly the selected stop with one new suitable place. Keep all other stops in their original order and insert the replacement in the same slot.'),
+  add('Add a place', 'Add exactly one new suitable place. Keep all existing stops in their original relative order.'),
+  optimize('Optimize route', 'Reorder the existing stops to reduce travel. Do not add or remove any stops.'),
+  relax('Make it relaxed', 'Remove at least one flexible stop, retain protected stops, and do not add any stops.'),
+  custom('Something else', 'Follow the requested changes while preserving protected activities.');
+
+  const ReplanAction(this.label, this.instruction);
+  final String label;
+  final String instruction;
+}
+
 /// One numbered candidate. Existing stops retain their document identity;
 /// new stops always come from the real place provider.
 class ReplanCandidate {
@@ -28,6 +40,48 @@ class ReplanOrder {
   const ReplanOrder({required this.ordered, required this.removed});
   final List<ReplanCandidate> ordered;
   final List<ReplanCandidate> removed;
+
+  List<ReplanCandidate> get added =>
+      ordered.where((item) => item.activity == null).toList();
+
+  bool hasChanges(List<ReplanCandidate> before) =>
+      added.isNotEmpty || removed.isNotEmpty ||
+      !sameOrder(before, ordered);
+
+  static bool sameOrder(List<ReplanCandidate> a, List<ReplanCandidate> b) =>
+      a.length == b.length &&
+      List.generate(a.length, (i) => a[i].activity?.id == b[i].activity?.id)
+          .every((same) => same);
+
+  /// Validate the explicit action, not just the shape of the model response.
+  void validateAction(ReplanAction action, List<ReplanCandidate> before,
+      {String? replacementId}) {
+    final retained = ordered.where((item) => item.activity != null).toList();
+    switch (action) {
+      case ReplanAction.replace:
+        final index = before.indexWhere((item) => item.activity?.id == replacementId);
+        if (index < 0 || before[index].locked || removed.length != 1 ||
+            removed.single.activity?.id != replacementId || added.length != 1 ||
+            ordered.length != before.length || ordered[index].activity != null ||
+            !sameOrder(before.where((item) => item.activity?.id != replacementId).toList(), retained)) {
+          throw StateError('AI did not replace exactly the selected place. Try again.');
+        }
+      case ReplanAction.add:
+        if (added.length != 1 || removed.isNotEmpty || !sameOrder(before, retained)) {
+          throw StateError('AI did not add exactly one place while keeping your plan. Try again.');
+        }
+      case ReplanAction.optimize:
+        if (added.isNotEmpty || removed.isNotEmpty) {
+          throw StateError('AI changed your places instead of only their order. Try again.');
+        }
+      case ReplanAction.relax:
+        if (added.isNotEmpty || removed.isEmpty) {
+          throw StateError('AI did not make the day less busy. Try again.');
+        }
+      case ReplanAction.custom:
+        break;
+    }
+  }
 
   static ReplanOrder parse(Object? response, List<ReplanCandidate> candidates,
       {required int maxStops}) {

@@ -37,6 +37,41 @@ void main() {
     expect(() => parse([1, 2, 2, 3]), throwsStateError);
     expect(() => parse([1, 2, 3], max: 2), throwsStateError);
   });
+  test('replace must change only the selected stop in its original slot', () {
+    final before = candidates.take(3).toList();
+    final valid = parse([1, 4, 3]);
+    expect(() => valid.validateAction(ReplanAction.replace, before,
+      replacementId: 'museum'), returnsNormally);
+    expect(() => parse([1, 2, 3]).validateAction(ReplanAction.replace, before,
+      replacementId: 'museum'), throwsStateError);
+    expect(() => parse([4, 1, 3]).validateAction(ReplanAction.replace, before,
+      replacementId: 'museum'), throwsStateError);
+    expect(() => valid.validateAction(ReplanAction.replace, before,
+      replacementId: 'booking'), throwsStateError);
+  });
+
+  test('add and optimize cannot silently remove selected stops', () {
+    final before = candidates.take(3).toList();
+    expect(() => parse([1, 2, 4, 3]).validateAction(ReplanAction.add, before),
+      returnsNormally);
+    expect(() => parse([1, 4, 3]).validateAction(ReplanAction.add, before),
+      throwsStateError);
+    expect(() => parse([1, 3, 2]).validateAction(ReplanAction.optimize, before),
+      returnsNormally);
+    expect(() => parse([1, 4, 3]).validateAction(ReplanAction.optimize, before),
+      throwsStateError);
+    expect(parse([1, 2, 3]).hasChanges(before), isFalse);
+    expect(parse([1, 3, 2]).hasChanges(before), isTrue);
+  });
+
+  test('relax removes flexible stops without adding new ones', () {
+    final before = candidates.take(3).toList();
+    expect(() => parse([1, 3]).validateAction(ReplanAction.relax, before),
+      returnsNormally);
+    expect(() => parse([1, 4, 3]).validateAction(ReplanAction.relax, before),
+      throwsStateError);
+  });
+
   test('protects fixed times and custom activities', () {
     expect(ReplanCandidate.isProtected(ItineraryActivity(id: 'fixed',
       title: 'Timed', time: '12:00', description: '', date: day, placeId: 'p')), isTrue);

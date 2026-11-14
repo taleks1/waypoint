@@ -71,3 +71,5 @@ activity documents; the day is also reread before applying. Concurrent additions
 by an existing editor during the transaction are not deleted or overwritten,
 but may require manual ordering afterward. First release: mobile AI, owner only,
 selected single-city day; no automatic multi-city or whole-trip replanning.
+
+The assistant uses explicit actions and a separate compact preview. Replace requires choosing an editable activity; the response must replace that exact stop in its slot, retaining all others. Add retains existing stops and inserts one new place within the pace cap; optimize only reorders existing stops; relax removes flexible stops without adding new ones. No-op previews cannot be applied. The original plan is collapsed by default. Custom requests are supported, with common replacement phrases redirected to the target picker.
