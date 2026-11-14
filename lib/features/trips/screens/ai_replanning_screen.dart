@@ -47,8 +47,10 @@ class _AiReplanningScreenState extends State<AiReplanningScreen> {
         date: widget.date, request: _controller.text);
       if (mounted) setState(() => _preview = result);
     } catch (error) {
-      if (mounted) setState(() => _error = error is StateError
-          ? error.message : 'Could not generate a preview. Try again.');
+      if (mounted) {
+        setState(() => _error = error is StateError
+            ? error.message : 'Could not generate a preview. Try again.');
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -62,10 +64,12 @@ class _AiReplanningScreenState extends State<AiReplanningScreen> {
       await _service.apply(preview);
       if (mounted) Navigator.pop(context, true);
     } catch (error) {
-      if (mounted) setState(() {
-        _error = error is StateError ? error.message : 'Could not save changes. Try again.';
-        _preview = null;
-      });
+      if (mounted) {
+        setState(() {
+          _error = error is StateError ? error.message : 'Could not save changes. Try again.';
+          _preview = null;
+        });
+      }
     } finally {
       if (mounted) setState(() => _applying = false);
     }

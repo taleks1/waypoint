@@ -199,7 +199,7 @@ class AiReplanningService {
       'interests': trip.interests,
       'pace': pace.name,
       'maxStops': maxStops,
-      if (target != null) 'totalTripBudget': target,
+      'totalTripBudget': ?target,
       'request': instruction,
       'candidates': [
         for (var i = 0; i < candidates.length; i++)
