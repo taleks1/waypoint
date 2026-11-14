@@ -46,9 +46,7 @@ class _ArchivedTripActivitiesScreenState extends State<ArchivedTripActivitiesScr
         tripId: widget.trip.id, activityId: activity.id, date: chosen,
       );
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Activity restored to your itinerary.')),
-        );
+        Navigator.pop(context, TripEditPlan.day(chosen));
       }
     } catch (error) {
       if (mounted) {
@@ -110,8 +108,11 @@ class _ArchivedTripActivitiesScreenState extends State<ArchivedTripActivitiesScr
                           if (activity.visited) 'Visited',
                         ].join(' · '), style: const TextStyle(color: Color(0xFF527487), fontSize: 12)),
                         const SizedBox(height: 6),
-                        Text(activity.archiveReason == 'destinationChanged'
-                            ? 'Previous destination' : 'Outside current trip dates',
+                        Text(switch (activity.archiveReason) {
+                            'destinationChanged' => 'Previous destination',
+                            'AI replanning' => 'Removed during AI replanning',
+                            _ => 'Outside current trip dates',
+                          },
                           style: const TextStyle(color: _dark, fontSize: 12)),
                         if (widget.trip.canEdit)
                           Align(

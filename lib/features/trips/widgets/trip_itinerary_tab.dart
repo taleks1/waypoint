@@ -74,11 +74,25 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
   @override
   void didUpdateWidget(covariant TripItineraryTab oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // A plan revision must refresh route data, not recreate the day picker.
+    _selectedDate = _validDay(_selectedDate);
+    if (oldWidget.trip.planRevision != widget.trip.planRevision) {
+      _clearRouteCache();
+      _expandedActivities.clear();
+    }
+  }
+
+  DateTime _validDay(DateTime date) {
+    final day = DateUtils.dateOnly(date);
     final first = DateUtils.dateOnly(widget.trip.startDate);
     final last = DateUtils.dateOnly(widget.trip.endDate);
-    if (_selectedDate.isBefore(first) || _selectedDate.isAfter(last)) {
-      _selectedDate = first;
-    }
+    return day.isBefore(first) || day.isAfter(last) ? first : day;
+  }
+
+  void _clearRouteCache() {
+    _requestedDayRoutes.clear();
+    _routeLegs.clear();
+    _routeErrors.clear();
   }
 
   @override
@@ -309,17 +323,32 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
   }
 
   Future<void> _openAiAssistant() async {
+    final editedDay = _selectedDate;
     final changed = await Navigator.push<bool>(context, MaterialPageRoute(
-      builder: (_) => AiReplanningScreen(trip: widget.trip, date: _selectedDate),
+      builder: (_) => AiReplanningScreen(trip: widget.trip, date: editedDay),
     ));
     if (!mounted || changed != true) return;
     setState(() {
-      _requestedDayRoutes.clear();
-      _routeLegs.clear();
-      _routeErrors.clear();
+      _selectedDate = _validDay(editedDay);
+      _clearRouteCache();
     });
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('AI itinerary changes saved.')),
+    );
+  }
+
+  Future<void> _openArchivedActivities() async {
+    final restoredDay = await Navigator.push<DateTime>(
+      context,
+      MaterialPageRoute(builder: (_) => ArchivedTripActivitiesScreen(trip: widget.trip)),
+    );
+    if (!mounted || restoredDay == null) return;
+    setState(() {
+      _selectedDate = _validDay(restoredDay);
+      _clearRouteCache();
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Activity restored to your itinerary.')),
     );
   }
 
@@ -978,9 +1007,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 16),
                             child: TextButton.icon(
-                              onPressed: () => Navigator.push(context, MaterialPageRoute(
-                                builder: (_) => ArchivedTripActivitiesScreen(trip: widget.trip),
-                              )),
+                              onPressed: _openArchivedActivities,
                               icon: const Icon(Icons.archive_outlined, size: 18),
                               label: const Text('Archived activities'),
                             ),

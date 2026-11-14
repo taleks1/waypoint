@@ -865,7 +865,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
               onPageChanged: (index) => setState(() => _tab = index),
               children: [
                 _KeepTripPage(child: _overview()),
-                _KeepTripPage(child: TripItineraryTab(key: ValueKey('itinerary-${trip.id}-${trip.planRevision}'), trip: trip, active: _tab == 1, routePreferences: _routePreferences)),
+                _KeepTripPage(child: TripItineraryTab(key: ValueKey('itinerary-${trip.id}'), trip: trip, active: _tab == 1, routePreferences: _routePreferences)),
                 _KeepTripPage(child: ExploreScreen(key: ValueKey('explore-${trip.id}-${trip.planRevision}'), trip: trip, active: _tab == 2)),
                 _KeepTripPage(child: trip.canReadExpenses
                     ? TripBudgetTab(trip: trip)
