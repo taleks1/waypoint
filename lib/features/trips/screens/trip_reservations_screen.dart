@@ -262,14 +262,17 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
           title: Text(widget.options ? 'Saved travel options' : 'Reservations', style: const TextStyle(fontWeight: FontWeight.w800)),
         ),
         floatingActionButton: trip?.canEdit == true
-            ? FloatingActionButton.extended(
+            ? FloatingActionButton(
+                tooltip: widget.options ? 'Save option' : 'Add reservation',
                 onPressed: () {
                   if (trip != null) {
                     _edit(trip);
                   }
                 },
-                backgroundColor: _teal, foregroundColor: Colors.white,
-                icon: const Icon(Icons.add_rounded), label: Text(widget.options ? 'Save option' : 'Add booking'),
+                backgroundColor: _teal,
+                foregroundColor: Colors.white,
+                shape: const CircleBorder(),
+                child: const Icon(Icons.add_rounded),
               )
             : null,
         body: tripSnapshot.hasError || (tripSnapshot.hasData && trip == null)
@@ -290,14 +293,6 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
                           Text(widget.options
                               ? 'Shortlist flights and stays. These are not confirmed bookings and prices may change.'
                               : 'Keep all your travel confirmations together.', style: const TextStyle(color: _muted)),
-                          if (!widget.options)
-                            TextButton.icon(
-                              onPressed: () => Navigator.push(context, MaterialPageRoute(
-                                builder: (_) => TripReservationsScreen(trip: trip, options: true),
-                              )),
-                              icon: const Icon(Icons.bookmark_border_rounded),
-                              label: const Text('Saved travel options'),
-                            ),
                           const SizedBox(height: 16),
                           if (error) const Text('Could not load recorded costs.', style: TextStyle(color: _muted)),
                           if (bookings.isEmpty)
@@ -310,10 +305,6 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
                                 Text(widget.options ? 'No saved options yet' : 'No reservations yet', style: const TextStyle(color: _dark, fontWeight: FontWeight.w800, fontSize: 17)),
                                 const SizedBox(height: 8),
                                 Text(widget.options ? 'Save a flight or hotel link to compare later.' : 'Add your flights, stays, transport or tours.', textAlign: TextAlign.center, style: const TextStyle(color: _muted)),
-                                if (trip.canEdit) ...[
-                                  const SizedBox(height: 16),
-                                  FilledButton.icon(onPressed: () => _edit(trip), icon: const Icon(Icons.add), label: Text(widget.options ? 'Save your first option' : 'Add your first booking')),
-                                ],
                               ]),
                             )
                           else
