@@ -27,7 +27,6 @@ class _EditTripScreenState extends State<EditTripScreen> {
   final _titleController = TextEditingController();
   final _additionalDestinations = <Destination>[];
   bool _extrasChanged = false;
-  late bool _customTitle;
   final TripService _tripService = TripService();
 
   late DateTime _startDate;
@@ -62,8 +61,7 @@ class _EditTripScreenState extends State<EditTripScreen> {
     super.initState();
 
     _destinationController.text = widget.trip.destination;
-    _titleController.text = widget.trip.title ?? widget.trip.displayTitle;
-    _customTitle = widget.trip.hasCustomTitle;
+    _titleController.text = widget.trip.displayTitle;
     _additionalDestinations.addAll(widget.trip.destinations.where((item) =>
       item.displayName.toLowerCase() != widget.trip.destination.trim().toLowerCase()));
     _startDate = DateUtils.dateOnly(widget.trip.startDate);
@@ -135,8 +133,22 @@ class _EditTripScreenState extends State<EditTripScreen> {
     });
   }
 
+  String get _automaticTitle => Trip.automaticTitle(
+        _destinationController.text,
+        city: _selectedDestination?.city ?? widget.trip.city,
+      );
+
   void _choosePrimary(Destination value) {
+    final previousAutomaticTitle = _automaticTitle;
+    final nextAutomaticTitle = Trip.automaticTitle(
+      value.displayName, city: value.city,
+    );
     setState(() {
+      _titleController.text = Trip.titleAfterDestinationChange(
+        currentTitle: _titleController.text,
+        previousAutomaticTitle: previousAutomaticTitle,
+        nextAutomaticTitle: nextAutomaticTitle,
+      );
       _selectedDestination = value;
       _destinationController.text = value.displayName;
       final before = _additionalDestinations.length;
@@ -155,9 +167,6 @@ class _EditTripScreenState extends State<EditTripScreen> {
     );
     if (!mounted || selected == null) return;
     _choosePrimary(selected);
-    if (!_customTitle) {
-      _titleController.text = 'Trip to ${selected.city}';
-    }
   }
 
   Future<void> _saveTrip() async {
@@ -202,6 +211,10 @@ class _EditTripScreenState extends State<EditTripScreen> {
     setState(() => _isSaving = true);
 
     try {
+      final customTitle = Trip.customTitleFor(
+        _titleController.text, _automaticTitle,
+      );
+      final previousTitle = widget.trip.title?.trim();
       await _tripService.updateTrip(
         tripId: widget.trip.id,
         destination: _destinationController.text,
@@ -217,9 +230,9 @@ class _EditTripScreenState extends State<EditTripScreen> {
         longitude: _selectedDestination?.longitude,
         additionalDestinations: _extrasChanged || destinationChanged ? _additionalDestinations : null,
         expectedTrip: widget.trip,
-        updateTitle: _customTitle != widget.trip.hasCustomTitle ||
-            (_customTitle && _titleController.text.trim() != widget.trip.title?.trim()),
-        title: _customTitle ? _titleController.text : null,
+        updateTitle: customTitle !=
+            (previousTitle == null || previousTitle.isEmpty ? null : previousTitle),
+        title: customTitle,
       );
 
       if (!mounted) return;
@@ -300,27 +313,27 @@ class _EditTripScreenState extends State<EditTripScreen> {
             const SizedBox(height: 26),
 
             _sectionTitle('Trip name'),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Custom trip name'),
-              subtitle: Text(_customTitle
-                  ? 'Keep a name of your choice'
-                  : 'Trip to ${_destinationController.text.split(',').first.trim()}'),
-              value: _customTitle,
-              onChanged: _isSaving ? null : (value) => setState(() => _customTitle = value),
-            ),
-            if (_customTitle)
-              TextFormField(
-                controller: _titleController,
-                maxLength: 120,
-                decoration: InputDecoration(
-                  labelText: 'Trip name',
-                  filled: true,
-                  fillColor: Colors.white,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide.none),
+            TextFormField(
+              controller: _titleController,
+              enabled: !_isSaving,
+              maxLength: 120,
+              textCapitalization: TextCapitalization.sentences,
+              textInputAction: TextInputAction.done,
+              decoration: InputDecoration(
+                hintText: _automaticTitle,
+                prefixIcon: const Icon(Icons.edit_outlined, color: teal),
+                filled: true,
+                fillColor: Colors.white,
+                counterText: '',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(15),
+                  borderSide: BorderSide.none,
                 ),
-                validator: (value) => (value?.trim().isEmpty ?? true) ? 'Enter a trip name.' : null,
               ),
+              validator: (value) => (value?.trim().isEmpty ?? true)
+                  ? 'Enter a trip name.'
+                  : null,
+            ),
             const SizedBox(height: 24),
             _sectionTitle('Destination'),
             Material(
