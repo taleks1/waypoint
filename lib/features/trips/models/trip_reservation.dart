@@ -92,7 +92,9 @@ class TripReservation {
     if (!validTime(startTime) || !validTime(endTime)) return 'Enter a valid local time.';
     if (!validUrl(url)) return 'Enter a valid http or https booking link.';
     if ([provider, reference, from, to, address].any((v) => v.length > 300) ||
-        url.length > 2048 || notes.length > 2000) return 'One or more details are too long.';
+        url.length > 2048 || notes.length > 2000) {
+      return 'One or more details are too long.';
+    }
     return null;
   }
 
