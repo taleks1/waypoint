@@ -226,7 +226,8 @@ class TripService {
     }
 
     final ref = _tripsCollection.doc(tripId);
-    final document = await ref.get(const GetOptions(source: Source.server));
+    final document = await ref.get(const GetOptions(source: Source.server))
+        .timeout(const Duration(seconds: 15));
     final data = document.data();
     if (data == null || !Trip.fromMap(tripId, data).canEdit) {
       throw StateError('Trip not found or access denied.');
@@ -292,7 +293,8 @@ class TripService {
 
     final candidates = <DocumentReference<Map<String, dynamic>>>[];
     if (planChanged) {
-      final snapshot = await ref.collection('activities').get(const GetOptions(source: Source.server));
+      final snapshot = await ref.collection('activities').get(const GetOptions(source: Source.server))
+          .timeout(const Duration(seconds: 15));
       for (final doc in snapshot.docs) {
         final activity = doc.data();
         if (activity['archived'] != true && activity['reservationId'] == null) {
@@ -349,7 +351,7 @@ class TripService {
         transaction.update(entry.key, entry.value);
       }
       transaction.update(ref, patch);
-    });
+    }, timeout: const Duration(seconds: 30), maxAttempts: 3);
   }
 
   void _validateTrip({
