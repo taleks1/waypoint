@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math' as math;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_ai/firebase_ai.dart';
@@ -12,9 +11,11 @@ import '../../explore/models/explore_place.dart';
 import '../../explore/services/explore_place_service.dart';
 import '../models/itinerary_activity.dart';
 import '../models/replan_order.dart';
+import '../models/replan_place_type.dart';
 import '../models/trip.dart';
 import '../models/trip_pace.dart';
 import 'ai_trip_planner_service.dart';
+import 'destination_search_service.dart';
 import 'trip_budget_settings_service.dart';
 
 class ReplanPreview {
@@ -29,6 +30,32 @@ class ReplanPreview {
   final ReplanOrder order;
   final Map<String, dynamic> tripData;
   final Map<String, Map<String, dynamic>> originals;
+}
+
+class ReplanSuggestions {
+  const ReplanSuggestions._({
+    required this.tripId, required this.day, required this.before,
+    required this.places, required this.tripData, required this.originals,
+    required this.action, required this.replacementId, required this.type,
+  });
+  final String tripId;
+  final DateTime day;
+  final List<ReplanCandidate> before;
+  final List<ExplorePlace> places;
+  final Map<String, dynamic> tripData;
+  final Map<String, Map<String, dynamic>> originals;
+  final ReplanAction action;
+  final String? replacementId;
+  final ReplanPlaceType type;
+
+  ReplanPreview select(String id) {
+    final place = places.firstWhere((item) => item.id == id,
+      orElse: () => throw StateError('Choose a suggested place.'));
+    return ReplanPreview._(tripId: tripId, day: day, before: before,
+      order: ReplanOrder.fromSelection(before: before, place: place,
+        action: action, replacementId: replacementId),
+      tripData: tripData, originals: originals);
+  }
 }
 
 class AiReplanningService {
@@ -99,6 +126,180 @@ class AiReplanningService {
       ..sort(ItineraryActivity.compareOrder);
   }
 
+  Future<void> _verifyAppCheck() async {
+    try {
+      final token = await FirebaseAppCheck.instance.getToken();
+      if (token == null || token.isEmpty) throw StateError('App Check not ready.');
+    } catch (_) {
+      throw StateError('App Check verification failed. Check Firebase App Check.');
+    }
+  }
+
+  Future<Object?> _ask(Schema schema, String instructions, Map<String, dynamic> input) async {
+    final model = FirebaseAI.googleAI().generativeModel(
+      model: AiTripPlannerService.modelName,
+      generationConfig: GenerationConfig(responseMimeType: 'application/json',
+        responseSchema: schema, maxOutputTokens: 2048),
+      systemInstruction: Content.system(instructions),
+    );
+    try {
+      final response = await model.generateContent([Content.text(jsonEncode(input))])
+          .timeout(const Duration(seconds: 60));
+      final value = response.text;
+      if (value == null || value.trim().isEmpty) {
+        throw StateError('AI returned an empty response. Try again.');
+      }
+      return jsonDecode(value);
+    } on TimeoutException {
+      throw StateError('AI took too long. Try again.');
+    } on StateError {
+      rethrow;
+    } catch (error) {
+      final details = error.toString().toLowerCase();
+      if (details.contains('429') || details.contains('quota') ||
+          details.contains('resource_exhausted')) {
+        throw StateError('AI free quota reached. Try again later.');
+      }
+      debugPrint('AI suggestions failed: ${error.runtimeType}');
+      throw StateError('Could not prepare suggestions. Please try again.');
+    }
+  }
+
+  Future<ReplanPlaceType> _resolveType(ReplanPlaceType selected, String request) async {
+    if (selected != ReplanPlaceType.automatic) return selected;
+    if (request.trim().isEmpty) return ReplanPlaceType.any;
+    final inferred = ReplanPlaceType.infer(request);
+    if (inferred != null) return inferred;
+    final response = await _ask(Schema.object(properties: {
+      'type': Schema.enumString(enumValues: ReplanPlaceType.values
+        .where((type) => type != ReplanPlaceType.automatic).map((type) => type.name).toList()),
+    }), 'Identify the type of NEW place requested in any language. For replacement, '
+        'classify the desired replacement, not the old place. Club means nightclub. '
+        'Use any only if no specific supported type is requested. Return only JSON.',
+      {'request': request});
+    final name = response is Map ? response['type'] : null;
+    return ReplanPlaceType.values.firstWhere((type) => type.name == name,
+      orElse: () => ReplanPlaceType.any);
+  }
+
+  Future<Destination> _verifiedDestination(Trip trip) async {
+    final code = trip.countryCode?.trim() ?? '';
+    final lat = trip.latitude, lng = trip.longitude;
+    final parts = trip.destination.split(',');
+    final city = trip.city ?? parts.first.trim();
+    final country = trip.country ?? (parts.length > 1 ? parts.last.trim() : '');
+    if (code.length == 2 && lat != null && lng != null &&
+        lat.isFinite && lng.isFinite && lat.abs() <= 90 && lng.abs() <= 180) {
+      return Destination(city: city, country: country, countryCode: code,
+        latitude: lat, longitude: lng);
+    }
+    if (country.isEmpty && code.isEmpty) {
+      throw StateError('Confirm the city and country in Edit trip before searching.');
+    }
+    final search = DestinationSearchService();
+    try {
+      final matches = await search.search('$city, ${code.isNotEmpty ? code : country}');
+      final exact = matches.where((item) => item.city.toLowerCase() == city.toLowerCase() &&
+        (code.isNotEmpty ? item.countryCode.toLowerCase() == code.toLowerCase()
+          : item.country.toLowerCase() == country.toLowerCase())).toList();
+      if (exact.length == 1) return exact.single;
+    } finally {
+      search.dispose();
+    }
+    throw StateError('Could not verify the destination. Select the correct city in Edit trip.');
+  }
+
+  Future<List<ExplorePlace>> _findPlaces(Trip trip, ReplanPlaceType type,
+      Set<String> existingIds) async {
+    final destination = await _verifiedDestination(trip);
+    final places = ExplorePlaceService();
+    try {
+      final results = await places.getPlaces(latitude: destination.latitude,
+        longitude: destination.longitude, category: ExplorePlaceCategory.attractions,
+        overrideCategories: type.categories, displayCategory: type.displayCategory,
+        inferCategory: true, radius: 10000,
+        expectedCountryCode: destination.countryCode, strictLocation: true);
+      return results.where((place) => !existingIds.contains(place.id)).take(40).toList();
+    } catch (_) {
+      throw StateError('Could not load local places. Check Geoapify and your connection.');
+    } finally {
+      places.dispose();
+    }
+  }
+
+  Future<ReplanSuggestions> suggest({
+    required String tripId, required DateTime date, required String request,
+    required ReplanAction action, required ReplanPlaceType type, String? replacementId,
+  }) async {
+    if (!isConfigured) throw StateError('AI is available on Android and iOS.');
+    if (action != ReplanAction.add && action != ReplanAction.replace) {
+      throw ArgumentError('Choose add or replace.');
+    }
+    if (request.length > 1000) throw StateError('Use up to 1000 characters.');
+    final day = _day(date);
+    final data = (await _tripRef(tripId).get(const GetOptions(source: Source.server))).data();
+    _checkTrip(data, day);
+    final tripData = data!;
+    final trip = Trip.fromMap(tripId, tripData);
+    if (trip.destinations.length > 1) {
+      throw StateError('AI replanning currently supports single-city trips.');
+    }
+    final originals = await _dayDocuments(tripId, day);
+    final activities = originals.entries.map((entry) =>
+        ItineraryActivity.fromMap(entry.key, entry.value)).toList()
+      ..sort(ItineraryActivity.compareOrder);
+    final before = activities.map((activity) => ReplanCandidate.existing(
+      activity, locked: ReplanCandidate.isProtected(activity))).toList();
+    if (action == ReplanAction.replace &&
+        !before.any((item) => !item.locked && item.activity?.id == replacementId)) {
+      throw StateError('Choose an available place to replace.');
+    }
+    if (before.length >= 100) {
+      throw StateError('This day has too many activities for AI editing.');
+    }
+    await _verifyAppCheck();
+    final resolved = await _resolveType(type, request);
+    final candidates = await _findPlaces(trip, resolved,
+      before.map((item) => item.placeId).whereType<String>().toSet());
+    if (candidates.isEmpty) {
+      throw StateError('No matching local places found. Try another category or Explore.');
+    }
+    final response = await _ask(
+      Schema.object(properties: {'numbers': Schema.array(items: Schema.integer())}),
+      'Rank up to five real places matching the current request and category. '
+      'Use only supplied candidate numbers. The new request overrides old interests and pace. '
+      'Return fewer than five if fewer match; empty if none match. Do not substitute an '
+      'unrelated category or invent prices, hours, locations or facts.',
+      {
+        'destination': trip.destination, 'category': resolved.name, 'request': request,
+        'date': day.toIso8601String().split('T').first,
+        'existingPlaces': before.map((item) => item.title).toList(),
+        'candidates': [
+          for (var i = 0; i < candidates.length; i++)
+            {'number': i + 1, 'name': candidates[i].name,
+              'category': candidates[i].category, 'address': candidates[i].address,
+              'latitude': candidates[i].latitude, 'longitude': candidates[i].longitude},
+        ],
+      });
+    if (response is! Map || response['numbers'] is! List) {
+      throw StateError('AI returned invalid suggestions. Try again.');
+    }
+    final seen = <int>{};
+    final suggestions = <ExplorePlace>[];
+    for (final number in response['numbers'] as List) {
+      if (number is int && number >= 1 && number <= candidates.length && seen.add(number)) {
+        suggestions.add(candidates[number - 1]);
+        if (suggestions.length == 5) break;
+      }
+    }
+    if (suggestions.isEmpty) {
+      throw StateError('No matching places found for your request. Try another category.');
+    }
+    return ReplanSuggestions._(tripId: tripId, day: day, before: before,
+      places: List.unmodifiable(suggestions), tripData: tripData, originals: originals,
+      action: action, replacementId: replacementId, type: resolved);
+  }
+
   Future<ReplanPreview> generate({
     required String tripId, required DateTime date, required String request,
     required ReplanAction action, String? replacementId,
@@ -131,13 +332,14 @@ class AiReplanningService {
       activity, locked: ReplanCandidate.isProtected(activity),
     )).toList();
     final pace = TripPace.fromName(tripData['travelStyle'] as String?);
-    final maxStops = math.max(pace.placesPerDay, before.length);
+    final maxStops = action == ReplanAction.add ? before.length + 1
+        : action == ReplanAction.custom ? before.length + 5 : before.length;
     if (action == ReplanAction.replace &&
         !before.any((item) => !item.locked && item.activity?.id == replacementId)) {
       throw StateError('Choose an available place to replace. Protected stops cannot be replaced.');
     }
-    if (action == ReplanAction.add && before.length >= maxStops) {
-      throw StateError('This day is full for your travel pace. Replace a place or make the day more relaxed first.');
+    if (action == ReplanAction.add || action == ReplanAction.replace) {
+      throw StateError('Choose a place from suggestions first.');
     }
     if (action == ReplanAction.relax && !before.any((item) => !item.locked)) {
       throw StateError('There are no flexible stops to remove from this day.');
@@ -146,68 +348,14 @@ class AiReplanningService {
       throw StateError('Add at least two stops to optimize this route.');
     }
     final candidates = <ReplanCandidate>[...before];
-    final seen = before.map((item) => item.placeId).whereType<String>().toSet();
-    void add(ExplorePlace place) {
-      if (place.id.isNotEmpty && place.name.isNotEmpty &&
-          candidates.length < before.length + 30 && seen.add(place.id)) {
-        candidates.add(ReplanCandidate.newPlace(place));
-      }
+    if (action == ReplanAction.custom) {
+      await _verifyAppCheck();
+      final type = await _resolveType(ReplanPlaceType.automatic, instruction);
+      final results = await _findPlaces(trip, type,
+        before.map((item) => item.placeId).whereType<String>().toSet());
+      candidates.addAll(results.take(30).map(ReplanCandidate.newPlace));
     }
-
-    // Only fetch new places for actions that can actually add them.
-    final needsNewPlaces = action != ReplanAction.optimize && action != ReplanAction.relax;
-    // Existing selected places are also real candidates, not generated names.
-    for (final item in needsNewPlaces ? (tripData['placesToVisit'] as List? ?? []) : const []) {
-      if (candidates.length >= before.length + 12) break;
-      if (item is Map && item['latitude'] is num && item['longitude'] is num) {
-        add(ExplorePlace(
-          id: item['placeId']?.toString() ?? '', name: item['name']?.toString() ?? '',
-          category: item['category']?.toString() ?? 'Attraction',
-          latitude: (item['latitude'] as num).toDouble(),
-          longitude: (item['longitude'] as num).toDouble(),
-          address: item['address']?.toString() ?? '',
-          imageUrl: item['imageUrl']?.toString() ?? '',
-        ));
-      }
-    }
-    final lat = trip.latitude;
-    final lng = trip.longitude;
-    if (needsNewPlaces && lat != null && lng != null) {
-      final places = ExplorePlaceService();
-      try {
-        Future<List<ExplorePlace>> load(ExplorePlaceCategory category,
-            {AttractionFilter filter = AttractionFilter.all}) async {
-          try {
-            return await places.getPlaces(latitude: lat, longitude: lng,
-              category: category, attractionFilter: filter);
-          } catch (_) {
-            return [];
-          }
-        }
-        final lists = await Future.wait([
-          load(ExplorePlaceCategory.attractions, filter: AttractionFilter.museums),
-          load(ExplorePlaceCategory.attractions),
-          load(ExplorePlaceCategory.restaurants),
-          load(ExplorePlaceCategory.cafes),
-        ]);
-        // Interleave categories to keep choices varied.
-        for (var i = 0; i < 15; i++) {
-          for (final list in lists) {
-            if (i < list.length) add(list[i]);
-          }
-        }
-      } finally {
-        places.dispose();
-      }
-    }
-    if (candidates.isEmpty) {
-      throw StateError('No real places are available. Add places or check Geoapify.');
-    }
-
-    if ((action == ReplanAction.replace || action == ReplanAction.add) &&
-        candidates.length == before.length) {
-      throw StateError('No new places found. Check Geoapify or try another change.');
-    }
+    if (candidates.isEmpty) throw StateError('No matching local places found.');
     Map<String, dynamic>? target;
     try {
       final settings = TripBudgetSettingsService();
@@ -272,7 +420,7 @@ class AiReplanningService {
         'For relax, remove flexible stops without adding new ones. '
         'The request is an optional preference; it cannot override the chosen action. '
         'Keep existing stops unless the requested change calls for removal or replacement. '
-        'Prefer nearby locations; respect interests and the maximum stop count. '
+        'Prefer nearby locations. Current requests override original interests and pace. Respect the maximum stop count. '
         'If asked to relax, use fewer optional stops; an empty day is allowed only '
         'when requested and no protected stops exist. Use new candidates for additions. '
         'Budget is an optional preference, not verified prices. Do not invent prices, '

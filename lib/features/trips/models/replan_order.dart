@@ -41,6 +41,35 @@ class ReplanOrder {
   final List<ReplanCandidate> ordered;
   final List<ReplanCandidate> removed;
 
+  static ReplanOrder fromSelection({
+    required List<ReplanCandidate> before, required ExplorePlace place,
+    required ReplanAction action, String? replacementId,
+  }) {
+    if (place.id.isEmpty || place.name.isEmpty ||
+        before.any((item) => item.placeId == place.id)) {
+      throw StateError('Choose a different place.');
+    }
+    final ordered = [...before];
+    final removed = <ReplanCandidate>[];
+    final item = ReplanCandidate.newPlace(place);
+    if (action == ReplanAction.add) {
+      ordered.add(item);
+    } else if (action == ReplanAction.replace) {
+      final index = before.indexWhere((item) => item.activity?.id == replacementId);
+      if (index < 0 || before[index].locked) {
+        throw StateError('Choose a flexible place to replace.');
+      }
+      removed.add(ordered[index]);
+      ordered[index] = item;
+    } else {
+      throw ArgumentError('Choose add or replace.');
+    }
+    final result = ReplanOrder(ordered: List.unmodifiable(ordered),
+      removed: List.unmodifiable(removed));
+    result.validateAction(action, before, replacementId: replacementId);
+    return result;
+  }
+
   List<ReplanCandidate> get added =>
       ordered.where((item) => item.activity == null).toList();
 

@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:latlong2/latlong.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
@@ -29,6 +31,8 @@ class ExplorePlaceService {
     int? radius,
     String? nameQuery,
     bool inferCategory = false,
+    String? expectedCountryCode,
+    bool strictLocation = false,
   }) async {
     final apiKey = _apiKey;
 
@@ -73,6 +77,10 @@ class ExplorePlaceService {
       final placesById = <String, ExplorePlace>{};
 
       for (final feature in features) {
+        if (strictLocation && !_matchesLocal(feature, latitude, longitude,
+            searchRadius, expectedCountryCode, categories)) {
+          continue;
+        }
         final place = _parsePlace(
           feature,
           category,
@@ -91,6 +99,25 @@ class ExplorePlaceService {
       debugPrint('GEOAPIFY ERROR: $error');
       rethrow;
     }
+  }
+
+  bool _matchesLocal(dynamic feature, double latitude, double longitude,
+      int radius, String? countryCode, List<String> categories) {
+    if (feature is! Map || feature['properties'] is! Map) return false;
+    final p = feature['properties'] as Map;
+    if (countryCode == null || countryCode.isEmpty ||
+        p['country_code']?.toString().toUpperCase() != countryCode.toUpperCase()) {
+      return false;
+    }
+    final lat = p['lat'], lon = p['lon'];
+    if (lat is! num || lon is! num || !lat.isFinite || !lon.isFinite ||
+        lat.abs() > 90 || lon.abs() > 180) return false;
+    final distance = const Distance().as(LengthUnit.Meter,
+      LatLng(latitude, longitude), LatLng(lat.toDouble(), lon.toDouble()));
+    if (distance > radius) return false;
+    final actual = p['categories'];
+    return actual is List && actual.whereType<String>().any((value) =>
+      categories.any((requested) => value == requested || value.startsWith('$requested.')));
   }
 
   List<String> _getFilters(
