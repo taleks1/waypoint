@@ -87,7 +87,7 @@ class AiReplanningService {
   bool _sameTrip(Map<String, dynamic> before, Map<String, dynamic> after) =>
       ['userId', 'destination', 'destinations', 'startDate', 'endDate',
         'travelers', 'interests', 'travelStyle', 'latitude', 'longitude',
-        'planRevision'].every((key) => _same(before[key], after[key]));
+        'placesToVisit', 'planRevision'].every((key) => _same(before[key], after[key]));
 
   Future<ReplanPreview> generate({
     required String tripId, required DateTime date, required String request,
@@ -129,6 +129,7 @@ class AiReplanningService {
 
     // Existing selected places are also real candidates, not generated names.
     for (final item in tripData['placesToVisit'] as List? ?? []) {
+      if (candidates.length >= before.length + 12) break;
       if (item is Map && item['latitude'] is num && item['longitude'] is num) {
         add(ExplorePlace(
           id: item['placeId']?.toString() ?? '', name: item['name']?.toString() ?? '',
@@ -272,9 +273,10 @@ class AiReplanningService {
       throw StateError('This day changed. Generate a new preview before applying.');
     }
     await _db.runTransaction((transaction) async {
-      final current = (await transaction.get(ref)).data();
-      _checkTrip(current, preview.day);
-      if (!_sameTrip(preview.tripData, current!)) {
+      final currentData = (await transaction.get(ref)).data();
+      _checkTrip(currentData, preview.day);
+      final current = currentData!;
+      if (!_sameTrip(preview.tripData, current)) {
         throw StateError('The trip changed. Generate a new preview.');
       }
       for (final entry in preview.originals.entries) {
