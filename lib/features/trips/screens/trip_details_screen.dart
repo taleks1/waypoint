@@ -688,14 +688,6 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
           )),
         ),
         _actionCard(
-          icon: Icons.bookmark_border_rounded,
-          title: 'Saved travel options',
-          subtitle: 'Compare shortlisted flights and stays before booking',
-          onTap: () => Navigator.push(context, MaterialPageRoute(
-            builder: (_) => TripReservationsScreen(trip: trip, options: true),
-          )),
-        ),
-        _actionCard(
           icon: Icons.flight_outlined,
           title: 'Find flights',
           subtitle: 'Search real flights with your trip dates on Skyscanner',
