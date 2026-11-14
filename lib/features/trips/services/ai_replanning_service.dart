@@ -527,7 +527,9 @@ class AiReplanningService {
       throw StateError('All remaining activities are protected.');
     }
 
-    await _verifyAppCheck();
+    if (action != WholeTripAction.move) {
+      await _verifyAppCheck();
+    }
     var suggestions = <ExplorePlace>[];
     if (action == WholeTripAction.add) {
       final resolved = await _resolveType(type, request);
@@ -570,13 +572,20 @@ class AiReplanningService {
   }
 
   Future<WholeTripPreview> generateWholeTrip(WholeTripDraft draft,
-      {Set<String> selectedIds = const {}}) async {
+      {Set<String> selectedIds = const {}, int? targetDay}) async {
     final trip = draft.trip;
     final current = (await _tripRef(trip.id).get(const GetOptions(source: Source.server))).data();
     _checkTrip(current, WholeTripPlan.dateFor(trip.startDate, draft.firstDay));
     if (!_sameTrip(draft.tripData, current!) ||
         !_same(await _tripActivityDocuments(trip.id), draft.originals)) {
       throw StateError('The trip changed. Go back and prepare a new plan.');
+    }
+    if (draft.action == WholeTripAction.move) {
+      if (targetDay == null) throw StateError('Choose the destination day.');
+      final plan = WholeTripPlan.moveSelected(draft.before,
+        start: trip.startDate, firstDay: draft.firstDay,
+        lastDay: trip.durationInDays, activityIds: selectedIds, targetDay: targetDay);
+      return WholeTripPreview(draft, plan);
     }
     final selected = draft.suggestions.where((item) => selectedIds.contains(item.id)).toList();
     if (draft.action == WholeTripAction.add &&
@@ -586,7 +595,51 @@ class AiReplanningService {
     if (draft.action != WholeTripAction.add && selectedIds.isNotEmpty) {
       throw StateError('New places are only available with Add places.');
     }
-    final candidates = [...draft.before, ...selected.map(ReplanCandidate.newPlace)];
+    if (draft.action == WholeTripAction.add) {
+      final added = selected.map(ReplanCandidate.newPlace).toList();
+      Object? assignments;
+      if (targetDay != null) {
+        assignments = {'stops': [
+          for (var i = 0; i < added.length; i++) {'number': i + 1, 'day': targetDay},
+        ]};
+      } else {
+        await _verifyAppCheck();
+        assignments = await _ask(
+          Schema.object(properties: {'stops': Schema.array(items: Schema.object(properties: {
+            'day': Schema.integer(), 'number': Schema.integer(),
+          }))}),
+          'Assign EVERY new place to exactly one available trip day. Return only '
+          'new place numbers and actual trip day numbers. Never include existing '
+          'stops in the response. Consider current request, existing activities, '
+          'day workload and geographical proximity. Use only supplied numbers and '
+          'days. Do not invent prices, times or locations.',
+          {
+            'destination': trip.destination, 'request': draft.request,
+            'firstDay': draft.firstDay, 'lastDay': trip.durationInDays,
+            'existingDays': [
+              for (var day = draft.firstDay; day <= trip.durationInDays; day++)
+                {
+                  'day': day,
+                  'stops': [
+                    for (final item in WholeTripPlan.onDay(draft.before, trip.startDate, day))
+                      {'name': item.title, 'latitude': item.latitude,
+                        'longitude': item.longitude, 'fixedTime': item.activity!.time},
+                  ],
+                },
+            ],
+            'newPlaces': [
+              for (var i = 0; i < added.length; i++)
+                {'number': i + 1, 'name': added[i].title,
+                  'category': added[i].category, 'latitude': added[i].latitude,
+                  'longitude': added[i].longitude},
+            ],
+          });
+      }
+      return WholeTripPreview(draft, WholeTripPlan.addSelected(draft.before, added,
+        start: trip.startDate, firstDay: draft.firstDay, lastDay: trip.durationInDays,
+        assignments: assignments));
+    }
+    final candidates = draft.before;
     await _verifyAppCheck();
     final result = await _ask(
       Schema.object(properties: {'stops': Schema.array(items: Schema.object(properties: {
@@ -597,8 +650,6 @@ class AiReplanningService {
       'each at most once. All protected stops must stay on their original day, '
       'with protected stops in their original relative order. Never change fixed times. '
       'For reorganize, retain every stop and move flexible stops between days as requested. '
-      'For add, retain every existing stop on its original day and in its original '
-      'relative order, AND include every selected new stop; do not remove anything. '
       'For relax, redistribute to reduce busy days; omit only flexible stops '
       'if needed. Do not add unselected places. Empty days are allowed. '
       'Past days are excluded and must never be changed. Current request overrides '

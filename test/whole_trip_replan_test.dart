@@ -49,6 +49,34 @@ void main() {
     expect(parse([(2, 1), (3, 3)], WholeTripAction.relax).removed.single.activity!.id, 'museum');
     expect(() => parse([(2, 1), (3, 3)], WholeTripAction.reorganize), throwsStateError);
   });
+  test('explicit move changes only selected activity, preserves original IDs and order', () {
+    final plan = WholeTripPlan.moveSelected(before, start: start, firstDay: 2,
+      lastDay: 5, activityIds: {'museum'}, targetDay: 3);
+    expect(plan.stopsOnDay(2).map((stop) => stop.candidate.activity!.id), ['booking']);
+    expect(plan.stopsOnDay(3).map((stop) => stop.candidate.activity!.id), ['park', 'museum']);
+    expect(plan.changedDays(before, start, 2, 5), [2, 3]);
+    expect(plan.removed, isEmpty);
+    expect(() => WholeTripPlan.moveSelected(before, start: start, firstDay: 2,
+      lastDay: 5, activityIds: {'booking'}, targetDay: 3), throwsStateError);
+    expect(() => WholeTripPlan.moveSelected(before, start: start, firstDay: 2,
+      lastDay: 5, activityIds: {'museum'}, targetDay: 1), throwsStateError);
+  });
+
+  test('new-only assignments retain all existing days and append selected places', () {
+    final plan = WholeTripPlan.addSelected(before, [added], start: start,
+      firstDay: 2, lastDay: 5, assignments: {'stops': [{'number': 1, 'day': 2}]});
+    expect(plan.stopsOnDay(2).map((stop) => stop.candidate.title),
+      ['booking', 'museum', 'Cafe']);
+    expect(plan.stopsOnDay(3).single.candidate.activity!.id, 'park');
+    expect(plan.removed, isEmpty);
+    expect(plan.changedDays(before, start, 2, 5), [2]);
+    expect(() => WholeTripPlan.addSelected(before, [added], start: start,
+      firstDay: 2, lastDay: 5, assignments: {'stops': []}), throwsStateError);
+    expect(() => WholeTripPlan.addSelected(before, [added], start: start,
+      firstDay: 2, lastDay: 5, assignments: {'stops': [{'number': 1, 'day': 1}]}),
+      throwsStateError);
+  });
+
   test('rejects duplicate and unknown candidate numbers', () {
     expect(() => parse([(2, 1), (2, 2), (3, 3), (4, 3)], WholeTripAction.reorganize), throwsStateError);
     expect(() => parse([(2, 1), (2, 2), (3, 4)], WholeTripAction.reorganize), throwsStateError);
