@@ -132,7 +132,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
       }
     }
     final steps = preferences?.remainingWizardSteps(
-      destinationResolved: destination != null && (preferences?.requestedDestinations.length ?? 0) <= 1,
+      destinationResolved: destination != null,
     ) ?? [0, 1, 2, 3, 7, 8, 4, 5];
     _baseWizardSteps = [for (final step in steps) ...[if (step == 4) 9, step]];
     _step = _wizardSteps.first;
@@ -312,7 +312,9 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
       return;
     }
     if (_step == 4 && (_selectedPlaces.length > _placeLimit || !_validCitySelections)) {
-      _showMessage('Remove some places to match your travel pace (up to $_placeLimit).');
+      _showMessage(_destinations.length > 1
+          ? 'Remove extra selected places in each city to match its allocated days.'
+          : 'Remove some places to match your travel pace (up to $_placeLimit).');
       return;
     }
     if (_step == 9 && !TripCitySchedule.valid(_cityDays, _destinations.length, _tripDays)) {
