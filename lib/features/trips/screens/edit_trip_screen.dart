@@ -39,6 +39,10 @@ class _EditTripScreenState extends State<EditTripScreen> {
 
   bool _isSaving = false;
 
+  // Use the saved departure, not the unsaved date picker value.
+  bool get _canChangeDestination =>
+      TripEditPlan.canChangeDestination(widget.trip.startDate);
+
   final List<String> _availableInterests = [
     'History',
     'Food',
@@ -161,11 +165,18 @@ class _EditTripScreenState extends State<EditTripScreen> {
   }
 
   Future<void> _changeDestination() async {
-    if (_isSaving) return;
+    if (_isSaving || !_canChangeDestination) return;
     final selected = await Navigator.of(context).push<Destination>(
       MaterialPageRoute(builder: (_) => const _DestinationPickerScreen()),
     );
     if (!mounted || selected == null) return;
+    if (!_canChangeDestination) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('The destination is locked once the trip starts.'),
+      ));
+      setState(() {});
+      return;
+    }
     _choosePrimary(selected);
   }
 
@@ -186,6 +197,13 @@ class _EditTripScreenState extends State<EditTripScreen> {
         _destinationController.text.trim() != widget.trip.destination.trim() ||
         (location != null && (location.latitude != widget.trip.latitude ||
             location.longitude != widget.trip.longitude));
+    if ((destinationChanged || _extrasChanged) && !_canChangeDestination) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('The destination is locked once the trip starts. Reopen Edit Trip to continue.'),
+      ));
+      setState(() {});
+      return;
+    }
     final datesChanged = !TripEditPlan.sameDay(_startDate, widget.trip.startDate) ||
         !TripEditPlan.sameDay(_endDate, widget.trip.endDate);
     if (destinationChanged || datesChanged) {
@@ -344,9 +362,15 @@ class _EditTripScreenState extends State<EditTripScreen> {
                 leading: const Icon(Icons.location_on_outlined, color: teal),
                 title: Text(_destinationController.text,
                   style: const TextStyle(color: darkTeal, fontWeight: FontWeight.w600)),
-                subtitle: const Text('Tap to change destination'),
-                trailing: const Icon(Icons.search, color: teal),
-                onTap: _isSaving ? null : _changeDestination,
+                subtitle: Text(_canChangeDestination
+                    ? 'Tap to change destination'
+                    : 'Destination is locked once the trip starts.'),
+                trailing: Icon(
+                  _canChangeDestination ? Icons.search : Icons.lock_outline,
+                  color: _canChangeDestination ? teal : Colors.grey,
+                ),
+                onTap: _isSaving || !_canChangeDestination
+                    ? null : _changeDestination,
               ),
             ),
 
@@ -359,10 +383,12 @@ class _EditTripScreenState extends State<EditTripScreen> {
                   child: ListTile(
                     leading: const Icon(Icons.location_on_outlined, color: teal),
                     title: Text(item.displayName),
-                    trailing: IconButton(
+                    trailing: !_canChangeDestination
+                        ? const Icon(Icons.lock_outline, color: Colors.grey)
+                        : IconButton(
                       tooltip: 'Remove destination',
                       icon: const Icon(Icons.close),
-                      onPressed: _isSaving ? null : () => setState(() {
+                      onPressed: _isSaving || !_canChangeDestination ? null : () => setState(() {
                         _additionalDestinations.remove(item);
                         _extrasChanged = true;
                       }),
