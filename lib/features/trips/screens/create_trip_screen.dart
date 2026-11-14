@@ -1340,7 +1340,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
           style: TextStyle(color: darkTeal, fontSize: 17, fontWeight: FontWeight.w800))),
         const SizedBox(height: 18),
         if (_budgetAmount != null)
-          Text('Total budget: ${_budgetAmount} $_budgetCurrency',
+          Text('Total budget: $_budgetAmount $_budgetCurrency',
             textAlign: TextAlign.center, style: const TextStyle(color: darkTeal)),
         if (AiItineraryService.isConfigured)
           const Padding(
