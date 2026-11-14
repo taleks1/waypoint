@@ -815,15 +815,17 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
               children: [
                 const Icon(Icons.calendar_month_outlined, color: teal),
                 const SizedBox(width: 8),
-                Text(
-                  _endDate == null
-                      ? 'Departure: ${_formatDate(_startDate!)}'
-                      : '${_formatDate(_startDate!)} – '
-                        '${_formatDate(_endDate!)} · $_tripDays days',
-                  style: const TextStyle(
-                    color: darkTeal,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
+                Expanded(
+                  child: Text(
+                    _endDate == null
+                        ? 'Departure: ${_formatDate(_startDate!)}'
+                        : '${_formatDate(_startDate!)} – '
+                          '${_formatDate(_endDate!)} · $_tripDays days',
+                    style: const TextStyle(
+                      color: darkTeal,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ],
