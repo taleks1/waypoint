@@ -52,4 +52,42 @@ void main() {
     await tester.tap(find.text('Directions'));
     expect(directionsOpened, isTrue);
   });
+
+  testWidgets('transport picker scrolls on a short screen', (tester) async {
+    tester.view.physicalSize = const Size(320, 300);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    RouteTransportMode? selected;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Builder(
+          builder: (context) => Center(
+            child: TextButton(
+              onPressed: () async {
+                selected = await showTripTransportPicker(
+                  context,
+                  from: 'First place',
+                  to: 'Second place',
+                  current: RouteTransportMode.walking,
+                );
+              },
+              child: const Text('Choose transport'),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('Choose transport'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.ensureVisible(find.text('Public Transit'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Public Transit'));
+    await tester.pumpAndSettle();
+    expect(selected, RouteTransportMode.transit);
+    expect(tester.takeException(), isNull);
+  });
+
 }

@@ -291,10 +291,13 @@ Future<RouteTransportMode?> showTripTransportPicker(
   required RouteTransportMode current,
 }) => showModalBottomSheet<RouteTransportMode>(
   context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
   showDragHandle: true,
   backgroundColor: const Color(0xFFF0F7FA),
   builder: (sheetContext) => SafeArea(
-    child: Padding(
+    child: SingleChildScrollView(
+      key: const Key('trip-transport-picker-scroll'),
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
       child: Column(
         mainAxisSize: MainAxisSize.min,
