@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/itinerary_activity.dart';
 import '../models/replan_order.dart';
+import '../models/replan_place_type.dart';
 import '../models/trip.dart';
 import '../services/ai_replanning_service.dart';
 
@@ -26,6 +27,9 @@ class _AiReplanningScreenState extends State<AiReplanningScreen> {
   String? _replacementId;
   List<ItineraryActivity> _dayActivities = [];
   ReplanPreview? _preview;
+  ReplanSuggestions? _suggestions;
+  ReplanPlaceType _placeType = ReplanPlaceType.automatic;
+  String? _selectedPlaceId;
   String? _error;
   String? _dayError;
   bool _loadingDay = true;
@@ -33,6 +37,7 @@ class _AiReplanningScreenState extends State<AiReplanningScreen> {
   bool _applying = false;
 
   bool get _busy => _loading || _applying;
+  bool get _choosesPlace => _action == ReplanAction.add || _action == ReplanAction.replace;
 
   List<ItineraryActivity> get _replaceable => _dayActivities
       .where((item) => !ReplanCandidate.isProtected(item)).toList();
@@ -100,6 +105,7 @@ class _AiReplanningScreenState extends State<AiReplanningScreen> {
     setState(() {
       _action = action;
       _error = null;
+      _placeType = ReplanPlaceType.automatic;
       if (action != ReplanAction.replace) _replacementId = null;
     });
   }
@@ -159,13 +165,28 @@ class _AiReplanningScreenState extends State<AiReplanningScreen> {
       await _pickReplacement();
       return;
     }
+    if (action == ReplanAction.custom &&
+        RegExp(r'\b(add|include)\b|додад|dodad', caseSensitive: false).hasMatch(request)) {
+      _selectAction(ReplanAction.add);
+      await _generate();
+      return;
+    }
     FocusScope.of(context).unfocus();
     setState(() { _loading = true; _error = null; });
     try {
-      final result = await _service.generate(tripId: widget.trip.id,
-        date: widget.date, request: request, action: action,
-        replacementId: _replacementId);
-      if (mounted) setState(() => _preview = result);
+      if (_choosesPlace) {
+        final result = await _service.suggest(tripId: widget.trip.id,
+          date: widget.date, request: request, action: action,
+          replacementId: _replacementId, type: _placeType);
+        if (mounted) {
+          setState(() { _suggestions = result; _selectedPlaceId = null; });
+        }
+      } else {
+        final result = await _service.generate(tripId: widget.trip.id,
+          date: widget.date, request: request, action: action,
+          replacementId: _replacementId);
+        if (mounted) setState(() => _preview = result);
+      }
     } catch (error) {
       if (mounted) {
         setState(() => _error = error is StateError
@@ -177,7 +198,15 @@ class _AiReplanningScreenState extends State<AiReplanningScreen> {
   }
 
   void _discard() {
-    setState(() { _preview = null; _error = null; });
+    setState(() {
+      if (_preview != null) {
+        _preview = null;
+      } else {
+        _suggestions = null;
+        _selectedPlaceId = null;
+      }
+      _error = null;
+    });
   }
 
   Future<void> _apply() async {
@@ -192,6 +221,8 @@ class _AiReplanningScreenState extends State<AiReplanningScreen> {
         setState(() {
           _error = error is StateError ? error.message : 'Could not save changes. Try again.';
           _preview = null;
+          _suggestions = null;
+          _selectedPlaceId = null;
         });
         await _loadDay();
       }
@@ -265,6 +296,24 @@ class _AiReplanningScreenState extends State<AiReplanningScreen> {
                   child: Text('No flexible places to replace on this day.', style: TextStyle(color: muted))),
               const SizedBox(height: 20),
             ],
+            if (_choosesPlace) ...[
+              const Text('Type of place', style: TextStyle(color: dark, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<ReplanPlaceType>(
+                initialValue: _placeType,
+                isExpanded: true,
+                decoration: InputDecoration(filled: true, fillColor: Colors.white,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(16))),
+                items: [
+                  for (final type in ReplanPlaceType.values)
+                    DropdownMenuItem(value: type, child: Text(type.label)),
+                ],
+                onChanged: _busy ? null : (value) {
+                  if (value != null) setState(() => _placeType = value);
+                },
+              ),
+              const SizedBox(height: 16),
+            ],
             Text(action == ReplanAction.custom ? 'Your request' : 'Any preferences? (optional)',
               style: const TextStyle(color: dark, fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
@@ -281,7 +330,7 @@ class _AiReplanningScreenState extends State<AiReplanningScreen> {
           ],
           if (_error != null) _errorText(_error!),
           const SizedBox(height: 22),
-          const Text('Bookings, visited places and fixed times stay protected. Only this day changes.',
+          const Text('Only this day changes. You can go beyond your original interests and travel pace. Bookings and fixed times stay protected.',
             style: TextStyle(color: muted, fontSize: 12, height: 1.4)),
           const SizedBox(height: 8),
           const Text('Trip preferences, optional budget and place details are sent to Gemini. Prices and opening hours are not verified.',
@@ -376,6 +425,46 @@ class _AiReplanningScreenState extends State<AiReplanningScreen> {
     );
   }
 
+  Widget _suggestionsPage(ReplanSuggestions suggestions) => ListView(
+    key: const ValueKey('suggestions'),
+    padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+    children: [
+      _heading('Choose a place', widget.trip.destination),
+      const SizedBox(height: 8),
+      Text('${suggestions.places.length} matching suggestions · ${suggestions.type.label}',
+        style: const TextStyle(color: teal, fontWeight: FontWeight.w600)),
+      const SizedBox(height: 16),
+      for (final place in suggestions.places)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Material(
+            color: _selectedPlaceId == place.id ? const Color(0xFFD5EDEF) : Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            child: ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              leading: const Icon(Icons.place_outlined, color: teal),
+              title: Text(place.name, style: const TextStyle(color: dark, fontWeight: FontWeight.w700)),
+              subtitle: Text([place.category, place.address].where((value) => value.isNotEmpty).join('\n'),
+                style: const TextStyle(color: muted, fontSize: 12)),
+              trailing: Icon(_selectedPlaceId == place.id ? Icons.check_circle : Icons.radio_button_unchecked,
+                color: teal),
+              onTap: () => setState(() => _selectedPlaceId = place.id),
+            ),
+          ),
+        ),
+      const SizedBox(height: 8),
+      const Text('Choose one place to preview your updated day. Existing stops stay in place when adding.',
+        style: TextStyle(color: muted, fontSize: 12, height: 1.4)),
+    ],
+  );
+
+  void _previewSelection() {
+    final suggestions = _suggestions;
+    final id = _selectedPlaceId;
+    if (suggestions == null || id == null) return;
+    setState(() => _preview = suggestions.select(id));
+  }
+
   Widget _footer(ReplanPreview? preview) => SafeArea(
     top: false,
     child: Padding(
@@ -384,19 +473,24 @@ class _AiReplanningScreenState extends State<AiReplanningScreen> {
         mainAxisSize: MainAxisSize.min,
         children: [
           SizedBox(width: double.infinity, child: FilledButton.icon(
-            onPressed: preview == null
-                ? (_canGenerate ? _generate : null)
-                : (_busy || !preview.order.hasChanges(preview.before) ? null : _apply),
+            onPressed: preview != null
+                ? (_busy || !preview.order.hasChanges(preview.before) ? null : _apply)
+                : _suggestions != null
+                    ? (_selectedPlaceId == null ? null : _previewSelection)
+                    : (_canGenerate ? _generate : null),
             icon: _busy ? const SizedBox(width: 18, height: 18,
               child: CircularProgressIndicator(strokeWidth: 2))
                 : Icon(preview == null ? Icons.auto_awesome_rounded : Icons.check_rounded),
-            label: Text(preview == null
-                ? (_loading ? 'Preparing your plan…' : 'Preview changes')
-                : (_applying ? 'Saving…' : 'Apply changes')),
+            label: Text(preview != null
+                ? (_applying ? 'Saving…' : 'Apply changes')
+                : _suggestions != null ? 'Preview changes'
+                    : _loading ? 'Finding places…'
+                    : _choosesPlace ? 'Find suggestions' : 'Preview changes'),
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
           )),
-          if (preview != null)
-            TextButton(onPressed: _busy ? null : _discard, child: const Text('Back to request')),
+          if (preview != null || _suggestions != null)
+            TextButton(onPressed: _busy ? null : _discard,
+              child: Text(preview != null && _suggestions != null ? 'Back to suggestions' : 'Back to request')),
         ],
       ),
     ),
@@ -406,19 +500,20 @@ class _AiReplanningScreenState extends State<AiReplanningScreen> {
   Widget build(BuildContext context) {
     final preview = _preview;
     return PopScope(
-      canPop: !_applying && preview == null,
+      canPop: !_applying && preview == null && _suggestions == null,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && !_applying && preview != null) _discard();
+        if (!didPop && !_applying && (preview != null || _suggestions != null)) _discard();
       },
       child: Scaffold(
         backgroundColor: background,
         appBar: AppBar(
-          title: Text(preview == null ? 'AI Trip Assistant' : 'Review changes'),
+          title: Text(preview != null ? 'Review changes'
+              : _suggestions != null ? 'Suggested places' : 'AI Trip Assistant'),
           backgroundColor: background, foregroundColor: dark,
           leading: IconButton(
             icon: const Icon(Icons.arrow_back_rounded),
             onPressed: _applying ? null : () {
-              if (preview != null) {
+              if (preview != null || _suggestions != null) {
                 _discard();
               } else {
                 Navigator.pop(context);
@@ -429,7 +524,8 @@ class _AiReplanningScreenState extends State<AiReplanningScreen> {
         body: SafeArea(
           bottom: false,
           child: Column(children: [
-            Expanded(child: preview == null ? _requestPage() : _previewPage(preview)),
+            Expanded(child: preview != null ? _previewPage(preview)
+                : _suggestions != null ? _suggestionsPage(_suggestions!) : _requestPage()),
             _footer(preview),
           ]),
         ),

@@ -72,6 +72,31 @@ void main() {
       throwsStateError);
   });
 
+  test('adding beyond pace keeps four original activities and adds a fifth', () {
+    final before = [
+      ...candidates.take(3),
+      ReplanCandidate.existing(ItineraryActivity(id: 'park', title: 'Park',
+        time: '', description: '', date: day, placeId: 'park')),
+    ];
+    final plan = ReplanOrder.fromSelection(before: before,
+      place: candidates.last.place!, action: ReplanAction.add);
+    expect(plan.ordered.length, 5);
+    expect(plan.removed, isEmpty);
+    expect(plan.ordered.take(4).map((item) => item.activity!.id),
+      ['booking', 'museum', 'visited', 'park']);
+    expect(plan.ordered.last.place!.id, 'c');
+  });
+
+  test('selected replacement preserves exact slot and other stops', () {
+    final plan = ReplanOrder.fromSelection(before: candidates.take(3).toList(),
+      place: candidates.last.place!, action: ReplanAction.replace, replacementId: 'museum');
+    expect(plan.ordered[1].place!.id, 'c');
+    expect(plan.removed.single.activity!.id, 'museum');
+    expect(() => ReplanOrder.fromSelection(before: candidates.take(3).toList(),
+      place: candidates.last.place!, action: ReplanAction.replace, replacementId: 'booking'),
+      throwsStateError);
+  });
+
   test('protects fixed times and custom activities', () {
     expect(ReplanCandidate.isProtected(ItineraryActivity(id: 'fixed',
       title: 'Timed', time: '12:00', description: '', date: day, placeId: 'p')), isTrue);
