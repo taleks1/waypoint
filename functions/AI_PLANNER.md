@@ -53,3 +53,25 @@ Both manual and AI creation now use Gemini for daily itinerary generation on sup
 A budget with missing currency requires confirmation in the popup. The target
 is written to private `trips/{tripId}/budget/settings` after the trip is created,
 before saving its itinerary. No changes to Firestore security rules are required.
+
+## AI day replanning
+Open Itinerary, select today or a future day, and tap Improve this day with AI.
+The owner of a single-city trip can request a change, review the original and
+proposed stop order, and explicitly apply or discard it. Gemini receives
+numbered existing activities and verified candidates from the trip and
+Geoapify, plus preferences and an optional budget target. It never writes
+Firestore directly. The app validates candidate numbers, uniqueness, daily
+limits and the inclusion and relative order of protected activities. Visited
+stops, reservation-linked stops, custom activities and fixed times are protected.
+Retained activities keep their IDs, dates, times and other fields; only their
+position can change. Removed flexible activities are archived, never deleted.
+New stops use original provider metadata. Other days, bookings and expenses
+are not modified. The apply transaction checks the trip revision and original
+activity documents; the day is also reread before applying. Concurrent additions
+by an existing editor during the transaction are not deleted or overwritten,
+but may require manual ordering afterward. First release: mobile AI, owner only,
+selected single-city day; no automatic multi-city or whole-trip replanning.
+
+The assistant uses explicit actions and a separate compact preview. Replace requires choosing an editable activity; the response must replace that exact stop in its slot, retaining all others. Add retains existing stops and inserts one new place within the pace cap; optimize only reorders existing stops; relax removes flexible stops without adding new ones. No-op previews cannot be applied. The original plan is collapsed by default. Custom requests are supported, with common replacement phrases redirected to the target picker.
+
+Add and replace now fetch strict country/radius/category-matched Geoapify places, rank up to five with Gemini and require a user-selected suggestion before preview. Explicit categories or the current request override original interests. Add appends a stop without removing or reordering existing stops, even above original pace; replace preserves all other stops. No unrelated fallback is used if no matching local place is found. The search uses a 10 km radius around the confirmed single-city destination and requires provider country/category metadata.

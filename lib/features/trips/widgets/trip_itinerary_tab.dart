@@ -9,6 +9,8 @@ import '../../saved/services/saved_place_service.dart';
 import '../models/itinerary_activity.dart';
 import '../models/trip.dart';
 import '../screens/archived_trip_activities_screen.dart';
+import '../screens/ai_replanning_screen.dart';
+import '../services/ai_replanning_service.dart';
 import '../screens/itinerary_screen.dart';
 import '../screens/trip_reservations_screen.dart';
 import '../services/itinerary_service.dart';
@@ -72,11 +74,25 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
   @override
   void didUpdateWidget(covariant TripItineraryTab oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // A plan revision must refresh route data, not recreate the day picker.
+    _selectedDate = _validDay(_selectedDate);
+    if (oldWidget.trip.planRevision != widget.trip.planRevision) {
+      _clearRouteCache();
+      _expandedActivities.clear();
+    }
+  }
+
+  DateTime _validDay(DateTime date) {
+    final day = DateUtils.dateOnly(date);
     final first = DateUtils.dateOnly(widget.trip.startDate);
     final last = DateUtils.dateOnly(widget.trip.endDate);
-    if (_selectedDate.isBefore(first) || _selectedDate.isAfter(last)) {
-      _selectedDate = first;
-    }
+    return day.isBefore(first) || day.isAfter(last) ? first : day;
+  }
+
+  void _clearRouteCache() {
+    _requestedDayRoutes.clear();
+    _routeLegs.clear();
+    _routeErrors.clear();
   }
 
   @override
@@ -304,6 +320,36 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
     } finally {
       if (mounted) setState(() => _buildingItinerary = false);
     }
+  }
+
+  Future<void> _openAiAssistant() async {
+    final editedDay = _selectedDate;
+    final changed = await Navigator.push<bool>(context, MaterialPageRoute(
+      builder: (_) => AiReplanningScreen(trip: widget.trip, date: editedDay),
+    ));
+    if (!mounted || changed != true) return;
+    setState(() {
+      _selectedDate = _validDay(editedDay);
+      _clearRouteCache();
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('AI itinerary changes saved.')),
+    );
+  }
+
+  Future<void> _openArchivedActivities() async {
+    final restoredDay = await Navigator.push<DateTime>(
+      context,
+      MaterialPageRoute(builder: (_) => ArchivedTripActivitiesScreen(trip: widget.trip)),
+    );
+    if (!mounted || restoredDay == null) return;
+    setState(() {
+      _selectedDate = _validDay(restoredDay);
+      _clearRouteCache();
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Activity restored to your itinerary.')),
+    );
   }
 
   Future<void> _openPlanner() async {
@@ -906,6 +952,10 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
     return StreamBuilder<List<ItineraryActivity>>(
       stream: _activitiesStream,
       builder: (context, snapshot) {
+        final canImproveDay = widget.trip.isOwner &&
+            AiReplanningService.isConfigured &&
+            widget.trip.destinations.length <= 1 &&
+            !_selectedDate.isBefore(DateUtils.dateOnly(DateTime.now()));
         final activities = (snapshot.data ?? <ItineraryActivity>[])
             .where((item) => DateUtils.isSameDay(item.date, _selectedDate))
             .toList()
@@ -940,22 +990,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                   key: const PageStorageKey('trip-itinerary'),
                   slivers: [
                     SliverToBoxAdapter(
-                      child: Column(children: [
-                        ..._dayHeader(),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            child: TextButton.icon(
-                              onPressed: () => Navigator.push(context, MaterialPageRoute(
-                                builder: (_) => ArchivedTripActivitiesScreen(trip: widget.trip),
-                              )),
-                              icon: const Icon(Icons.archive_outlined, size: 18),
-                              label: const Text('Archived activities'),
-                            ),
-                          ),
-                        ),
-                      ]),
+                      child: Column(children: _dayHeader()),
                     ),
                     if (snapshot.hasError)
                       const SliverFillRemaining(
@@ -968,11 +1003,10 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                         child: Center(child: CircularProgressIndicator()),
                       )
                     else if (activities.isEmpty)
-                      SliverFillRemaining(
-                        hasScrollBody: false,
+                      SliverToBoxAdapter(
                         child: Center(
                           child: Padding(
-                            padding: const EdgeInsets.all(24),
+                            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 48),
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
@@ -1032,12 +1066,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                             ),
                           ),
                         ),
-                      SliverPadding(
-                        padding: EdgeInsets.only(
-                          bottom: (widget.trip.canEdit ? 160.0 : 88.0) +
-                              MediaQuery.paddingOf(context).bottom,
-                        ),
-                        sliver: SliverList(
+                      SliverList(
                           delegate: SliverChildBuilderDelegate(
                             (context, index) {
                               final activityIndex = index ~/ 2;
@@ -1059,9 +1088,27 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                             },
                             childCount: activities.length * 2 - 1,
                           ),
-                        ),
                       ),
                     ],
+                    if (snapshot.hasData && !snapshot.hasError)
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(18, 16, 18, 0),
+                          child: Center(
+                            child: TextButton.icon(
+                              onPressed: _openArchivedActivities,
+                              icon: const Icon(Icons.archive_outlined, size: 18),
+                              label: const Text('Archived activities'),
+                            ),
+                          ),
+                        ),
+                      ),
+                    SliverToBoxAdapter(
+                      child: SizedBox(
+                        height: (canImproveDay ? 224.0 : widget.trip.canEdit ? 156.0 : 88.0) +
+                            MediaQuery.paddingOf(context).bottom,
+                      ),
+                    ),
                   ],
                 ),
                 if (widget.active)
@@ -1080,6 +1127,18 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                           onPressed: _openRouteMap,
                           child: const Icon(Icons.map_outlined),
                         ),
+                        if (canImproveDay) ...[
+                          const SizedBox(height: 12),
+                          FloatingActionButton(
+                            heroTag: null,
+                            tooltip: 'Improve this day with AI',
+                            backgroundColor: teal,
+                            foregroundColor: Colors.white,
+                            shape: const CircleBorder(),
+                            onPressed: _openAiAssistant,
+                            child: const Icon(Icons.auto_awesome_rounded),
+                          ),
+                        ],
                         if (widget.trip.canEdit) ...[
                           const SizedBox(height: 12),
                           FloatingActionButton(
