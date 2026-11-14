@@ -45,3 +45,11 @@ rate limit and App Check to protect the free quota. Google free-tier data
 handling differs from paid usage; do not send sensitive personal data.
 No raw prompts are intentionally saved by Waypoint. Update the app privacy
 notice before release.
+
+Travel pace is confirmed in the AI popup or selected in the wizard if missing.
+Manual creation uses the same pace selection. Relaxed, balanced and intensive
+recommend and schedule up to 2, 4 and 5 places per day respectively (60 total).
+The itinerary scheduler is deterministic, not a Gemini-generated schedule.
+A budget with missing currency requires confirmation in the popup. The target
+is written to private `trips/{tripId}/budget/settings` after the trip is created,
+before saving its itinerary. No changes to Firestore security rules are required.

@@ -491,6 +491,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
         endDate: _endDate!,
         travelers: _travelers,
         interests: _interests.toList(),
+        travelStyle: _pace.name,
         geocodingId: primary.id,
         city: primary.city,
         country: primary.country,
@@ -533,7 +534,6 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
             },
         ],
         'planningMethod': automatic ? 'automatic' : 'manual',
-        'travelStyle': _pace.name,
       });
 
       if (!mounted) return;
