@@ -102,11 +102,14 @@ class _AiTripPlannerScreenState extends State<AiTripPlannerScreen> {
       const SizedBox(height: 10),
       Text(preferences.destination ?? 'Destination: choose in the next step'),
       if (_matches.isNotEmpty)
-        ..._matches.take(8).map((item) => RadioListTile<Destination>(
-          contentPadding: EdgeInsets.zero, title: Text(item.displayName),
+        ..._matches.take(8).map((item) => ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(item.displayName),
           subtitle: item.admin1 == null ? null : Text(item.admin1!),
-          value: item, groupValue: _destination,
-          onChanged: (value) => setState(() => _destination = value),
+          leading: Icon(item == _destination ? Icons.radio_button_checked
+              : Icons.radio_button_unchecked, color: _teal),
+          selected: item == _destination,
+          onTap: () => setState(() => _destination = item),
         ))
       else if (preferences.destination != null)
         const Text('Confirm the real destination in the next step.', style: TextStyle(color: _muted)),
@@ -117,7 +120,7 @@ class _AiTripPlannerScreenState extends State<AiTripPlannerScreen> {
       if (preferences.durationDays != null) Text('Requested duration: ${preferences.durationDays} days'),
       Text('Travelers: ${preferences.travelers?.toString() ?? 'choose in the next step'}'),
       Text('Interests: ${preferences.interests.isEmpty ? 'not specified' : preferences.interests.join(', ')}'),
-      Text('Travel style: ${preferences.travelStyle}'),
+      Text('Travel style: ${preferences.travelStyle} (saved preference)'),
       if (preferences.budget != null && preferences.currency != null)
         CheckboxListTile(
           contentPadding: EdgeInsets.zero, value: _keepBudget,
@@ -162,6 +165,9 @@ class _AiTripPlannerScreenState extends State<AiTripPlannerScreen> {
         const SizedBox(height: 8),
         const Text('Describe your destination, dates, budget and interests. We will prepare a trip you can review.',
           textAlign: TextAlign.center, style: TextStyle(color: _muted, height: 1.5)),
+        const SizedBox(height: 8),
+        const Text('Your prompt is sent to the AI service. Do not include private documents or payment details.',
+          textAlign: TextAlign.center, style: TextStyle(color: _muted, fontSize: 12)),
         const SizedBox(height: 24),
         TextField(
           controller: _prompt, enabled: !_loading, minLines: 5, maxLines: 8, maxLength: 2000,
