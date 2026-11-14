@@ -111,7 +111,9 @@ class ExplorePlaceService {
     }
     final lat = p['lat'], lon = p['lon'];
     if (lat is! num || lon is! num || !lat.isFinite || !lon.isFinite ||
-        lat.abs() > 90 || lon.abs() > 180) return false;
+        lat.abs() > 90 || lon.abs() > 180) {
+      return false;
+    }
     final distance = const Distance().as(LengthUnit.Meter,
       LatLng(latitude, longitude), LatLng(lat.toDouble(), lon.toDouble()));
     if (distance > radius) return false;

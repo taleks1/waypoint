@@ -300,6 +300,7 @@ class _AiReplanningScreenState extends State<AiReplanningScreen> {
               const Text('Type of place', style: TextStyle(color: dark, fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
               DropdownButtonFormField<ReplanPlaceType>(
+                key: ValueKey(action),
                 initialValue: _placeType,
                 isExpanded: true,
                 decoration: InputDecoration(filled: true, fillColor: Colors.white,

@@ -332,12 +332,7 @@ class AiReplanningService {
       activity, locked: ReplanCandidate.isProtected(activity),
     )).toList();
     final pace = TripPace.fromName(tripData['travelStyle'] as String?);
-    final maxStops = action == ReplanAction.add ? before.length + 1
-        : action == ReplanAction.custom ? before.length + 5 : before.length;
-    if (action == ReplanAction.replace &&
-        !before.any((item) => !item.locked && item.activity?.id == replacementId)) {
-      throw StateError('Choose an available place to replace. Protected stops cannot be replaced.');
-    }
+    final maxStops = action == ReplanAction.custom ? before.length + 5 : before.length;
     if (action == ReplanAction.add || action == ReplanAction.replace) {
       throw StateError('Choose a place from suggestions first.');
     }
