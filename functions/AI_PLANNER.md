@@ -31,9 +31,11 @@ Firebase AI Logic SDK does not officially support native Windows.
 
 ## Behavior
 Gemini extracts a JSON preference object. Existing validation and the
-destination search resolve real places. The existing wizard reviews the
-data, fetches Geoapify recommendations and saves trips and itineraries to
-Firestore. The private budget settings document stores approved budgets.
+destination search resolve real places. The review appears in a popup; confirmed destination, dates, travelers and
+interests are skipped in the existing wizard. A duration-only prompt fixes
+the inclusive trip length: choosing a departure automatically calculates the
+return. Unresolved or conflicting details remain in the wizard. It fetches
+Geoapify recommendations and saves trips and itineraries to Firestore. The private budget settings document stores approved budgets.
 Travel style is recorded but does not yet control scheduling.
 
 Free-tier requests are subject to Google quotas. When exhausted, retry

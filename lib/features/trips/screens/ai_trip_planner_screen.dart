@@ -29,10 +29,6 @@ class _AiTripPlannerScreenState extends State<AiTripPlannerScreen> {
   final _destinationService = DestinationSearchService();
   bool _loading = false;
   String? _error;
-  AiTripPreferences? _preferences;
-  List<Destination> _matches = [];
-  Destination? _destination;
-  bool _keepBudget = true;
 
   bool get _configured => widget.interpret != null || AiTripPlannerService.isConfigured;
 
@@ -50,10 +46,6 @@ class _AiTripPlannerScreenState extends State<AiTripPlannerScreen> {
     setState(() {
       _loading = true;
       _error = null;
-      _preferences = null;
-      _matches = [];
-      _destination = null;
-      _keepBudget = true;
     });
     try {
       final preferences = await (widget.interpret ?? AiTripPlannerService().interpret)(prompt);
@@ -68,11 +60,7 @@ class _AiTripPlannerScreenState extends State<AiTripPlannerScreen> {
         }
       }
       if (!mounted) return;
-      setState(() {
-        _preferences = preferences;
-        _matches = matches;
-        _destination = matches.length == 1 ? matches.first : null;
-      });
+      await _review(preferences, matches);
     } catch (error) {
       if (!mounted) return;
       setState(() => _error = error is StateError
@@ -82,61 +70,104 @@ class _AiTripPlannerScreenState extends State<AiTripPlannerScreen> {
     }
   }
 
-  String _date(DateTime date) => MaterialLocalizations.of(context).formatMediumDate(date);
+  String _date(DateTime date) =>
+      MaterialLocalizations.of(context).formatMediumDate(date);
 
-  void _continue() {
-    final preferences = _preferences;
-    if (preferences == null) return;
+  Future<void> _review(AiTripPreferences preferences, List<Destination> matches) async {
+    final requestedCity = preferences.destination?.split(',').first.trim().toLowerCase();
+    final exact = matches.where((item) =>
+        item.city.trim().toLowerCase() == requestedCity).toList();
+    final choices = exact.isNotEmpty ? exact : matches;
+    Destination? selected = exact.length == 1 ? exact.first : null;
+    var keepBudget = true;
+
+    final result = await showDialog<({Destination? destination, bool keepBudget})>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          backgroundColor: Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          scrollable: true,
+          title: const Row(children: [
+            Icon(Icons.auto_awesome_rounded, color: _teal),
+            SizedBox(width: 10),
+            Expanded(child: Text('Review your trip details',
+              style: TextStyle(color: _dark, fontSize: 21, fontWeight: FontWeight.w800))),
+          ]),
+          content: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Check the details from your prompt. We will only ask for missing information.',
+              style: TextStyle(color: _muted, height: 1.4)),
+            const SizedBox(height: 18),
+            _detail(Icons.location_on_outlined, 'Destination',
+              selected?.displayName ?? preferences.destination ?? 'Choose in the next step'),
+            if (selected == null && choices.isNotEmpty)
+              ...choices.take(8).map((item) => ListTile(
+                dense: true, contentPadding: EdgeInsets.zero,
+                title: Text(item.displayName),
+                subtitle: item.admin1 == null ? null : Text(item.admin1!),
+                leading: const Icon(Icons.radio_button_unchecked, color: _teal),
+                onTap: () => setDialogState(() => selected = item),
+              )),
+            if (selected != null && choices.length > 1)
+              TextButton(onPressed: () => setDialogState(() => selected = null),
+                child: const Text('Choose a different match')),
+            if (selected == null && preferences.destination != null)
+              const Padding(padding: EdgeInsets.only(bottom: 8),
+                child: Text('Confirm a city here or search in the next step.',
+                  style: TextStyle(color: _muted, fontSize: 12))),
+            _detail(Icons.calendar_today_outlined, 'Dates',
+              preferences.startDate != null && preferences.endDate != null
+                  ? '${_date(preferences.startDate!)} – ${_date(preferences.endDate!)}'
+                  : 'Choose in the next step'),
+            if (preferences.durationDays != null)
+              _detail(Icons.timelapse_rounded, 'Duration', '${preferences.durationDays} days'),
+            _detail(Icons.people_outline, 'Travelers',
+              preferences.travelers?.toString() ?? 'Choose in the next step'),
+            _detail(Icons.favorite_border, 'Interests',
+              preferences.interests.isEmpty ? 'Choose in the next step' : preferences.interests.join(', ')),
+            _detail(Icons.explore_outlined, 'Travel style', preferences.travelStyle),
+            if (preferences.budget != null && preferences.currency != null)
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero, value: keepBudget,
+                title: Text('Set budget: ${preferences.budget} ${preferences.currency}'),
+                onChanged: (value) => setDialogState(() => keepBudget = value ?? false),
+              )
+            else if (preferences.budget != null)
+              _detail(Icons.account_balance_wallet_outlined, 'Budget',
+                '${preferences.budget} — choose currency in Budget after saving'),
+            const SizedBox(height: 6),
+            const Text('No trip is saved yet. Edit your prompt if any confirmed detail is incorrect.',
+              style: TextStyle(color: _muted, fontSize: 12, height: 1.4)),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Edit prompt')),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext,
+                (destination: selected, keepBudget: keepBudget)),
+              child: const Text('Review & continue'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || result == null) return;
     Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => CreateTripScreen(
-      aiPreferences: _keepBudget ? preferences : preferences.withoutBudget(),
-      initialDestination: _destination,
+      aiPreferences: result.keepBudget ? preferences : preferences.withoutBudget(),
+      initialDestination: result.destination,
     )));
   }
 
-  Widget _review(AiTripPreferences preferences) => Container(
-    padding: const EdgeInsets.all(18),
-    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Text('Review your trip details',
-        style: TextStyle(color: _dark, fontSize: 20, fontWeight: FontWeight.w800)),
-      const SizedBox(height: 10),
-      Text(preferences.destination ?? 'Destination: choose in the next step'),
-      if (_matches.isNotEmpty)
-        ..._matches.take(8).map((item) => ListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(item.displayName),
-          subtitle: item.admin1 == null ? null : Text(item.admin1!),
-          leading: Icon(item == _destination ? Icons.radio_button_checked
-              : Icons.radio_button_unchecked, color: _teal),
-          selected: item == _destination,
-          onTap: () => setState(() => _destination = item),
-        ))
-      else if (preferences.destination != null)
-        const Text('Confirm the real destination in the next step.', style: TextStyle(color: _muted)),
-      const Divider(),
-      Text(preferences.startDate != null && preferences.endDate != null
-          ? 'Dates: ${_date(preferences.startDate!)} – ${_date(preferences.endDate!)}'
-          : 'Dates: select exact dates in the next step'),
-      if (preferences.durationDays != null) Text('Requested duration: ${preferences.durationDays} days'),
-      Text('Travelers: ${preferences.travelers?.toString() ?? 'choose in the next step'}'),
-      Text('Interests: ${preferences.interests.isEmpty ? 'not specified' : preferences.interests.join(', ')}'),
-      Text('Travel style: ${preferences.travelStyle} (saved preference)'),
-      if (preferences.budget != null && preferences.currency != null)
-        CheckboxListTile(
-          contentPadding: EdgeInsets.zero, value: _keepBudget,
-          title: Text('Set trip budget: ${preferences.budget} ${preferences.currency}'),
-          onChanged: (value) => setState(() => _keepBudget = value ?? false),
-        )
-      else if (preferences.budget != null)
-        Text('Requested budget: ${preferences.budget} — select currency in Budget after saving.'),
-      const SizedBox(height: 12),
-      const Text('You can edit the details, dates and places in the next steps. No trip is saved yet.',
-        style: TextStyle(color: _muted, height: 1.4)),
-      const SizedBox(height: 14),
-      SizedBox(width: double.infinity, child: FilledButton(
-        onPressed: _continue,
-        child: const Text('Review & continue'),
-      )),
+  Widget _detail(IconData icon, String label, String value) => Padding(
+    padding: const EdgeInsets.only(bottom: 13),
+    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Icon(icon, color: _teal, size: 21),
+      const SizedBox(width: 12),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: const TextStyle(color: _muted, fontSize: 12)),
+        const SizedBox(height: 3),
+        Text(value, style: const TextStyle(color: _dark, fontWeight: FontWeight.w700)),
+      ])),
     ]),
   );
 
@@ -172,7 +203,7 @@ class _AiTripPlannerScreenState extends State<AiTripPlannerScreen> {
         TextField(
           controller: _prompt, enabled: !_loading, minLines: 5, maxLines: 8, maxLength: 2000,
           textCapitalization: TextCapitalization.sentences,
-          onChanged: (_) => setState(() { _preferences = null; _error = null; }),
+          onChanged: (_) => setState(() => _error = null),
           decoration: InputDecoration(
             hintText: 'I want to visit Rome for 5 days with my friends...',
             filled: true, fillColor: Colors.white,
@@ -190,7 +221,7 @@ class _AiTripPlannerScreenState extends State<AiTripPlannerScreen> {
               title: Text(example, style: const TextStyle(color: _dark, fontSize: 14)),
               trailing: const Icon(Icons.north_east_rounded, color: _muted, size: 17),
               onTap: _loading ? null : () => setState(() {
-                _prompt.text = example; _preferences = null; _error = null;
+                _prompt.text = example; _error = null;
               }),
             ),
           )),
@@ -211,7 +242,6 @@ class _AiTripPlannerScreenState extends State<AiTripPlannerScreen> {
           label: Text(_loading ? 'Preparing your trip...' : 'Generate my trip'),
         )),
         const SizedBox(height: 14),
-        if (_preferences != null) _review(_preferences!),
         TextButton(onPressed: _loading ? null : () => Navigator.pushReplacement(context,
           MaterialPageRoute(builder: (_) => const CreateTripScreen())),
           child: const Text('Plan manually instead')),

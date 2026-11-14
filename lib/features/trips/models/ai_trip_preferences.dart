@@ -22,6 +22,27 @@ class AiTripPreferences {
   final List<String> interests;
   final String travelStyle;
 
+  /// Dates are counted inclusively, using calendar days rather than elapsed
+  /// hours so daylight-saving changes do not affect trip length.
+  static int daysBetween(DateTime start, DateTime end) =>
+      DateTime.utc(end.year, end.month, end.day)
+          .difference(DateTime.utc(start.year, start.month, start.day))
+          .inDays + 1;
+
+  static DateTime endForDuration(DateTime start, int days) =>
+      DateTime(start.year, start.month, start.day + days - 1);
+
+  /// Indices correspond to the existing Create Trip wizard. Known values
+  /// have already been confirmed in the AI review dialog.
+  List<int> remainingWizardSteps({required bool destinationResolved}) => [
+    if (!destinationResolved) 0,
+    if (startDate == null || endDate == null) 1,
+    if (travelers == null) 2,
+    if (interests.isEmpty) 3,
+    4, // Review real recommended places.
+    5, // Confirm how to build the itinerary.
+  ];
+
   static const allowedInterests = [
     'History', 'Food', 'Museums', 'Nature', 'Shopping', 'Nightlife',
     'Art', 'Beaches', 'Cafes', 'Photography', 'Entertainment',
@@ -53,10 +74,25 @@ class AiTripPreferences {
     final firstDay = DateTime(today.year, today.month, today.day);
     final start = _date(json['startDate']);
     final end = _date(json['endDate']);
-    final validStart = start != null && !start.isBefore(firstDay) ? start : null;
+    var validStart = start != null && !start.isBefore(firstDay) ? start : null;
     final duration = _integer(json['durationDays'], 1, 60);
-    final validEnd = validStart != null && end != null &&
-        !end.isBefore(validStart) ? end : null;
+    DateTime? validEnd;
+    if (validStart != null && end != null && !end.isBefore(validStart)) {
+      if (duration == null || daysBetween(validStart, end) == duration) {
+        validEnd = end;
+      } else {
+        // Conflicting dates and duration: ask the user to choose a start.
+        validStart = null;
+      }
+    } else if (duration != null && validStart != null && end == null) {
+      validEnd = endForDuration(validStart, duration);
+    } else if (duration != null && start == null && end != null) {
+      final candidate = DateTime(end.year, end.month, end.day - duration + 1);
+      if (!candidate.isBefore(firstDay)) {
+        validStart = candidate;
+        validEnd = end;
+      }
+    }
     final amount = json['budget'];
     final currency = json['currency'];
     final style = json['travelStyle'];

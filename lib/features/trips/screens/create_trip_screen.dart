@@ -50,6 +50,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
   DateTime? _startDate;
   DateTime? _endDate;
   int _step = 0;
+  late final List<int> _wizardSteps;
   int _travelers = 1;
   bool _addingDestination = true;
   bool _findingPopular = false;
@@ -106,6 +107,17 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
       _travelers = preferences.travelers ?? 1;
       _interests.addAll(preferences.interests);
     }
+    _wizardSteps = preferences?.remainingWizardSteps(
+      destinationResolved: destination != null,
+    ) ?? [0, 1, 2, 3, 4, 5];
+    _step = _wizardSteps.first;
+    if (_step == 4) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _step == 4) {
+          _loadRecommendations();
+        }
+      });
+    }
   }
 
   @override
@@ -120,8 +132,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
     if (_startDate == null || _endDate == null) return 1;
     final start = _startDate!;
     final end = _endDate!;
-    return DateTime.utc(end.year, end.month, end.day)
-        .difference(DateTime.utc(start.year, start.month, start.day)).inDays + 1;
+    return AiTripPreferences.daysBetween(start, end);
   }
 
   String _formatDate(DateTime date) {
@@ -220,9 +231,19 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
     }
   }
 
+  int? get _fixedDuration => widget.aiPreferences?.durationDays;
+
+  bool get _datesMatchDuration =>
+      _startDate != null && _endDate != null &&
+      (_fixedDuration == null || _tripDays == _fixedDuration);
+
   void _selectCalendarDate(DateTime date) {
     setState(() {
-      if (_startDate == null || _endDate != null || date.isBefore(_startDate!)) {
+      final days = _fixedDuration;
+      if (days != null) {
+        _startDate = date;
+        _endDate = AiTripPreferences.endForDuration(date, days);
+      } else if (_startDate == null || _endDate != null || date.isBefore(_startDate!)) {
         _startDate = date;
         _endDate = null;
       } else {
@@ -236,13 +257,16 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
       _showMessage('Select at least one destination.');
       return;
     }
-    if (_step == 1 && (_startDate == null || _endDate == null)) {
-      _showMessage('Select your departure and return dates.');
+    if (_step == 1 && !_datesMatchDuration) {
+      _showMessage(_fixedDuration == null
+          ? 'Select your departure and return dates.'
+          : 'Choose dates for exactly $_fixedDuration days.');
       return;
     }
-    if (_step >= 5) return;
+    final current = _wizardSteps.indexOf(_step);
+    if (current < 0 || current == _wizardSteps.length - 1) return;
 
-    setState(() => _step++);
+    setState(() => _step = _wizardSteps[current + 1]);
 
     if (_step == 4) {
       _loadRecommendations();
@@ -251,11 +275,12 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
 
   void _previousStep() {
     if (_isSaving) return;
-    if (_step == 0) {
+    final current = _wizardSteps.indexOf(_step);
+    if (current <= 0) {
       Navigator.pop(context);
       return;
     }
-    setState(() => _step--);
+    setState(() => _step = _wizardSteps[current - 1]);
   }
 
   void _showMessage(String message) {
@@ -393,8 +418,10 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
   }
 
   Future<void> _createTrip({required bool automatic}) async {
-    if (_isSaving || _destinations.isEmpty || _startDate == null ||
-        _endDate == null) {
+    if (_isSaving || _destinations.isEmpty || !_datesMatchDuration) {
+      if (!_isSaving && !_datesMatchDuration) {
+        _showMessage('Select valid dates before creating your trip.');
+      }
       return;
     }
 
@@ -563,7 +590,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
             child: ClipRRect(
               borderRadius: BorderRadius.circular(8),
               child: LinearProgressIndicator(
-                value: ((_step + 1).clamp(1, 6)) / 6,
+                value: (_wizardSteps.indexOf(_step) + 1) / _wizardSteps.length,
                 backgroundColor: Colors.white.withValues(alpha: 0.65),
                 color: darkTeal,
                 minHeight: 5,
@@ -773,7 +800,13 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 22),
-          child: _title('Select dates'),
+          child: _title(
+            'Select dates',
+            description: _fixedDuration == null
+                ? null
+                : 'Your AI plan is for $_fixedDuration days. '
+                  'Choose the departure date and we will select the return date automatically.',
+          ),
         ),
         if (_startDate != null)
           Padding(
@@ -786,7 +819,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
                   _endDate == null
                       ? 'Departure: ${_formatDate(_startDate!)}'
                       : '${_formatDate(_startDate!)} – '
-                        '${_formatDate(_endDate!)}',
+                        '${_formatDate(_endDate!)} · $_tripDays days',
                   style: const TextStyle(
                     color: darkTeal,
                     fontSize: 15,
