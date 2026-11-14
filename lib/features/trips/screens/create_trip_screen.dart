@@ -10,10 +10,12 @@ import '../models/trip_pace.dart';
 import '../services/trip_budget_settings_service.dart';
 import '../models/itinerary_activity.dart';
 import '../services/destination_search_service.dart';
+import '../services/ai_itinerary_service.dart';
 import '../services/smart_itinerary_service.dart';
 import '../services/trip_service.dart';
 import '../widgets/destination_search_field.dart';
 import '../widgets/trip_creation_calendar.dart';
+import '../widgets/trip_currency_picker.dart';
 import '../widgets/trip_planning_illustration.dart';
 import 'trip_details_screen.dart';
 
@@ -38,6 +40,8 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
   static const muted = Color(0xFF527487);
 
   final _destinationController = TextEditingController();
+  final _budgetController = TextEditingController();
+  String _budgetCurrency = 'EUR';
   final _destinationService = DestinationSearchService();
   final _exploreService = ExplorePlaceService();
   final _tripService = TripService();
@@ -109,10 +113,14 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
       _travelers = preferences.travelers ?? 1;
       _pace = TripPace.fromName(preferences.travelStyle);
       _interests.addAll(preferences.interests);
+      if (preferences.budget != null && preferences.currency != null) {
+        _budgetController.text = preferences.budget!.toString();
+        _budgetCurrency = preferences.currency!;
+      }
     }
     _wizardSteps = preferences?.remainingWizardSteps(
       destinationResolved: destination != null,
-    ) ?? [0, 1, 2, 3, 7, 4, 5];
+    ) ?? [0, 1, 2, 3, 7, 8, 4, 5];
     _step = _wizardSteps.first;
     if (_step == 4) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -126,6 +134,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
   @override
   void dispose() {
     _destinationController.dispose();
+    _budgetController.dispose();
     _destinationService.dispose();
     _exploreService.dispose();
     super.dispose();
@@ -255,7 +264,21 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
     });
   }
 
+  double? get _budgetAmount => double.tryParse(
+    _budgetController.text.trim().replaceAll(',', '.'),
+  );
+
+  bool get _validBudget {
+    if (_budgetController.text.trim().isEmpty) return true;
+    final amount = _budgetAmount;
+    return amount != null && amount.isFinite && amount > 0 && amount <= 10000000;
+  }
+
   void _nextStep() {
+    if (_step == 8 && !_validBudget) {
+      _showMessage('Enter a valid budget or leave the amount empty.');
+      return;
+    }
     if (_step == 0 && _destinations.isEmpty) {
       _showMessage('Select at least one destination.');
       return;
@@ -437,11 +460,16 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
     });
   }
 
-  Future<void> _createTrip({required bool automatic}) async {
+  Future<void> _createTrip({required bool automatic, bool offline = false}) async {
     if (_isSaving || _destinations.isEmpty || !_datesMatchDuration) {
       if (!_isSaving && !_datesMatchDuration) {
         _showMessage('Select valid dates before creating your trip.');
       }
+      return;
+    }
+
+    if (!_validBudget) {
+      _showMessage('Enter a valid budget or leave the amount empty.');
       return;
     }
 
@@ -451,35 +479,49 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
       _creationPhase = 0;
       _creationError = null;
       _creationStatus = automatic
-          ? 'Organizing places by distance and day'
+          ? (offline ? 'Organizing places by distance and day' : 'Gemini is building your daily itinerary')
           : 'Preparing your trip';
       _step = 6;
     });
 
     String? createdId;
     bool budgetSaved = false;
-    final preferences = widget.aiPreferences;
-    final budget = preferences?.budget;
-    final currency = preferences?.currency;
+    final budget = _budgetAmount;
+    final currency = _budgetCurrency;
 
     try {
       final primary = _destinations.first;
       final selected = _selectedPlaces.values.map(_withImage).toList();
       final recommended = _visibleRecommendations.map(_withImage).toList();
 
-      final activities = automatic
-          ? _smartService.buildPlan(
-              startDate: _startDate!,
-              endDate: _endDate!,
-              latitude: primary.latitude,
-              longitude: primary.longitude,
-              selectedPlaces: selected,
-              recommendations: recommended,
-              addRecommendedPlaces: _includeMorePlaces,
-              pace: _pace,
-            )
-          : <ItineraryActivity>[];
+      final activities = !automatic
+          ? <ItineraryActivity>[]
+          : offline
+              ? _smartService.buildPlan(
+                  startDate: _startDate!,
+                  endDate: _endDate!,
+                  latitude: primary.latitude,
+                  longitude: primary.longitude,
+                  selectedPlaces: selected,
+                  recommendations: recommended,
+                  addRecommendedPlaces: _includeMorePlaces,
+                  pace: _pace,
+                )
+              : await AiItineraryService().generate(
+                  destination: primary.displayName,
+                  startDate: _startDate!,
+                  endDate: _endDate!,
+                  travelers: _travelers,
+                  interests: _interests.toList(),
+                  pace: _pace,
+                  selectedPlaces: selected,
+                  recommendations: recommended,
+                  addRecommendedPlaces: _includeMorePlaces,
+                  budget: budget,
+                  currency: currency,
+                );
 
+      if (!mounted) return;
       setState(() {
         _creationPhase = 1;
         _creationStatus = 'Creating your trip';
@@ -502,7 +544,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
 
       // Persist the budget first, after the parent exists, so a failure
       // saving the itinerary cannot silently discard the target.
-      if (budget != null && currency != null) {
+      if (budget != null) {
         await TripBudgetSettingsService().setInitialTarget(
           createdId, amount: budget, currency: currency,
         );
@@ -534,6 +576,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
             },
         ],
         'planningMethod': automatic ? 'automatic' : 'manual',
+        if (automatic) 'itineraryGenerator': offline ? 'local' : 'gemini',
       });
 
       if (!mounted) return;
@@ -1060,6 +1103,49 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
     ],
   );
 
+  Widget _budgetPage() => ListView(
+    padding: const EdgeInsets.fromLTRB(22, 0, 22, 32),
+    children: [
+      _title('Set a trip budget',
+        description: 'Optional. Set a total budget for everyone traveling, or leave it empty.'),
+      TextField(
+        controller: _budgetController,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        decoration: InputDecoration(
+          labelText: 'Total budget',
+          hintText: '800',
+          filled: true,
+          fillColor: Colors.white,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+        ),
+      ),
+      const SizedBox(height: 14),
+      OutlinedButton.icon(
+        icon: const Icon(Icons.currency_exchange),
+        label: Text('Currency: $_budgetCurrency'),
+        onPressed: () async {
+          final code = await showTripCurrencyPicker(context, _budgetCurrency);
+          if (mounted && code != null) {
+            setState(() => _budgetCurrency = code);
+          }
+        },
+      ),
+      const SizedBox(height: 18),
+      const Text(
+        'Your budget will be saved in the Budget tab. AI will use it as a preference, '
+        'but actual prices are not verified.',
+        style: TextStyle(color: muted, height: 1.5),
+      ),
+      TextButton(
+        onPressed: () {
+          _budgetController.clear();
+          _nextStep();
+        },
+        child: const Text('Skip for now'),
+      ),
+    ],
+  );
+
   Widget _placeThumbnail(ExplorePlace place) {
     final url = _imageUrls[place.id] ?? place.imageUrl;
     return ClipRRect(
@@ -1240,8 +1326,9 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
         _title(
           'Your trip, day by day',
           description:
-              'We will organize your selected places into a daily route. '
-              'You can edit every stop afterward.',
+              AiItineraryService.isConfigured
+                  ? 'Gemini will organize your selected places into daily routes using your preferences. You can edit every stop afterward.'
+                  : 'Create a manual trip or use the local route planner.',
         ),
         const TripPlanningIllustration(),
         const SizedBox(height: 8),
@@ -1252,6 +1339,17 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
           textAlign: TextAlign.center,
           style: TextStyle(color: darkTeal, fontSize: 17, fontWeight: FontWeight.w800))),
         const SizedBox(height: 18),
+        if (_budgetAmount != null)
+          Text('Total budget: ${_budgetAmount} $_budgetCurrency',
+            textAlign: TextAlign.center, style: const TextStyle(color: darkTeal)),
+        if (AiItineraryService.isConfigured)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: Text(
+              'Your trip dates, preferences, places and optional budget are sent to Google Gemini to build the itinerary. Prices and opening hours are not verified.',
+              style: TextStyle(color: muted, fontSize: 12, height: 1.4),
+            ),
+          ),
         SwitchListTile.adaptive(
           value: _includeMorePlaces,
           activeTrackColor: teal,
@@ -1361,6 +1459,8 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
         return _preferencesPage();
       case 7:
         return _pacePage();
+      case 8:
+        return _budgetPage();
       case 4:
         return _placesPage();
       case 5:
@@ -1387,7 +1487,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
                 onPressed: _isSaving
                     ? null
                     : _step == 5
-                        ? () => _createTrip(automatic: true)
+                        ? () => _createTrip(automatic: true, offline: !AiItineraryService.isConfigured)
                         : _nextStep,
                 icon: _step == 5
                     ? const Icon(Icons.auto_awesome_rounded)
@@ -1396,7 +1496,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
                   _step == 4
                       ? 'Continue'
                       : _step == 5
-                          ? 'Build daily itinerary for me'
+                          ? (AiItineraryService.isConfigured ? 'Build itinerary with AI' : 'Build itinerary locally')
                           : 'Continue',
                   style: const TextStyle(
                     fontSize: 16,
@@ -1412,6 +1512,11 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
               ),
             ),
             if (_step == 5) ...[
+              if (AiItineraryService.isConfigured && _creationError != null)
+                TextButton(
+                  onPressed: () => _createTrip(automatic: true, offline: true),
+                  child: const Text('Use local planner instead'),
+                ),
               const SizedBox(height: 11),
               TextButton(
                 onPressed: () => _createTrip(automatic: false),

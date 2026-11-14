@@ -40,6 +40,7 @@ class AiTripPreferences {
     if (travelers == null) 2,
     if (interests.isEmpty) 3,
     if (travelStyle == null) 7, // Choose the travel pace.
+    if (budget == null || currency == null) 8, // Optional budget.
     4, // Review real recommended places.
     5, // Confirm how to build the itinerary.
   ];

@@ -36,7 +36,7 @@ interests are skipped in the existing wizard. A duration-only prompt fixes
 the inclusive trip length: choosing a departure automatically calculates the
 return. Unresolved or conflicting details remain in the wizard. It fetches
 Geoapify recommendations and saves trips and itineraries to Firestore. The private budget settings document stores approved budgets.
-Travel style is recorded but does not yet control scheduling.
+Travel style controls the maximum stops per day.
 
 Free-tier requests are subject to Google quotas. When exhausted, retry
 later; do not switch to billing. The earlier server-side OpenAI daily caps
@@ -49,7 +49,7 @@ notice before release.
 Travel pace is confirmed in the AI popup or selected in the wizard if missing.
 Manual creation uses the same pace selection. Relaxed, balanced and intensive
 recommend and schedule up to 2, 4 and 5 places per day respectively (60 total).
-The itinerary scheduler is deterministic, not a Gemini-generated schedule.
+Both manual and AI creation now use Gemini for daily itinerary generation on supported mobile platforms. Gemini receives the confirmed trip preferences and real numbered Geoapify places, and returns an ordered list of day/place pairs. The app validates every place, date, pace limit and required selection before saving. No invented place IDs or coordinates are accepted. The existing local planner is available only as an explicit alternative during creation (and for legacy empty-trip recovery). Manual trip creation includes an optional total budget step; AI skips it if the budget was confirmed. Budget informs the model but is not a price guarantee. No real prices or opening hours are verified in this generation.
 A budget with missing currency requires confirmation in the popup. The target
 is written to private `trips/{tripId}/budget/settings` after the trip is created,
 before saving its itinerary. No changes to Firestore security rules are required.
