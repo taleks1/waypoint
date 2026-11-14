@@ -737,7 +737,14 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _informationRow('Destination', trip.destination),
-                if (trip.destinations.length > 1) ...[
+                if (trip.citySchedule != null) ...[
+                  const SizedBox(height: 11),
+                  for (var i = 0; i < trip.citySchedule!.destinations.length; i++) ...[
+                    _informationRow(trip.citySchedule!.destinations[i].city,
+                      'Day ${trip.citySchedule!.firstDay(i)}–${trip.citySchedule!.lastDay(i)}'),
+                    const SizedBox(height: 8),
+                  ],
+                ] else if (trip.destinations.length > 1) ...[
                   const SizedBox(height: 11),
                   _informationRow('Additional destinations', trip.destinations.where((item) => item.displayName.toLowerCase() != trip.destination.trim().toLowerCase()).map((item) => item.displayName).join(' · ')),
                 ],

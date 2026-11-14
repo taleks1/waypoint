@@ -886,6 +886,14 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
             },
           ),
         ),
+        if (widget.trip.destinationForDate(_selectedDate) != null)
+          Padding(padding: const EdgeInsets.fromLTRB(19, 2, 19, 0),
+            child: Row(children: [
+              const Icon(Icons.location_on_outlined, color: teal, size: 18),
+              const SizedBox(width: 6),
+              Expanded(child: Text(widget.trip.destinationForDate(_selectedDate)!.displayName,
+                style: const TextStyle(color: teal, fontWeight: FontWeight.w700))),
+            ])),
         Padding(
           padding: const EdgeInsets.fromLTRB(19, 8, 19, 10),
           child: Row(
