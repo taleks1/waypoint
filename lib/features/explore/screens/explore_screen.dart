@@ -13,6 +13,7 @@ import '../widgets/trip_top_searches.dart';
 class ExploreScreen extends StatefulWidget {
   final Trip? trip;
   final String? initialSearch;
+  final Destination? initialDestination;
 
   final bool resultsOnly;
   final bool active;
@@ -25,6 +26,7 @@ class ExploreScreen extends StatefulWidget {
     super.key,
     this.trip,
     this.initialSearch,
+    this.initialDestination,
     this.resultsOnly = false,
     this.active = true,
     this.initialCategory = ExplorePlaceCategory.attractions,
@@ -187,7 +189,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
     final trip = widget.trip;
 
-    if (trip != null) {
+    final initial = widget.initialDestination;
+    if (initial != null) {
+      _selectedDestination = initial;
+      _searchController.text = initial.displayName;
+      _loadPlaces(latitude: initial.latitude, longitude: initial.longitude);
+    } else if (trip != null) {
       final city = trip.city ?? trip.destination;
       _searchController.text = city;
 
