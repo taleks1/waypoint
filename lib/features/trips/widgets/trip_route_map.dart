@@ -764,8 +764,8 @@ class _TripRouteMapState extends State<TripRouteMap> {
         ]);
         return CalculatedRoute(
           coordinates: [for (final route in routes) ...route.coordinates],
-          distanceMeters: routes.fold<double>(0, (sum, route) => sum + route.distanceMeters),
-          durationSeconds: routes.fold<double>(0, (sum, route) => sum + route.durationSeconds),
+          distanceMeters: routes.fold<double>(0, (total, route) => total + route.distanceMeters),
+          durationSeconds: routes.fold<double>(0, (total, route) => total + route.durationSeconds),
           legs: [
             for (final route in routes)
               RouteLegInfo(distanceMeters: route.distanceMeters, durationSeconds: route.durationSeconds),

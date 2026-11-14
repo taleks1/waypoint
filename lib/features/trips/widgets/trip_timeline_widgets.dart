@@ -32,6 +32,7 @@ class TripTimelinePlaceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final imageUrl = activity.imageUrl?.trim() ?? '';
+    final displayCost = cost;
     return Container(
       margin: EdgeInsets.symmetric(horizontal: horizontalInset, vertical: 2),
       decoration: BoxDecoration(
@@ -142,10 +143,10 @@ class TripTimelinePlaceCard extends StatelessWidget {
                                 ),
                               ),
                             ],
-                            if (cost != null) ...[
+                            if (displayCost != null) ...[
                               const SizedBox(height: 6),
                               Text(
-                                cost,
+                                displayCost,
                                 maxLines: 2,
                                 style: const TextStyle(
                                   color: teal,
