@@ -188,71 +188,6 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
 
   String get _tripTitle => trip.displayTitle;
 
-  Future<void> _renameTrip() async {
-    if (!trip.canEdit) return;
-    var name = trip.displayTitle;
-    final formKey = GlobalKey<FormState>();
-    final result = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Rename trip'),
-        content: Form(
-          key: formKey,
-          child: TextFormField(
-            initialValue: name,
-            autofocus: true,
-            maxLength: 120,
-            textCapitalization: TextCapitalization.sentences,
-            textInputAction: TextInputAction.done,
-            decoration: const InputDecoration(
-              labelText: 'Trip name',
-              helperText: 'Your destination stays the same.',
-            ),
-            onChanged: (value) => name = value,
-            validator: (value) {
-              final text = value?.trim() ?? '';
-              if (text.isEmpty) return 'Enter a trip name.';
-              if (text.length > 120) return 'Use up to 120 characters.';
-              return null;
-            },
-            onFieldSubmitted: (_) {
-              if (formKey.currentState?.validate() == true) {
-                Navigator.pop(dialogContext, name.trim());
-              }
-            },
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (formKey.currentState?.validate() == true) {
-                Navigator.pop(dialogContext, name.trim());
-              }
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
-    if (!mounted || result == null || result == trip.displayTitle) return;
-    try {
-      await TripService().renameTrip(trip.id, result);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Trip name updated.')),
-      );
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not rename trip: $error')),
-      );
-    }
-  }
-
   Future<void> _copyTripPlan() async {
     try {
       final activities = await ItineraryService().getActivities(trip.id).first
@@ -411,10 +346,10 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
               if (trip.canEdit)
                 ListTile(
                   leading: const Icon(Icons.edit_outlined, color: teal),
-                  title: const Text('Rename trip'),
-                  subtitle: Text(trip.displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  title: const Text('Edit trip'),
+                   subtitle: Text(trip.displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
                   trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => Navigator.pop(sheetContext, 'rename'),
+                  onTap: () => Navigator.pop(sheetContext, 'edit'),
                 ),
               if (!trip.isOwner)
                 ListTile(
@@ -463,8 +398,8 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     if (!mounted) return;
     if (action == 'share') {
       await _showShare();
-    } else if (action == 'rename' && trip.canEdit) {
-      await _renameTrip();
+    } else if (action == 'edit' && trip.canEdit) {
+      await _editTrip();
     } else if (action == 'leave') {
       await _leaveTrip();
     } else if (action == 'delete') {
@@ -525,8 +460,8 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                       ))),
                       if (trip.canEdit)
                         IconButton(
-                          tooltip: 'Rename trip',
-                          onPressed: _renameTrip,
+                          tooltip: 'Edit trip',
+                           onPressed: _editTrip,
                           icon: const Icon(Icons.edit_outlined, color: teal),
                         ),
                     ],
@@ -717,13 +652,6 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
           style: TextStyle(color: muted, fontSize: 12),
         ),
         const SizedBox(height: 18),
-        if (trip.canEdit)
-          _actionCard(
-            icon: Icons.edit_location_alt_outlined,
-            title: 'Edit trip',
-            subtitle: 'Change destinations, dates, name and travelers',
-            onTap: _editTrip,
-          ),
         _actionCard(
           icon: Icons.calendar_month_outlined,
           title: 'Itinerary',
@@ -843,12 +771,6 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                 Wrap(
                   spacing: 8,
                   children: [
-                    if (trip.canEdit)
-                    TextButton.icon(
-                      onPressed: _editTrip,
-                      icon: const Icon(Icons.edit_outlined, size: 17),
-                      label: const Text('Edit trip'),
-                    ),
                     if (trip.isOwner)
                     TextButton.icon(
                       onPressed: _deleteTrip,
