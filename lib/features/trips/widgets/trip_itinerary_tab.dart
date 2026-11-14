@@ -14,13 +14,15 @@ import '../services/smart_itinerary_service.dart';
 import '../services/route_service.dart';
 import 'trip_route_map.dart';
 import 'trip_expense_sheet.dart';
-import 'place_opening_hours_label.dart';
+import 'trip_timeline_widgets.dart';
+import '../services/trip_route_preferences.dart';
 
 class TripItineraryTab extends StatefulWidget {
-  const TripItineraryTab({super.key, required this.trip, this.active = true});
+  const TripItineraryTab({super.key, required this.trip, this.active = true, this.routePreferences});
 
   final Trip trip;
   final bool active;
+  final TripRoutePreferences? routePreferences;
 
   @override
   State<TripItineraryTab> createState() => _TripItineraryTabState();
@@ -41,7 +43,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
   final Map<String, String> _routeErrors = {};
   final Set<String> _loadingLegs = {};
   final Set<String> _requestedDayRoutes = {};
-  final Map<String, RouteTransportMode> _transportForLeg = {};
+  late final TripRoutePreferences _routePreferences;
   final Set<String> _expandedActivities = {};
   final Set<String> _updatingActivities = {};
 
@@ -53,6 +55,8 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
   @override
   void initState() {
     super.initState();
+    _routePreferences = widget.routePreferences ?? TripRoutePreferences();
+    _routePreferences.addListener(_onTransportChanged);
     _activitiesStream = _itineraryService.getActivities(widget.trip.id);
     _savedPlacesStream = _savedService.getSavedPlaces();
     _expensesStream = FirebaseFirestore.instance
@@ -75,9 +79,15 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
 
   @override
   void dispose() {
+    _routePreferences.removeListener(_onTransportChanged);
+    if (widget.routePreferences == null) _routePreferences.dispose();
     _routeService.dispose();
     _placesService.dispose();
     super.dispose();
+  }
+
+  void _onTransportChanged() {
+    if (mounted) setState(() {});
   }
 
   List<DateTime> get _days {
@@ -104,30 +114,6 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
     ItineraryActivity to,
     RouteTransportMode mode,
   ) => '${_legId(from, to)}|${mode.name}';
-
-  String _distance(double meters) =>
-      meters < 1000
-          ? '${meters.round()} m'
-          : '${(meters / 1000).toStringAsFixed(2)} km';
-
-  String _duration(double seconds) {
-    final minutes = (seconds / 60).ceil();
-    if (minutes < 60) return '$minutes min';
-    return '${minutes ~/ 60} hr ${minutes % 60} min';
-  }
-
-  IconData _modeIcon(RouteTransportMode mode) {
-    switch (mode) {
-      case RouteTransportMode.walking:
-        return Icons.directions_walk_rounded;
-      case RouteTransportMode.driving:
-        return Icons.directions_car_rounded;
-      case RouteTransportMode.cycling:
-        return Icons.directions_bike_rounded;
-      case RouteTransportMode.transit:
-        return Icons.directions_transit_rounded;
-    }
-  }
 
   Future<void> _calculateLeg(
     ItineraryActivity from,
@@ -217,63 +203,12 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
     });
   }
 
-  Future<void> _selectTransport(
-    ItineraryActivity from,
-    ItineraryActivity to,
-  ) async {
-    final legId = _legId(from, to);
-    final current = _transportForLeg[legId] ?? RouteTransportMode.walking;
-
-    final selected = await showModalBottomSheet<RouteTransportMode>(
-      context: context,
-      showDragHandle: true,
-      backgroundColor: cream,
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                'How will you travel?',
-                style: TextStyle(
-                  color: darkTeal,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                '${from.title} → ${to.title}',
-                style: const TextStyle(color: muted, fontSize: 12),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 14),
-              for (final mode in RouteTransportMode.values)
-                ListTile(
-                  leading: Icon(_modeIcon(mode), color: teal),
-                  title: Text(mode.label),
-                  trailing: current == mode
-                      ? const Icon(Icons.check_circle_rounded, color: teal)
-                      : null,
-                  onTap: () => Navigator.pop(sheetContext, mode),
-                ),
-              const Text(
-                'Public transit is an estimate, not a live timetable.',
-                style: TextStyle(color: muted, fontSize: 11),
-                textAlign: TextAlign.center,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-
+  Future<void> _selectTransport(ItineraryActivity from, ItineraryActivity to) async {
+    final selected = await showTripTransportPicker(context,
+      from: from.title, to: to.title, current: _routePreferences.modeFor(from.id, to.id));
     if (selected == null || !mounted) return;
-    setState(() => _transportForLeg[legId] = selected);
-
-    final key = _routeKey(from, to, selected);
-    if (!_routeLegs.containsKey(key)) {
+    _routePreferences.setMode(from.id, to.id, selected);
+    if (!_routeLegs.containsKey(_routeKey(from, to, selected))) {
       await _calculateLeg(from, to, selected);
     }
   }
@@ -388,7 +323,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
           appBar: AppBar(title: const Text('Trip map & route')),
           body: SingleChildScrollView(
             padding: const EdgeInsets.all(16),
-            child: TripRouteMap(trip: widget.trip),
+            child: TripRouteMap(trip: widget.trip, routePreferences: _routePreferences),
           ),
         ),
       ),
@@ -727,400 +662,179 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
     int index,
     String? cost,
   ) {
-    final imageUrl = activity.imageUrl?.trim() ?? '';
     final expanded = _expandedActivities.contains(activity.id);
     final busy = _updatingActivities.contains(activity.id);
-
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(21),
-        border: Border.all(
-          color: activity.visited
-              ? const Color(0xFFBBDDE4)
-              : const Color(0xFFE5EEF2),
-        ),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x09000000),
-            offset: Offset(0, 3),
-            blurRadius: 12,
-          ),
-        ],
-      ),
-      child: AnimatedSize(
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeInOut,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              InkWell(
-                borderRadius: BorderRadius.circular(13),
-                onTap: () => setState(() {
-                  if (expanded) {
-                    _expandedActivities.remove(activity.id);
-                  } else {
-                    _expandedActivities.add(activity.id);
-                  }
-                }),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 3),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      CircleAvatar(
-                        radius: 17,
-                        backgroundColor: activity.visited
-                            ? const Color(0xFFE2EDF1)
-                            : teal,
-                        child: activity.visited
-                            ? const Icon(
-                                Icons.check_rounded,
-                                color: darkTeal,
-                                size: 20,
-                              )
-                            : Text(
-                                '${index + 1}',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                      ),
-                      const SizedBox(width: 11),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              activity.title,
-                              style: const TextStyle(
-                                color: darkTeal,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            const SizedBox(height: 7),
-                            Row(
-                              children: [
-                                const Icon(
-                                  Icons.schedule_outlined,
-                                  size: 15,
-                                  color: muted,
-                                ),
-                                const SizedBox(width: 5),
-                                Expanded(
-                                  child: PlaceOpeningHoursLabel(
-                                    key: ValueKey(activity.id),
-                                    tripId: widget.trip.id,
-                                    activityId: activity.id,
-                                    placeId: activity.placeId,
-                                    date: activity.date,
-                                    service: _placesService,
-                                    active: widget.active,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            if (activity.category?.isNotEmpty == true) ...[
-                              const SizedBox(height: 7),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 9,
-                                  vertical: 5,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFE9F2F5),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  activity.category!,
-                                  style: const TextStyle(
-                                    color: muted,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                            ],
-                            if (cost != null) ...[
-                              const SizedBox(height: 6),
-                              Text(
-                                cost,
-                                maxLines: 2,
-                                style: const TextStyle(
-                                  color: teal,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Stack(
-                        children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(13),
-                            child: SizedBox(
-                              width: 88,
-                              height: 97,
-                              child: imageUrl.isEmpty
-                                  ? const ColoredBox(
-                                      color: Color(0xFFE4F1F4),
-                                      child: Icon(
-                                        Icons.place_outlined,
-                                        size: 32,
-                                        color: teal,
-                                      ),
-                                    )
-                                  : Image.network(
-                                      imageUrl,
-                                      fit: BoxFit.cover,
-                                      errorBuilder: (_, _, _) =>
-                                          const ColoredBox(
-                                        color: Color(0xFFE4F1F4),
-                                        child: Icon(
-                                          Icons.place_outlined,
-                                          color: teal,
-                                        ),
-                                      ),
-                                    ),
-                            ),
-                          ),
-                          Positioned(
-                            right: 2,
-                            top: 2,
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.9),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                expanded
-                                    ? Icons.keyboard_arrow_up_rounded
-                                    : Icons.keyboard_arrow_down_rounded,
-                                color: darkTeal,
-                                size: 22,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
+    return TripTimelinePlaceCard(
+      activity: activity,
+      index: index,
+      tripId: widget.trip.id,
+      placesService: _placesService,
+      active: widget.active,
+      cost: cost,
+      expanded: expanded,
+      onToggle: () => setState(() {
+        if (expanded) {
+          _expandedActivities.remove(activity.id);
+        } else {
+          _expandedActivities.add(activity.id);
+        }
+      }),
+      details: [
+        const SizedBox(height: 14),
+        if (activity.address?.isNotEmpty == true)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.location_on_outlined,
+                  color: muted,
+                  size: 16,
                 ),
-              ),
-              if (expanded) ...[
-                const SizedBox(height: 14),
-                if (activity.address?.isNotEmpty == true)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.location_on_outlined,
-                          color: muted,
-                          size: 16,
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            activity.address!,
-                            style: const TextStyle(
-                              color: muted,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                      ],
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    activity.address!,
+                    style: const TextStyle(
+                      color: muted,
+                      fontSize: 12,
                     ),
                   ),
-                InkWell(
-                  borderRadius: BorderRadius.circular(12),
-                  onTap: widget.trip.canEdit ? () => _editNote(activity) : null,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 9),
-                    child: Text(
-                      activity.description.trim().isEmpty
-                          ? (widget.trip.canEdit ? 'Add notes, links, etc.' : 'No notes')
-                          : activity.description,
-                      style: TextStyle(
-                        color: activity.description.trim().isEmpty
-                            ? muted
-                            : darkTeal,
-                        fontSize: 13,
-                        height: 1.45,
-                      ),
-                    ),
-                  ),
-                ),
-                const Divider(height: 15),
-                Wrap(
-                  spacing: 5,
-                  runSpacing: 1,
-                  children: [
-                    if (widget.trip.canEdit)
-                    TextButton.icon(
-                      onPressed: busy
-                          ? null
-                          : () => _updateActivityField(
-                                activity,
-                                {'visited': !activity.visited},
-                              ),
-                      icon: Icon(
-                        activity.visited
-                            ? Icons.close_rounded
-                            : Icons.check_rounded,
-                        size: 17,
-                      ),
-                      label: Text(
-                        activity.visited
-                            ? 'Mark as not visited'
-                            : 'Mark as visited',
-                      ),
-                    ),
-                    if (widget.trip.canEdit)
-                    TextButton.icon(
-                      onPressed: () => _editNote(activity),
-                      icon: const Icon(Icons.edit_note_rounded, size: 18),
-                      label: const Text('Notes'),
-                    ),
-                    if (widget.trip.canEditExpenses)
-                    TextButton.icon(
-                      onPressed: () => _addCost(activity),
-                      icon: const Icon(Icons.attach_money_rounded, size: 18),
-                      label: const Text('Add cost'),
-                    ),
-                    TextButton.icon(
-                      onPressed: () => _openGooglePlace(activity),
-                      icon: const Icon(Icons.star_outline_rounded, size: 18),
-                      label: const Text('Google reviews'),
-                    ),
-                    if (widget.trip.canEdit)
-                    PopupMenuButton<String>(
-                      tooltip: 'Place actions',
-                      icon: const Icon(
-                        Icons.more_horiz_rounded,
-                        color: darkTeal,
-                      ),
-                      onSelected: (value) {
-                        if (value == 'delete') _deleteActivity(activity);
-                        if (value == 'edit') _editDetails(activity);
-                      },
-                      itemBuilder: (_) => const [
-                        PopupMenuItem(
-                          value: 'edit',
-                          child: Text('Edit details'),
-                        ),
-                        PopupMenuItem(
-                          value: 'delete',
-                          child: Text('Remove place'),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    _reactionButton(
-                      activity,
-                      'like',
-                      Icons.thumb_up_alt_rounded,
-                      'Like this place',
-                    ),
-                    const SizedBox(width: 5),
-                    _reactionButton(
-                      activity,
-                      'dislike',
-                      Icons.thumb_down_alt_rounded,
-                      'Dislike this place',
-                    ),
-                    const SizedBox(width: 5),
-                    _savedHeart(activity),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Google reviews open in Google Maps. '
-                  'Google ratings are not yet imported into Waypoint.',
-                  style: TextStyle(color: muted, fontSize: 10),
                 ),
               ],
-            ],
+            ),
+          ),
+        InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: widget.trip.canEdit ? () => _editNote(activity) : null,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 9),
+            child: Text(
+              activity.description.trim().isEmpty
+                  ? (widget.trip.canEdit ? 'Add notes, links, etc.' : 'No notes')
+                  : activity.description,
+              style: TextStyle(
+                color: activity.description.trim().isEmpty
+                    ? muted
+                    : darkTeal,
+                fontSize: 13,
+                height: 1.45,
+              ),
+            ),
           ),
         ),
-      ),
+        const Divider(height: 15),
+        Wrap(
+          spacing: 5,
+          runSpacing: 1,
+          children: [
+            if (widget.trip.canEdit)
+            TextButton.icon(
+              onPressed: busy
+                  ? null
+                  : () => _updateActivityField(
+                        activity,
+                        {'visited': !activity.visited},
+                      ),
+              icon: Icon(
+                activity.visited
+                    ? Icons.close_rounded
+                    : Icons.check_rounded,
+                size: 17,
+              ),
+              label: Text(
+                activity.visited
+                    ? 'Mark as not visited'
+                    : 'Mark as visited',
+              ),
+            ),
+            if (widget.trip.canEdit)
+            TextButton.icon(
+              onPressed: () => _editNote(activity),
+              icon: const Icon(Icons.edit_note_rounded, size: 18),
+              label: const Text('Notes'),
+            ),
+            if (widget.trip.canEditExpenses)
+            TextButton.icon(
+              onPressed: () => _addCost(activity),
+              icon: const Icon(Icons.attach_money_rounded, size: 18),
+              label: const Text('Add cost'),
+            ),
+            TextButton.icon(
+              onPressed: () => _openGooglePlace(activity),
+              icon: const Icon(Icons.star_outline_rounded, size: 18),
+              label: const Text('Google reviews'),
+            ),
+            if (widget.trip.canEdit)
+            PopupMenuButton<String>(
+              tooltip: 'Place actions',
+              icon: const Icon(
+                Icons.more_horiz_rounded,
+                color: darkTeal,
+              ),
+              onSelected: (value) {
+                if (value == 'delete') _deleteActivity(activity);
+                if (value == 'edit') _editDetails(activity);
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: 'edit',
+                  child: Text('Edit details'),
+                ),
+                PopupMenuItem(
+                  value: 'delete',
+                  child: Text('Remove place'),
+                ),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            _reactionButton(
+              activity,
+              'like',
+              Icons.thumb_up_alt_rounded,
+              'Like this place',
+            ),
+            const SizedBox(width: 5),
+            _reactionButton(
+              activity,
+              'dislike',
+              Icons.thumb_down_alt_rounded,
+              'Dislike this place',
+            ),
+            const SizedBox(width: 5),
+            _savedHeart(activity),
+          ],
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'Google reviews open in Google Maps. '
+          'Google ratings are not yet imported into Waypoint.',
+          style: TextStyle(color: muted, fontSize: 10),
+        ),
+      ],
     );
   }
 
   Widget _travelRow(ItineraryActivity from, ItineraryActivity to) {
-    final mode =
-        _transportForLeg[_legId(from, to)] ?? RouteTransportMode.walking;
+    final mode = _routePreferences.modeFor(from.id, to.id);
     final key = _routeKey(from, to, mode);
     final leg = _routeLegs[key];
     final error = _routeErrors[key];
     final missingCoordinates = from.latitude == null ||
-        from.longitude == null ||
-        to.latitude == null ||
-        to.longitude == null;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 0),
-      child: InkWell(
-        onTap: missingCoordinates ? null : () => _selectTransport(from, to),
-        borderRadius: BorderRadius.circular(14),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 0),
-          child: Row(
-            children: [
-              Icon(_modeIcon(mode), color: teal, size: 19),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  missingCoordinates
-                      ? 'Location needed for directions'
-                      : _loadingLegs.contains(key)
-                          ? 'Calculating ${mode.label.toLowerCase()} route…'
-                          : leg != null
-                              ? '${_duration(leg.durationSeconds)} · '
-                                '${_distance(leg.distanceMeters)}'
-                              : error != null
-                                  ? 'Route unavailable · Tap to retry'
-                                  : 'Tap for travel time & distance',
-                  style: const TextStyle(
-                    color: darkTeal,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              if (!missingCoordinates) ...[
-                const Icon(Icons.keyboard_arrow_down_rounded,
-                    color: teal, size: 18),
-                TextButton(
-                  onPressed: () => _openGoogleDirections(from, to, mode),
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 5),
-                    minimumSize: const Size(0, 28),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  child: const Text(
-                    'Directions',
-                    style: TextStyle(fontSize: 11),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
+        from.longitude == null || to.latitude == null || to.longitude == null;
+    return TripTimelineTravelRow(
+      mode: mode,
+      label: missingCoordinates ? 'Location needed for directions'
+          : _loadingLegs.contains(key) ? 'Calculating ${mode.label.toLowerCase()} route…'
+          : leg != null ? '${tripTravelDuration(leg.durationSeconds)} · ${tripTravelDistance(leg.distanceMeters)}'
+          : error != null ? 'Route unavailable · Tap to retry'
+          : 'Tap for travel time & distance',
+      onSelect: missingCoordinates ? null : () => _selectTransport(from, to),
+      onDirections: missingCoordinates ? null : () => _openGoogleDirections(from, to, mode),
     );
   }
 
@@ -1185,7 +899,18 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
 
         if (activities.length >= 2) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) _loadWalkingRoutes(activities);
+            if (!mounted) return;
+            _loadWalkingRoutes(activities);
+            for (var i = 0; i < activities.length - 1; i++) {
+              final from = activities[i], to = activities[i + 1];
+              final mode = _routePreferences.modeFor(from.id, to.id);
+              final key = _routeKey(from, to, mode);
+              if (mode != RouteTransportMode.walking &&
+                  !_routeLegs.containsKey(key) && !_routeErrors.containsKey(key) &&
+                  !_loadingLegs.contains(key)) {
+                _calculateLeg(from, to, mode);
+              }
+            }
           });
         }
 

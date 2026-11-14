@@ -9,6 +9,7 @@ import '../services/trip_service.dart';
 import '../services/trip_budget_settings_service.dart';
 import '../services/trip_collaboration_service.dart';
 import '../services/itinerary_service.dart';
+import '../services/trip_route_preferences.dart';
 import '../widgets/trip_budget_tab.dart';
 import '../widgets/trip_itinerary_tab.dart';
 import '../widgets/trip_route_map.dart';
@@ -36,6 +37,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
   static const cream = Color(0xFFF0F7FA);
   static const muted = Color(0xFF527487);
 
+  final _routePreferences = TripRoutePreferences();
   late int _tab;
   late final PageController _pageController;
 
@@ -48,6 +50,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
   @override
   void dispose() {
     _pageController.dispose();
+    _routePreferences.dispose();
     super.dispose();
   }
 
@@ -174,7 +177,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
           appBar: AppBar(title: const Text('Trip map & route')),
           body: SingleChildScrollView(
             padding: const EdgeInsets.all(16),
-            child: TripRouteMap(trip: trip),
+            child: TripRouteMap(trip: trip, routePreferences: _routePreferences),
           ),
         ),
       ),
@@ -915,7 +918,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
               onPageChanged: (index) => setState(() => _tab = index),
               children: [
                 _KeepTripPage(child: _overview()),
-                _KeepTripPage(child: TripItineraryTab(trip: trip, active: _tab == 1)),
+                _KeepTripPage(child: TripItineraryTab(trip: trip, active: _tab == 1, routePreferences: _routePreferences)),
                 _KeepTripPage(child: ExploreScreen(trip: trip, active: _tab == 2)),
                 _KeepTripPage(child: trip.canReadExpenses
                     ? TripBudgetTab(trip: trip)
