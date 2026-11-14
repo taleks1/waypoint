@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../shared/widgets/waypoint_time_picker.dart';
 import '../models/trip.dart';
 import '../models/trip_reservation.dart';
 import '../services/trip_reservation_service.dart';
@@ -403,7 +404,10 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
     final initial = current.isNotEmpty && TripReservation.validTime(current)
         ? TimeOfDay(hour: int.parse(parts[0]), minute: int.parse(parts[1]))
         : const TimeOfDay(hour: 9, minute: 0);
-    final picked = await showTimePicker(context: context, initialTime: initial);
+    final picked = await showWaypointTimePicker(
+      context: context,
+      initialTime: initial,
+    );
     if (!mounted || picked == null) return;
     final value = '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
     setState(() {
