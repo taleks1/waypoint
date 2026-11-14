@@ -454,13 +454,6 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
       });
 
       final preferences = widget.aiPreferences;
-      if (preferences?.budget != null && preferences?.currency != null) {
-        await TripBudgetSettingsService().update(createdId, {
-          'budgetCurrency': preferences!.currency,
-          'budgetTargets': {preferences.currency!: preferences.budget!},
-        });
-      }
-
       await _smartService.savePlan(
         tripId: createdId,
         activities: activities,
@@ -482,6 +475,15 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
         'planningMethod': automatic ? 'automatic' : 'manual',
         if (widget.aiPreferences != null) 'travelStyle': widget.aiPreferences!.travelStyle,
       });
+
+      final budget = preferences?.budget;
+      final currency = preferences?.currency;
+      if (budget != null && currency != null) {
+        await TripBudgetSettingsService().update(createdId, {
+          'budgetCurrency': currency,
+          'budgetTargets': {currency: budget},
+        });
+      }
 
       if (!mounted) return;
       final trip = Trip(
