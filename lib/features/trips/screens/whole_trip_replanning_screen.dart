@@ -321,7 +321,7 @@ class _WholeTripReplanningScreenState extends State<WholeTripReplanningScreen> {
     key: const ValueKey('suggestions'),
     padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
     children: [
-      _heading('Choose new places', 'Select the places you want to include.'),
+      _heading('Choose new places', draft.trip.citySchedule?.destinationForDay(draft.addDays.first)?.displayName ?? draft.trip.destination),
       const SizedBox(height: 16),
       _dayPicker(draft, allowAuto: true),
       const SizedBox(height: 16),
@@ -390,7 +390,7 @@ class _WholeTripReplanningScreenState extends State<WholeTripReplanningScreen> {
           key: ValueKey('whole-day-$day'),
           initiallyExpanded: expanded,
           tilePadding: const EdgeInsets.symmetric(horizontal: 16),
-          title: Text('Day $day · $date', style: const TextStyle(color: _dark, fontWeight: FontWeight.w700)),
+          title: Text('Day $day · ${preview.draft.trip.citySchedule?.destinationForDay(day)?.city ?? date}', style: const TextStyle(color: _dark, fontWeight: FontWeight.w700)),
           subtitle: Text('${before.length} → ${stops.length} activities',
             style: const TextStyle(color: _muted, fontSize: 12)),
           children: [

@@ -554,10 +554,11 @@ class AiReplanningService {
           cityIndex >= schedule.destinations.length)) {
         throw StateError('Choose a city for your new places.');
       }
+      final index = cityIndex ?? 0;
       addDays = [
         for (var day = firstDay; day <= trip.durationInDays; day++)
-          if (schedule == null || (day >= schedule.firstDay(cityIndex!) &&
-              day <= schedule.lastDay(cityIndex))) day,
+          if (schedule == null || (day >= schedule.firstDay(index) &&
+              day <= schedule.lastDay(index))) day,
       ];
       if (addDays.isEmpty) throw StateError('Choose a city with remaining trip days.');
       final searchDate = WholeTripPlan.dateFor(start, addDays.first);

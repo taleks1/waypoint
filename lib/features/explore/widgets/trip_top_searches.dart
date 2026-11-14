@@ -351,7 +351,7 @@ class _TripTopSearchesState extends State<TripTopSearches> {
   Widget build(BuildContext context) {
     final google = _googlePlaces;
     final nearby = widget.nearbyPlaces.take(8).toList();
-    final configured = GoogleTopPlacesService.isConfigured;
+    final configured = _canUseGoogle;
     final attributions = <String, String>{
       for (final place in google ?? <GoogleTopPlace>[])
         for (final item in place.attributions) item.name: item.url,

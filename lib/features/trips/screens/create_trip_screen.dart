@@ -513,8 +513,9 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
     final selected = _destinations.length <= 1
         ? _selectedPlaces.values.toList() : _citySelected(_recommendationCity);
     final visible = <String, ExplorePlace>{};
-    for (final place in _recommendations) {
-      if (visible.length < limit || _selectedPlaces.containsKey(place.id)) {
+    for (var i = 0; i < _recommendations.length; i++) {
+      final place = _recommendations[i];
+      if (i < limit || _selectedPlaces.containsKey(place.id)) {
         visible.putIfAbsent(place.id, () => place);
       }
     }
