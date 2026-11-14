@@ -520,6 +520,9 @@ class AiReplanningService {
     }
     final candidates = before.map((activity) => ReplanCandidate.existing(activity,
       locked: ReplanCandidate.isProtected(activity))).toList();
+    if (action == WholeTripAction.move && firstDay >= trip.durationInDays) {
+      throw StateError('You need at least two remaining days to move activities.');
+    }
     if (action != WholeTripAction.add && candidates.isEmpty) {
       throw StateError('There are no remaining activities to reorganize. Add places first.');
     }

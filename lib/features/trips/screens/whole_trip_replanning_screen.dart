@@ -26,6 +26,7 @@ class _WholeTripReplanningScreenState extends State<WholeTripReplanningScreen> {
   WholeTripDraft? _draft;
   WholeTripPreview? _preview;
   final _selected = <String>{};
+  int? _targetDay;
   bool _loading = false;
   bool _saving = false;
   String? _error;
@@ -39,12 +40,14 @@ class _WholeTripReplanningScreenState extends State<WholeTripReplanningScreen> {
   }
 
   String get _hint => switch (_action) {
-    WholeTripAction.reorganize => 'e.g. Move some activities from Day 2 to Day 4.',
+    WholeTripAction.move => '',
+    WholeTripAction.reorganize => 'e.g. Group nearby activities and balance the days.',
     WholeTripAction.relax => 'e.g. Keep mornings free and make afternoons less busy.',
     WholeTripAction.add => 'e.g. More beaches or nightlife.',
   };
 
   IconData _icon(WholeTripAction action) => switch (action) {
+    WholeTripAction.move => Icons.swap_horiz_rounded,
     WholeTripAction.reorganize => Icons.route_outlined,
     WholeTripAction.relax => Icons.spa_outlined,
     WholeTripAction.add => Icons.add_location_alt_outlined,
@@ -58,8 +61,8 @@ class _WholeTripReplanningScreenState extends State<WholeTripReplanningScreen> {
       final draft = await _service.prepareWholeTrip(tripId: widget.trip.id,
         action: _action, request: _controller.text.trim(), type: _type);
       if (!mounted) return;
-      if (draft.action == WholeTripAction.add) {
-        setState(() { _draft = draft; _selected.clear(); });
+      if (draft.action == WholeTripAction.add || draft.action == WholeTripAction.move) {
+        setState(() { _draft = draft; _selected.clear(); _targetDay = null; });
       } else {
         final preview = await _service.generateWholeTrip(draft);
         if (mounted) {
@@ -78,18 +81,20 @@ class _WholeTripReplanningScreenState extends State<WholeTripReplanningScreen> {
 
   Future<void> _generate() async {
     final draft = _draft;
-    if (_busy || draft == null || _selected.isEmpty) return;
+    if (_busy || draft == null || _selected.isEmpty ||
+        (draft.action == WholeTripAction.move && _targetDay == null)) {
+      return;
+    }
     setState(() { _loading = true; _error = null; });
     try {
       final preview = await _service.generateWholeTrip(draft,
-        selectedIds: Set.of(_selected));
+        selectedIds: Set.of(_selected), targetDay: _targetDay);
       if (mounted) setState(() => _preview = preview);
     } catch (error) {
       if (mounted) {
         setState(() {
-          _error = error is StateError ? error.message : 'Could not prepare your plan.';
-          _draft = null;
-          _selected.clear();
+          _error = error is StateError ? error.message : 'Could not prepare your plan. Try again.';
+          // Preserve the user's choices so they can retry or pick a specific day.
         });
       }
     } finally {
@@ -122,12 +127,13 @@ class _WholeTripReplanningScreenState extends State<WholeTripReplanningScreen> {
     if (_busy) return;
     if (_preview != null || _draft != null) {
       setState(() {
-        if (_preview != null && _action == WholeTripAction.add) {
+        if (_preview != null && (_action == WholeTripAction.add || _action == WholeTripAction.move)) {
           _preview = null;
         } else {
           _preview = null;
           _draft = null;
           _selected.clear();
+          _targetDay = null;
         }
         _error = null;
       });
@@ -191,16 +197,21 @@ class _WholeTripReplanningScreenState extends State<WholeTripReplanningScreen> {
         ),
         const SizedBox(height: 16),
       ],
-      const Text('Any preferences? (optional)', style: TextStyle(color: _dark,
-        fontWeight: FontWeight.w700)),
-      const SizedBox(height: 8),
-      TextField(
-        controller: _controller, enabled: !_busy, maxLength: 1000, maxLines: 4,
-        onChanged: (_) => setState(() => _error = null),
-        decoration: InputDecoration(hintText: _hint, filled: true,
-          fillColor: Colors.white, counterText: '',
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(16))),
-      ),
+      if (_action == WholeTripAction.move)
+        const Text('Select the activities and their new day. All other activities will stay unchanged.',
+          style: TextStyle(color: _muted, height: 1.4))
+      else ...[
+        const Text('Any preferences? (optional)', style: TextStyle(color: _dark,
+          fontWeight: FontWeight.w700)),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _controller, enabled: !_busy, maxLength: 1000, maxLines: 4,
+          onChanged: (_) => setState(() => _error = null),
+          decoration: InputDecoration(hintText: _hint, filled: true,
+            fillColor: Colors.white, counterText: '',
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(16))),
+        ),
+      ],
       _errorText(),
       const SizedBox(height: 18),
       const Text('Past days, visited places, bookings and fixed times stay protected.',
@@ -212,12 +223,84 @@ class _WholeTripReplanningScreenState extends State<WholeTripReplanningScreen> {
     ],
   );
 
+  Widget _dayPicker(WholeTripDraft draft, {required bool allowAuto}) =>
+      DropdownButtonFormField<int>(
+        initialValue: _targetDay ?? 0,
+        isExpanded: true,
+        decoration: InputDecoration(
+          labelText: 'Destination day',
+          filled: true, fillColor: Colors.white,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(16))),
+        items: [
+          DropdownMenuItem(value: 0, child: Text(allowAuto ? 'Let AI choose' : 'Choose a day')),
+          for (var day = draft.firstDay; day <= draft.trip.durationInDays; day++)
+            DropdownMenuItem(value: day, child: Text(
+              'Day $day · ${MaterialLocalizations.of(context).formatMediumDate(
+                  WholeTripPlan.dateFor(draft.trip.startDate, day))}')),
+        ],
+        onChanged: _busy ? null : (value) => setState(() {
+          _targetDay = value == null || value == 0 ? null : value;
+          _error = null;
+          if (!allowAuto) {
+            _selected.removeWhere((id) => draft.before.any((item) =>
+              item.activity?.id == id &&
+              WholeTripPlan.dayNumber(draft.trip.startDate, item.activity!.date) == _targetDay));
+          }
+        }),
+      );
+
+  Widget _movePage(WholeTripDraft draft) => ListView(
+    key: const ValueKey('move'),
+    padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+    children: [
+      _heading('Move activities', 'Choose which places to move and their new day.'),
+      const SizedBox(height: 20),
+      _dayPicker(draft, allowAuto: false),
+      const SizedBox(height: 20),
+      for (var day = draft.firstDay; day <= draft.trip.durationInDays; day++)
+        if (day != _targetDay && WholeTripPlan.onDay(draft.before, draft.trip.startDate, day)
+            .any((item) => !item.locked)) ...[
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text('Day $day', style: const TextStyle(color: _dark, fontWeight: FontWeight.w700)),
+          ),
+          Material(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            child: Column(children: [
+              for (final item in WholeTripPlan.onDay(draft.before, draft.trip.startDate, day))
+                if (!item.locked)
+                  CheckboxListTile(
+                    value: _selected.contains(item.activity!.id),
+                    activeColor: _teal,
+                    title: Text(item.title, style: const TextStyle(color: _dark)),
+                    onChanged: _busy ? null : (checked) => setState(() {
+                      if (checked == true) {
+                        _selected.add(item.activity!.id);
+                      } else {
+                        _selected.remove(item.activity!.id);
+                      }
+                      _error = null;
+                    }),
+                  ),
+            ]),
+          ),
+          const SizedBox(height: 16),
+        ],
+      Text('${_selected.length} selected · Protected activities cannot be moved.',
+        style: const TextStyle(color: _muted, fontSize: 12)),
+      _errorText(),
+    ],
+  );
+
   Widget _suggestionsPage(WholeTripDraft draft) => ListView(
     key: const ValueKey('suggestions'),
     padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
     children: [
       _heading('Choose new places', 'Select the places you want to include.'),
-      const SizedBox(height: 12),
+      const SizedBox(height: 16),
+      _dayPicker(draft, allowAuto: true),
+      const SizedBox(height: 16),
       for (final place in draft.suggestions)
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
@@ -355,18 +438,21 @@ class _WholeTripReplanningScreenState extends State<WholeTripReplanningScreen> {
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
           onPressed: _busy ? null : preview != null
             ? (preview.changedDays.isEmpty ? null : _apply)
-            : draft != null ? (_selected.isEmpty ? null : _generate) : _prepare,
+            : draft != null ? (_selected.isEmpty ||
+                (draft.action == WholeTripAction.move && _targetDay == null) ? null : _generate) : _prepare,
           icon: _busy ? const SizedBox(width: 18, height: 18,
               child: CircularProgressIndicator(strokeWidth: 2))
             : Icon(preview == null ? Icons.auto_awesome_rounded : Icons.check_rounded),
           label: Text(_saving ? 'Saving…' : _loading ? 'Preparing your plan…'
             : preview != null ? 'Apply changes'
-            : draft == null && _action == WholeTripAction.add ? 'Find suggestions' : 'Preview changes'),
+            : draft == null && _action == WholeTripAction.add ? 'Find suggestions'
+            : draft == null && _action == WholeTripAction.move ? 'Choose activities' : 'Preview changes'),
         )),
         if (preview != null || draft != null)
           TextButton(onPressed: _busy ? null : _back,
             child: Text(preview != null && _action == WholeTripAction.add
-              ? 'Back to suggestions' : 'Back to request')),
+              ? 'Back to suggestions' : preview != null && _action == WholeTripAction.move
+              ? 'Back to selection' : 'Back to request')),
       ]),
     ),
   );
@@ -385,13 +471,15 @@ class _WholeTripReplanningScreenState extends State<WholeTripReplanningScreen> {
         appBar: AppBar(
           backgroundColor: _background, foregroundColor: _dark,
           title: Text(preview != null ? 'Review trip' : draft != null
-            ? 'Suggested places' : 'AI Trip Assistant'),
+            ? (draft.action == WholeTripAction.move ? 'Move activities' : 'Suggested places')
+            : 'AI Trip Assistant'),
           leading: IconButton(onPressed: _busy ? null : _back,
             icon: const Icon(Icons.arrow_back_rounded)),
         ),
         body: SafeArea(bottom: false, child: Column(children: [
           Expanded(child: preview != null ? _previewPage(preview)
-            : draft != null ? _suggestionsPage(draft) : _requestPage()),
+            : draft != null ? (draft.action == WholeTripAction.move
+              ? _movePage(draft) : _suggestionsPage(draft)) : _requestPage()),
           _footer(preview, draft),
         ])),
       ),
