@@ -50,12 +50,15 @@ class TripReservationsScreen extends StatefulWidget {
 class _TripReservationsScreenState extends State<TripReservationsScreen> {
   final _service = TripReservationService();
   late final Stream<List<TripReservation>> _bookings;
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _expenses;
   late final Stream<DocumentSnapshot<Map<String, dynamic>>> _tripStream;
 
   @override
   void initState() {
     super.initState();
     _bookings = _service.watch(widget.trip.id, options: widget.options);
+    _expenses = FirebaseFirestore.instance.collection('trips').doc(widget.trip.id)
+        .collection('expenses').snapshots();
     _tripStream = FirebaseFirestore.instance.collection('trips').doc(widget.trip.id).snapshots();
   }
 
@@ -130,7 +133,22 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
           ]),
         );
 
-  Widget _card(Trip trip, TripReservation booking) {
+  Widget _card(Trip trip, TripReservation booking, {
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> expenses = const [],
+    bool expensesLoaded = false,
+  }) {
+    final linked = expenses.where((expense) {
+      final data = expense.data();
+      return data['reservationId'] == booking.id ||
+          data['activityId'] == TripReservationService.itineraryId(booking.id);
+    }).toList();
+    final totals = <String, double>{};
+    for (final expense in linked) {
+      final data = expense.data();
+      final currency = tripExpenseCurrency(data);
+      totals.update(currency, (value) => value + tripExpenseAmount(data),
+          ifAbsent: () => tripExpenseAmount(data));
+    }
     final route = [booking.from, booking.to].where((v) => v.isNotEmpty).join(' → ');
     return Card(
       key: ValueKey(booking.id),
@@ -157,6 +175,11 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
             const SizedBox(height: 3),
             Text(_when(context, booking), style: const TextStyle(color: _muted, fontSize: 12)),
             if (route.isNotEmpty) Text(route, style: const TextStyle(color: _dark, fontSize: 12)),
+            if (!widget.options && totals.isNotEmpty)
+              Text(totals.entries.map((e) => formatTripMoney(e.value, e.key)).join(' + '),
+                style: const TextStyle(color: _dark, fontWeight: FontWeight.w800)),
+            if (!widget.options && trip.canReadExpenses && expensesLoaded && linked.isEmpty)
+              const Text('No cost recorded', style: TextStyle(color: _muted, fontSize: 12)),
           ]),
         ),
         children: [
@@ -168,6 +191,19 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
               _detail('Booking reference', booking.reference),
               _detail('Address / meeting point', booking.address),
               _detail('Notes', booking.notes),
+              if (!widget.options && linked.isNotEmpty) ...[
+                const Text('Recorded costs', style: TextStyle(color: _dark, fontWeight: FontWeight.w700)),
+                for (final expense in linked)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(expense.data()['title'] as String? ?? 'Expense'),
+                    subtitle: Text(formatTripMoney(tripExpenseAmount(expense.data()), tripExpenseCurrency(expense.data()))),
+                    trailing: trip.canEditExpenses ? const Icon(Icons.edit_outlined) : null,
+                    onTap: trip.canEditExpenses ? () => showTripExpenseSheet(
+                      context, trip: trip, reservation: booking, expense: expense,
+                    ) : null,
+                  ),
+              ],
               if (booking.addToItinerary)
                 const Padding(
                   padding: EdgeInsets.only(bottom: 12),
@@ -226,14 +262,17 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
           title: Text(widget.options ? 'Saved travel options' : 'Reservations', style: const TextStyle(fontWeight: FontWeight.w800)),
         ),
         floatingActionButton: trip?.canEdit == true
-            ? FloatingActionButton.extended(
+            ? FloatingActionButton(
+                tooltip: widget.options ? 'Save option' : 'Add reservation',
                 onPressed: () {
                   if (trip != null) {
                     _edit(trip);
                   }
                 },
-                backgroundColor: _teal, foregroundColor: Colors.white,
-                icon: const Icon(Icons.add_rounded), label: Text(widget.options ? 'Save option' : 'Add booking'),
+                backgroundColor: _teal,
+                foregroundColor: Colors.white,
+                shape: const CircleBorder(),
+                child: const Icon(Icons.add_rounded),
               )
             : null,
         body: tripSnapshot.hasError || (tripSnapshot.hasData && trip == null)
@@ -246,7 +285,7 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
                       if (snapshot.hasError) return const Center(child: Text('Could not load reservations.'));
                       if (!snapshot.hasData) return const Center(child: CircularProgressIndicator(color: _teal));
                       final bookings = snapshot.data!;
-                      return ListView(
+                      Widget list(List<QueryDocumentSnapshot<Map<String, dynamic>>> expenses, bool loaded, bool error) => ListView(
                         padding: const EdgeInsets.fromLTRB(18, 8, 18, 100),
                         children: [
                           Text(trip.displayTitle, style: const TextStyle(color: _dark, fontSize: 24, fontWeight: FontWeight.w800)),
@@ -254,15 +293,8 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
                           Text(widget.options
                               ? 'Shortlist flights and stays. These are not confirmed bookings and prices may change.'
                               : 'Keep all your travel confirmations together.', style: const TextStyle(color: _muted)),
-                          if (!widget.options)
-                            TextButton.icon(
-                              onPressed: () => Navigator.push(context, MaterialPageRoute(
-                                builder: (_) => TripReservationsScreen(trip: trip, options: true),
-                              )),
-                              icon: const Icon(Icons.bookmark_border_rounded),
-                              label: const Text('Saved travel options'),
-                            ),
                           const SizedBox(height: 16),
+                          if (error) const Text('Could not load recorded costs.', style: TextStyle(color: _muted)),
                           if (bookings.isEmpty)
                             Container(
                               padding: const EdgeInsets.all(25),
@@ -273,15 +305,16 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
                                 Text(widget.options ? 'No saved options yet' : 'No reservations yet', style: const TextStyle(color: _dark, fontWeight: FontWeight.w800, fontSize: 17)),
                                 const SizedBox(height: 8),
                                 Text(widget.options ? 'Save a flight or hotel link to compare later.' : 'Add your flights, stays, transport or tours.', textAlign: TextAlign.center, style: const TextStyle(color: _muted)),
-                                if (trip.canEdit) ...[
-                                  const SizedBox(height: 16),
-                                  FilledButton.icon(onPressed: () => _edit(trip), icon: const Icon(Icons.add), label: Text(widget.options ? 'Save your first option' : 'Add your first booking')),
-                                ],
                               ]),
                             )
                           else
-                            for (final booking in bookings) _card(trip, booking),
+                            for (final booking in bookings) _card(trip, booking, expenses: expenses, expensesLoaded: loaded),
                         ],
+                      );
+                      if (widget.options || !trip.canReadExpenses) return list([], false, false);
+                      return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                        stream: _expenses,
+                        builder: (context, costs) => list(costs.data?.docs ?? [], costs.hasData, costs.hasError),
                       );
                     },
                   ),

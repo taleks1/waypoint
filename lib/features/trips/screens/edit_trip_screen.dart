@@ -27,7 +27,6 @@ class _EditTripScreenState extends State<EditTripScreen> {
   final _titleController = TextEditingController();
   final _additionalDestinations = <Destination>[];
   bool _extrasChanged = false;
-  late bool _customTitle;
   final TripService _tripService = TripService();
 
   late DateTime _startDate;
@@ -39,6 +38,10 @@ class _EditTripScreenState extends State<EditTripScreen> {
   late List<String> _selectedInterests;
 
   bool _isSaving = false;
+
+  // Use the saved departure, not the unsaved date picker value.
+  bool get _canChangeDestination =>
+      TripEditPlan.canChangeDestination(widget.trip.startDate);
 
   final List<String> _availableInterests = [
     'History',
@@ -62,8 +65,7 @@ class _EditTripScreenState extends State<EditTripScreen> {
     super.initState();
 
     _destinationController.text = widget.trip.destination;
-    _titleController.text = widget.trip.title ?? widget.trip.displayTitle;
-    _customTitle = widget.trip.hasCustomTitle;
+    _titleController.text = widget.trip.displayTitle;
     _additionalDestinations.addAll(widget.trip.destinations.where((item) =>
       item.displayName.toLowerCase() != widget.trip.destination.trim().toLowerCase()));
     _startDate = DateUtils.dateOnly(widget.trip.startDate);
@@ -135,8 +137,22 @@ class _EditTripScreenState extends State<EditTripScreen> {
     });
   }
 
+  String get _automaticTitle => Trip.automaticTitle(
+        _destinationController.text,
+        city: _selectedDestination?.city ?? widget.trip.city,
+      );
+
   void _choosePrimary(Destination value) {
+    final previousAutomaticTitle = _automaticTitle;
+    final nextAutomaticTitle = Trip.automaticTitle(
+      value.displayName, city: value.city,
+    );
     setState(() {
+      _titleController.text = Trip.titleAfterDestinationChange(
+        currentTitle: _titleController.text,
+        previousAutomaticTitle: previousAutomaticTitle,
+        nextAutomaticTitle: nextAutomaticTitle,
+      );
       _selectedDestination = value;
       _destinationController.text = value.displayName;
       final before = _additionalDestinations.length;
@@ -148,24 +164,20 @@ class _EditTripScreenState extends State<EditTripScreen> {
     });
   }
 
-  Future<void> _addDestination() async {
-    final selected = await showDialog<Destination>(
-      context: context,
-      builder: (_) => const _AddDestinationDialog(),
+  Future<void> _changeDestination() async {
+    if (_isSaving || !_canChangeDestination) return;
+    final selected = await Navigator.of(context).push<Destination>(
+      MaterialPageRoute(builder: (_) => const _DestinationPickerScreen()),
     );
     if (!mounted || selected == null) return;
-    final name = selected.displayName.toLowerCase();
-    if (name == _destinationController.text.trim().toLowerCase() ||
-        _additionalDestinations.any((item) => item.displayName.toLowerCase() == name)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('This destination is already in your trip.')),
-      );
+    if (!_canChangeDestination) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('The destination is locked once the trip starts.'),
+      ));
+      setState(() {});
       return;
     }
-    setState(() {
-      _additionalDestinations.add(selected);
-      _extrasChanged = true;
-    });
+    _choosePrimary(selected);
   }
 
   Future<void> _saveTrip() async {
@@ -185,6 +197,13 @@ class _EditTripScreenState extends State<EditTripScreen> {
         _destinationController.text.trim() != widget.trip.destination.trim() ||
         (location != null && (location.latitude != widget.trip.latitude ||
             location.longitude != widget.trip.longitude));
+    if ((destinationChanged || _extrasChanged) && !_canChangeDestination) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('The destination is locked once the trip starts. Reopen Edit Trip to continue.'),
+      ));
+      setState(() {});
+      return;
+    }
     final datesChanged = !TripEditPlan.sameDay(_startDate, widget.trip.startDate) ||
         !TripEditPlan.sameDay(_endDate, widget.trip.endDate);
     if (destinationChanged || datesChanged) {
@@ -210,6 +229,10 @@ class _EditTripScreenState extends State<EditTripScreen> {
     setState(() => _isSaving = true);
 
     try {
+      final customTitle = Trip.customTitleFor(
+        _titleController.text, _automaticTitle,
+      );
+      final previousTitle = widget.trip.title?.trim();
       await _tripService.updateTrip(
         tripId: widget.trip.id,
         destination: _destinationController.text,
@@ -225,9 +248,9 @@ class _EditTripScreenState extends State<EditTripScreen> {
         longitude: _selectedDestination?.longitude,
         additionalDestinations: _extrasChanged || destinationChanged ? _additionalDestinations : null,
         expectedTrip: widget.trip,
-        updateTitle: _customTitle != widget.trip.hasCustomTitle ||
-            (_customTitle && _titleController.text.trim() != widget.trip.title?.trim()),
-        title: _customTitle ? _titleController.text : null,
+        updateTitle: customTitle !=
+            (previousTitle == null || previousTitle.isEmpty ? null : previousTitle),
+        title: customTitle,
       );
 
       if (!mounted) return;
@@ -308,53 +331,47 @@ class _EditTripScreenState extends State<EditTripScreen> {
             const SizedBox(height: 26),
 
             _sectionTitle('Trip name'),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Custom trip name'),
-              subtitle: Text(_customTitle
-                  ? 'Keep a name of your choice'
-                  : 'Trip to ${_destinationController.text.split(',').first.trim()}'),
-              value: _customTitle,
-              onChanged: _isSaving ? null : (value) => setState(() => _customTitle = value),
-            ),
-            if (_customTitle)
-              TextFormField(
-                controller: _titleController,
-                maxLength: 120,
-                decoration: InputDecoration(
-                  labelText: 'Trip name',
-                  filled: true,
-                  fillColor: Colors.white,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide.none),
-                ),
-                validator: (value) => (value?.trim().isEmpty ?? true) ? 'Enter a trip name.' : null,
-              ),
-            const SizedBox(height: 24),
-            _sectionTitle('Primary destination'),
-            DestinationSearchField(
-              controller: _destinationController,
-              onDestinationSelected: _choosePrimary,
-              onDestinationCleared: () => setState(() => _selectedDestination = null),
+            TextFormField(
+              controller: _titleController,
+              enabled: !_isSaving,
+              maxLength: 120,
+              textCapitalization: TextCapitalization.sentences,
+              textInputAction: TextInputAction.done,
               decoration: InputDecoration(
-                hintText: 'Enter destination',
-                prefixIcon: const Icon(Icons.location_on_outlined),
+                hintText: _automaticTitle,
+                prefixIcon: const Icon(Icons.edit_outlined, color: teal),
                 filled: true,
                 fillColor: Colors.white,
+                counterText: '',
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(15),
                   borderSide: BorderSide.none,
                 ),
               ),
-              validator: (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return 'Please enter a destination.';
-                }
-                if (value.trim() != widget.trip.destination.trim() &&
-                    _selectedDestination == null) {
-                  return 'Select a destination from the search results.';
-                }
-                return null;
-              },
+              validator: (value) => (value?.trim().isEmpty ?? true)
+                  ? 'Enter a trip name.'
+                  : null,
+            ),
+            const SizedBox(height: 24),
+            _sectionTitle('Destination'),
+            Material(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(15),
+              child: ListTile(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                leading: const Icon(Icons.location_on_outlined, color: teal),
+                title: Text(_destinationController.text,
+                  style: const TextStyle(color: darkTeal, fontWeight: FontWeight.w600)),
+                subtitle: Text(_canChangeDestination
+                    ? 'Tap to change destination'
+                    : 'Destination is locked once the trip starts.'),
+                trailing: Icon(
+                  _canChangeDestination ? Icons.search : Icons.lock_outline,
+                  color: _canChangeDestination ? teal : Colors.grey,
+                ),
+                onTap: _isSaving || !_canChangeDestination
+                    ? null : _changeDestination,
+              ),
             ),
 
             const SizedBox(height: 16),
@@ -366,10 +383,12 @@ class _EditTripScreenState extends State<EditTripScreen> {
                   child: ListTile(
                     leading: const Icon(Icons.location_on_outlined, color: teal),
                     title: Text(item.displayName),
-                    trailing: IconButton(
+                    trailing: !_canChangeDestination
+                        ? const Icon(Icons.lock_outline, color: Colors.grey)
+                        : IconButton(
                       tooltip: 'Remove destination',
                       icon: const Icon(Icons.close),
-                      onPressed: _isSaving ? null : () => setState(() {
+                      onPressed: _isSaving || !_canChangeDestination ? null : () => setState(() {
                         _additionalDestinations.remove(item);
                         _extrasChanged = true;
                       }),
@@ -377,12 +396,7 @@ class _EditTripScreenState extends State<EditTripScreen> {
                   ),
                 ),
             ],
-            OutlinedButton.icon(
-              onPressed: _isSaving ? null : _addDestination,
-              icon: const Icon(Icons.add_location_alt_outlined),
-              label: const Text('Add another destination'),
-            ),
-            const Text('The primary destination is used for the default itinerary and Explore searches.',
+            const Text('Explore and itinerary use your selected destination.',
                 style: TextStyle(color: Color(0xFF527487), fontSize: 12)),
             const SizedBox(height: 24),
             _sectionTitle('Travel dates'),
@@ -570,16 +584,15 @@ class _EditTripScreenState extends State<EditTripScreen> {
   }
 }
 
-class _AddDestinationDialog extends StatefulWidget {
-  const _AddDestinationDialog();
+class _DestinationPickerScreen extends StatefulWidget {
+  const _DestinationPickerScreen();
 
   @override
-  State<_AddDestinationDialog> createState() => _AddDestinationDialogState();
+  State<_DestinationPickerScreen> createState() => _DestinationPickerScreenState();
 }
 
-class _AddDestinationDialogState extends State<_AddDestinationDialog> {
+class _DestinationPickerScreenState extends State<_DestinationPickerScreen> {
   final _controller = TextEditingController();
-  Destination? _selected;
 
   @override
   void dispose() {
@@ -588,27 +601,30 @@ class _AddDestinationDialogState extends State<_AddDestinationDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    scrollable: true,
-    title: const Text('Add destination'),
-    content: SizedBox(
-      width: 400,
-      child: DestinationSearchField(
-        controller: _controller,
-        decoration: const InputDecoration(
-          hintText: 'Search city or country',
-          prefixIcon: Icon(Icons.search),
-        ),
-        onDestinationSelected: (value) => setState(() => _selected = value),
-        onDestinationCleared: () => setState(() => _selected = null),
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: const Color(0xFFF0F7FA),
+    appBar: AppBar(title: const Text('Change destination')),
+    body: SafeArea(
+      child: ListView(
+        padding: const EdgeInsets.all(18),
+        children: [
+          DestinationSearchField(
+            controller: _controller,
+            autofocus: true,
+            decoration: InputDecoration(
+              hintText: 'Search city or country',
+              prefixIcon: const Icon(Icons.search),
+              filled: true,
+              fillColor: Colors.white,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(15),
+                borderSide: BorderSide.none,
+              ),
+            ),
+            onDestinationSelected: (value) => Navigator.of(context).pop(value),
+          ),
+        ],
       ),
     ),
-    actions: [
-      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-      FilledButton(
-        onPressed: _selected == null ? null : () => Navigator.pop(context, _selected),
-        child: const Text('Add destination'),
-      ),
-    ],
   );
 }

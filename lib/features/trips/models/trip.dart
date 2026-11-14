@@ -14,10 +14,29 @@ class Trip {
   String get displayTitle {
     final custom = title?.trim() ?? '';
     if (custom.isNotEmpty) return custom;
+    return automaticTitle(destination, city: city);
+  }
+
+  static String automaticTitle(String destination, {String? city}) {
     final place = city?.trim() ?? '';
     final fallback = destination.split(',').first.trim();
     return 'Trip to ${place.isEmpty ? fallback : place}';
   }
+
+  /// A name equal to the generated title uses the automatic naming mode.
+  static String? customTitleFor(String value, String generatedTitle) {
+    final name = value.trim();
+    return name.isEmpty || name == generatedTitle ? null : name;
+  }
+
+  static String titleAfterDestinationChange({
+    required String currentTitle,
+    required String previousAutomaticTitle,
+    required String nextAutomaticTitle,
+  }) =>
+      customTitleFor(currentTitle, previousAutomaticTitle) == null
+          ? nextAutomaticTitle
+          : currentTitle;
 
   bool get hasCustomTitle => title?.trim().isNotEmpty == true;
   final DateTime startDate;

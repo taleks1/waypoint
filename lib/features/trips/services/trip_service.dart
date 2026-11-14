@@ -226,7 +226,8 @@ class TripService {
     }
 
     final ref = _tripsCollection.doc(tripId);
-    final document = await ref.get(const GetOptions(source: Source.server));
+    final document = await ref.get(const GetOptions(source: Source.server))
+        .timeout(const Duration(seconds: 15));
     final data = document.data();
     if (data == null || !Trip.fromMap(tripId, data).canEdit) {
       throw StateError('Trip not found or access denied.');
@@ -246,7 +247,13 @@ class TripService {
         : null;
     final hasSelectedLocation = selectedLocation != null;
     final destinationChanged = destination.trim() != existing.destination.trim() ||
-        (hasSelectedLocation && (latitude != existing.latitude || longitude != existing.longitude));
+        (hasSelectedLocation && (latitude != existing.latitude || longitude != existing.longitude ||
+            city != existing.city || country != existing.country ||
+            countryCode != existing.countryCode || geocodingId != existing.geocodingId));
+    final changesDestinations = destinationChanged || additionalDestinations != null;
+    if (changesDestinations && !TripEditPlan.canChangeDestination(existing.startDate)) {
+      throw StateError('The destination is locked once the trip starts.');
+    }
     if (destinationChanged && !hasSelectedLocation) {
       throw ArgumentError('Select a destination from the search results.');
     }
@@ -255,7 +262,7 @@ class TripService {
     final planChanged = destinationChanged || datesChanged;
 
     final patch = <String, dynamic>{
-      'destination': destination.trim(),
+      if (destinationChanged) 'destination': destination.trim(),
       'startDate': Timestamp.fromDate(first),
       'endDate': Timestamp.fromDate(last),
       'travelers': ?travelers,
@@ -263,7 +270,7 @@ class TripService {
       if (updateTitle) 'title': name ?? FieldValue.delete(),
       if (planChanged) 'planRevision': existing.planRevision + 1,
     };
-    if (hasSelectedLocation) {
+    if (hasSelectedLocation && destinationChanged) {
       patch.addAll({
         'geocodingId': geocodingId, 'city': city, 'country': country,
         'countryCode': countryCode, 'latitude': latitude, 'longitude': longitude,
@@ -292,7 +299,8 @@ class TripService {
 
     final candidates = <DocumentReference<Map<String, dynamic>>>[];
     if (planChanged) {
-      final snapshot = await ref.collection('activities').get(const GetOptions(source: Source.server));
+      final snapshot = await ref.collection('activities').get(const GetOptions(source: Source.server))
+          .timeout(const Duration(seconds: 15));
       for (final doc in snapshot.docs) {
         final activity = doc.data();
         if (activity['archived'] != true && activity['reservationId'] == null) {
@@ -315,6 +323,9 @@ class TripService {
           !TripEditPlan.sameDay(latest.startDate, existing.startDate) ||
           !TripEditPlan.sameDay(latest.endDate, existing.endDate)) {
         throw StateError('The trip changed while you were editing. Reopen Edit trip and try again.');
+      }
+      if (changesDestinations && !TripEditPlan.canChangeDestination(latest.startDate)) {
+        throw StateError('The destination is locked once the trip starts.');
       }
       final edits = <DocumentReference<Map<String, dynamic>>, Map<String, dynamic>>{};
       for (final candidate in candidates) {
@@ -349,7 +360,7 @@ class TripService {
         transaction.update(entry.key, entry.value);
       }
       transaction.update(ref, patch);
-    });
+    }, timeout: const Duration(seconds: 30), maxAttempts: 3);
   }
 
   void _validateTrip({

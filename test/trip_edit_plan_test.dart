@@ -37,4 +37,20 @@ void main() {
       TripActivityEditKind.keep);
     expect(edit(start, visited: true).kind, TripActivityEditKind.archive);
   });
+  test('upcoming trips allow destination edits until departure day', () {
+    final departure = DateTime(2027, 5, 10);
+    expect(TripEditPlan.canChangeDestination(departure,
+        now: DateTime(2027, 5, 9, 23, 59)), isTrue);
+    expect(TripEditPlan.canChangeDestination(departure,
+        now: DateTime(2027, 5, 10)), isFalse);
+    expect(TripEditPlan.canChangeDestination(departure,
+        now: DateTime(2027, 5, 12)), isFalse);
+    expect(TripEditPlan.canChangeDestination(departure,
+        now: DateTime(2027, 6, 1)), isFalse);
+  });
+
+  test('time of departure does not unlock the first calendar day', () {
+    expect(TripEditPlan.canChangeDestination(DateTime(2027, 5, 10, 18),
+        now: DateTime(2027, 5, 10, 8)), isFalse);
+  });
 }

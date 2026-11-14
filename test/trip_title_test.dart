@@ -30,4 +30,33 @@ void main() {
     expect(trip.city, 'Paris');
     expect(trip.toMap()['title'], 'Summer trip with friends');
   });
+  test('automatic name follows a changed destination', () {
+    final oldTitle = Trip.automaticTitle('Paris, France', city: 'Paris');
+    final nextTitle = Trip.automaticTitle('Rome, Italy', city: 'Rome');
+    expect(Trip.titleAfterDestinationChange(
+      currentTitle: oldTitle,
+      previousAutomaticTitle: oldTitle,
+      nextAutomaticTitle: nextTitle,
+    ), 'Trip to Rome');
+    expect(Trip.customTitleFor(nextTitle, nextTitle), isNull);
+  });
+
+  test('a manually edited name survives destination changes', () {
+    expect(Trip.titleAfterDestinationChange(
+      currentTitle: 'Summer with friends',
+      previousAutomaticTitle: 'Trip to Paris',
+      nextAutomaticTitle: 'Trip to Rome',
+    ), 'Summer with friends');
+    expect(Trip.customTitleFor('  Summer with friends  ', 'Trip to Rome'),
+        'Summer with friends');
+  });
+
+  test('entering the default name restores automatic naming', () {
+    expect(Trip.customTitleFor(' Trip to Rome ', 'Trip to Rome'), isNull);
+    expect(Trip.titleAfterDestinationChange(
+      currentTitle: 'Trip to Rome',
+      previousAutomaticTitle: 'Trip to Rome',
+      nextAutomaticTitle: 'Trip to Verona',
+    ), 'Trip to Verona');
+  });
 }

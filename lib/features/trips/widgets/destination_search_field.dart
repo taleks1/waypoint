@@ -10,6 +10,7 @@ class DestinationSearchField extends StatefulWidget {
   final String? Function(String?)? validator;
   final ValueChanged<Destination>? onDestinationSelected;
   final VoidCallback? onDestinationCleared;
+  final bool autofocus;
 
   const DestinationSearchField({
     super.key,
@@ -18,6 +19,7 @@ class DestinationSearchField extends StatefulWidget {
     this.validator,
     this.onDestinationSelected,
     this.onDestinationCleared,
+    this.autofocus = false,
   });
 
   @override
@@ -99,8 +101,6 @@ class _DestinationSearchFieldState extends State<DestinationSearchField> {
   void _selectDestination(Destination destination) {
     widget.controller.text = destination.displayName;
 
-    widget.onDestinationSelected?.call(destination);
-
     setState(() {
       _results = [];
       _isLoading = false;
@@ -112,6 +112,7 @@ class _DestinationSearchFieldState extends State<DestinationSearchField> {
     _requestId++;
 
     FocusScope.of(context).unfocus();
+    widget.onDestinationSelected?.call(destination);
   }
 
   @override
@@ -128,6 +129,7 @@ class _DestinationSearchFieldState extends State<DestinationSearchField> {
       children: [
         TextFormField(
           controller: widget.controller,
+          autofocus: widget.autofocus,
           decoration: widget.decoration.copyWith(
             suffixIcon: _isLoading
                 ? const Padding(
