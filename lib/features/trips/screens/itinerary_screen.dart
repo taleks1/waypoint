@@ -198,8 +198,11 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
         title: title, time: '', description: note);
       if (mounted) Navigator.pop(context, true);
     } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not add activity.')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not add activity.')),
+        );
+      }
     } finally {
       if (mounted) setState(() => _adding = false);
     }

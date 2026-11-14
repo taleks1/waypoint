@@ -746,8 +746,11 @@ class _TripRouteMapState extends State<TripRouteMap> {
     } catch (_) {
       // Directions may be unavailable on this device.
     }
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Could not open directions.')));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open directions.')),
+      );
+    }
   }
 
   Widget _dayTimeline(List<ItineraryActivity> places, {
@@ -757,7 +760,7 @@ class _TripRouteMapState extends State<TripRouteMap> {
     CalculatedRoute? calculated,
   }) {
     final stops = <LatLng>[
-      if (origin != null) origin,
+      ?origin,
       for (final place in places) LatLng(place.latitude!, place.longitude!),
     ];
     final canCalculate = stops.length >= 2 && stops.length <= 25;
