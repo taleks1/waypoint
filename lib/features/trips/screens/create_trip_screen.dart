@@ -113,7 +113,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
     final destination = widget.initialDestination;
     if (widget.initialDestinations.isNotEmpty) {
       _destinations.addAll(widget.initialDestinations);
-      _addingDestination = false;
+      _addingDestination = widget.initialDestinations.length < (preferences?.requestedDestinations.length ?? 0);
     } else if (destination != null) {
       _destinations.add(destination);
       _addingDestination = false;
@@ -132,7 +132,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
       }
     }
     final steps = preferences?.remainingWizardSteps(
-      destinationResolved: destination != null && preferences.requestedDestinations.length <= 1,
+      destinationResolved: destination != null && (preferences?.requestedDestinations.length ?? 0) <= 1,
     ) ?? [0, 1, 2, 3, 7, 8, 4, 5];
     _baseWizardSteps = [for (final step in steps) ...[if (step == 4) 9, step]];
     _step = _wizardSteps.first;
@@ -336,7 +336,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
   }
 
   void _previousStep() {
-    if (_isSaving) return;
+    if (_isSaving || _allocating || _loadingPlaces) return;
     final current = _wizardSteps.indexOf(_step);
     if (current <= 0) {
       Navigator.pop(context);
@@ -356,6 +356,8 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
 
     final cities = List<Destination>.of(_destinations);
     final sortedInterests = _interests.toList()..sort();
+    final previouslySelected = {for (var i = 0; i < _destinations.length; i++)
+      TripCitySchedule.key(_destinations[i]): _citySelected(i)};
     final key = '${cities.map(TripCitySchedule.key).join(';')}:${sortedInterests.join(',')}';
     if (_loadedPlaceKey == key) return;
 
@@ -422,7 +424,10 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
       final seen = <String>{};
       for (final city in cities) {
         final results = await loadCity(city);
-        loaded[TripCitySchedule.key(city)] = results.where((place) => seen.add(place.id)).toList();
+        if (!mounted) return;
+        final cityKey = TripCitySchedule.key(city);
+        loaded[cityKey] = [...?previouslySelected[cityKey], ...results]
+            .where((place) => seen.add(place.id)).toList();
       }
       if (!mounted) return;
       if (cities.map(TripCitySchedule.key).join(';') != _destinations.map(TripCitySchedule.key).join(';')) {
@@ -435,7 +440,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
         _placesError = _recommendations.isEmpty
             ? 'No places found. Check your Geoapify key or try another city.' : null;
         _loadedPlaceKey = key;
-        _selectedPlaces.removeWhere((id, _) => !seen.contains(id));
+        // Keep the traveler's selected places when refreshing.
       });
 
       for (final place in _recommendations.take(8)) {
@@ -604,7 +609,8 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
                   startDate: start, endDate: end, travelers: _travelers,
                   interests: _interests.toList(), pace: _pace, selectedPlaces: chosen,
                   recommendations: recommended, addRecommendedPlaces: _includeMorePlaces,
-                  budget: budget, currency: currency);
+                  budget: budget == null || schedule == null ? budget : budget * schedule.days[i] / _tripDays,
+                  currency: currency);
           activities.addAll(cityPlan);
         }
       }
@@ -800,6 +806,19 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
     );
   }
 
+  void _moveCity(Destination destination, int offset) {
+    final index = _destinations.indexOf(destination);
+    final next = index + offset;
+    if (index < 0 || next < 0 || next >= _destinations.length) return;
+    setState(() {
+      _destinations.removeAt(index);
+      _destinations.insert(next, destination);
+      _cityDays = [];
+      _loadedPlaceKey = null;
+      _recommendationCity = 0;
+    });
+  }
+
   Widget _selectedCityCard(Destination destination) {
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
@@ -862,6 +881,17 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
                   destination.country,
                   style: const TextStyle(color: muted, fontSize: 12),
                 ),
+                if (_destinations.length > 1)
+                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    IconButton(tooltip: 'Move earlier',
+                      onPressed: _destinations.first == destination ? null : () => _moveCity(destination, -1),
+                      icon: const Icon(Icons.arrow_upward_rounded, color: teal)),
+                    Text('Stop ${_destinations.indexOf(destination) + 1}',
+                      style: const TextStyle(color: muted, fontSize: 12)),
+                    IconButton(tooltip: 'Move later',
+                      onPressed: _destinations.last == destination ? null : () => _moveCity(destination, 1),
+                      icon: const Icon(Icons.arrow_downward_rounded, color: teal)),
+                  ]),
               ],
             ),
           ),
@@ -1645,7 +1675,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
-                onPressed: _isSaving || _allocating
+                onPressed: _isSaving || _allocating || (_step == 4 && _loadingPlaces)
                     ? null
                     : _step == 5
                         ? () => _createTrip(automatic: true, offline: !AiItineraryService.isConfigured)

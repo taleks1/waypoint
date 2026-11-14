@@ -43,7 +43,9 @@ class TripCitySchedule {
       }
       counts.add(item['days'] as int);
     }
-    if (!valid(counts, cities.length, totalDays)) return null;
+    if (!valid(counts, cities.length, totalDays) || cities.map(key).toSet().length != cities.length) {
+      return null;
+    }
     return TripCitySchedule.create(cities, counts, totalDays);
   }
 

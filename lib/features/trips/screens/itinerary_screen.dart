@@ -39,8 +39,10 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
   bool _adding = false;
   String? _error;
 
-  String get _city => widget.trip.city?.trim().isNotEmpty == true
-      ? widget.trip.city! : widget.trip.destination.split(',').first.trim();
+  Destination? get _dayDestination => widget.trip.destinationForDate(_date);
+
+  String get _city => _dayDestination?.city ?? (widget.trip.city?.trim().isNotEmpty == true
+      ? widget.trip.city! : widget.trip.destination.split(',').first.trim());
 
   @override
   void initState() {
@@ -49,8 +51,8 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
     final first = DateUtils.dateOnly(widget.trip.startDate);
     final last = DateUtils.dateOnly(widget.trip.endDate);
     _date = day.isBefore(first) || day.isAfter(last) ? first : day;
-    _latitude = widget.trip.latitude;
-    _longitude = widget.trip.longitude;
+    _latitude = _dayDestination?.latitude ?? widget.trip.latitude;
+    _longitude = _dayDestination?.longitude ?? widget.trip.longitude;
     _load();
   }
 
@@ -113,6 +115,8 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
         attractionFilter: filter,
         nameQuery: query,
         radius: 12000,
+        strictLocation: _dayDestination != null,
+        expectedCountryCode: _dayDestination?.countryCode,
         inferCategory: category == null,
         overrideCategories: category == null ? const [
           'tourism.sights', 'tourism.attraction', 'heritage',
