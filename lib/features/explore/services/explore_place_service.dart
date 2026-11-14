@@ -12,11 +12,12 @@ class ExplorePlaceService {
   static const String _detailsUrl = 'https://api.geoapify.com/v2/place-details';
 
   final http.Client _client;
+  final String _apiKey;
 
   final Map<String, Future<String?>> _imageCache = {};
 
-  ExplorePlaceService({http.Client? client})
-    : _client = client ?? http.Client();
+  ExplorePlaceService({http.Client? client, String? apiKey})
+    : _client = client ?? http.Client(), _apiKey = apiKey ?? ApiKeys.geoapify;
 
   Future<List<ExplorePlace>> getPlaces({
     required double latitude,
@@ -26,8 +27,10 @@ class ExplorePlaceService {
     List<String>? overrideCategories,
     String? displayCategory,
     int? radius,
+    String? nameQuery,
+    bool inferCategory = false,
   }) async {
-    final apiKey = ApiKeys.geoapify;
+    final apiKey = _apiKey;
 
     if (apiKey.isEmpty) {
       throw Exception('Geoapify API key is missing.');
@@ -45,6 +48,8 @@ class ExplorePlaceService {
         'bias': 'proximity:$longitude,$latitude',
         'limit': '80',
         'lang': 'en',
+        if (nameQuery != null && nameQuery.trim().isNotEmpty)
+          'name': nameQuery.trim(),
         'apiKey': apiKey,
       },
     );
@@ -73,6 +78,7 @@ class ExplorePlaceService {
           category,
           attractionFilter,
           displayCategory,
+          inferCategory: inferCategory,
         );
 
         if (place != null) {
@@ -217,8 +223,9 @@ class ExplorePlaceService {
     dynamic feature,
     ExplorePlaceCategory category,
     AttractionFilter attractionFilter,
-    String? displayCategory,
-  ) {
+    String? displayCategory, {
+    bool inferCategory = false,
+  }) {
     if (feature is! Map<String, dynamic>) {
       return null;
     }
@@ -255,7 +262,8 @@ class ExplorePlaceService {
         '';
 
     final categoryName = displayCategory ??
-        _getCategoryName(category, attractionFilter);
+        (inferCategory ? _categoryFromProperties(properties) :
+          _getCategoryName(category, attractionFilter));
 
     return ExplorePlace(
       id: placeId,
@@ -266,6 +274,25 @@ class ExplorePlaceService {
       address: address,
       description: categoryName,
     );
+  }
+
+
+  String _categoryFromProperties(Map<String, dynamic> properties) {
+    final raw = properties['categories'];
+    final categories = raw is List ? raw.whereType<String>() : <String>[];
+    bool has(String prefix) => categories.any((value) =>
+        value == prefix || value.startsWith('$prefix.'));
+    if (has('catering.cafe')) return 'Cafe';
+    if (has('catering.restaurant') || has('catering.fast_food')) return 'Restaurant';
+    if (has('catering.bar') || has('catering.pub')) return 'Bar';
+    if (has('adult.nightclub')) return 'Nightclub';
+    if (has('accommodation')) return 'Accommodation';
+    if (has('entertainment.museum')) return 'Museum';
+    if (has('entertainment.culture.gallery')) return 'Gallery';
+    if (has('leisure.park') || has('natural') || has('beach')) return 'Nature';
+    if (has('commercial')) return 'Shopping';
+    if (has('catering')) return 'Food & drink';
+    return 'Attraction';
   }
 
   String _getCategoryName(
@@ -303,13 +330,13 @@ class ExplorePlaceService {
   }
 
   Future<String?> _fetchOpeningHours(String placeId) async {
-    if (ApiKeys.geoapify.isEmpty || placeId.isEmpty) return null;
+    if (_apiKey.isEmpty || placeId.isEmpty) return null;
     try {
       final uri = Uri.parse(_detailsUrl).replace(queryParameters: {
         'id': placeId,
         'features': 'details',
         'lang': 'en',
-        'apiKey': ApiKeys.geoapify,
+        'apiKey': _apiKey,
       });
       final response = await _client.get(uri)
           .timeout(const Duration(seconds: 20));
@@ -344,7 +371,7 @@ class ExplorePlaceService {
   }
 
   Future<String?> _fetchPlaceImage(String placeId) async {
-    final apiKey = ApiKeys.geoapify;
+    final apiKey = _apiKey;
 
     if (apiKey.isEmpty) {
       return null;

@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
@@ -25,10 +24,9 @@ class _TripRouteMapState extends State<TripRouteMap> {
   static const Color teal = Color(0xFF087E8B);
   static const Color darkTeal = Color(0xFF16425B);
   static const Color cream = Color(0xFFF0F7FA);
-  static const int defaultVisitMinutes = 20;
 
   final RouteService _routeService = RouteService();
-  final Map<String, int> _visitDurations = {};
+  final Map<String, Future<CalculatedRoute>> _timelineRoutes = {};
 
   late final Stream<List<ItineraryActivity>> _activitiesStream;
 
@@ -38,7 +36,6 @@ class _TripRouteMapState extends State<TripRouteMap> {
   RouteTransportMode _transport = RouteTransportMode.walking;
 
   bool _optimizeByDistance = true;
-  bool _loadingDurations = true;
   bool _calculating = false;
   bool _findingLocation = false;
   bool _useCurrentLocation = false;
@@ -47,7 +44,6 @@ class _TripRouteMapState extends State<TripRouteMap> {
   String? _locationError;
 
   CalculatedRoute? _route;
-  DateTime? _routeDeparture;
   String? _routeKey;
   String? _error;
 
@@ -57,7 +53,6 @@ class _TripRouteMapState extends State<TripRouteMap> {
   void initState() {
     super.initState();
     _activitiesStream = ItineraryService().getActivities(trip.id);
-    _loadSavedDurations();
   }
 
   @override
@@ -81,11 +76,6 @@ class _TripRouteMapState extends State<TripRouteMap> {
     if (_selectedDay == null) return null;
 
     return _dayOnly(trip.startDate).add(Duration(days: _selectedDay! - 1));
-  }
-
-  bool get _isSelectedDayToday {
-    final selected = _selectedDate;
-    return selected != null && selected == _dayOnly(DateTime.now());
   }
 
   int _dayNumber(DateTime date) {
@@ -129,21 +119,6 @@ class _TripRouteMapState extends State<TripRouteMap> {
     return hour * 60 + minute;
   }
 
-  String _formatMinutes(int minutes) {
-    final days = minutes ~/ 1440;
-    final withinDay = minutes % 1440;
-
-    final value =
-        '${(withinDay ~/ 60).toString().padLeft(2, '0')}:'
-        '${(withinDay % 60).toString().padLeft(2, '0')}';
-
-    if (days > 0) {
-      return '$value (+$days day${days == 1 ? '' : 's'})';
-    }
-
-    return value;
-  }
-
   String _durationText(double seconds) {
     final minutes = (seconds / 60).ceil();
     final hours = minutes ~/ 60;
@@ -161,77 +136,6 @@ class _TripRouteMapState extends State<TripRouteMap> {
     }
 
     return '${meters.round()} m';
-  }
-
-  int _visitMinutes(ItineraryActivity activity) {
-    return _visitDurations[activity.id] ?? defaultVisitMinutes;
-  }
-
-  Future<void> _loadSavedDurations() async {
-    try {
-      final snapshot = await FirebaseFirestore.instance
-          .collection('trips')
-          .doc(trip.id)
-          .collection('activities')
-          .get();
-
-      if (!mounted) return;
-
-      setState(() {
-        for (final document in snapshot.docs) {
-          final value = document.data()['visitDurationMinutes'];
-
-          if (value is num && value >= 5 && value <= 720) {
-            _visitDurations[document.id] = value.toInt();
-          }
-        }
-
-        _loadingDurations = false;
-      });
-    } catch (error) {
-      if (mounted) {
-        setState(() {
-          _loadingDurations = false;
-        });
-      }
-
-      debugPrint('Could not load visit durations: $error');
-    }
-  }
-
-  Future<void> _saveVisitDuration(
-    ItineraryActivity activity,
-    int minutes,
-  ) async {
-    if (!trip.canEdit) return;
-    final previous = _visitDurations[activity.id];
-
-    setState(() {
-      _visitDurations[activity.id] = minutes;
-    });
-
-    try {
-      await FirebaseFirestore.instance
-          .collection('trips')
-          .doc(trip.id)
-          .collection('activities')
-          .doc(activity.id)
-          .update({'visitDurationMinutes': minutes});
-    } catch (error) {
-      if (!mounted) return;
-
-      setState(() {
-        if (previous == null) {
-          _visitDurations.remove(activity.id);
-        } else {
-          _visitDurations[activity.id] = previous;
-        }
-      });
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not save visit duration: $error')),
-      );
-    }
   }
 
   Future<void> _refreshLocation() async {
@@ -277,6 +181,7 @@ class _TripRouteMapState extends State<TripRouteMap> {
       if (!mounted) return;
 
       setState(() {
+        if (_selectedDay == null) return;
         _currentLocation = LatLng(position.latitude, position.longitude);
         _useCurrentLocation = true;
       });
@@ -544,7 +449,6 @@ class _TripRouteMapState extends State<TripRouteMap> {
     _requestNumber++;
     _route = null;
     _routeKey = null;
-    _routeDeparture = null;
     _error = null;
     _calculating = false;
   }
@@ -562,13 +466,12 @@ class _TripRouteMapState extends State<TripRouteMap> {
 
     final request = ++_requestNumber;
     final key = _keyFor(activities);
-    final departure = DateTime.now();
+    final retry = _error != null;
 
     setState(() {
       _calculating = true;
       _route = null;
       _routeKey = null;
-      _routeDeparture = null;
       _error = null;
     });
 
@@ -579,17 +482,14 @@ class _TripRouteMapState extends State<TripRouteMap> {
           LatLng(activity.latitude!, activity.longitude!),
       ];
 
-      final result = await _routeService.calculateRoute(
-        stops: stops,
-        mode: _transport,
-      );
+      if (retry) _timelineRoutes.remove(_timelineKey(stops, _transport));
+      final result = await _routeFor(stops, _transport);
 
       if (!mounted || request != _requestNumber) return;
 
       setState(() {
         _route = result;
         _routeKey = key;
-        _routeDeparture = departure;
         _calculating = false;
       });
     } catch (error) {
@@ -603,157 +503,6 @@ class _TripRouteMapState extends State<TripRouteMap> {
         _calculating = false;
       });
     }
-  }
-
-  bool _hasCompleteLegs(List<ItineraryActivity> places, CalculatedRoute route) {
-    final fromHere = _useCurrentLocation && _currentLocation != null;
-
-    return route.legs.length == places.length - 1 + (fromHere ? 1 : 0);
-  }
-
-  List<String> _checkTimeConflicts(
-    List<ItineraryActivity> activities,
-    CalculatedRoute route,
-  ) {
-    final warnings = <String>[];
-
-    if (activities.isEmpty || !_hasCompleteLegs(activities, route)) {
-      return warnings;
-    }
-
-    final fromHere = _useCurrentLocation && _currentLocation != null;
-
-    if (fromHere && _isSelectedDayToday && _routeDeparture != null) {
-      final savedStart = _parseTime(activities.first.time);
-
-      if (savedStart != null) {
-        final departure = _routeDeparture!;
-
-        final departureMinutes =
-            departure.hour * 60 +
-            departure.minute +
-            (departure.second > 0 ? 1 : 0);
-
-        final travel = (route.legs.first.durationSeconds / 60).ceil();
-
-        final arrival = departureMinutes + travel;
-
-        if (arrival > savedStart) {
-          warnings.add(
-            'Current location → ${activities.first.title}: '
-            'estimated arrival ${_formatMinutes(arrival)}, '
-            'but saved start is ${activities.first.time}.',
-          );
-        }
-      }
-    }
-
-    final offset = fromHere ? 1 : 0;
-
-    for (var i = 0; i < activities.length - 1; i++) {
-      final first = activities[i];
-      final next = activities[i + 1];
-
-      final firstTime = _parseTime(first.time);
-      final nextTime = _parseTime(next.time);
-
-      if (firstTime == null || nextTime == null) continue;
-
-      final visit = _visitMinutes(first);
-
-      final travel = (route.legs[i + offset].durationSeconds / 60).ceil();
-
-      final available = nextTime - firstTime;
-      final needed = visit + travel;
-
-      if (needed > available) {
-        warnings.add(
-          '${first.title} → ${next.title}: '
-          '$visit min visit + $travel min travel = '
-          '$needed min, but only $available min '
-          'between saved times.',
-        );
-      }
-    }
-
-    return warnings;
-  }
-
-  Widget _schedulePanel(
-    List<ItineraryActivity> activities,
-    CalculatedRoute route,
-  ) {
-    if (!_hasCompleteLegs(activities, route)) {
-      return const Padding(
-        padding: EdgeInsets.only(top: 12),
-        child: Text(
-          'Geoapify did not return travel times for every '
-          'segment. The schedule cannot be checked yet.',
-          style: TextStyle(color: Colors.deepOrange, fontSize: 12),
-        ),
-      );
-    }
-
-    if (activities.every((activity) => activity.time.isEmpty)) {
-      return const SizedBox.shrink();
-    }
-
-    final warnings = _checkTimeConflicts(activities, route);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SizedBox(height: 16),
-
-        const Text(
-          'Schedule check',
-          style: TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.bold,
-            color: darkTeal,
-          ),
-        ),
-
-        const SizedBox(height: 8),
-
-        if (warnings.isEmpty)
-          const Text(
-            'No conflicts detected between consecutive places with manually set times.',
-            style: TextStyle(color: darkTeal, fontSize: 13),
-          ),
-
-        for (final warning in warnings)
-          Container(
-            width: double.infinity,
-            margin: const EdgeInsets.only(bottom: 8),
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.orange.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Icon(
-                  Icons.warning_amber_rounded,
-                  color: Colors.deepOrange,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    warning,
-                    style: const TextStyle(
-                      color: Colors.deepOrange,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-      ],
-    );
   }
 
   void _showPlaceDetails(ItineraryActivity activity) {
@@ -778,12 +527,6 @@ class _TripRouteMapState extends State<TripRouteMap> {
               ),
               const SizedBox(height: 12),
               Text('Date: ${_formatDate(activity.date)}'),
-              if (activity.time.isNotEmpty)
-                Text('Visit at: ${activity.time}'),
-              Text(
-                'Visit duration: '
-                '${_visitMinutes(activity)} min',
-              ),
               if (activity.address?.isNotEmpty == true)
                 Text('Address: ${activity.address}'),
               if (activity.category?.isNotEmpty == true)
@@ -816,6 +559,9 @@ class _TripRouteMapState extends State<TripRouteMap> {
               onSelected: (_) {
                 setState(() {
                   _selectedDay = null;
+                  _useCurrentLocation = false;
+                  _currentLocation = null;
+                  _locationError = null;
                   _clearRoute();
                 });
               },
@@ -967,6 +713,151 @@ class _TripRouteMapState extends State<TripRouteMap> {
     );
   }
 
+
+  String _timelineKey(List<LatLng> stops, RouteTransportMode mode) =>
+      '${mode.name}:${stops.map((p) => '${p.latitude},${p.longitude}').join('|')}';
+
+  Future<CalculatedRoute> _routeFor(List<LatLng> stops, RouteTransportMode mode) =>
+      _timelineRoutes.putIfAbsent(_timelineKey(stops, mode), () =>
+          _routeService.calculateRoute(stops: stops, mode: mode));
+
+  IconData _travelIcon(RouteTransportMode mode) => switch (mode) {
+    RouteTransportMode.walking => Icons.directions_walk,
+    RouteTransportMode.driving => Icons.directions_car,
+    RouteTransportMode.cycling => Icons.directions_bike,
+    RouteTransportMode.transit => Icons.directions_transit,
+  };
+
+  Future<void> _directions(LatLng from, LatLng to, RouteTransportMode mode) async {
+    final travelMode = switch (mode) {
+      RouteTransportMode.walking => 'walking',
+      RouteTransportMode.driving => 'driving',
+      RouteTransportMode.cycling => 'bicycling',
+      RouteTransportMode.transit => 'transit',
+    };
+    final uri = Uri.https('www.google.com', '/maps/dir/', {
+      'api': '1',
+      'origin': '${from.latitude},${from.longitude}',
+      'destination': '${to.latitude},${to.longitude}',
+      'travelmode': travelMode,
+    });
+    try {
+      if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
+    } catch (_) {
+      // Directions may be unavailable on this device.
+    }
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Could not open directions.')));
+  }
+
+  Widget _dayTimeline(List<ItineraryActivity> places, {
+    required RouteTransportMode mode,
+    required int firstNumber,
+    LatLng? origin,
+    CalculatedRoute? calculated,
+  }) {
+    final stops = <LatLng>[
+      if (origin != null) origin,
+      for (final place in places) LatLng(place.latitude!, place.longitude!),
+    ];
+    final canCalculate = stops.length >= 2 && stops.length <= 25;
+    return FutureBuilder<CalculatedRoute>(
+      key: ValueKey('$firstNumber:${_timelineKey(stops, mode)}'),
+      future: canCalculate && calculated == null ? _routeFor(stops, mode) : null,
+      builder: (context, snapshot) {
+        final route = calculated ?? (snapshot.connectionState == ConnectionState.done ? snapshot.data : null);
+        String label(int index) {
+          if (route != null && route.legs.length == stops.length - 1) {
+            final leg = route.legs[index];
+            return '${_durationText(leg.durationSeconds)} · ${_distanceText(leg.distanceMeters)}';
+          }
+          if (!canCalculate) return 'Open directions';
+          if (snapshot.hasError || route != null) return 'Route unavailable';
+          return 'Calculating ${mode.label.toLowerCase()} route…';
+        }
+        Widget leg(int index) => Padding(
+          padding: const EdgeInsets.fromLTRB(20, 2, 0, 2),
+          child: Row(children: [
+            Container(width: 2, height: 38, color: const Color(0xFFBBDDE4)),
+            const SizedBox(width: 16),
+            Icon(_travelIcon(mode), color: teal, size: 19),
+            const SizedBox(width: 8),
+            Expanded(child: Text(label(index), style: const TextStyle(
+              color: darkTeal, fontSize: 12, fontWeight: FontWeight.w600))),
+            if (snapshot.hasError)
+              IconButton(tooltip: 'Retry route',
+                onPressed: () => setState(() => _timelineRoutes.remove(_timelineKey(stops, mode))),
+                icon: const Icon(Icons.refresh_rounded, color: teal, size: 18)),
+            TextButton(
+              onPressed: () => _directions(stops[index], stops[index + 1], mode),
+              child: const Text('Directions', style: TextStyle(fontSize: 11)),
+            ),
+          ]),
+        );
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (origin != null && places.isNotEmpty) ...[
+              const Padding(
+                padding: EdgeInsets.all(8),
+                child: Text('My current location', style: TextStyle(
+                  color: darkTeal, fontWeight: FontWeight.w600))),
+              leg(0),
+            ],
+            for (var i = 0; i < places.length; i++) ...[
+              Card(
+                color: Colors.white, elevation: 0,
+                margin: const EdgeInsets.symmetric(vertical: 3),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: const BorderSide(color: Color(0xFFE0EBEF))),
+                child: ListTile(
+                  leading: CircleAvatar(backgroundColor: teal,
+                    child: Text('${firstNumber + i}', style: const TextStyle(color: Colors.white))),
+                  title: Text(places[i].title, style: const TextStyle(
+                    color: darkTeal, fontWeight: FontWeight.w700)),
+                  subtitle: Text(places[i].address?.trim().isNotEmpty == true
+                      ? places[i].address! : places[i].category ?? 'Place',
+                    maxLines: 2, overflow: TextOverflow.ellipsis),
+                  trailing: const Icon(Icons.chevron_right_rounded, color: teal),
+                  onTap: () => _showPlaceDetails(places[i]),
+                ),
+              ),
+              if (i < places.length - 1) leg(i + (origin == null ? 0 : 1)),
+            ],
+          ],
+        );
+      },
+    );
+  }
+
+  List<Widget> _placesOnMap(List<ItineraryActivity> activities,
+      CalculatedRoute? visibleRoute, LatLng? origin) {
+    if (activities.isEmpty) return [const Text('No places added for this day yet.')];
+    if (_selectedDay != null) {
+      return [_dayTimeline(activities, mode: _transport, firstNumber: 1,
+        origin: origin, calculated: visibleRoute)];
+    }
+    final groups = <int, List<ItineraryActivity>>{};
+    for (final activity in activities) {
+      (groups[_dayNumber(activity.date)] ??= []).add(activity);
+    }
+    var number = 1;
+    final widgets = <Widget>[];
+    for (final entry in groups.entries) {
+      widgets.addAll([
+        Padding(
+          padding: const EdgeInsets.only(top: 12, bottom: 6),
+          child: Text('Day ${entry.key} · ${_formatDate(entry.value.first.date)}',
+            style: const TextStyle(color: darkTeal, fontWeight: FontWeight.w700))),
+        _dayTimeline(entry.value, mode: RouteTransportMode.walking, firstNumber: number),
+        const SizedBox(height: 10),
+      ]);
+      number += entry.value.length;
+    }
+    return widgets;
+  }
+
   Marker _placeMarker(ItineraryActivity activity, int number) {
     return Marker(
       point: LatLng(activity.latitude!, activity.longitude!),
@@ -1044,7 +935,9 @@ class _TripRouteMapState extends State<TripRouteMap> {
             }
 
             final allMapped = snapshot.data!.where((activity) {
-              return _validCoordinates(activity.latitude, activity.longitude);
+              final day = _dayNumber(activity.date);
+              return day >= 1 && day <= _daysCount &&
+                  _validCoordinates(activity.latitude, activity.longitude);
             }).toList();
 
             final scheduled = allMapped.where((activity) {
@@ -1052,7 +945,7 @@ class _TripRouteMapState extends State<TripRouteMap> {
                   _dayNumber(activity.date) == _selectedDay;
             }).toList()..sort(_compareScheduled);
 
-            final origin = _useCurrentLocation ? _currentLocation : null;
+            final origin = _selectedDay != null && _useCurrentLocation ? _currentLocation : null;
 
             final activities = _selectedDay != null && _optimizeByDistance
                 ? _optimizeRespectingTime(scheduled, origin)
@@ -1218,237 +1111,66 @@ class _TripRouteMapState extends State<TripRouteMap> {
                   ),
                 ),
 
-                const SizedBox(height: 12),
-
-                Text(
-                  '${activities.length} places '
-                  '${_selectedDay == null ? 'on your map' : 'on this day'}',
-                  style: const TextStyle(
-                    color: darkTeal,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-
-                const SizedBox(height: 18),
-
-                const Text(
-                  'Plan a route',
-                  style: TextStyle(
-                    fontSize: 17,
-                    color: darkTeal,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-
-                const SizedBox(height: 8),
-
-                _transportSelector(),
-                _locationSelector(),
-
-                if (_selectedDay != null) _routeOrderSelector(),
-
-                const SizedBox(height: 10),
-
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    style: FilledButton.styleFrom(backgroundColor: teal),
-                    onPressed: canRoute ? () => _showRoute(activities) : null,
-                    icon: _calculating
-                        ? const SizedBox(
-                            height: 17,
-                            width: 17,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : const Icon(Icons.route),
-                    label: Text(_calculating ? 'Calculating...' : 'Show Route'),
-                  ),
-                ),
-
-                if (_selectedDay == null)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 7),
-                    child: Text('Select a day to calculate a route.'),
-                  )
-                else if (activities.length < (fromHere ? 1 : 2))
-                  Padding(
-                    padding: const EdgeInsets.only(top: 7),
-                    child: Text(
-                      fromHere
-                          ? 'Add at least one place to this day.'
-                          : 'Add at least 2 places to this day.',
-                    ),
-                  )
-                else if (activities.length > (fromHere ? 24 : 25))
-                  const Padding(
-                    padding: EdgeInsets.only(top: 7),
-                    child: Text('Too many stops for one route.'),
-                  ),
-
-                if (_error != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(
-                      _error!,
-                      style: const TextStyle(color: Colors.redAccent),
-                    ),
-                  ),
-
-                if (visibleRoute != null) ...[
-                  const SizedBox(height: 12),
-
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: teal.withValues(alpha: 0.09),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.route, color: teal),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            '${_distanceText(visibleRoute.distanceMeters)}'
-                            ' • '
-                            '${_durationText(visibleRoute.durationSeconds)}',
-                            style: const TextStyle(
-                              color: darkTeal,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  if (_hasCompleteLegs(activities, visibleRoute)) ...[
-                    const SizedBox(height: 10),
-
-                    if (fromHere)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Text(
-                          'My location → ${activities.first.title}: '
-                          '${_distanceText(visibleRoute.legs.first.distanceMeters)}, '
-                          '${_durationText(visibleRoute.legs.first.durationSeconds)}',
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                      ),
-
-                    for (var i = 0; i < activities.length - 1; i++)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Text(
-                          '${activities[i].title} → '
-                          '${activities[i + 1].title}: '
-                          '${_distanceText(visibleRoute.legs[i + (fromHere ? 1 : 0)].distanceMeters)}, '
-                          '${_durationText(visibleRoute.legs[i + (fromHere ? 1 : 0)].durationSeconds)}',
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                      ),
-                  ],
-
-                  _schedulePanel(activities, visibleRoute),
-                ],
-
-                if (fromHere && !_isSelectedDayToday && _selectedDay != null)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 9),
-                    child: Text(
-                      'For other trip dates, your current GPS position '
-                      'is used as a starting point, but the current '
-                      'clock time is not applied.',
-                      style: TextStyle(fontSize: 12, color: Colors.black54),
-                    ),
-                  ),
-
-                if (_transport == RouteTransportMode.transit)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 9),
-                    child: Text(
-                      'Transit (beta): estimates only, not live '
-                      'bus/train timetables.',
-                      style: TextStyle(fontSize: 12, color: Colors.black54),
-                    ),
-                  ),
 
                 const SizedBox(height: 16),
-
-                const Text(
-                  'Places on this map',
-                  style: TextStyle(
-                    color: darkTeal,
-                    fontSize: 17,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-
-                const SizedBox(height: 6),
-
-                const Text(
-                  'Set a visit duration for each place '
-                  '(default: 60 min). Durations are saved '
-                  'in Firestore.',
-                  style: TextStyle(color: Colors.black54, fontSize: 12),
-                ),
-
-                const SizedBox(height: 10),
-
-                if (activities.isEmpty)
-                  const Text('No places added for this day yet.'),
-
-                for (var i = 0; i < activities.length; i++)
-                  Card(
-                    color: Colors.white,
-                    elevation: 0,
-                    margin: const EdgeInsets.only(bottom: 8),
-                    child: ListTile(
-                      leading: CircleAvatar(
-                        backgroundColor: teal,
-                        child: Text(
-                          '${i + 1}',
-                          style: const TextStyle(color: Colors.white),
-                        ),
-                      ),
-                      title: Text(activities[i].title),
-                      subtitle: Text(
-                        '${_selectedDay == null ? 'Day ${_dayNumber(activities[i].date)} • ' : ''}'
-                        '${activities[i].time.isEmpty ? '' : '${activities[i].time} • '}'
-                        'Visit ${_visitMinutes(activities[i])} min',
-                      ),
-                      trailing: PopupMenuButton<int>(
-                        enabled: !_loadingDurations && trip.canEdit,
-                        tooltip: 'Visit duration',
-                        icon: const Icon(Icons.timer_outlined, color: teal),
-                        onSelected: (minutes) {
-                          _saveVisitDuration(activities[i], minutes);
-                        },
-                        itemBuilder: (_) => [
-                          for (final minutes in [
-                            10,
-                            15,
-                            20,
-                            30,
-                            45,
-                            60,
-                            90,
-                            120,
-                          ])
-                            PopupMenuItem<int>(
-                              value: minutes,
-                              child: Text('$minutes minutes'),
-                            ),
-                        ],
-                      ),
-                      onTap: () {
-                        _showPlaceDetails(activities[i]);
-                      },
+                if (_selectedDay != null) ...[
+                  const Text('Plan a route', style: TextStyle(
+                    fontSize: 17, color: darkTeal, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 8),
+                  _transportSelector(),
+                  _locationSelector(),
+                  _routeOrderSelector(),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(backgroundColor: teal),
+                      onPressed: canRoute ? () => _showRoute(activities) : null,
+                      icon: _calculating
+                          ? const SizedBox(height: 17, width: 17,
+                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                          : const Icon(Icons.route),
+                      label: Text(_calculating ? 'Calculating...' : 'Show Route'),
                     ),
                   ),
+                  if (activities.length < (fromHere ? 1 : 2))
+                    const Padding(padding: EdgeInsets.only(top: 7),
+                      child: Text('Add more places to calculate a route.')),
+                  if (activities.length > (fromHere ? 24 : 25))
+                    const Padding(padding: EdgeInsets.only(top: 7),
+                      child: Text('Too many stops for one route.')),
+                  if (_error != null)
+                    Padding(padding: const EdgeInsets.only(top: 8),
+                      child: Text(_error!, style: const TextStyle(color: Colors.redAccent))),
+                  if (visibleRoute != null)
+                    Container(
+                      margin: const EdgeInsets.only(top: 12),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(color: teal.withValues(alpha: 0.09),
+                        borderRadius: BorderRadius.circular(14)),
+                      child: Row(children: [
+                        const Icon(Icons.route, color: teal),
+                        const SizedBox(width: 12),
+                        Expanded(child: Text(
+                          '${_distanceText(visibleRoute.distanceMeters)} · '
+                          '${_durationText(visibleRoute.durationSeconds)}',
+                          style: const TextStyle(color: darkTeal, fontWeight: FontWeight.bold))),
+                      ]),
+                    ),
+                  if (_transport == RouteTransportMode.transit)
+                    const Padding(padding: EdgeInsets.only(top: 9),
+                      child: Text('Transit (beta): estimates only, not live timetables.',
+                        style: TextStyle(fontSize: 12, color: Colors.black54))),
+                  const SizedBox(height: 20),
+                ],
+                const Text('Places on this map', style: TextStyle(
+                  color: darkTeal, fontSize: 17, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 6),
+                Text('${activities.length} places · '
+                  '${_selectedDay == null ? 'Walking routes by day' : _transport.label}',
+                  style: const TextStyle(color: Colors.black54, fontSize: 12)),
+                const SizedBox(height: 10),
+                ..._placesOnMap(activities, visibleRoute, origin),
               ],
             );
           },

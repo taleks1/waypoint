@@ -443,23 +443,53 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
     }
   }
 
-  Future<void> _chooseVisitTime(ItineraryActivity activity) async {
+
+  Future<void> _editDetails(ItineraryActivity activity) async {
     if (!widget.trip.canEdit) return;
-    final parts = activity.time.split(':');
-    final hour = parts.length == 2 ? int.tryParse(parts.first) : null;
-    final minute = parts.length == 2 ? int.tryParse(parts.last) : null;
-    final initial = hour != null && minute != null &&
-            hour >= 0 && hour < 24 && minute >= 0 && minute < 60
-        ? TimeOfDay(hour: hour, minute: minute)
-        : TimeOfDay.now();
-    final picked = await showTimePicker(context: context, initialTime: initial);
-    if (!mounted || picked == null) return;
-    final time = '${picked.hour.toString().padLeft(2, '0')}:'
-        '${picked.minute.toString().padLeft(2, '0')}';
+    var title = activity.title;
+    var note = activity.description;
+    final form = GlobalKey<FormState>();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Edit details'),
+        content: SingleChildScrollView(
+          child: Form(key: form, child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                initialValue: title,
+                decoration: const InputDecoration(labelText: 'Place name'),
+                onChanged: (value) => title = value,
+                validator: (value) => value == null || value.trim().isEmpty
+                    ? 'Enter a place name' : null,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                initialValue: note,
+                decoration: const InputDecoration(labelText: 'Notes'),
+                maxLines: 3,
+                onChanged: (value) => note = value,
+              ),
+            ],
+          )),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () {
+              if (form.currentState!.validate()) Navigator.pop(dialogContext, true);
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
     await _updateActivityField(activity, {
-      'time': time,
-      'hasManualTime': true,
-      'position': activity.position,
+      'title': title.trim(),
+      'description': note.trim(),
     });
   }
 
@@ -796,16 +826,6 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                                 ),
                               ],
                             ),
-                            if (activity.time.isNotEmpty) ...[
-                              const SizedBox(height: 5),
-                              Text(
-                                'Visit at ${activity.time}',
-                                style: const TextStyle(
-                                  color: teal, fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
                             if (activity.category?.isNotEmpty == true) ...[
                               const SizedBox(height: 7),
                               Container(
@@ -965,23 +985,6 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                             : 'Mark as visited',
                       ),
                     ),
-                    TextButton.icon(
-                      onPressed: busy ? null : () => _chooseVisitTime(activity),
-                      icon: const Icon(Icons.schedule_outlined, size: 17),
-                      label: Text(activity.time.isEmpty
-                          ? 'Add time'
-                          : 'Visit at ${activity.time}'),
-                    ),
-                    if (widget.trip.canEdit && activity.time.isNotEmpty)
-                      TextButton.icon(
-                        onPressed: busy ? null : () => _updateActivityField(
-                          activity,
-                          {'time': '', 'hasManualTime': false,
-                            'position': activity.position},
-                        ),
-                        icon: const Icon(Icons.close_rounded, size: 17),
-                        label: const Text('Remove time'),
-                      ),
                     if (widget.trip.canEdit)
                     TextButton.icon(
                       onPressed: () => _editNote(activity),
@@ -1008,12 +1011,12 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                       ),
                       onSelected: (value) {
                         if (value == 'delete') _deleteActivity(activity);
-                        if (value == 'edit') _openPlanner();
+                        if (value == 'edit') _editDetails(activity);
                       },
                       itemBuilder: (_) => const [
                         PopupMenuItem(
                           value: 'edit',
-                          child: Text('Edit in planner'),
+                          child: Text('Edit details'),
                         ),
                         PopupMenuItem(
                           value: 'delete',
