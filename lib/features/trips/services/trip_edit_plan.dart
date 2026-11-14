@@ -12,6 +12,10 @@ class TripActivityEdit {
 class TripEditPlan {
   static DateTime day(DateTime date) => DateTime(date.year, date.month, date.day);
 
+  /// A trip's destination is editable only before its first calendar day.
+  static bool canChangeDestination(DateTime startDate, {DateTime? now}) =>
+      day(startDate.toLocal()).isAfter(day((now ?? DateTime.now()).toLocal()));
+
   static int offset(DateTime from, DateTime to) =>
       DateTime.utc(to.year, to.month, to.day)
           .difference(DateTime.utc(from.year, from.month, from.day)).inDays;
