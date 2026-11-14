@@ -10,6 +10,7 @@ import '../models/itinerary_activity.dart';
 import '../models/trip.dart';
 import '../screens/archived_trip_activities_screen.dart';
 import '../screens/ai_replanning_screen.dart';
+import '../screens/whole_trip_replanning_screen.dart';
 import '../services/ai_replanning_service.dart';
 import '../screens/itinerary_screen.dart';
 import '../screens/trip_reservations_screen.dart';
@@ -19,6 +20,7 @@ import '../services/route_service.dart';
 import 'trip_route_map.dart';
 import 'trip_expense_sheet.dart';
 import 'trip_timeline_widgets.dart';
+import 'activity_details_sheet.dart';
 import '../services/trip_route_preferences.dart';
 
 class TripItineraryTab extends StatefulWidget {
@@ -324,8 +326,41 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
 
   Future<void> _openAiAssistant() async {
     final editedDay = _selectedDate;
+    final canEditDay = !editedDay.isBefore(DateUtils.dateOnly(DateTime.now()));
+    final wholeTrip = await showModalBottomSheet<bool>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: Colors.white,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text('AI Trip Assistant', style: TextStyle(color: darkTeal,
+              fontSize: 21, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 10),
+            ListTile(
+              leading: const Icon(Icons.calendar_today_outlined, color: teal),
+              title: const Text('Improve this day'),
+              subtitle: Text(canEditDay ? _dayLabel(editedDay) : 'Past days stay unchanged'),
+              enabled: canEditDay,
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: canEditDay ? () => Navigator.pop(sheetContext, false) : null,
+            ),
+            ListTile(
+              leading: const Icon(Icons.calendar_month_outlined, color: teal),
+              title: const Text('Improve entire trip'),
+              subtitle: const Text('Reorganize the remaining days'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.pop(sheetContext, true),
+            ),
+          ]),
+        ),
+      ),
+    );
+    if (!mounted || wholeTrip == null) return;
     final changed = await Navigator.push<bool>(context, MaterialPageRoute(
-      builder: (_) => AiReplanningScreen(trip: widget.trip, date: editedDay),
+      builder: (_) => wholeTrip ? WholeTripReplanningScreen(trip: widget.trip)
+          : AiReplanningScreen(trip: widget.trip, date: editedDay),
     ));
     if (!mounted || changed != true) return;
     setState(() {
@@ -379,101 +414,25 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
   }
 
   Future<void> _editNote(ItineraryActivity activity) async {
-    if (!widget.trip.canEdit) return;
-    final controller = TextEditingController(text: activity.description);
-    final updated = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Notes'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          maxLines: 5,
-          minLines: 2,
-          decoration: const InputDecoration(
-            hintText: 'Add your notes about this place',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () =>
-                Navigator.pop(dialogContext, controller.text.trim()),
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
-    controller.dispose();
-
-    if (updated == null || !mounted) return;
-    try {
-      await _itineraryService.updateActivity(
-        tripId: widget.trip.id,
-        activityId: activity.id,
-        title: activity.title,
-        time: activity.time,
-        description: updated,
-      );
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not save note: $error')),
-      );
-    }
+    if (!widget.trip.canEdit || _updatingActivities.contains(activity.id)) return;
+    final result = await showActivityDetailsSheet(context,
+      activity: activity, notesOnly: true);
+    if (!mounted || result == null || result.description == activity.description) return;
+    // Notes must not overwrite a concurrently edited name, time or position.
+    await _updateActivityField(activity, {'description': result.description});
   }
 
-
   Future<void> _editDetails(ItineraryActivity activity) async {
-    if (!widget.trip.canEdit) return;
-    var title = activity.title;
-    var note = activity.description;
-    final form = GlobalKey<FormState>();
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Edit details'),
-        content: SingleChildScrollView(
-          child: Form(key: form, child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextFormField(
-                initialValue: title,
-                decoration: const InputDecoration(labelText: 'Place name'),
-                onChanged: (value) => title = value,
-                validator: (value) => value == null || value.trim().isEmpty
-                    ? 'Enter a place name' : null,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                initialValue: note,
-                decoration: const InputDecoration(labelText: 'Notes'),
-                maxLines: 3,
-                onChanged: (value) => note = value,
-              ),
-            ],
-          )),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel')),
-          FilledButton(
-            onPressed: () {
-              if (form.currentState!.validate()) Navigator.pop(dialogContext, true);
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
-    if (!mounted || confirmed != true) return;
-    await _updateActivityField(activity, {
-      'title': title.trim(),
-      'description': note.trim(),
-    });
+    if (!widget.trip.canEdit || _updatingActivities.contains(activity.id)) return;
+    final result = await showActivityDetailsSheet(context, activity: activity);
+    if (!mounted || result == null) return;
+    final fields = <String, dynamic>{
+      if (result.title != activity.title) 'title': result.title,
+      if (result.description != activity.description) 'description': result.description,
+    };
+    if (fields.isNotEmpty) {
+      await _updateActivityField(activity, fields);
+    }
   }
 
   Future<void> _deleteActivity(ItineraryActivity activity) async {
@@ -955,7 +914,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
         final canImproveDay = widget.trip.isOwner &&
             AiReplanningService.isConfigured &&
             widget.trip.destinations.length <= 1 &&
-            !_selectedDate.isBefore(DateUtils.dateOnly(DateTime.now()));
+            !DateUtils.dateOnly(widget.trip.endDate).isBefore(DateUtils.dateOnly(DateTime.now()));
         final activities = (snapshot.data ?? <ItineraryActivity>[])
             .where((item) => DateUtils.isSameDay(item.date, _selectedDate))
             .toList()
@@ -1131,7 +1090,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                           const SizedBox(height: 12),
                           FloatingActionButton(
                             heroTag: null,
-                            tooltip: 'Improve this day with AI',
+                            tooltip: 'AI Trip Assistant',
                             backgroundColor: teal,
                             foregroundColor: Colors.white,
                             shape: const CircleBorder(),
