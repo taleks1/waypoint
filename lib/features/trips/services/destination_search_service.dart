@@ -25,6 +25,27 @@ class Destination {
 
   String get displayName => '$city, $country';
 
+  Map<String, dynamic> toTripMap() => {
+    if (id != null) 'geocodingId': id,
+    'city': city, 'country': country, 'countryCode': countryCode,
+    'latitude': latitude, 'longitude': longitude,
+  };
+
+  static Destination? fromTripMap(Object? value) {
+    if (value is! Map || value['city'] is! String ||
+        value['country'] is! String || value['latitude'] is! num ||
+        value['longitude'] is! num) {
+      return null;
+    }
+    return Destination(
+      id: (value['geocodingId'] as num?)?.toInt(),
+      city: value['city'] as String, country: value['country'] as String,
+      countryCode: value['countryCode'] as String? ?? '',
+      latitude: (value['latitude'] as num).toDouble(),
+      longitude: (value['longitude'] as num).toDouble(),
+    );
+  }
+
   factory Destination.fromJson(Map<String, dynamic> json) {
     return Destination(
       id: (json['id'] as num?)?.toInt(),
@@ -50,15 +71,19 @@ class DestinationSearchService {
 
   Future<List<Destination>> search(String query) async {
     final normalizedQuery = query.trim();
+    final parts = normalizedQuery.split(',');
+    final cityQuery = parts.first.trim();
+    final countryQuery = parts.length > 1 ? parts.last.trim().toLowerCase() : '';
 
-    if (normalizedQuery.length < 2) {
+    if (cityQuery.length < 2) {
       return [];
     }
 
     final uri = Uri.parse(_baseUrl).replace(
       queryParameters: {
-        'name': normalizedQuery,
-        'count': '10',
+        'name': cityQuery,
+        if (countryQuery.length == 2) 'countryCode': countryQuery.toUpperCase(),
+        'count': '20',
         'language': 'en',
         'format': 'json',
       },
@@ -85,7 +110,9 @@ class DestinationSearchService {
         .map((item) => Destination.fromJson(item as Map<String, dynamic>))
         .where(
           (destination) =>
-              destination.city.isNotEmpty && destination.country.isNotEmpty,
+              destination.city.isNotEmpty && destination.country.isNotEmpty &&
+              (countryQuery.isEmpty || destination.country.toLowerCase().contains(countryQuery) ||
+                  destination.countryCode.toLowerCase() == countryQuery),
         )
         .toList();
   }

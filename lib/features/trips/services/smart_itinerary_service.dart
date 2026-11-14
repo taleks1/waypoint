@@ -146,7 +146,17 @@ class SmartItineraryService {
     return 45;
   }
 
-  /// Recover an empty itinerary without deleting or replacing any activities.
+  Future<bool> _hasPlannedActivities(DocumentReference<Map<String, dynamic>> ref) async {
+    final snapshot = await ref.collection('activities').get(
+      const GetOptions(source: Source.server),
+    );
+    return snapshot.docs.any((doc) {
+      final activity = doc.data();
+      return activity['archived'] != true && activity['reservationId'] == null;
+    });
+  }
+
+  /// Recover an empty itinerary without deleting archived activities or bookings.
   Future<int> generateForEmptyTrip(String tripId) async {
     final user = _auth.currentUser;
     if (user == null) throw StateError('Sign in first.');
@@ -156,8 +166,7 @@ class SmartItineraryService {
     if (data == null || data['userId'] != user.uid) {
       throw StateError('Only the trip owner can build an automatic itinerary.');
     }
-    if ((await ref.collection('activities').limit(1).get(
-        const GetOptions(source: Source.server))).docs.isNotEmpty) {
+    if (await _hasPlannedActivities(ref)) {
       throw StateError('This trip already has activities. Edit them in your daily itinerary.');
     }
     final trip = Trip.fromMap(tripId, data);
@@ -225,23 +234,31 @@ class SmartItineraryService {
     }
     // Check again immediately before saving; generated IDs are stable so
     // a repeated request cannot create a second copy of the same plan.
-    if ((await ref.collection('activities').limit(1).get(
-        const GetOptions(source: Source.server))).docs.isNotEmpty) {
+    if (await _hasPlannedActivities(ref)) {
       throw StateError('Activities were added while planning. Your existing itinerary was kept.');
     }
-    final batch = _firestore.batch();
-    for (final activity in activities) {
-      final id = 'auto_${activity.date.year}_${activity.date.month}_${activity.date.day}_${activity.position}';
-      batch.set(ref.collection('activities').doc(id), {
-        ...activity.toMap(),
-        'visitDurationMinutes': _visitDuration(ExplorePlace(
-          id: activity.placeId ?? activity.title, name: activity.title,
-          category: activity.category ?? 'Attraction',
-          latitude: activity.latitude ?? 0, longitude: activity.longitude ?? 0)),
+    await _firestore.runTransaction((transaction) async {
+      final current = (await transaction.get(ref)).data();
+      if (current == null || current['userId'] != user.uid ||
+          (current['planRevision'] as num? ?? 0).toInt() != trip.planRevision ||
+          current['lastGeneratedPlanAt'] != data['lastGeneratedPlanAt']) {
+        throw StateError('The trip changed while planning. Try again with the current destination and dates.');
+      }
+      for (final activity in activities) {
+        // New IDs never overwrite archived activities or their linked expenses.
+        transaction.set(ref.collection('activities').doc(), {
+          ...activity.toMap(),
+          'visitDurationMinutes': _visitDuration(ExplorePlace(
+            id: activity.placeId ?? activity.title, name: activity.title,
+            category: activity.category ?? 'Attraction',
+            latitude: activity.latitude ?? 0, longitude: activity.longitude ?? 0)),
+        });
+      }
+      transaction.update(ref, {
+        'planningMethod': 'automatic',
+        'lastGeneratedPlanAt': FieldValue.serverTimestamp(),
       });
-    }
-    batch.update(ref, {'planningMethod': 'automatic'});
-    await batch.commit();
+    });
     return activities.length;
   }
 

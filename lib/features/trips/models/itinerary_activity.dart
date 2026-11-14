@@ -18,6 +18,9 @@ class ItineraryActivity {
   final bool visited;
   final String? reaction;
   final String? reservationId;
+  final bool archived;
+  final String? archivedDestination;
+  final String? archiveReason;
 
   const ItineraryActivity({
     required this.id,
@@ -35,6 +38,9 @@ class ItineraryActivity {
     this.visited = false,
     this.reaction,
     this.reservationId,
+    this.archived = false,
+    this.archivedDestination,
+    this.archiveReason,
   });
 
   Map<String, dynamic> toMap() {
@@ -54,6 +60,9 @@ class ItineraryActivity {
       'visited': visited,
       'reaction': reaction,
       if (reservationId != null) 'reservationId': reservationId,
+      if (archived) 'archived': true,
+      if (archivedDestination != null) 'archivedDestination': archivedDestination,
+      if (archiveReason != null) 'archiveReason': archiveReason,
     };
   }
 
@@ -89,6 +98,9 @@ class ItineraryActivity {
       visited: map['visited'] == true,
       reaction: map['reaction'] as String?,
       reservationId: map['reservationId'] as String?,
+      archived: map['archived'] == true,
+      archivedDestination: map['archivedDestination'] as String?,
+      archiveReason: map['archiveReason'] as String?,
     );
   }
 }

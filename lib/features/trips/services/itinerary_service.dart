@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import '../models/itinerary_activity.dart';
 import '../models/trip.dart';
+import 'trip_edit_plan.dart';
 
 class ItineraryService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -34,7 +35,9 @@ class ItineraryService {
     var next = 0;
     for (final doc in snapshot.docs) {
       final activity = ItineraryActivity.fromMap(doc.id, doc.data());
-      if (activity.position >= next) next = activity.position + 1;
+      if (!activity.archived && activity.position >= next) {
+        next = activity.position + 1;
+      }
     }
     return next;
   }
@@ -54,13 +57,18 @@ class ItineraryService {
       throw Exception('Trip not found or access denied.');
     }
 
+    final trip = Trip.fromMap(tripDocument.id, tripDocument.data()!);
+    final selectedDay = TripEditPlan.day(date);
+    if (!TripEditPlan.within(selectedDay, trip.startDate, trip.endDate)) {
+      throw ArgumentError('Activity date must be within the trip dates.');
+    }
     final activity = ItineraryActivity(
       id: '',
       title: title.trim(),
       time: time,
-      position: await _nextPosition(tripId, date),
+      position: await _nextPosition(tripId, selectedDay),
       description: description.trim(),
-      date: date,
+      date: selectedDay,
     );
 
     await _activitiesCollection(tripId).add(activity.toMap());
@@ -156,16 +164,17 @@ class ItineraryService {
     });
   }
 
-  Stream<List<ItineraryActivity>> getActivities(String tripId) {
+  Stream<List<ItineraryActivity>> getActivities(String tripId, {bool archived = false}) {
     _currentUserId;
-
-    return _activitiesCollection(tripId)
-        .orderBy('date')
-        .snapshots()
-        .map((snapshot) {
-          final activities = snapshot.docs.map((document) {
-            return ItineraryActivity.fromMap(document.id, document.data());
-          }).toList();
+    final collection = _activitiesCollection(tripId);
+    final query = archived
+        ? collection.where('archived', isEqualTo: true)
+        : collection.orderBy('date');
+    return query.snapshots().map((snapshot) {
+          final activities = snapshot.docs
+              .map((document) => ItineraryActivity.fromMap(document.id, document.data()))
+              .where((activity) => activity.archived == archived)
+              .toList();
 
           activities.sort((a, b) {
             final dateComparison = a.date.compareTo(b.date);
@@ -179,6 +188,42 @@ class ItineraryService {
 
           return activities;
         });
+  }
+
+  Future<void> restoreArchivedActivity({
+    required String tripId,
+    required String activityId,
+    required DateTime date,
+  }) async {
+    _currentUserId;
+    final day = TripEditPlan.day(date);
+    final tripRef = _firestore.collection('trips').doc(tripId);
+    final activityRef = _activitiesCollection(tripId).doc(activityId);
+    final position = await _nextPosition(tripId, day);
+    await _firestore.runTransaction((transaction) async {
+      final tripDoc = await transaction.get(tripRef);
+      final activityDoc = await transaction.get(activityRef);
+      final tripData = tripDoc.data();
+      final activityData = activityDoc.data();
+      if (tripData == null || !Trip.fromMap(tripId, tripData).canEdit) {
+        throw StateError('Trip not found or access denied.');
+      }
+      final trip = Trip.fromMap(tripId, tripData);
+      if (!TripEditPlan.within(day, trip.startDate, trip.endDate)) {
+        throw ArgumentError('Choose a day within the current trip dates.');
+      }
+      if (activityData == null || activityData['archived'] != true) {
+        throw StateError('This activity is no longer archived.');
+      }
+      transaction.update(activityRef, {
+        'archived': FieldValue.delete(),
+        'archivedDestination': FieldValue.delete(),
+        'archiveReason': FieldValue.delete(),
+        'archivedAt': FieldValue.delete(),
+        'date': Timestamp.fromDate(day),
+        'position': position,
+      });
+    });
   }
 
   Future<void> deleteActivity({

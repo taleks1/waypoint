@@ -8,6 +8,7 @@ import '../../saved/models/saved_place.dart';
 import '../../saved/services/saved_place_service.dart';
 import '../models/itinerary_activity.dart';
 import '../models/trip.dart';
+import '../screens/archived_trip_activities_screen.dart';
 import '../screens/itinerary_screen.dart';
 import '../screens/trip_reservations_screen.dart';
 import '../services/itinerary_service.dart';
@@ -939,7 +940,22 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                   key: const PageStorageKey('trip-itinerary'),
                   slivers: [
                     SliverToBoxAdapter(
-                      child: Column(children: _dayHeader()),
+                      child: Column(children: [
+                        ..._dayHeader(),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            child: TextButton.icon(
+                              onPressed: () => Navigator.push(context, MaterialPageRoute(
+                                builder: (_) => ArchivedTripActivitiesScreen(trip: widget.trip),
+                              )),
+                              icon: const Icon(Icons.archive_outlined, size: 18),
+                              label: const Text('Archived activities'),
+                            ),
+                          ),
+                        ),
+                      ]),
                     ),
                     if (snapshot.hasError)
                       const SliverFillRemaining(
@@ -979,7 +995,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(color: muted),
                                 ),
-                                if (widget.trip.isOwner && snapshot.data!.isEmpty) ...[
+                                if (widget.trip.isOwner && snapshot.data!.every((activity) => activity.reservationId != null)) ...[
                                   const SizedBox(height: 16),
                                   FilledButton.icon(
                                     onPressed: _buildingItinerary ? null : _buildEmptyItinerary,
@@ -1004,7 +1020,18 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                           ),
                         ),
                       )
-                    else
+                    else ...[
+                      if (widget.trip.isOwner && snapshot.data!.every((activity) => activity.reservationId != null))
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                            child: FilledButton.icon(
+                              onPressed: _buildingItinerary ? null : _buildEmptyItinerary,
+                              icon: const Icon(Icons.auto_awesome_rounded),
+                              label: Text(_buildingItinerary ? 'Building…' : 'Build daily itinerary'),
+                            ),
+                          ),
+                        ),
                       SliverPadding(
                         padding: EdgeInsets.only(
                           bottom: (widget.trip.canEdit ? 160.0 : 88.0) +
@@ -1034,6 +1061,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                           ),
                         ),
                       ),
+                    ],
                   ],
                 ),
                 if (widget.active)

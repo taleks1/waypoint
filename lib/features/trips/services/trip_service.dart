@@ -4,6 +4,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../models/trip.dart';
+import '../models/itinerary_activity.dart';
+import 'destination_search_service.dart';
+import 'trip_edit_plan.dart';
 
 class TripService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -180,7 +183,7 @@ class TripService {
     }
 
     // Delete children before the parent; Firestore does not cascade deletes.
-    for (final name in ['activities', 'expenses', 'memberPhotos', 'reservations', 'travelOptions']) {
+    for (final name in ['activities', 'expenses', 'memberPhotos', 'reservations', 'travelOptions', 'planHistory']) {
       final collection = document.reference.collection(name);
       while (true) {
         final snapshot = await collection.limit(200).get(const GetOptions(source: Source.server));
@@ -209,48 +212,143 @@ class TripService {
     String? countryCode,
     double? latitude,
     double? longitude,
+    List<Destination>? additionalDestinations,
+    bool updateTitle = false,
+    String? title,
+    Trip? expectedTrip,
   }) async {
-    _validateTrip(
-      destination: destination,
-      startDate: startDate,
-      endDate: endDate,
-      travelers: travelers ?? 1,
-    );
-
-    final document = await _tripsCollection.doc(tripId).get();
-
-    if (!document.exists || !Trip.fromMap(document.id, document.data()!).canEdit) {
-      throw Exception('Trip not found or access denied.');
+    final first = TripEditPlan.day(startDate);
+    final last = TripEditPlan.day(endDate);
+    _validateTrip(destination: destination, startDate: first, endDate: last, travelers: travelers ?? 1);
+    final name = title?.trim();
+    if (updateTitle && name != null && (name.isEmpty || name.length > 120)) {
+      throw ArgumentError('Enter a trip name between 1 and 120 characters.');
     }
 
-    final existing = Trip.fromMap(document.id, document.data()!);
-    final destinationChanged = destination.trim() != existing.destination.trim();
-    final hasSelectedLocation = city != null && country != null &&
-        latitude != null && longitude != null;
+    final ref = _tripsCollection.doc(tripId);
+    final document = await ref.get(const GetOptions(source: Source.server));
+    final data = document.data();
+    if (data == null || !Trip.fromMap(tripId, data).canEdit) {
+      throw StateError('Trip not found or access denied.');
+    }
+    final existing = Trip.fromMap(tripId, data);
+    if (expectedTrip != null &&
+        (existing.planRevision != expectedTrip.planRevision ||
+         existing.destination != expectedTrip.destination ||
+         !TripEditPlan.sameDay(existing.startDate, expectedTrip.startDate) ||
+         !TripEditPlan.sameDay(existing.endDate, expectedTrip.endDate))) {
+      throw StateError('The trip changed while you were editing. Reopen Edit trip and try again.');
+    }
+    final selectedLocation = city != null && country != null &&
+        latitude != null && longitude != null
+        ? Destination(id: geocodingId, city: city, country: country,
+            countryCode: countryCode ?? '', latitude: latitude, longitude: longitude)
+        : null;
+    final hasSelectedLocation = selectedLocation != null;
+    final destinationChanged = destination.trim() != existing.destination.trim() ||
+        (hasSelectedLocation && (latitude != existing.latitude || longitude != existing.longitude));
     if (destinationChanged && !hasSelectedLocation) {
       throw ArgumentError('Select a destination from the search results.');
     }
-    await document.reference.update({
+    final datesChanged = !TripEditPlan.sameDay(first, existing.startDate) ||
+        !TripEditPlan.sameDay(last, existing.endDate);
+    final planChanged = destinationChanged || datesChanged;
+
+    final patch = <String, dynamic>{
       'destination': destination.trim(),
-      'startDate': Timestamp.fromDate(startDate),
-      'endDate': Timestamp.fromDate(endDate),
+      'startDate': Timestamp.fromDate(first),
+      'endDate': Timestamp.fromDate(last),
       'travelers': ?travelers,
       'interests': interests,
-      // Keep the original trip title and location on ordinary edits.
-      if (hasSelectedLocation) ...{
-        'geocodingId': geocodingId,
-        'city': city,
-        'country': country,
-        'countryCode': countryCode,
-        'latitude': latitude,
-        'longitude': longitude,
-      } else ...{
-        if (existing.city != null) 'city': existing.city,
-        if (existing.country != null) 'country': existing.country,
-        if (existing.countryCode != null) 'countryCode': existing.countryCode,
-        if (existing.latitude != null) 'latitude': existing.latitude,
-        if (existing.longitude != null) 'longitude': existing.longitude,
-      },
+      if (updateTitle) 'title': name ?? FieldValue.delete(),
+      if (planChanged) 'planRevision': existing.planRevision + 1,
+    };
+    if (hasSelectedLocation) {
+      patch.addAll({
+        'geocodingId': geocodingId, 'city': city, 'country': country,
+        'countryCode': countryCode, 'latitude': latitude, 'longitude': longitude,
+      });
+    }
+    if (destinationChanged || additionalDestinations != null) {
+      final primary = selectedLocation ?? Destination.fromTripMap({
+              'geocodingId': existing.geocodingId,
+              'city': existing.city, 'country': existing.country,
+              'countryCode': existing.countryCode,
+              'latitude': existing.latitude, 'longitude': existing.longitude,
+            });
+      final extras = additionalDestinations ?? existing.destinations.where((item) =>
+          item.displayName.toLowerCase() != existing.destination.trim().toLowerCase()).toList();
+      final locations = <Destination>[
+        ?primary,
+        for (final extra in extras)
+          if (extra.displayName.toLowerCase() != destination.trim().toLowerCase()) extra,
+      ];
+      patch['destinations'] = locations.map((item) => item.toTripMap()).toList();
+    }
+    if (destinationChanged) {
+      // These are city-specific suggestions, not global favorites.
+      patch['placesToVisit'] = <Map<String, dynamic>>[];
+    }
+
+    final candidates = <DocumentReference<Map<String, dynamic>>>[];
+    if (planChanged) {
+      final snapshot = await ref.collection('activities').get(const GetOptions(source: Source.server));
+      for (final doc in snapshot.docs) {
+        final activity = doc.data();
+        if (activity['archived'] != true && activity['reservationId'] == null) {
+          candidates.add(doc.reference);
+        }
+      }
+      if (candidates.length > 400) {
+        throw StateError('This itinerary is too large to update at once. Archive some activities first.');
+      }
+    }
+    final historyRef = ref.collection('planHistory').doc();
+    await _firestore.runTransaction((transaction) async {
+      final latestData = (await transaction.get(ref)).data();
+      if (latestData == null || !Trip.fromMap(tripId, latestData).canEdit) {
+        throw StateError('Trip not found or access denied.');
+      }
+      final latest = Trip.fromMap(tripId, latestData);
+      if (latest.planRevision != existing.planRevision ||
+          latest.destination != existing.destination ||
+          !TripEditPlan.sameDay(latest.startDate, existing.startDate) ||
+          !TripEditPlan.sameDay(latest.endDate, existing.endDate)) {
+        throw StateError('The trip changed while you were editing. Reopen Edit trip and try again.');
+      }
+      final edits = <DocumentReference<Map<String, dynamic>>, Map<String, dynamic>>{};
+      for (final candidate in candidates) {
+        final current = (await transaction.get(candidate)).data();
+        if (current == null) continue;
+        final activity = ItineraryActivity.fromMap(candidate.id, current);
+        final edit = TripEditPlan.activity(
+          date: activity.date, oldStart: existing.startDate, oldEnd: existing.endDate,
+          newStart: first, newEnd: last, destinationChanged: destinationChanged,
+          visited: activity.visited, linkedReservation: activity.reservationId != null,
+          archived: activity.archived,
+        );
+        if (edit.kind == TripActivityEditKind.archive) {
+          edits[candidate] = {
+            'archived': true, 'archivedDestination': existing.destination,
+            'archiveReason': edit.reason, 'archivedAt': FieldValue.serverTimestamp(),
+          };
+        } else if (edit.kind == TripActivityEditKind.move) {
+          edits[candidate] = {'date': Timestamp.fromDate(edit.date!)};
+        }
+      }
+      // All reads precede writes. The trip and its changed plan commit together.
+      final previousPlaces = latestData['placesToVisit'];
+      if (destinationChanged && previousPlaces is List && previousPlaces.isNotEmpty) {
+        transaction.set(historyRef, {
+          'destination': latest.destination,
+          'placesToVisit': previousPlaces,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
+      for (final entry in edits.entries) {
+        transaction.update(entry.key, entry.value);
+      }
+      transaction.update(ref, patch);
     });
   }
 

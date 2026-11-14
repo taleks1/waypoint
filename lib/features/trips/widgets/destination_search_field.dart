@@ -40,9 +40,9 @@ class _DestinationSearchFieldState extends State<DestinationSearchField> {
   void _onSearchChanged(String query) {
     widget.onDestinationCleared?.call();
     _debounce?.cancel();
+    final currentRequestId = ++_requestId;
 
     if (query.trim().length < 2) {
-      _requestId++;
 
       setState(() {
         _results = [];
@@ -55,6 +55,7 @@ class _DestinationSearchFieldState extends State<DestinationSearchField> {
     }
 
     setState(() {
+      _results = [];
       _isLoading = true;
       _hasSearched = false;
       _errorMessage = null;
@@ -62,12 +63,11 @@ class _DestinationSearchFieldState extends State<DestinationSearchField> {
 
     _debounce = Timer(
       const Duration(milliseconds: 500),
-      () => _searchDestinations(query),
+      () => _searchDestinations(query, currentRequestId),
     );
   }
 
-  Future<void> _searchDestinations(String query) async {
-    final currentRequestId = ++_requestId;
+  Future<void> _searchDestinations(String query, int currentRequestId) async {
 
     try {
       final results = await _searchService.search(query);

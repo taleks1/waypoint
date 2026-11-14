@@ -42,6 +42,7 @@ class TripReservationService {
           .where('date', isLessThan: Timestamp.fromDate(DateTime(day.year, day.month, day.day + 1)))
           .get();
       for (final doc in sameDay.docs) {
+        if (doc.data()['archived'] == true) continue;
         final current = (doc.data()['position'] as num?)?.toInt() ?? 0;
         if (current >= position) position = current + 1;
       }

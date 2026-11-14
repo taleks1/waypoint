@@ -296,7 +296,8 @@ service cloud.firestore {
         || (editor(resource.data)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'title', 'destination', 'startDate', 'endDate', 'travelers', 'interests',
-            'geocodingId', 'city', 'country', 'countryCode', 'latitude', 'longitude'
+            'geocodingId', 'city', 'country', 'countryCode', 'latitude', 'longitude',
+            'destinations', 'placesToVisit', 'planRevision'
           ]))
         || (signedIn() && updateOwnTripProfile(resource.data, request.resource.data))
         || (signedIn() && leaveMembership(resource.data, request.resource.data))
@@ -313,6 +314,16 @@ service cloud.firestore {
       match /activities/{activityId} {
         allow read: if owner(tripData(tripId)) || member(tripData(tripId));
         allow create, update, delete: if owner(tripData(tripId)) || editor(tripData(tripId));
+      }
+      // Keep earlier selected-place lists when the trip destination changes.
+      match /planHistory/{historyId} {
+        allow read: if owner(tripData(tripId)) || member(tripData(tripId));
+        allow create: if (owner(tripData(tripId)) || editor(tripData(tripId)))
+          && request.resource.data.keys().hasOnly(['destination', 'placesToVisit', 'createdAt'])
+          && request.resource.data.destination is string
+          && request.resource.data.placesToVisit is list
+          && request.resource.data.createdAt == request.time;
+        allow delete: if owner(tripData(tripId));
       }
       // A shortlisted offer is never a confirmed reservation or budget item.
       match /travelOptions/{optionId} {

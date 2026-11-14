@@ -717,6 +717,13 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
           style: TextStyle(color: muted, fontSize: 12),
         ),
         const SizedBox(height: 18),
+        if (trip.canEdit)
+          _actionCard(
+            icon: Icons.edit_location_alt_outlined,
+            title: 'Edit trip',
+            subtitle: 'Change destinations, dates, name and travelers',
+            onTap: _editTrip,
+          ),
         _actionCard(
           icon: Icons.calendar_month_outlined,
           title: 'Itinerary',
@@ -810,6 +817,10 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _informationRow('Destination', trip.destination),
+                if (trip.destinations.length > 1) ...[
+                  const SizedBox(height: 11),
+                  _informationRow('Additional destinations', trip.destinations.where((item) => item.displayName.toLowerCase() != trip.destination.trim().toLowerCase()).map((item) => item.displayName).join(' · ')),
+                ],
                 const SizedBox(height: 11),
                 _informationRow(
                   'Travel dates',
@@ -940,8 +951,8 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
               onPageChanged: (index) => setState(() => _tab = index),
               children: [
                 _KeepTripPage(child: _overview()),
-                _KeepTripPage(child: TripItineraryTab(trip: trip, active: _tab == 1, routePreferences: _routePreferences)),
-                _KeepTripPage(child: ExploreScreen(trip: trip, active: _tab == 2)),
+                _KeepTripPage(child: TripItineraryTab(key: ValueKey('itinerary-${trip.id}-${trip.planRevision}'), trip: trip, active: _tab == 1, routePreferences: _routePreferences)),
+                _KeepTripPage(child: ExploreScreen(key: ValueKey('explore-${trip.id}-${trip.planRevision}'), trip: trip, active: _tab == 2)),
                 _KeepTripPage(child: trip.canReadExpenses
                     ? TripBudgetTab(trip: trip)
                     : const Center(child: Text('Expenses are private to the trip owner.'))),

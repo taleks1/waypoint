@@ -1,11 +1,15 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import '../services/destination_search_service.dart';
+
 class Trip {
   final String id;
   final String userId;
   final String destination;
   final String? title;
+  final List<Destination> destinations;
+  final int planRevision;
 
   String get displayTitle {
     final custom = title?.trim() ?? '';
@@ -55,6 +59,8 @@ class Trip {
     required this.userId,
     required this.destination,
     this.title,
+    this.destinations = const [],
+    this.planRevision = 0,
     required this.startDate,
     required this.endDate,
     required this.travelers,
@@ -77,6 +83,8 @@ class Trip {
       'userId': userId,
       'destination': destination,
       if (title != null) 'title': title,
+      if (destinations.isNotEmpty) 'destinations': destinations.map((item) => item.toTripMap()).toList(),
+      if (planRevision != 0) 'planRevision': planRevision,
       'startDate': Timestamp.fromDate(startDate),
       'endDate': Timestamp.fromDate(endDate),
       'travelers': travelers,
@@ -111,6 +119,8 @@ class Trip {
       userId: map['userId'] as String,
       destination: destination,
       title: map['title'] as String?,
+      destinations: (destinations as List? ?? []).map(Destination.fromTripMap).whereType<Destination>().toList(),
+      planRevision: (map['planRevision'] as num?)?.toInt() ?? 0,
       startDate: (map['startDate'] as Timestamp).toDate(),
       endDate: (map['endDate'] as Timestamp).toDate(),
       travelers: (map['travelers'] as num).toInt(),

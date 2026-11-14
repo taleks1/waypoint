@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/trip.dart';
 import '../models/trip_reservation.dart';
 import '../services/travel_search_links.dart';
+import '../services/airport_catalog.dart';
+import '../services/destination_search_service.dart';
+import '../widgets/airport_picker.dart';
+import '../widgets/destination_search_field.dart';
 import 'trip_reservations_screen.dart';
 
 const _teal = Color(0xFF087E8B);
@@ -37,18 +40,13 @@ class _TripTravelSearchScreenState extends State<TripTravelSearchScreen> {
   bool _direct = false;
   String _cabin = 'economy';
   bool _opening = false;
+  AirportEntry? _originAirport;
+  AirportEntry? _destinationAirport;
+  Destination? _selectedHotelCity;
 
   bool get _flights => widget.flights;
   bool get _hasEnd => !_flights || _roundTrip;
   String get _provider => _flights ? 'Skyscanner' : 'Booking.com';
-
-  static const _airportSuggestions = <String, String>{
-    'Skopje': 'SKP', 'Ohrid': 'OHD', 'Sofia': 'SOF',
-    'Thessaloniki': 'SKG', 'Belgrade': 'BEG', 'Tirana': 'TIA',
-    'Rome': 'ROM', 'Milan': 'MIL', 'Paris': 'PAR', 'London': 'LON',
-    'Vienna': 'VIE', 'Barcelona': 'BCN', 'Athens': 'ATH',
-    'Istanbul': 'IST', 'Amsterdam': 'AMS', 'Berlin': 'BER',
-  };
 
   static const _cabins = <String, String>{
     'economy': 'Economy',
@@ -71,6 +69,40 @@ class _TripTravelSearchScreenState extends State<TripTravelSearchScreen> {
       _end = _nextDay(_start);
     }
     _adults = trip.effectiveTravelers.clamp(1, _flights ? 9 : 30).toInt();
+    if (_flights) {
+      _resolveAirport(city, trip.countryCode);
+    }
+  }
+
+  Future<void> _resolveAirport(String city, String? country) async {
+    try {
+      final catalog = await AirportCatalog.load();
+      if (!mounted || _destinationAirport != null) return;
+      final existing = catalog.byCode(_destination.text);
+      final suggested = existing ?? catalog.suggest(city, country);
+      if (suggested != null) {
+        setState(() {
+          _destinationAirport = suggested;
+          _destination.text = suggested.code;
+        });
+      }
+    } catch (_) {
+      // The picker can retry the asset load; existing known codes still work.
+    }
+  }
+
+  Future<void> _chooseAirport(TextEditingController controller, String title) async {
+    FocusScope.of(context).unfocus();
+    final selected = await showAirportPicker(context, title: title, selectedCode: controller.text);
+    if (!mounted || selected == null) return;
+    setState(() {
+      controller.text = selected.code;
+      if (controller == _origin) {
+        _originAirport = selected;
+      } else {
+        _destinationAirport = selected;
+      }
+    });
   }
 
   @override
@@ -239,17 +271,19 @@ class _TripTravelSearchScreenState extends State<TripTravelSearchScreen> {
     ]),
   );
 
-  Widget _airportField(TextEditingController controller, String label, IconData icon) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
+  Widget _airportField(TextEditingController controller, String label, IconData icon) {
+    final selected = controller == _origin ? _originAirport : _destinationAirport;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       TextFormField(
         controller: controller,
-        textCapitalization: TextCapitalization.characters,
-        inputFormatters: [FilteringTextInputFormatter.allow(RegExp('[a-zA-Z]')), LengthLimitingTextInputFormatter(3)],
-        decoration: _decoration(label, hint: 'e.g. SKP', icon: icon),
+        readOnly: true,
+        onTap: () => _chooseAirport(controller, label),
+        decoration: _decoration(label, hint: 'Choose an airport or city', icon: icon).copyWith(
+          suffixIcon: const Icon(Icons.keyboard_arrow_down_rounded, color: _teal),
+        ),
         validator: (value) {
           if (!TravelSearchLinks.validAirportCode(value ?? '')) {
-            return 'Enter a three-letter airport or city code.';
+            return 'Choose an airport or city.';
           }
           if (controller == _destination && _origin.text.trim().toUpperCase() == value!.trim().toUpperCase()) {
             return 'Choose a different destination.';
@@ -257,27 +291,14 @@ class _TripTravelSearchScreenState extends State<TripTravelSearchScreen> {
           return null;
         },
       ),
-      const SizedBox(height: 5),
-      Align(
-        alignment: Alignment.centerLeft,
-        child: PopupMenuButton<String>(
-          tooltip: 'Choose a common airport or city',
-          onSelected: (code) => setState(() => controller.text = code),
-          itemBuilder: (_) => [
-            for (final entry in _airportSuggestions.entries)
-              PopupMenuItem(value: entry.value, child: Text('${entry.key} (${entry.value})')),
-          ],
-          child: const Padding(
-            padding: EdgeInsets.symmetric(vertical: 8),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(Icons.expand_more_rounded, size: 19, color: _teal),
-              Text('Common airports & cities', style: TextStyle(color: _teal, fontWeight: FontWeight.w600, fontSize: 12)),
-            ]),
-          ),
+      if (selected != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(5, 5, 5, 8),
+          child: Text('${selected.name}${selected.location.isEmpty ? '' : ' · ${selected.location}'}',
+            style: const TextStyle(color: _muted, fontSize: 12)),
         ),
-      ),
-    ],
-  );
+    ]);
+  }
 
   Widget _dateRow(String title, DateTime date, bool end) => ListTile(
     contentPadding: EdgeInsets.zero,
@@ -308,10 +329,10 @@ class _TripTravelSearchScreenState extends State<TripTravelSearchScreen> {
       ChoiceChip(label: const Text('One way'), selected: !_roundTrip, onSelected: (_) => setState(() => _roundTrip = false)),
     ]),
     const SizedBox(height: 12),
-    _airportField(_origin, 'From (IATA code)', Icons.flight_takeoff_rounded),
+    _airportField(_origin, 'From', Icons.flight_takeoff_rounded),
     const SizedBox(height: 8),
-    _airportField(_destination, 'To (IATA code)', Icons.flight_land_rounded),
-    Text('Trip destination: ${widget.trip.destination}. You can choose a different airport or city code.',
+    _airportField(_destination, 'To', Icons.flight_land_rounded),
+    Text('Trip destination: ${widget.trip.destination}. Choose any airport or metropolitan city from the worldwide list.',
       style: const TextStyle(color: _muted, fontSize: 12, height: 1.4)),
   ]);
 
@@ -347,14 +368,18 @@ class _TripTravelSearchScreenState extends State<TripTravelSearchScreen> {
             ),
             if (_flights) _flightFields()
             else _section('Destination', [
-              TextFormField(
+              DestinationSearchField(
                 controller: _hotelCity,
-                textCapitalization: TextCapitalization.words,
                 decoration: _decoration('City or destination', icon: Icons.location_on_outlined),
+                onDestinationSelected: (value) => _selectedHotelCity = value,
+                onDestinationCleared: () => _selectedHotelCity = null,
                 validator: (value) {
                   final city = value?.trim() ?? '';
                   if (city.isEmpty) return 'Enter a destination.';
                   if (city.length > 140) return 'Use a shorter city or destination name.';
+                  if (city != widget.trip.destination.trim() && _selectedHotelCity == null) {
+                    return 'Choose a city from the search results.';
+                  }
                   return null;
                 },
               ),
