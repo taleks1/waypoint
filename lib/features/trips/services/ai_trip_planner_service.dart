@@ -54,9 +54,7 @@ class AiTripPlannerService {
     }
 
     final today = DateTime.now().toIso8601String().split('T').first;
-    final model = FirebaseAI.googleAI(
-      appCheck: FirebaseAppCheck.instance,
-    ).generativeModel(
+    final model = FirebaseAI.googleAI().generativeModel(
       model: modelName,
       generationConfig: GenerationConfig(
         responseMimeType: 'application/json',
