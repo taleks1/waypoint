@@ -16,10 +16,27 @@ class Trip {
   String get displayTitle {
     final custom = title?.trim() ?? '';
     if (custom.isNotEmpty) return custom;
-    return automaticTitle(destination, city: city);
+    return automaticTitle(destination, city: city, destinations: destinations);
   }
 
-  static String automaticTitle(String destination, {String? city}) {
+  static String automaticTitle(String destination, {String? city,
+      List<Destination> destinations = const []}) {
+    if (destinations.length > 1) {
+      final countries = <String, String>{};
+      for (final item in destinations) {
+        final name = item.country.trim();
+        if (name.isNotEmpty) countries.putIfAbsent(name.toLowerCase(), () => name);
+      }
+      if (countries.length == 1 && destinations.every((item) => item.country.trim().isNotEmpty)) {
+        return 'Trip to ${countries.values.first}';
+      }
+      if (countries.length > 1 && destinations.every((item) => item.country.trim().isNotEmpty)) {
+        final names = countries.values.toList();
+        final name = names.join(' & ');
+        return name.length <= 100 ? 'Trip to $name' : '${names.length}-country adventure';
+      }
+      return 'Trip to ${destinations.map((item) => item.city).join(' & ')}';
+    }
     final place = city?.trim() ?? '';
     final fallback = destination.split(',').first.trim();
     return 'Trip to ${place.isEmpty ? fallback : place}';

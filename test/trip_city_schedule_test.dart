@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:waypoint/features/trips/models/trip.dart';
 import 'package:waypoint/features/trips/models/trip_city_schedule.dart';
 import 'package:waypoint/features/trips/models/ai_trip_preferences.dart';
 import 'package:waypoint/features/trips/services/destination_search_service.dart';
@@ -11,6 +12,13 @@ void main() {
   const venice = Destination(city: 'Venice', country: 'Italy', countryCode: 'IT',
     latitude: 45.44, longitude: 12.33);
   const cities = [rome, florence, venice];
+  test('automatic multi-city title uses country names', () {
+    expect(Trip.automaticTitle('Rome, Italy', destinations: cities), 'Trip to Italy');
+    const paris = Destination(city: 'Paris', country: 'France', countryCode: 'FR',
+      latitude: 48.85, longitude: 2.35);
+    expect(Trip.automaticTitle('Rome, Italy', destinations: [rome, paris]), 'Trip to Italy & France');
+    expect(Trip.automaticTitle('Rome, Italy', city: 'Rome'), 'Trip to Rome');
+  });
   test('allocates contiguous inclusive city stays', () {
     final schedule = TripCitySchedule.create(cities, [4, 2, 3], 9);
     expect(schedule.firstDay(1), 5);

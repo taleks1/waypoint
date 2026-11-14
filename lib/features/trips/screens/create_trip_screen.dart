@@ -428,7 +428,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
         final results = await loadCity(city);
         if (!mounted) return;
         final cityKey = TripCitySchedule.key(city);
-        loaded[cityKey] = [...?previouslySelected[cityKey], ...results]
+        loaded[cityKey] = [...results, ...?previouslySelected[cityKey]]
             .where((place) => seen.add(place.id)).toList();
       }
       if (!mounted) return;
@@ -508,14 +508,20 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
   // Keep explicitly selected stops visible when changing the pace so the
   // traveler can deselect them rather than losing them silently.
   List<ExplorePlace> get _visibleRecommendations {
-    final places = <String, ExplorePlace>{
-      for (final place in _destinations.length <= 1 ? _selectedPlaces.values : _citySelected(_recommendationCity)) place.id: place,
-    };
+    // Keep the provider order stable: checking a place only changes its checkmark.
+    final limit = _cityLimit(_recommendationCity);
+    final selected = _destinations.length <= 1
+        ? _selectedPlaces.values.toList() : _citySelected(_recommendationCity);
+    final visible = <String, ExplorePlace>{};
     for (final place in _recommendations) {
-      if (places.length >= _cityLimit(_recommendationCity)) break;
-      places.putIfAbsent(place.id, () => place);
+      if (visible.length < limit || _selectedPlaces.containsKey(place.id)) {
+        visible.putIfAbsent(place.id, () => place);
+      }
     }
-    return places.values.toList();
+    for (final place in selected) {
+      visible.putIfAbsent(place.id, () => place);
+    }
+    return visible.values.toList();
   }
 
   void _togglePlace(ExplorePlace place) {
