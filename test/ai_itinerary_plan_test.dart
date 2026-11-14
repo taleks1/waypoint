@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:waypoint/features/explore/models/explore_place.dart';
 import 'package:waypoint/features/trips/models/ai_itinerary_plan.dart';
 import 'package:waypoint/features/trips/models/trip_pace.dart';
+import 'package:waypoint/features/trips/models/itinerary_activity.dart';
 
 void main() {
   final start = DateTime(2027, 6, 10);
@@ -16,7 +17,7 @@ void main() {
     {'day': 1, 'place': 1},
     {'day': 2, 'place': 3},
   ];
-  List<dynamic> parse(List<Map<String, int>> stops) => AiItineraryPlan.parse(
+  List<ItineraryActivity> parse(List<Map<String, int>> stops) => AiItineraryPlan.parse(
     response: {'stops': stops}, candidates: places,
     requiredPlaceIds: {'a'}, startDate: start, endDate: end,
     pace: TripPace.relaxed,
