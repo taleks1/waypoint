@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../saved/models/saved_place.dart';
@@ -10,6 +11,8 @@ import '../services/explore_place_service.dart';
 import '../widgets/add_place_to_trip_button.dart';
 import '../widgets/trip_top_searches.dart';
 import '../widgets/google_place_details_sheet.dart';
+import '../services/native_google_places_service.dart';
+import '../widgets/google_explore_card.dart';
 
 class ExploreScreen extends StatefulWidget {
   final Trip? trip;
@@ -63,6 +66,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
   AttractionFilter _selectedAttractionFilter = AttractionFilter.all;
 
   List<ExplorePlace> _places = [];
+  final _googleService = NativeGooglePlacesService();
+  List<Map<String, dynamic>> _googlePlaces = [];
+  final Map<String, Future<Map<String, dynamic>?>> _googlePhotos = {};
+  String? _googleSession;
+  bool _googleFallback = false;
+  bool _useBackup = false;
   List<Destination> _suggestions = [];
 
   Destination? _selectedDestination;
@@ -264,17 +273,65 @@ class _ExploreScreenState extends State<ExploreScreen> {
     }
   }
 
+  String get _googleCategory {
+    if (_customCategoryLabel != null) return _customCategoryLabel!;
+    if (_selectedCategory != ExplorePlaceCategory.attractions) return _selectedCategory.label;
+    return switch (_selectedAttractionFilter) {
+      AttractionFilter.all => 'popular tourist attractions and landmarks',
+      AttractionFilter.historical => 'historic landmarks and monuments',
+      AttractionFilter.religiousSites => 'religious landmarks and places of worship',
+      AttractionFilter.museums => 'museums and art galleries',
+      AttractionFilter.nature => 'parks and gardens',
+      AttractionFilter.photoSpots => 'scenic landmarks and viewpoints',
+      AttractionFilter.entertainment => 'entertainment and amusement parks',
+    };
+  }
+
   Future<void> _loadPlaces({
     required double latitude,
     required double longitude,
   }) async {
     final request = ++_placesRequest;
+    final previousSession = _googleSession;
+    _googleSession = null;
+    if (previousSession != null) await _googleService.releaseSearch(previousSession);
+    if (!mounted || request != _placesRequest) return;
     final countryCode = _selectedDestination?.countryCode;
     setState(() {
       _isLoading = true;
       _error = null;
       _places = [];
+      _googlePlaces = [];
+      _googlePhotos.clear();
+      _googleFallback = false;
     });
+
+    // The trip overview does not spend Google quotas in the background.
+    final useGoogle = NativeGooglePlacesService.supported &&
+        (widget.resultsOnly || widget.trip == null) && !_useBackup;
+    if (useGoogle) {
+      final session = '${DateTime.now().microsecondsSinceEpoch}-$request';
+      _googleSession = session;
+      final city = _selectedDestination?.displayName ?? widget.trip?.destination ?? '';
+      final query = _placeQuery.trim().isEmpty ? _googleCategory : _placeQuery.trim();
+      try {
+        final google = await _googleService.search(
+          query: '$query in $city', latitude: latitude, longitude: longitude, session: session,
+        );
+        if (!mounted || request != _placesRequest) return;
+        if (google.isNotEmpty) {
+          setState(() {
+            _googlePlaces = google;
+            _isLoading = false;
+          });
+          return;
+        }
+      } catch (_) {
+        // Show independently sourced results if Google fails or quota is reached.
+      }
+      if (!mounted || request != _placesRequest) return;
+      _googleFallback = true;
+    }
 
     try {
       final results = await _placeService.getPlaces(
@@ -286,6 +343,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         displayCategory: _customCategoryLabel,
         strictLocation: (widget.trip?.destinations.length ?? 0) > 1 && countryCode?.isNotEmpty == true,
         expectedCountryCode: countryCode,
+        nameQuery: _placeQuery.trim().isEmpty ? null : _placeQuery.trim(),
       );
 
       if (!mounted || request != _placesRequest) return;
@@ -415,6 +473,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   @override
   void dispose() {
+    final session = _googleSession;
+    if (session != null) { _googleService.releaseSearch(session); }
+    _googlePhotos.clear();
     _searchController.dispose();
     _placeSearchController.dispose();
     _searchFocus.dispose();
@@ -494,13 +555,24 @@ class _ExploreScreenState extends State<ExploreScreen> {
                             ),
                           ),
                         ),
-                        const Text(
-                          'Geoapify · OSM',
-                          style: TextStyle(fontSize: 10, color: Colors.black45),
-                        ),
+                        Text(_googlePlaces.isNotEmpty ? 'Google Maps' : 'Geoapify · OSM',
+                          style: const TextStyle(fontSize: 12, color: Color(0xFF5E5E5E))),
                       ],
                     ),
                   ),
+                  if (!_isLoading && NativeGooglePlacesService.supported &&
+                      (_googlePlaces.isNotEmpty || _googleFallback || _useBackup))
+                    Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 8), child: Row(children: [
+                      Expanded(child: Text(_googlePlaces.isNotEmpty
+                          ? 'Discover places from Google Maps'
+                          : _googleFallback ? 'Google unavailable · showing Geoapify places'
+                          : 'Browsing Geoapify places',
+                        style: const TextStyle(color: Colors.black54, fontSize: 12))),
+                      TextButton(onPressed: () {
+                        setState(() => _useBackup = _googlePlaces.isNotEmpty);
+                        _reloadSelectedPlaces();
+                      }, child: Text(_googlePlaces.isNotEmpty ? 'Other places' : 'Try Google')),
+                    ])),
                 ],
               ),
             ),
@@ -1071,22 +1143,92 @@ class _ExploreScreenState extends State<ExploreScreen> {
     );
   }
 
+  void _reloadSelectedPlaces() {
+    final destination = _selectedDestination;
+    if (destination != null) {
+      _loadPlaces(latitude: destination.latitude, longitude: destination.longitude);
+    } else if (widget.trip?.latitude != null && widget.trip?.longitude != null) {
+      _loadPlaces(latitude: widget.trip!.latitude!, longitude: widget.trip!.longitude!);
+    }
+  }
+
+  Future<Map<String, dynamic>?> _googlePhoto(Map<String, dynamic> place) {
+    final session = _googleSession;
+    final id = place['id'] as String;
+    if (session == null || place['hasPhoto'] != true) return Future.value(null);
+    return _googlePhotos.putIfAbsent(id, () => _googleService.photo(session, id));
+  }
+
+  Future<void> _addGooglePlace(Map<String, dynamic> google) async {
+    // Keep the permanent itinerary independently sourced. Do not copy Google
+    // names, addresses, coordinates or photos into Firestore.
+    final destination = _selectedDestination;
+    final trip = widget.trip;
+    final lat = destination?.latitude ?? trip?.latitude;
+    final lng = destination?.longitude ?? trip?.longitude;
+    if (lat == null || lng == null) return;
+    final category = _selectedCategory;
+    final filter = _selectedAttractionFilter;
+    final custom = _customCategories;
+    final label = _customCategoryLabel;
+    try {
+      final candidates = await _placeService.getPlaces(latitude: lat, longitude: lng,
+        category: category, attractionFilter: filter, overrideCategories: custom,
+        displayCategory: label, expectedCountryCode: destination?.countryCode,
+        strictLocation: destination?.countryCode.isNotEmpty == true);
+      if (!mounted) return;
+      if (destination != _selectedDestination || category != _selectedCategory ||
+          filter != _selectedAttractionFilter || custom != _customCategories) return;
+      String normalized(String s) => s.toLowerCase().trim().replaceAll(RegExp(r'\s+'), ' ');
+      final googleName = normalized(google['name'] as String);
+      final matches = candidates.where((p) => normalized(p.name) == googleName &&
+        const Distance().as(LengthUnit.Meter, LatLng(p.latitude, p.longitude),
+          LatLng((google['latitude'] as num).toDouble(), (google['longitude'] as num).toDouble())) <= 500).toList();
+      if (matches.length == 1) {
+        final place = matches.single;
+        await showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(
+          title: const Text('Add to itinerary'),
+          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(place.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+            Text(place.address),
+            const SizedBox(height: 12),
+            const Text('Save the independently sourced Geoapify place to your trip.'),
+            Row(children: [const Expanded(child: Text('Choose a trip day')),
+              AddPlaceToTripButton(place: place, trip: trip, sourceCity: destination)]),
+          ]),
+          actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Close'))],
+        ));
+        return;
+      }
+    } catch (_) {
+      if (!mounted) return;
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      content: Text('No matching saveable Geoapify place. Browse Other places or add a custom itinerary activity.')));
+  }
+
   Widget _buildPlaceSearchField() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: TextField(
         controller: _placeSearchController,
         onChanged: (value) => setState(() => _placeQuery = value),
+        textInputAction: TextInputAction.search,
+        onSubmitted: (_) => _reloadSelectedPlaces(),
         decoration: InputDecoration(
-          hintText: 'Filter nearby places by name...',
+          hintText: 'Search places by name...',
           prefixIcon: const Icon(Icons.search_rounded, color: teal),
           suffixIcon: _placeQuery.isEmpty
               ? null
               : IconButton(
-                  onPressed: () => setState(() {
-                    _placeQuery = '';
-                    _placeSearchController.clear();
-                  }),
+                  onPressed: () {
+                    setState(() {
+                      _placeQuery = '';
+                      _placeSearchController.clear();
+                    });
+                    _reloadSelectedPlaces();
+                  },
                   icon: const Icon(Icons.close_rounded),
                 ),
           filled: true,
@@ -1120,6 +1262,26 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
     if (_error != null) {
       return _buildMessage(Icons.cloud_off_rounded, _error!, showRetry: true);
+    }
+
+    if (_googlePlaces.isNotEmpty) {
+      return ListView.separated(
+        key: ValueKey(_googleSession),
+        cacheExtent: 0,
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 25),
+        itemCount: _googlePlaces.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 15),
+        itemBuilder: (context, index) {
+          final place = _googlePlaces[index];
+          return GoogleExploreCard(
+            key: ValueKey(place['id']),
+            place: place,
+            category: _customCategoryLabel ?? _selectedCategory.label,
+            loadPhoto: () => _googlePhoto(place),
+            onAdd: widget.trip == null || widget.trip!.canEdit ? () => _addGooglePlace(place) : null,
+          );
+        },
+      );
     }
 
     final search = _placeQuery.trim().toLowerCase();

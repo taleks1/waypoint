@@ -9,17 +9,22 @@ const _dark = Color(0xFF16425B);
 Future<void> showGooglePlaceDetails(BuildContext context, {
   required String name, required double latitude, required double longitude,
   String address = '',
+  Future<Map<String, dynamic>?>? loadedDetails,
+  String? googleId,
 }) => showModalBottomSheet<void>(
   context: context, isScrollControlled: true, useSafeArea: true, showDragHandle: true,
   backgroundColor: Colors.white,
-  builder: (_) => _GooglePlaceDetails(name: name, latitude: latitude, longitude: longitude, address: address),
+  builder: (_) => _GooglePlaceDetails(name: name, latitude: latitude, longitude: longitude, address: address,
+    loadedDetails: loadedDetails, googleId: googleId),
 );
 
 class _GooglePlaceDetails extends StatefulWidget {
   const _GooglePlaceDetails({required this.name, required this.latitude,
-    required this.longitude, required this.address});
+    required this.longitude, required this.address, this.loadedDetails, this.googleId});
   final String name, address;
   final double latitude, longitude;
+  final Future<Map<String, dynamic>?>? loadedDetails;
+  final String? googleId;
 
   @override
   State<_GooglePlaceDetails> createState() => _GooglePlaceDetailsState();
@@ -31,7 +36,7 @@ class _GooglePlaceDetailsState extends State<_GooglePlaceDetails> {
   @override
   void initState() {
     super.initState();
-    _details = NativeGooglePlacesService().details(name: widget.name,
+    _details = widget.loadedDetails ?? NativeGooglePlacesService().details(name: widget.name,
       latitude: widget.latitude, longitude: widget.longitude, address: widget.address);
   }
 
@@ -49,7 +54,8 @@ class _GooglePlaceDetailsState extends State<_GooglePlaceDetails> {
   }
 
   String get _fallback => Uri.https('www.google.com', '/maps/search/', {
-    'api': '1', 'query': '${widget.name}, ${widget.address}',
+    'api': '1', 'query': widget.googleId != null ? widget.name : '${widget.latitude},${widget.longitude}',
+    if (widget.googleId != null) 'query_place_id': widget.googleId!,
   }).toString();
 
   List<Widget> _credit(Object? raw) {
@@ -85,7 +91,7 @@ class _GooglePlaceDetailsState extends State<_GooglePlaceDetails> {
                 ? 'Google details are unavailable or the daily quota has been reached. Your original place remains available.'
                 : 'No confidently matching Google place was found. Your original place remains available.'),
           if (data != null) ...[
-            const Text('Google Maps', style: TextStyle(color: _dark, fontWeight: FontWeight.w700)),
+            const Text('Google Maps', style: TextStyle(color: Color(0xFF5E5E5E), fontSize: 12, fontWeight: FontWeight.w400)),
             const SizedBox(height: 8),
             if (photo != null && photo.startsWith('https://')) ...[
               ClipRRect(borderRadius: BorderRadius.circular(16), child: Image.network(photo,

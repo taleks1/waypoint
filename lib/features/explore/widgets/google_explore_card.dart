@@ -1,0 +1,162 @@
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import 'google_place_details_sheet.dart';
+
+/// Live Google results only. The add callback must save independent data.
+class GoogleExploreCard extends StatefulWidget {
+  const GoogleExploreCard({super.key, required this.place, required this.category,
+    required this.loadPhoto, this.onAdd});
+  final Map<String, dynamic> place;
+  final String category;
+  final Future<Map<String, dynamic>?> Function() loadPhoto;
+  final Future<void> Function()? onAdd;
+
+  @override
+  State<GoogleExploreCard> createState() => _GoogleExploreCardState();
+}
+
+class _GoogleExploreCardState extends State<GoogleExploreCard> {
+  static const _teal = Color(0xFF087E8B);
+  static const _dark = Color(0xFF16425B);
+  late final Future<Map<String, dynamic>?> _photo;
+  bool _adding = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _photo = widget.loadPhoto();
+  }
+
+  Future<void> _open(String? link) async {
+    final uri = Uri.tryParse(link ?? '');
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) return;
+    try {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      // Keep the user in Explore if a source link cannot open.
+    }
+  }
+
+  List<Widget> _credits(Object? raw) {
+    if (raw is! Map) return [];
+    final text = raw['text']?.toString() ?? '';
+    return [
+      if (text.isNotEmpty) Text(text, style: const TextStyle(fontSize: 12)),
+      for (final link in (raw['links'] as List? ?? []))
+        if (link is Map) InkWell(onTap: () => _open(link['url']?.toString()),
+          child: Text(link['name']?.toString() ?? 'Source',
+            style: const TextStyle(fontSize: 12, color: _teal, decoration: TextDecoration.underline))),
+    ];
+  }
+
+  void _details() {
+    final p = widget.place;
+    showGooglePlaceDetails(context, name: p['name'] as String,
+      latitude: (p['latitude'] as num).toDouble(), longitude: (p['longitude'] as num).toDouble(),
+      address: p['address']?.toString() ?? '', googleId: p['id'] as String,
+      loadedDetails: _photo.then((photo) => {...p, ...?photo}));
+  }
+
+  Future<void> _add() async {
+    if (_adding || widget.onAdd == null) return;
+    setState(() => _adding = true);
+    try {
+      await widget.onAdd!();
+    } finally {
+      if (mounted) setState(() => _adding = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.place;
+    final rating = p['rating'] as num?;
+    final hours = (p['hours'] as List? ?? []).whereType<String>().toList();
+    final address = p['address']?.toString() ?? '';
+    return Card(
+      margin: EdgeInsets.zero, color: Colors.white, elevation: 0,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20),
+        side: const BorderSide(color: Color(0xFFDCE9EE))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        FutureBuilder<Map<String, dynamic>?>(
+          future: _photo,
+          builder: (context, snapshot) {
+            final data = snapshot.data;
+            final url = data?['photoUrl']?.toString() ?? '';
+            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              InkWell(onTap: _details, child: SizedBox(
+                height: 182, width: double.infinity,
+                child: url.startsWith('https://')
+                    ? Image.network(url, fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => _placeholder(false))
+                    : _placeholder(snapshot.connectionState == ConnectionState.waiting),
+              )),
+              if (url.startsWith('https://'))
+                Padding(padding: const EdgeInsets.fromLTRB(14, 5, 14, 0), child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    ..._credits(data?['photoCredit']),
+                    for (final author in (data?['authors'] as List? ?? []))
+                      if (author is Map) InkWell(onTap: () => _open(author['url']?.toString()),
+                        child: Text(author['name']?.toString() ?? 'Photo contributor',
+                          style: const TextStyle(fontSize: 12, decoration: TextDecoration.underline))),
+                  ],
+                )),
+            ]);
+          },
+        ),
+        Padding(padding: const EdgeInsets.all(15), child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: InkWell(onTap: _details, child: Text(p['name'] as String,
+                style: const TextStyle(fontSize: 20, color: _dark, fontWeight: FontWeight.w800)))),
+              if (widget.onAdd != null) IconButton(
+                tooltip: 'Add to itinerary', onPressed: _adding ? null : _add,
+                icon: _adding ? const SizedBox(width: 20, height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.add_circle_rounded, color: _teal, size: 30)),
+            ]),
+            Text(widget.category, style: const TextStyle(color: _teal, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 7),
+            if (rating != null) Row(children: [
+              const Icon(Icons.star_rounded, color: Color(0xFFE7A52C), size: 20),
+              const SizedBox(width: 4),
+              Expanded(child: Text('${rating.toStringAsFixed(1)} · ${p['ratingCount'] ?? '—'} ratings',
+                style: const TextStyle(color: _dark, fontWeight: FontWeight.w600))),
+            ]),
+            if (address.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 7),
+              child: Text(address, style: const TextStyle(color: Color(0xFF527487), fontSize: 13))),
+            if (p['status'] == 'CLOSED_TEMPORARILY')
+              const Text('Temporarily closed', style: TextStyle(color: Colors.red)),
+            if (hours.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              InkWell(onTap: _details, child: const Row(children: [
+                Icon(Icons.access_time_rounded, color: _teal, size: 17),
+                SizedBox(width: 6),
+                Expanded(child: Text('Opening hours available', style: TextStyle(color: _teal))),
+              ])),
+            ],
+            for (final credit in (p['credits'] as List? ?? [])) ..._credits(credit),
+            const SizedBox(height: 8),
+            Row(children: [
+              const Text('Google Maps', style: TextStyle(color: Color(0xFF5E5E5E),
+                fontSize: 12, fontWeight: FontWeight.w400)),
+              const Spacer(),
+              TextButton(onPressed: _details, child: const Text('View details')),
+            ]),
+          ],
+        )),
+      ]),
+    );
+  }
+
+  Widget _placeholder(bool loading) => ColoredBox(
+    color: const Color(0xFFE4F1F4),
+    child: Center(child: loading ? const CircularProgressIndicator(color: _teal)
+      : const Column(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.photo_outlined, color: _teal, size: 38),
+          SizedBox(height: 5), Text('Photo unavailable', style: TextStyle(color: _dark)),
+        ])),
+  );
+}
