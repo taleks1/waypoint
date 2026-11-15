@@ -9,7 +9,6 @@ import '../../trips/services/destination_search_service.dart';
 import '../models/explore_place.dart';
 import '../services/explore_place_service.dart';
 import '../widgets/add_place_to_trip_button.dart';
-import '../widgets/trip_top_searches.dart';
 import '../widgets/google_place_details_sheet.dart';
 import '../services/native_google_places_service.dart';
 import '../widgets/google_explore_card.dart';
@@ -306,9 +305,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
       _googleFallback = false;
     });
 
-    // The trip overview does not spend Google quotas in the background.
-    final useGoogle = NativeGooglePlacesService.supported &&
-        (widget.resultsOnly || widget.trip == null) && !_useBackup;
+    // The trip overview uses explicit category shortcuts instead of background searches.
+    if (widget.trip != null && !widget.resultsOnly) {
+      setState(() => _isLoading = false);
+      return;
+    }
+    final useGoogle = NativeGooglePlacesService.supported && !_useBackup;
     if (useGoogle) {
       final session = '${DateTime.now().microsecondsSinceEpoch}-$request';
       _googleSession = session;
@@ -317,6 +319,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
       try {
         final google = await _googleService.search(
           query: '$query in $city', latitude: latitude, longitude: longitude, session: session,
+          countryCode: countryCode ?? '',
         );
         if (!mounted || request != _placesRequest) return;
         if (google.isNotEmpty) {
@@ -401,6 +404,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
       _selectedDestination = destination;
       _searchController.text = destination.displayName;
       _suggestions = [];
+      _placeQuery = '';
+      _placeSearchController.clear();
+      _useBackup = false;
     });
 
     _loadPlaces(
@@ -416,6 +422,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
     setState(() {
       _selectedAttractionFilter = filter;
+      _useBackup = false;
+      _placeQuery = '';
+      _placeSearchController.clear();
     });
 
     final destination = _selectedDestination;
@@ -498,14 +507,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
           if (trip.destinations.length > 1) _tripCityPicker(trip),
           _buildExploreCategoryGrid(),
           const SizedBox(height: 26),
-          TripTopSearches(
-            key: ValueKey(_selectedDestination?.displayName),
-            trip: trip,
-            destinationName: _selectedDestination?.displayName,
-            nearbyPlaces: _places,
-            placeService: _placeService,
-            active: widget.active,
-          ),
+          _buildTopSearches(),
         ],
       );
     }
@@ -568,6 +570,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           : _googleFallback ? 'Google unavailable · showing Geoapify places'
                           : 'Browsing Geoapify places',
                         style: const TextStyle(color: Colors.black54, fontSize: 12))),
+                      if (_googlePlaces.isNotEmpty) IconButton(
+                        tooltip: 'About these results',
+                        onPressed: _showGoogleRankingInfo,
+                        icon: const Icon(Icons.info_outline, color: teal, size: 20)),
                       TextButton(onPressed: () {
                         setState(() => _useBackup = _googlePlaces.isNotEmpty);
                         _reloadSelectedPlaces();
@@ -665,7 +671,19 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   : IconButton(
                       onPressed: () {
                         _searchController.clear();
+                        final session = _googleSession;
+                        if (session != null) { _googleService.releaseSearch(session); }
+                        ++_placesRequest;
                         setState(() {
+                          _googleSession = null;
+                          _googlePlaces = [];
+                          _googlePhotos.clear();
+                          _googleFallback = false;
+                          _useBackup = false;
+                          _isLoading = false;
+                          _error = null;
+                          _placeQuery = '';
+                          _placeSearchController.clear();
                           _suggestions = [];
                           _selectedDestination = null;
                           _places = [];
@@ -761,6 +779,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
       _selectedAttractionFilter = filter;
       _customCategories = null;
       _customCategoryLabel = null;
+      _useBackup = false;
       _placeQuery = '';
       _placeSearchController.clear();
     });
@@ -805,6 +824,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
       _selectedAttractionFilter = AttractionFilter.all;
       _customCategories = keys;
       _customCategoryLabel = label;
+      _useBackup = false;
       _placeQuery = '';
       _placeSearchController.clear();
     });
@@ -1143,6 +1163,18 @@ class _ExploreScreenState extends State<ExploreScreen> {
     );
   }
 
+  void _showGoogleRankingInfo() {
+    showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(
+      title: const Text('About these results'),
+      content: const Text('When you search for businesses or places near a location, Google Maps will show you local results. Several factors — primarily relevance, distance and prominence — are combined to help find the best results for your search.'),
+      actions: [
+        TextButton(onPressed: () => launchUrl(Uri.parse('https://support.google.com/business/answer/7091'),
+          mode: LaunchMode.externalApplication), child: const Text('Learn more')),
+        TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('OK')),
+      ],
+    ));
+  }
+
   void _reloadSelectedPlaces() {
     final destination = _selectedDestination;
     if (destination != null) {
@@ -1276,7 +1308,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
           return GoogleExploreCard(
             key: ValueKey(place['id']),
             place: place,
-            category: _customCategoryLabel ?? _selectedCategory.label,
+            category: _customCategoryLabel ?? (_selectedCategory == ExplorePlaceCategory.attractions &&
+                _selectedAttractionFilter != AttractionFilter.all ? _selectedAttractionFilter.label : _selectedCategory.label),
             loadPhoto: () => _googlePhoto(place),
             onAdd: widget.trip == null || widget.trip!.canEdit ? () => _addGooglePlace(place) : null,
           );

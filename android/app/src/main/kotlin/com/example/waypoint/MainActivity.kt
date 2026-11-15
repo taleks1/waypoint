@@ -52,12 +52,13 @@ class MainActivity : FlutterActivity() {
                         val lat = call.argument<Double>("latitude")
                         val lng = call.argument<Double>("longitude")
                         val session = call.argument<String>("session").orEmpty()
+                        val countryCode = call.argument<String>("countryCode").orEmpty()
                         if (query.isBlank() || session.isBlank() || lat == null || lng == null ||
                             !lat.isFinite() || !lng.isFinite() || lat !in -90.0..90.0 || lng !in -180.0..180.0) {
                             result.error("invalid_search", "A city and search query are required.", null)
                         } else {
                             try {
-                                search(query, lat, lng, session, result)
+                                search(query, lat, lng, session, countryCode, result)
                             } catch (_: Exception) {
                                 result.error("places_unavailable", "Google Places is unavailable.", null)
                             }
@@ -143,7 +144,7 @@ class MainActivity : FlutterActivity() {
             .map { mapOf("name" to text.subSequence(text.getSpanStart(it), text.getSpanEnd(it)).toString(), "url" to it.url) })
     }
 
-    private fun search(query: String, lat: Double, lng: Double, session: String, result: MethodChannel.Result) {
+    private fun search(query: String, lat: Double, lng: Double, session: String, countryCode: String, result: MethodChannel.Result) {
         val sdk = placesClient()
         searchPhotos.clear()
         searchSession = session
@@ -154,7 +155,7 @@ class MainActivity : FlutterActivity() {
             LatLng((lat + radiusLat).coerceAtMost(90.0), (lng + radiusLng + 540.0) % 360.0 - 180.0)
         )
         val fields = listOf(Place.Field.ID, Place.Field.DISPLAY_NAME, Place.Field.LOCATION,
-            Place.Field.FORMATTED_ADDRESS, Place.Field.RATING, Place.Field.USER_RATING_COUNT,
+            Place.Field.FORMATTED_ADDRESS, Place.Field.ADDRESS_COMPONENTS, Place.Field.RATING, Place.Field.USER_RATING_COUNT,
             Place.Field.OPENING_HOURS, Place.Field.BUSINESS_STATUS, Place.Field.GOOGLE_MAPS_URI,
             Place.Field.PHOTO_METADATAS)
         val request = SearchByTextRequest.builder(query, fields)
@@ -165,7 +166,11 @@ class MainActivity : FlutterActivity() {
             } else {
                 val places = response.places.filter {
                     val location = it.location
-                    location != null && distance(lat, lng, location) <= 12000 &&
+                    val country = it.addressComponents?.asList()?.firstOrNull { component ->
+                        component.types.contains("country")
+                    }?.shortName
+                    location != null && (countryCode.isBlank() || country.equals(countryCode, ignoreCase = true)) &&
+                        distance(lat, lng, location) <= 12000 &&
                         !it.id.isNullOrBlank() && !it.displayName.isNullOrBlank() &&
                         it.businessStatus?.name != "CLOSED_PERMANENTLY"
                 }.distinctBy { it.id }.take(6).map { place ->

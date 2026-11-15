@@ -55,7 +55,7 @@ class _GoogleExploreCardState extends State<GoogleExploreCard> {
     showGooglePlaceDetails(context, name: p['name'] as String,
       latitude: (p['latitude'] as num).toDouble(), longitude: (p['longitude'] as num).toDouble(),
       address: p['address']?.toString() ?? '', googleId: p['id'] as String,
-      loadedDetails: _photo.then((photo) => {...p, ...?photo}));
+      loadedDetails: _photo.then((photo) => <String, dynamic>{...p, if (photo != null) ...photo}));
   }
 
   Future<void> _add() async {
@@ -131,10 +131,10 @@ class _GoogleExploreCardState extends State<GoogleExploreCard> {
               const Text('Temporarily closed', style: TextStyle(color: Colors.red)),
             if (hours.isNotEmpty) ...[
               const SizedBox(height: 8),
-              InkWell(onTap: _details, child: const Row(children: [
-                Icon(Icons.access_time_rounded, color: _teal, size: 17),
-                SizedBox(width: 6),
-                Expanded(child: Text('Opening hours available', style: TextStyle(color: _teal))),
+              InkWell(onTap: _details, child: Row(children: [
+                const Icon(Icons.access_time_rounded, color: _teal, size: 17),
+                const SizedBox(width: 6),
+                Expanded(child: Text(hours.first, style: const TextStyle(color: _teal))),
               ])),
             ],
             for (final credit in (p['credits'] as List? ?? [])) ..._credits(credit),

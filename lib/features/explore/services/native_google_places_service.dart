@@ -8,11 +8,12 @@ class NativeGooglePlacesService {
 
   Future<List<Map<String, dynamic>>> search({
     required String query, required double latitude, required double longitude,
-    required String session,
+    required String session, String countryCode = '',
   }) async {
     if (!supported) return [];
     final rows = await _channel.invokeListMethod<dynamic>('search', {
       'query': query, 'latitude': latitude, 'longitude': longitude, 'session': session,
+      'countryCode': countryCode,
     }).timeout(const Duration(seconds: 30));
     return (rows ?? []).whereType<Map>().map((row) =>
         Map<String, dynamic>.from(row)).toList();
