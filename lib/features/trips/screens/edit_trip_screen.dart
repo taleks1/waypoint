@@ -294,7 +294,19 @@ class _EditTripScreenState extends State<EditTripScreen> {
     }
     final datesChanged = !TripEditPlan.sameDay(_startDate, widget.trip.startDate) ||
         !TripEditPlan.sameDay(_endDate, widget.trip.endDate);
-    if (_usesAllocation && _canChangeDestination) {
+    final savedSchedule = widget.trip.citySchedule;
+    final proposedCities = _routeCities;
+    final proposedDays = proposedCities.length == 1
+        ? [_totalDays] : proposedCities.map(_daysFor).toList();
+    final allocationChanged = _usesAllocation &&
+        (savedSchedule == null ||
+          savedSchedule.destinations.length != proposedCities.length ||
+          List.generate(proposedCities.length, (i) =>
+            i >= savedSchedule.destinations.length ||
+            TripCitySchedule.key(proposedCities[i]) != TripCitySchedule.key(savedSchedule.destinations[i]) ||
+            proposedDays[i] != savedSchedule.days[i]).any((changed) => changed));
+    if (_usesAllocation && _canChangeDestination &&
+        (destinationChanged || datesChanged || allocationChanged || _extrasChanged)) {
       await _saveCitySchedule();
       return;
     }
