@@ -12,11 +12,88 @@ service cloud.firestore {
     }
     // Departure is stored as a local calendar midnight timestamp.
     // Use the saved departure and trusted server time, not the proposed date.
+    // City schedule entries are bounded (one to five stays). A started
+    // route must keep the completed prefix and today's city. The current
+    // stay may end earlier, but never before the current calendar day.
+    function cityDays(data, i) {
+      return data.citySchedule.size() > i ? data.citySchedule[i].days : 0;
+    }
+    function totalCityDays(data) {
+      return cityDays(data, 0) + cityDays(data, 1) + cityDays(data, 2)
+        + cityDays(data, 3) + cityDays(data, 4);
+    }
+    function validCityEntry(data, i) {
+      return data.citySchedule.size() <= i || (
+        data.citySchedule[i] is map
+        && data.citySchedule[i].keys().hasOnly(['cityKey', 'days'])
+        && data.citySchedule[i].cityKey is string
+        && data.citySchedule[i].days is int
+        && data.citySchedule[i].days > 0
+        && data.destinations[i] is map
+        && data.destinations[i].city is string
+        && data.destinations[i].country is string
+        && (data.destinations[i].latitude is int || data.destinations[i].latitude is float)
+        && (data.destinations[i].longitude is int || data.destinations[i].longitude is float)
+      );
+    }
+    function validCityList(data) {
+      return data.get('citySchedule', []) is list
+        && data.get('destinations', []) is list
+        && data.citySchedule.size() >= 1 && data.citySchedule.size() <= 5
+        && data.destinations.size() == data.citySchedule.size()
+        && validCityEntry(data, 0) && validCityEntry(data, 1)
+        && validCityEntry(data, 2) && validCityEntry(data, 3) && validCityEntry(data, 4);
+    }
+    function preservesStartedCity(old, next, i, offset) {
+      return old.citySchedule.size() <= i
+        || request.time < old.startDate + duration.value(offset, 'd')
+        || (next.citySchedule.size() > i
+          && next.destinations[i] == old.destinations[i]
+          && next.citySchedule[i].cityKey == old.citySchedule[i].cityKey
+          && (request.time >= old.startDate + duration.value(offset + old.citySchedule[i].days, 'd')
+            ? next.citySchedule[i].days == old.citySchedule[i].days
+            : request.time < old.startDate + duration.value(offset + next.citySchedule[i].days, 'd')));
+    }
+    function validExtendedCityDuration(old, next) {
+      let extra = totalCityDays(next) - totalCityDays(old);
+      return extra >= 0 && next.endDate is timestamp
+        && (extra == 0 ? next.endDate == old.endDate
+          : next.endDate > old.endDate
+            && next.endDate >= old.endDate + duration.value(extra * 24 - 2, 'h')
+            && next.endDate <= old.endDate + duration.value(extra * 24 + 2, 'h'));
+    }
+    function validRemainingCityEdit(old, next) {
+      return old.startDate is timestamp && old.endDate is timestamp
+        && request.time >= old.startDate
+        && request.time < old.endDate + duration.value(1, 'd')
+        && validCityList(old) && validCityList(next)
+        && validExtendedCityDuration(old, next)
+        && !next.diff(old).affectedKeys().hasAny([
+          'startDate', 'destination', 'geocodingId', 'city',
+          'country', 'countryCode', 'latitude', 'longitude'
+        ])
+        && preservesStartedCity(old, next, 0, 0)
+        && preservesStartedCity(old, next, 1, cityDays(old, 0))
+        && preservesStartedCity(old, next, 2, cityDays(old, 0) + cityDays(old, 1))
+        && preservesStartedCity(old, next, 3, cityDays(old, 0) + cityDays(old, 1) + cityDays(old, 2))
+        && preservesStartedCity(old, next, 4, cityDays(old, 0) + cityDays(old, 1) + cityDays(old, 2) + cityDays(old, 3));
+    }
+    function validTravelerEdit(old, next) {
+      return !next.diff(old).affectedKeys().hasAny(['travelers'])
+        || (next.travelers is int && next.travelers <= 100
+          && next.travelers >= 1 + old.get('collaboratorIds', []).toSet()
+            .union(old.get('collaborators', {}).keys().toSet())
+            .difference([old.userId, ''].toSet()).size());
+    }
     function validDestinationEdit(old, next) {
-      return !next.diff(old).affectedKeys().hasAny([
+      return (!next.diff(old).affectedKeys().hasAny([
         'destination', 'geocodingId', 'city', 'country', 'countryCode',
-        'latitude', 'longitude', 'destinations'
-      ]) || (old.startDate is timestamp && request.time < old.startDate);
+        'latitude', 'longitude', 'destinations', 'citySchedule'
+      ]) && (old.get('citySchedule', []).size() == 0
+        || request.time < old.startDate
+        || !next.diff(old).affectedKeys().hasAny(['startDate', 'endDate'])))
+        || (old.startDate is timestamp && request.time < old.startDate)
+        || validRemainingCityEdit(old, next);
     }
     function tripData(tripId) {
       return get(/databases/$(database)/documents/trips/$(tripId)).data;
@@ -302,12 +379,13 @@ service cloud.firestore {
       allow delete: if owner(resource.data);
       allow update: if validTripTitle(request.resource.data)
         && validDestinationEdit(resource.data, request.resource.data)
+        && validTravelerEdit(resource.data, request.resource.data)
         && (ownerUpdate(resource.data, request.resource.data)
         || (editor(resource.data)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'title', 'destination', 'startDate', 'endDate', 'travelers', 'interests',
             'geocodingId', 'city', 'country', 'countryCode', 'latitude', 'longitude',
-            'destinations', 'placesToVisit', 'planRevision'
+            'destinations', 'citySchedule', 'placesToVisit', 'planRevision'
           ]))
         || (signedIn() && updateOwnTripProfile(resource.data, request.resource.data))
         || (signedIn() && leaveMembership(resource.data, request.resource.data))

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/itinerary_activity.dart';
 import '../models/trip.dart';
+import '../models/trip_city_schedule.dart';
 import '../services/itinerary_service.dart';
 import '../services/trip_edit_plan.dart';
 
@@ -29,8 +30,18 @@ class _ArchivedTripActivitiesScreenState extends State<ArchivedTripActivitiesScr
 
   Future<void> _restore(ItineraryActivity activity) async {
     if (_restoring != null) return;
-    final first = TripEditPlan.day(widget.trip.startDate);
-    final last = TripEditPlan.day(widget.trip.endDate);
+    var first = TripEditPlan.day(widget.trip.startDate);
+    var last = TripEditPlan.day(widget.trip.endDate);
+    final schedule = widget.trip.citySchedule;
+    if (schedule != null && activity.latitude != null && activity.longitude != null) {
+      final index = schedule.cityIndexForPlace(activity.latitude!, activity.longitude!);
+      if (index == null) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('This place is not in a city on your current itinerary.')));
+        return;
+      }
+      first = TripCitySchedule.dateFor(widget.trip.startDate, schedule.firstDay(index));
+      last = TripCitySchedule.dateFor(widget.trip.startDate, schedule.lastDay(index));
+    }
     final original = TripEditPlan.day(activity.date);
     final chosen = await showDatePicker(
       context: context,
@@ -111,6 +122,10 @@ class _ArchivedTripActivitiesScreenState extends State<ArchivedTripActivitiesScr
                         Text(switch (activity.archiveReason) {
                             'destinationChanged' => 'Previous destination',
                             'AI replanning' => 'Removed during AI replanning',
+                            'cityRemoved' => 'City removed from trip',
+                            'cityStayShortened' => 'Outside the new city stay',
+                            'fixedTimeOutsideCity' => 'Fixed time outside city stay',
+                            'cityUnassigned' => 'Original city not verified',
                             _ => 'Outside current trip dates',
                           },
                           style: const TextStyle(color: _dark, fontSize: 12)),

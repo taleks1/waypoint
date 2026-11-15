@@ -276,17 +276,18 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
   }
 
   Future<void> _editTravelerCount() async {
-    var planned = trip.travelers < 1 ? 1 : trip.travelers;
+    final minimum = trip.acceptedTravelerCount;
+    var planned = trip.effectiveTravelers;
     final count = await showDialog<int>(context: context, builder: (dialog) =>
       StatefulBuilder(builder: (context, setDialog) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         title: const Text('Number of travelers', style: TextStyle(color: darkTeal, fontWeight: FontWeight.w800)),
         content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('Set the planned group size. If more tripmates join, the displayed number grows automatically.',
-            style: TextStyle(color: muted, fontSize: 14)),
+          Text('Increase or decrease your planned group size. Minimum $minimum because these travelers have joined.',
+            style: const TextStyle(color: muted, fontSize: 14)),
           const SizedBox(height: 20),
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            IconButton.outlined(onPressed: planned > 1 ? () => setDialog(() => planned--) : null,
+            IconButton.outlined(onPressed: planned > minimum ? () => setDialog(() => planned--) : null,
               icon: const Icon(Icons.remove)),
             Padding(padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Text('$planned', style: const TextStyle(color: darkTeal, fontSize: 30, fontWeight: FontWeight.w800))),
@@ -294,7 +295,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
               icon: const Icon(Icons.add)),
           ]),
           const SizedBox(height: 14),
-          Text('${trip.acceptedTravelerCount} joined · ${planned < trip.acceptedTravelerCount ? trip.acceptedTravelerCount : planned} displayed',
+          Text('$minimum joined · $planned planned',
             textAlign: TextAlign.center, style: const TextStyle(color: muted, fontSize: 13)),
         ])),
         actions: [
@@ -304,16 +305,16 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
       )));
     if (count == null || !mounted) return;
     try {
-      await FirebaseFirestore.instance.collection('trips').doc(trip.id).update({'travelers': count});
+      await TripService().updateTravelerCount(trip.id, count);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Traveler count updated.')),
         );
       }
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not update traveler count. Try again.')),
+          SnackBar(content: Text(error is StateError ? error.message : 'Could not update traveler count. Try again.')),
         );
       }
     }
