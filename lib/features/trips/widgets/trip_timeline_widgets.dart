@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../explore/services/explore_place_service.dart';
+import '../../explore/widgets/live_place_preview.dart';
 import '../models/itinerary_activity.dart';
 import '../services/route_service.dart';
 import 'place_opening_hours_label.dart';
@@ -30,7 +31,14 @@ class TripTimelinePlaceCard extends StatelessWidget {
   static const muted = Color(0xFF527487);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LivePlaceData(
+    key: ValueKey(activity.id), name: activity.title, latitude: activity.latitude,
+    longitude: activity.longitude, address: activity.address ?? '',
+    active: active && activity.reservationId == null,
+    builder: (context, details) => _buildCard(context, details),
+  );
+
+  Widget _buildCard(BuildContext context, Future<Map<String, dynamic>?>? details) {
     final imageUrl = activity.imageUrl?.trim() ?? '';
     final displayCost = cost;
     return Container(
@@ -128,6 +136,7 @@ class TripTimelinePlaceCard extends StatelessWidget {
                                     date: activity.date,
                                     service: placesService,
                                     active: active,
+                                    liveDetails: details,
                                   ),
                                 ),
                               ],
@@ -171,34 +180,8 @@ class TripTimelinePlaceCard extends StatelessWidget {
                       const SizedBox(width: 8),
                       Stack(
                         children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(13),
-                            child: SizedBox(
-                              width: 88,
-                              height: 97,
-                              child: imageUrl.isEmpty
-                                  ? const ColoredBox(
-                                      color: Color(0xFFE4F1F4),
-                                      child: Icon(
-                                        Icons.place_outlined,
-                                        size: 32,
-                                        color: teal,
-                                      ),
-                                    )
-                                  : Image.network(
-                                      imageUrl,
-                                      fit: BoxFit.cover,
-                                      errorBuilder: (_, _, _) =>
-                                          const ColoredBox(
-                                        color: Color(0xFFE4F1F4),
-                                        child: Icon(
-                                          Icons.place_outlined,
-                                          color: teal,
-                                        ),
-                                      ),
-                                    ),
-                            ),
-                          ),
+                          LivePlacePreview(details: details, fallbackUrl: imageUrl,
+                            width: 100, height: 97),
                           Positioned(
                             right: 2,
                             top: 2,
@@ -222,7 +205,7 @@ class TripTimelinePlaceCard extends StatelessWidget {
                   ),
                 ),
               ),
-              if (expanded) ...details,
+              if (expanded) ...this.details,
             ],
           ),
         ),

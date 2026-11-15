@@ -223,7 +223,10 @@ class SmartItineraryService {
       try {
         recommendations = await service.getPlaces(
           latitude: latitude, longitude: longitude,
-          category: ExplorePlaceCategory.attractions);
+          category: ExplorePlaceCategory.attractions,
+          expectedCountryCode: trip.countryCode,
+          strictLocation: trip.countryCode?.isNotEmpty == true,
+          prioritizeQuality: true);
       } catch (_) {
         throw StateError('Could not load recommended places. Check your connection or add places manually.');
       } finally {

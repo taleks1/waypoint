@@ -62,6 +62,7 @@ class PlaceOpeningHoursLabel extends StatefulWidget {
     required this.date,
     required this.service,
     this.active = true,
+    this.liveDetails,
   });
 
   final String tripId;
@@ -70,6 +71,7 @@ class PlaceOpeningHoursLabel extends StatefulWidget {
   final DateTime date;
   final ExplorePlaceService service;
   final bool active;
+  final Future<Map<String, dynamic>?>? liveDetails;
 
   @override
   State<PlaceOpeningHoursLabel> createState() => _PlaceOpeningHoursLabelState();
@@ -93,7 +95,7 @@ class _PlaceOpeningHoursLabelState extends State<PlaceOpeningHoursLabel>
     super.didUpdateWidget(oldWidget);
     if (widget.active &&
         (_hours == null || oldWidget.activityId != widget.activityId ||
-            oldWidget.placeId != widget.placeId ||
+            oldWidget.placeId != widget.placeId || oldWidget.liveDetails != widget.liveDetails ||
             !DateUtils.isSameDay(oldWidget.date, widget.date))) {
       _hours = _load();
     }
@@ -103,6 +105,20 @@ class _PlaceOpeningHoursLabelState extends State<PlaceOpeningHoursLabel>
     final date = widget.date;
     final placeId = widget.placeId;
     final service = widget.service;
+    try {
+      final native = await widget.liveDetails;
+      if (native != null) {
+        final result = GooglePlaceHours.fromJson({
+          'weekdays': native['hours'],
+          'businessStatus': native['status'],
+          'mapsUrl': native['mapsUrl'],
+        });
+        final hours = result.forDate(date);
+        if (hours != null) return (label: hours, google: result);
+      }
+    } catch (_) {
+      // Continue to the independent schedule if no live details are available.
+    }
     if (GoogleTopPlacesService.isConfigured && placeId?.isNotEmpty == true) {
       try {
         final result = await GoogleTopPlacesService().openingHours(

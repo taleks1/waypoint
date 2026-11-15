@@ -264,7 +264,8 @@ class AiReplanningService {
         longitude: destination.longitude, category: ExplorePlaceCategory.attractions,
         overrideCategories: type.categories, displayCategory: type.displayCategory,
         inferCategory: true, radius: 10000,
-        expectedCountryCode: destination.countryCode, strictLocation: true);
+        expectedCountryCode: destination.countryCode, strictLocation: true,
+        prioritizeQuality: true);
       return results.where((place) => !existingIds.contains(place.id)).take(40).toList();
     } catch (_) {
       throw StateError('Could not load local places. Check Geoapify and your connection.');

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../explore/models/explore_place.dart';
 import '../../explore/services/explore_place_service.dart';
+import '../../explore/widgets/live_place_preview.dart';
 import '../models/trip.dart';
 import '../models/ai_trip_preferences.dart';
 import '../models/trip_pace.dart';
@@ -379,10 +380,13 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
       }) => _exploreService.getPlaces(latitude: city.latitude, longitude: city.longitude,
         category: category, attractionFilter: filter,
         overrideCategories: categories, displayCategory: label,
-        strictLocation: cities.length > 1, expectedCountryCode: city.countryCode);
+        strictLocation: city.countryCode.isNotEmpty, expectedCountryCode: city.countryCode,
+        prioritizeQuality: true);
       final requests = <Future<List<ExplorePlace>>>[
-        if (_interests.contains('History'))
+        if (_interests.contains('History')) ...[
           places(ExplorePlaceCategory.attractions, filter: AttractionFilter.historical),
+          places(ExplorePlaceCategory.attractions, categories: ['tourism.sights', 'tourism.attraction'], label: 'Historical Sights'),
+        ],
         if (_interests.contains('Food')) places(ExplorePlaceCategory.restaurants),
         if (_interests.contains('Museums') || _interests.contains('Art'))
           places(ExplorePlaceCategory.attractions, filter: AttractionFilter.museums),
@@ -400,7 +404,8 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
           places(ExplorePlaceCategory.attractions, filter: AttractionFilter.photoSpots),
         if (_interests.contains('Entertainment'))
           places(ExplorePlaceCategory.attractions, filter: AttractionFilter.entertainment),
-        places(ExplorePlaceCategory.attractions),
+        if (_interests.isEmpty)
+          places(ExplorePlaceCategory.attractions),
       ];
 
       final results = await Future.wait(
@@ -1289,29 +1294,12 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
     ],
   );
 
-  Widget _placeThumbnail(ExplorePlace place) {
-    final url = _imageUrls[place.id] ?? place.imageUrl;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
-      child: SizedBox(
-        width: 58,
-        height: 58,
-        child: url.isEmpty
-            ? const ColoredBox(
-                color: Color(0xFFDCEEF2),
-                child: Icon(Icons.place_outlined, color: teal, size: 30),
-              )
-            : Image.network(
-                url,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => const ColoredBox(
-                  color: Color(0xFFDCEEF2),
-                  child: Icon(Icons.place_outlined, color: teal, size: 30),
-                ),
-              ),
-      ),
-    );
-  }
+  Widget _placeThumbnail(ExplorePlace place) => LivePlaceData(
+    key: ValueKey(place.id), name: place.name, latitude: place.latitude,
+    longitude: place.longitude, address: place.address,
+    builder: (context, details) => LivePlacePreview(details: details,
+      fallbackUrl: _imageUrls[place.id] ?? place.imageUrl, width: 92, height: 92),
+  );
 
   Future<void> _suggestCityDays() async {
     if (_allocating || _tripDays < _destinations.length) return;
