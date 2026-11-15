@@ -598,7 +598,7 @@ class _EditTripScreenState extends State<EditTripScreen> {
               Row(children: [
                 Expanded(child: Text(cities[i].displayName,
                   style: const TextStyle(color: darkTeal, fontWeight: FontWeight.w700))),
-                if (!_canReplaceCity(i)) Icon(_canChangeDays(i) ? Icons.today_outlined : Icons.lock_outline, size: 18, color: Colors.grey)
+                if (!_canReplaceCity(i)) Icon(_canChangeDays(i) ? Icons.today_outlined : Icons.lock_outline, size: 18, color: Colors.grey),
 
                 IconButton(tooltip: 'Move earlier', onPressed: _isSaving || i == 0 || !_canMoveCity(i, i - 1) ? null : () => _moveCity(i, -1),
                   icon: const Icon(Icons.arrow_upward_rounded, size: 20)),
