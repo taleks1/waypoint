@@ -81,7 +81,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   bool _isSearching = false;
   String? _error;
 
-  Widget _buildPlaceImage(ExplorePlace place) {
+  Widget _buildPlaceImage(ExplorePlace place, {double width = 82, double height = 82}) {
     return FutureBuilder<String?>(
       future: _placeService.getPlaceImage(place.id),
       builder: (context, snapshot) {
@@ -89,8 +89,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
         if (snapshot.connectionState == ConnectionState.waiting) {
           return Container(
-            height: 82,
-            width: 82,
+            height: height,
+            width: width,
             decoration: BoxDecoration(
               color: cream,
               borderRadius: BorderRadius.circular(15),
@@ -107,8 +107,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
         if (imageUrl == null || imageUrl.isEmpty) {
           return Container(
-            height: 82,
-            width: 82,
+            height: height,
+            width: width,
             decoration: BoxDecoration(
               color: cream,
               borderRadius: BorderRadius.circular(15),
@@ -121,13 +121,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
           borderRadius: BorderRadius.circular(15),
           child: Image.network(
             imageUrl,
-            height: 82,
-            width: 82,
+            height: height,
+            width: width,
             fit: BoxFit.cover,
             errorBuilder: (context, error, stackTrace) {
               return Container(
-                height: 82,
-                width: 82,
+                height: height,
+                width: width,
                 color: cream,
                 child: Icon(
                   _getPlaceIcon(place.category),
@@ -250,7 +250,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
       _selectedAttractionFilter == AttractionFilter.all;
 
   String get _resultsLabel => _popularSelected && _compactTripExplore
-      ? 'Popular places'
+      ? 'Top places'
       : _customCategoryLabel ?? (_selectedCategory == ExplorePlaceCategory.attractions &&
           _selectedAttractionFilter != AttractionFilter.all
           ? _selectedAttractionFilter.label : _selectedCategory.label);
@@ -541,6 +541,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
   @override
   Widget build(BuildContext context) {
     final trip = widget.trip;
+    if (_compactTripExplore && trip != null) {
+      return _buildTripExplore(trip);
+    }
 
     return Scaffold(
       backgroundColor: cream,
@@ -573,13 +576,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     ],
                   ],
                   if (widget.resultsOnly && (trip?.destinations.length ?? 0) > 1) _tripCityPicker(trip!),
-                  if (!_compactTripExplore) ...[
-                    if (_selectedCategory == ExplorePlaceCategory.attractions &&
-                        _customCategories == null)
-                      _buildAttractionFilters(),
-                    const SizedBox(height: 12),
-                    _buildPlaceSearchField(),
-                  ],
+                  if (_selectedCategory == ExplorePlaceCategory.attractions &&
+                      _customCategories == null)
+                    _buildAttractionFilters(),
+                  const SizedBox(height: 12),
+                  _buildPlaceSearchField(),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
                     child: Row(
@@ -594,30 +595,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
                             ),
                           ),
                         ),
-                        if (_compactTripExplore)
-                          _tripCategoryMenu()
-                        else
-                          Text(_googlePlaces.isNotEmpty ? 'Google Maps' : 'Geoapify · OSM',
-                            style: const TextStyle(fontSize: 12, color: Color(0xFF5E5E5E))),
+                        Text(_googlePlaces.isNotEmpty ? 'Google Maps' : 'Geoapify · OSM',
+                          style: const TextStyle(fontSize: 12, color: Color(0xFF5E5E5E))),
                       ],
                     ),
                   ),
-                  if (_compactTripExplore && !_isLoading && (_googlePlaces.isNotEmpty || _places.isNotEmpty || _googleFallback))
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
-                      child: Row(children: [
-                        Expanded(child: Text(_googlePlaces.isNotEmpty ? 'Google Maps' : 'Geoapify · OSM',
-                          style: const TextStyle(color: Colors.black54, fontSize: 11))),
-                        if (_googlePlaces.isNotEmpty)
-                          TextButton(onPressed: _showGoogleRankingInfo, child: const Text('About results')),
-                        if (NativeGooglePlacesService.supported)
-                          TextButton(onPressed: () {
-                            setState(() => _useBackup = _googlePlaces.isNotEmpty);
-                            _reloadSelectedPlaces();
-                          }, child: Text(_googlePlaces.isNotEmpty ? 'Other places' : 'Try Google')),
-                      ]),
-                    )
-                  else if (!_compactTripExplore && !_isLoading && NativeGooglePlacesService.supported &&
+                  if (!_isLoading && NativeGooglePlacesService.supported &&
                       (_googlePlaces.isNotEmpty || _googleFallback || _useBackup))
                     Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 8), child: Row(children: [
                       Expanded(child: Text(_googlePlaces.isNotEmpty
@@ -641,6 +624,132 @@ class _ExploreScreenState extends State<ExploreScreen> {
           body: _buildPlaces(),
         ),
       ),
+    );
+  }
+
+  Widget _buildTripExplore(Trip trip) {
+    final city = _selectedDestination?.city ?? trip.city ?? trip.destination;
+    return ListView(
+      key: const PageStorageKey('trip-explore-home'),
+      padding: EdgeInsets.only(top: 18, bottom: 100 + MediaQuery.paddingOf(context).bottom),
+      children: [
+        if (trip.destinations.length > 1) _tripCityPicker(trip),
+        _buildExploreCategoryGrid(),
+        const SizedBox(height: 24),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+          child: Row(children: [
+            Expanded(child: Text('$_resultsLabel in $city',
+              style: const TextStyle(color: darkTeal, fontSize: 20, fontWeight: FontWeight.w800))),
+            if (!_popularSelected)
+              TextButton(onPressed: () => _chooseExploreFilter(ExplorePlaceCategory.attractions),
+                child: const Text('Reset')),
+          ]),
+        ),
+        if (_isLoading || _pendingPlacesLoad)
+          const SizedBox(height: 235, child: Center(child: CircularProgressIndicator(color: teal)))
+        else if (_error != null)
+          _buildMessage(Icons.cloud_off_rounded, _error!, showRetry: true)
+        else if (_googlePlaces.isEmpty && _places.isEmpty)
+          _buildMessage(Icons.travel_explore_rounded, 'No places found in this category.', showRetry: true)
+        else ...[
+          _tripPlaceCarousel(),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
+            child: Row(children: [
+              Expanded(child: Text(_googlePlaces.isNotEmpty
+                ? 'Google Maps' : 'Geoapify · OpenStreetMap',
+                style: const TextStyle(color: Colors.black54, fontSize: 11))),
+              if (_googlePlaces.isNotEmpty)
+                TextButton(onPressed: _showGoogleRankingInfo, child: const Text('About results')),
+              if (NativeGooglePlacesService.supported)
+                TextButton(onPressed: () {
+                  setState(() => _useBackup = _googlePlaces.isNotEmpty);
+                  _reloadSelectedPlaces();
+                }, child: Text(_googlePlaces.isNotEmpty ? 'Other places' : 'Try Google')),
+            ]),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _tripPlaceCarousel() {
+    final google = _googlePlaces.isNotEmpty;
+    return LayoutBuilder(builder: (context, constraints) {
+      final width = (constraints.maxWidth * .72).clamp(220.0, 290.0).toDouble();
+      final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+      final height = 330.0 + (scale > 1 ? (scale - 1) * 160 : 0);
+      return SizedBox(
+        height: height,
+        child: ListView.separated(
+          key: ValueKey('explore-carousel-$_placesRequest'),
+          scrollDirection: Axis.horizontal,
+          scrollCacheExtent: const .pixels(0),
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          itemCount: google ? _googlePlaces.length : _places.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 12),
+          itemBuilder: (context, index) {
+            if (google) {
+              final place = _googlePlaces[index];
+              return SizedBox(width: width, child: GoogleExploreCard(
+                key: ValueKey(place['id']),
+                place: place,
+                category: _customCategoryLabel ?? (_selectedCategory == ExplorePlaceCategory.attractions &&
+                  _selectedAttractionFilter != AttractionFilter.all ? _selectedAttractionFilter.label : _selectedCategory.label),
+                compact: true,
+                loadPhoto: () => _googlePhoto(place),
+                onAdd: widget.trip!.canEdit ? () => _addGooglePlace(place) : null,
+              ));
+            }
+            return SizedBox(width: width, child: _tripBackupCard(_places[index]));
+          },
+        ),
+      );
+    });
+  }
+
+  Widget _tripBackupCard(ExplorePlace place) {
+    void details() => showGooglePlaceDetails(context, name: place.name,
+      latitude: place.latitude, longitude: place.longitude, address: place.address);
+    return Card(
+      margin: EdgeInsets.zero, elevation: 0, color: Colors.white,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18),
+        side: const BorderSide(color: Color(0xFFDCE9EE))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        InkWell(onTap: details, child: _buildPlaceImage(place, width: double.infinity, height: 135)),
+        Expanded(child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            InkWell(onTap: details, child: Text(place.name,
+              style: const TextStyle(color: darkTeal, fontSize: 16, fontWeight: FontWeight.w800))),
+            const SizedBox(height: 5),
+            Text(place.category, style: const TextStyle(color: teal, fontSize: 12, fontWeight: FontWeight.w600)),
+            if (place.address.isNotEmpty)
+              Padding(padding: const EdgeInsets.only(top: 5), child: Text(place.address,
+                maxLines: 2, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.black54, fontSize: 11))),
+          ]),
+        )),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Row(children: [
+          Expanded(child: TextButton(onPressed: details, child: const Text('View details'))),
+          if (widget.trip!.canEdit)
+            AddPlaceToTripButton(place: place, trip: widget.trip, sourceCity: _selectedDestination),
+          StreamBuilder<List<SavedPlace>>(
+            stream: _savedService.getSavedPlaces(),
+            builder: (context, snapshot) {
+              final saved = snapshot.data?.any((item) => item.id == place.id) ?? false;
+              return IconButton(
+                tooltip: saved ? 'Remove from saved' : 'Save place',
+                onPressed: () => _toggleSaved(place),
+                icon: Icon(saved ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                  color: saved ? teal : Colors.black38),
+              );
+            },
+          ),
+        ])),
+      ]),
     );
   }
 
@@ -809,48 +918,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
     );
   }
 
-  Widget _tripCategoryMenu() => PopupMenuButton<String>(
-    tooltip: 'Choose a category',
-    onSelected: (value) {
-      switch (value) {
-        case 'popular':
-          _chooseExploreFilter(ExplorePlaceCategory.attractions);
-        case 'restaurants':
-          _chooseExploreFilter(ExplorePlaceCategory.restaurants);
-        case 'cafes':
-          _chooseExploreFilter(ExplorePlaceCategory.cafes);
-        case 'museums':
-          _chooseExploreFilter(ExplorePlaceCategory.attractions, filter: AttractionFilter.museums);
-        case 'nature':
-          _chooseExploreFilter(ExplorePlaceCategory.attractions, filter: AttractionFilter.nature);
-        case 'photo':
-          _chooseExploreFilter(ExplorePlaceCategory.attractions, filter: AttractionFilter.photoSpots);
-        case 'nightlife':
-          _chooseExploreFilter(ExplorePlaceCategory.nightclubs);
-        case 'bars':
-          _chooseExploreFilter(ExplorePlaceCategory.bars);
-        case 'more':
-          _browseCategories();
-      }
-    },
-    itemBuilder: (_) => const [
-      PopupMenuItem(value: 'popular', child: Text('Popular places')),
-      PopupMenuItem(value: 'restaurants', child: Text('Restaurants')),
-      PopupMenuItem(value: 'cafes', child: Text('Cafes')),
-      PopupMenuItem(value: 'museums', child: Text('Museums')),
-      PopupMenuItem(value: 'nature', child: Text('Parks & nature')),
-      PopupMenuItem(value: 'photo', child: Text('Photo spots')),
-      PopupMenuItem(value: 'nightlife', child: Text('Nightclubs')),
-      PopupMenuItem(value: 'bars', child: Text('Bars')),
-      PopupMenuDivider(),
-      PopupMenuItem(value: 'more', child: Text('More categories')),
-    ],
-    child: const Padding(
-      padding: EdgeInsets.symmetric(horizontal: 5, vertical: 12),
-      child: Text('Categories', style: TextStyle(color: teal, fontWeight: FontWeight.w700, fontSize: 13)),
-    ),
-  );
-
   Future<void> _chooseExploreFilter(
     ExplorePlaceCategory category, {
     AttractionFilter filter = AttractionFilter.all,
@@ -911,6 +978,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   Future<void> _browseCategories() async {
     const choices = <(String, String, List<String>)>[
+      ('📍', 'Popular places', []),
+      ('🍽️', 'Restaurants', ['catering.restaurant']),
+      ('☕', 'Cafes', ['catering.cafe']),
       ('🍕', 'Pizza', ['catering.fast_food.pizza',
           'catering.restaurant.pizza']),
       ('🍝', 'Italian restaurants', ['catering.restaurant.italian']),
@@ -1045,7 +1115,15 @@ class _ExploreScreenState extends State<ExploreScreen> {
     );
 
     if (selected != null && mounted) {
-      await _chooseDetailedCategory(selected.$2, selected.$3);
+      if (selected.$3.isEmpty) {
+        await _chooseExploreFilter(ExplorePlaceCategory.attractions);
+      } else if (selected.$2 == 'Restaurants') {
+        await _chooseExploreFilter(ExplorePlaceCategory.restaurants);
+      } else if (selected.$2 == 'Cafes') {
+        await _chooseExploreFilter(ExplorePlaceCategory.cafes);
+      } else {
+        await _chooseDetailedCategory(selected.$2, selected.$3);
+      }
     }
   }
 
@@ -1085,7 +1163,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
             children: [
               const Expanded(
                 child: Text(
-                  'Categories',
+                  'Browse categories',
                   style: TextStyle(
                     color: darkTeal,
                     fontSize: 20,
@@ -1118,8 +1196,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
             ),
             itemBuilder: (context, index) {
               final entry = visible[index];
-              final selected = _customCategories == null &&
-                  _selectedCategory == entry.$3 &&
+              final selected = (!_compactTripExplore || !_popularSelected) &&
+                  _customCategories == null && _selectedCategory == entry.$3 &&
                   _selectedAttractionFilter == entry.$4;
               return Material(
                 color: selected

@@ -6,11 +6,12 @@ import 'google_place_details_sheet.dart';
 /// Live Google results only. The add callback must save independent data.
 class GoogleExploreCard extends StatefulWidget {
   const GoogleExploreCard({super.key, required this.place, required this.category,
-    required this.loadPhoto, this.onAdd});
+    required this.loadPhoto, this.onAdd, this.compact = false});
   final Map<String, dynamic> place;
   final String category;
   final Future<Map<String, dynamic>?> Function() loadPhoto;
   final Future<void> Function()? onAdd;
+  final bool compact;
 
   @override
   State<GoogleExploreCard> createState() => _GoogleExploreCardState();
@@ -74,12 +75,7 @@ class _GoogleExploreCardState extends State<GoogleExploreCard> {
     final rating = p['rating'] as num?;
     final hours = (p['hours'] as List? ?? []).whereType<String>().toList();
     final address = p['address']?.toString() ?? '';
-    return Card(
-      margin: EdgeInsets.zero, color: Colors.white, elevation: 0,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20),
-        side: const BorderSide(color: Color(0xFFDCE9EE))),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    final content = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         FutureBuilder<Map<String, dynamic>?>(
           future: _photo,
           builder: (context, snapshot) {
@@ -87,7 +83,7 @@ class _GoogleExploreCardState extends State<GoogleExploreCard> {
             final url = data?['photoUrl']?.toString() ?? '';
             return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               InkWell(onTap: _details, child: SizedBox(
-                height: 182, width: double.infinity,
+                height: widget.compact ? 135 : 182, width: double.infinity,
                 child: url.startsWith('https://')
                     ? Image.network(url, fit: BoxFit.cover,
                         errorBuilder: (_, _, _) => _placeholder(false))
@@ -106,11 +102,11 @@ class _GoogleExploreCardState extends State<GoogleExploreCard> {
             ]);
           },
         ),
-        Padding(padding: const EdgeInsets.all(15), child: Column(
+        Padding(padding: EdgeInsets.all(widget.compact ? 11 : 15), child: Column(
           crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(child: InkWell(onTap: _details, child: Text(p['name'] as String,
-                style: const TextStyle(fontSize: 20, color: _dark, fontWeight: FontWeight.w800)))),
+                style: TextStyle(fontSize: widget.compact ? 16 : 20, color: _dark, fontWeight: FontWeight.w800)))),
               if (widget.onAdd != null) IconButton(
                 tooltip: 'Add to itinerary', onPressed: _adding ? null : _add,
                 icon: _adding ? const SizedBox(width: 20, height: 20,
@@ -126,10 +122,12 @@ class _GoogleExploreCardState extends State<GoogleExploreCard> {
                 style: const TextStyle(color: _dark, fontWeight: FontWeight.w600))),
             ]),
             if (address.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 7),
-              child: Text(address, style: const TextStyle(color: Color(0xFF527487), fontSize: 13))),
+              child: Text(address, maxLines: widget.compact ? 2 : null,
+                overflow: widget.compact ? TextOverflow.ellipsis : null,
+                style: const TextStyle(color: Color(0xFF527487), fontSize: 13))),
             if (p['status'] == 'CLOSED_TEMPORARILY')
               const Text('Temporarily closed', style: TextStyle(color: Colors.red)),
-            if (hours.isNotEmpty) ...[
+            if (!widget.compact && hours.isNotEmpty) ...[
               const SizedBox(height: 8),
               InkWell(onTap: _details, child: Row(children: [
                 const Icon(Icons.access_time_rounded, color: _teal, size: 17),
@@ -138,18 +136,33 @@ class _GoogleExploreCardState extends State<GoogleExploreCard> {
               ])),
             ],
             for (final credit in (p['credits'] as List? ?? [])) ..._credits(credit),
-            const SizedBox(height: 8),
-            Row(children: [
-              const Text('Google Maps', style: TextStyle(color: Color(0xFF5E5E5E),
-                fontSize: 12, fontWeight: FontWeight.w400)),
-              const Spacer(),
-              TextButton(onPressed: _details, child: const Text('View details')),
-            ]),
+            if (!widget.compact) ...[
+              const SizedBox(height: 8),
+              _footer(),
+            ],
           ],
         )),
-      ]),
+      ]);
+    return Card(
+      margin: EdgeInsets.zero, color: Colors.white, elevation: 0,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18),
+        side: const BorderSide(color: Color(0xFFDCE9EE))),
+      child: widget.compact
+        ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Expanded(child: SingleChildScrollView(child: content)),
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: _footer()),
+          ])
+        : content,
     );
   }
+
+  Widget _footer() => Row(children: [
+    const Text('Google Maps', style: TextStyle(color: Color(0xFF5E5E5E),
+      fontSize: 12, fontWeight: FontWeight.w400)),
+    const Spacer(),
+    TextButton(onPressed: _details, child: const Text('View details')),
+  ]);
 
   Widget _placeholder(bool loading) => ColoredBox(
     color: const Color(0xFFE4F1F4),
