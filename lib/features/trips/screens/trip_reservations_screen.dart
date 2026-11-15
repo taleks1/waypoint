@@ -779,14 +779,14 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
   );
 
   Widget _pickerField(String label, String value, String hint, IconData icon,
-      VoidCallback onTap, {VoidCallback? clear}) => Padding(
+      VoidCallback onTap, {VoidCallback? clear, bool compact = false}) => Padding(
     padding: const EdgeInsets.only(bottom: 10),
     child: InkWell(
       borderRadius: BorderRadius.circular(13),
       onTap: _saving ? null : onTap,
       child: InputDecorator(
         decoration: _decoration(label).copyWith(
-          prefixIcon: Icon(icon, color: _teal, size: 18),
+          prefixIcon: compact ? null : Icon(icon, color: _teal, size: 18),
           prefixIconConstraints: const BoxConstraints(minWidth: 32),
           suffixIconConstraints: const BoxConstraints(minWidth: 32),
           contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
@@ -830,18 +830,54 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
     setState(() => controller.text = selected);
   }
 
+  Future<void> _pickFlightEndpoint(bool arrival) async {
+    FocusScope.of(context).unfocus();
+    final airport = arrival ? _arrivalAirport : _departureAirport;
+    final terminal = arrival ? _arrivalTerminal : _departureTerminal;
+    final action = await showModalBottomSheet<String>(
+      context: context, useSafeArea: true, showDragHandle: true,
+      builder: (sheetContext) => SafeArea(top: false, child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 0, 18, 14),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(arrival ? 'Arrival' : 'Departure',
+            style: const TextStyle(color: _dark, fontSize: 20, fontWeight: FontWeight.w800)),
+          ListTile(
+            leading: const Icon(Icons.flight_outlined, color: _teal),
+            title: const Text('Airport'),
+            subtitle: Text(airport.text.isEmpty ? 'Choose airport' : airport.text),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => Navigator.pop(sheetContext, 'airport'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.door_front_door_outlined, color: _teal),
+            title: const Text('Terminal (optional)'),
+            subtitle: Text(terminal.text.isEmpty ? 'Not set' : terminal.text),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => Navigator.pop(sheetContext, 'terminal'),
+          ),
+        ]),
+      )),
+    );
+    if (!mounted || action == null) return;
+    if (action == 'airport') {
+      await _pickAirport(arrival);
+    } else if (action == 'terminal') {
+      await _pickTerminal(arrival);
+    }
+  }
+
   Widget _flightEndpoint(bool arrival) {
     final airport = arrival ? _arrivalAirport : _departureAirport;
     final terminal = arrival ? _arrivalTerminal : _departureTerminal;
     final label = arrival ? 'Arrival' : 'Departure';
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _pickerField('$label airport', airport.text, 'Choose airport',
+      _pickerField('$label airport / terminal',
+        [airport.text, if (terminal.text.isNotEmpty) 'Terminal ${terminal.text}']
+            .where((value) => value.isNotEmpty).join(' · '),
+        'Select airport and terminal',
         arrival ? Icons.flight_land_outlined : Icons.flight_takeoff_outlined,
-        () => _pickAirport(arrival),
-        clear: airport.text.isEmpty ? null : () => _clearAirport(arrival)),
-      _pickerField('$label terminal', terminal.text, 'Select terminal (optional)',
-        Icons.door_front_door_outlined, () => _pickTerminal(arrival),
-        clear: terminal.text.isEmpty ? null : () => setState(terminal.clear)),
+        () => _pickFlightEndpoint(arrival),
+        clear: airport.text.isEmpty && terminal.text.isEmpty ? null : () => _clearAirport(arrival)),
       _scheduleRow(arrival),
     ]);
   }
@@ -850,11 +886,11 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
     final date = end ? _endDate : _date;
     final time = end ? _endTime : _startTime;
     return LayoutBuilder(builder: (context, constraints) {
-      final dateField = _pickerField('Date', date == null ? '' : _dateLabel(context, date),
-        'Choose date', Icons.calendar_today_outlined, () => _pickDate(end),
+      final dateField = _pickerField('Date', date == null ? '' : MaterialLocalizations.of(context).formatShortDate(date),
+        'Choose date', Icons.calendar_today_outlined, () => _pickDate(end), compact: true,
         clear: end && date != null ? () => setState(() => _endDate = null) : null);
       final timeField = _pickerField('Time', time, 'Optional',
-        Icons.schedule_outlined, () => _pickTime(end),
+        Icons.schedule_outlined, () => _pickTime(end), compact: true,
         clear: time.isEmpty ? null : () => setState(() {
           if (end) {
             _endTime = '';
@@ -862,7 +898,7 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
             _startTime = '';
           }
         }));
-      if (constraints.maxWidth < 310) {
+      if (constraints.maxWidth < 240) {
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [dateField, timeField]);
       }
