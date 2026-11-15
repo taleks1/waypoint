@@ -127,8 +127,15 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun logFailure(operation: String, error: Exception) {
-        val code = (error as? ApiException)?.statusCode
-        Log.w("WaypointPlaces", "$operation failed (status=${code ?: "unknown"})")
+        val apiError = error as? ApiException
+        val code = apiError?.statusCode
+        // Preserve the actual SDK diagnostic without exposing API keys in logcat.
+        val message = (apiError?.statusMessage ?: error.message ?: error.javaClass.simpleName)
+            .replace(Regex("AIza[0-9A-Za-z_-]{20,}"), "[redacted]")
+            .replace(Regex("(?i)(api[_-]?key|key)=[^&\\s]+"), "$1=[redacted]")
+            .replace(Regex("[\\r\\n]+"), " ")
+            .take(500)
+        Log.w("WaypointPlaces", "$operation failed (status=${code ?: "unknown"}, message=$message)")
     }
 
     private fun aliases(name: String): Set<String> {
@@ -170,7 +177,7 @@ class MainActivity : FlutterActivity() {
         val request = SearchByTextRequest.builder(
             name,
             detailsFields()
-        ).setLocationRestriction(bounds).setMaxResultCount(10).build()
+        ).setLocationBias(bounds).setMaxResultCount(10).build()
         sdk.searchByText(request).addOnSuccessListener { response ->
             val expected = aliases(name)
             val candidates = response.places.filter { place ->
@@ -189,9 +196,11 @@ class MainActivity : FlutterActivity() {
             }
             // Multiple nearby branches with the same name are ambiguous.
             if (matches.size != 1) {
+                Log.d("WaypointPlaces", "lookup returned ${response.places.size} candidates; ${matches.size} verified matches")
                 result.success(null)
             } else {
                 val id = matches.first().id!!
+                Log.d("WaypointPlaces", "lookup verified one matching place")
                 matchedIds.edit().putString(cacheKey, id).apply()
                 // Text Search already returned the full live details; no extra Details request.
                 respondWithPlace(sdk, matches.first(), id, deferPhoto, result)
@@ -223,13 +232,15 @@ class MainActivity : FlutterActivity() {
             Place.Field.FORMATTED_ADDRESS, Place.Field.ADDRESS_COMPONENTS, Place.Field.RATING, Place.Field.USER_RATING_COUNT,
             Place.Field.OPENING_HOURS, Place.Field.BUSINESS_STATUS, Place.Field.GOOGLE_MAPS_URI,
             Place.Field.PHOTO_METADATAS)
-        val builder = SearchByTextRequest.builder(query, fields)
-            .setLocationRestriction(bounds).setMaxResultCount(20)
+        val builder = SearchByTextRequest.builder(query, fields).setMaxResultCount(20)
         if (categorical) {
+            builder.setLocationRestriction(bounds)
             builder.setRankPreference(SearchByTextRequest.RankPreference.RELEVANCE)
             if (includedType.isNotBlank()) {
                 builder.setIncludedType(includedType).setStrictTypeFiltering(true)
             }
+        } else {
+            builder.setLocationBias(bounds)
         }
         val request = builder.build()
         sdk.searchByText(request).addOnSuccessListener { response ->
@@ -258,6 +269,7 @@ class MainActivity : FlutterActivity() {
                         "hasPhoto" to (photo != null),
                         "credits" to (place.attributions ?: emptyList<String>()).map { credits(it) })
                 }
+                Log.d("WaypointPlaces", "category search returned ${places.size} verified results")
                 result.success(places)
             }
         }.addOnFailureListener { error ->
