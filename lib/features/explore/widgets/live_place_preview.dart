@@ -135,8 +135,9 @@ class LivePlaceRating extends StatelessWidget {
 /// Keep all required source and author credits visible, using the card width
 /// instead of forcing names into a narrow thumbnail column.
 class LivePlaceCredits extends StatelessWidget {
-  const LivePlaceCredits({super.key, required this.details});
+  const LivePlaceCredits({super.key, required this.details, this.photoDetails});
   final Future<Map<String, dynamic>?>? details;
+  final Future<Map<String, dynamic>?>? photoDetails;
   static const _style = TextStyle(fontSize: 12, color: Color(0xFF526570));
 
   Future<void> _open(String? url) async {
@@ -164,8 +165,16 @@ class LivePlaceCredits extends StatelessWidget {
   @override
   Widget build(BuildContext context) => FutureBuilder<Map<String, dynamic>?>(
     future: details, builder: (context, snapshot) {
-      final data = snapshot.data;
-      if (data == null) return const SizedBox.shrink();
+      final base = snapshot.data;
+      if (base == null) return const SizedBox.shrink();
+      return FutureBuilder<Map<String, dynamic>?>(
+        future: photoDetails,
+        builder: (context, photoSnapshot) => _buildCredits(photoSnapshot.data ?? base),
+      );
+    },
+  );
+
+  Widget _buildCredits(Map<String, dynamic> data) {
       final hasPhoto = (data['photoUrl']?.toString() ?? '').startsWith('https://');
       return Padding(padding: const EdgeInsets.only(top: 5),
         child: Wrap(spacing: 8, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center,
@@ -179,6 +188,5 @@ class LivePlaceCredits extends StatelessWidget {
             ],
             for (final credit in (data['credits'] as List? ?? [])) ..._credits(credit),
           ]));
-    },
-  );
+  }
 }

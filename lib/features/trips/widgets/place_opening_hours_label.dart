@@ -119,7 +119,7 @@ class _PlaceOpeningHoursLabelState extends State<PlaceOpeningHoursLabel>
     } catch (_) {
       // Continue to the independent schedule if no live details are available.
     }
-    if (widget.liveDetails == null && GoogleTopPlacesService.isConfigured && placeId?.isNotEmpty == true) {
+    if (GoogleTopPlacesService.isConfigured && placeId?.isNotEmpty == true) {
       try {
         final result = await GoogleTopPlacesService().openingHours(
           tripId: widget.tripId,

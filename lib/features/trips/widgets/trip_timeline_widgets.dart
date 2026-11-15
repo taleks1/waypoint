@@ -211,7 +211,7 @@ class TripTimelinePlaceCard extends StatelessWidget {
                   ),
                 ),
               ),
-              LivePlaceCredits(details: photoDetails),
+              LivePlaceCredits(details: details, photoDetails: photoDetails),
               if (expanded) ...this.details,
             ],
           ),

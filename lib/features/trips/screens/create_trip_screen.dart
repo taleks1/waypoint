@@ -1539,7 +1539,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
                               size: 23,
                             ),
                           ]),
-                          LivePlaceCredits(details: photoDetails),
+                          LivePlaceCredits(details: details, photoDetails: photoDetails),
                           ],
                         ),
                       ),
