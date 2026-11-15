@@ -563,6 +563,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
     var category = _categoryFilter;
     var payer = _payerFilter;
     var range = _dateFilter;
+    var city = _cityFilter;
     final applied = await showModalBottomSheet<bool>(
       context: context, useSafeArea: true, isScrollControlled: true,
       showDragHandle: true, backgroundColor: Colors.white,
@@ -627,7 +628,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
               const SizedBox(height: 10),
               FilledButton(onPressed: () => Navigator.pop(sheet, true), child: const Text('Apply filters')),
               TextButton(onPressed: () {
-                category = null; payer = null; range = null;
+                category = null; payer = null; range = null; city = null;
                 Navigator.pop(sheet, true);
               }, child: const Text('Clear filters')),
             ]),
@@ -635,7 +636,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
       )),
     );
     if (!mounted || applied != true) return;
-    setState(() { _categoryFilter = category; _payerFilter = payer; _dateFilter = range; });
+    setState(() { _categoryFilter = category; _payerFilter = payer; _dateFilter = range; _cityFilter = city; });
   }
 
   double? _groupAmount(BudgetExpenseGroup<QueryDocumentSnapshot<Map<String, dynamic>>> group) {
@@ -742,7 +743,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
     );
   }
 
-  Widget _citySpending(BudgetCitySpending breakdown, bool available) {
+  Widget _citySpending(BudgetCitySpending breakdown, bool available, bool linksFailed) {
     final rows = breakdown.rows;
     final total = rows.fold<double>(0, (sum, row) => sum + row.amount);
     return Container(
@@ -757,8 +758,8 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
             TextButton(onPressed: () => setState(() => _cityFilter = null), child: const Text('Show all')),
         ]),
         if (!available)
-          const Text('Loading trip links… City breakdown will be available when they load.',
-            style: TextStyle(color: muted, fontSize: 12))
+          Text(linksFailed ? 'City breakdown unavailable. Trip totals are still shown above.' :
+            'Loading trip links…', style: const TextStyle(color: muted, fontSize: 12))
         else ...[
           const Text('Tap a city to filter expenses', style: TextStyle(color: muted, fontSize: 12)),
           const SizedBox(height: 10),
@@ -1332,7 +1333,8 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                         ),
                       ),
                     if (citySpending != null)
-                      _citySpending(citySpending, cityAvailable),
+                      _citySpending(citySpending, cityAvailable,
+                        reservationSnapshot.hasError || activitySnapshot.hasError),
                     if (roster.length > 1)
                       _personalBalances(personalBalances, roster, tripData, expenses),
                     Padding(
