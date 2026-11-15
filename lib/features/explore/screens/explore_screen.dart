@@ -9,6 +9,7 @@ import '../models/explore_place.dart';
 import '../services/explore_place_service.dart';
 import '../widgets/add_place_to_trip_button.dart';
 import '../widgets/trip_top_searches.dart';
+import '../widgets/google_place_details_sheet.dart';
 
 class ExploreScreen extends StatefulWidget {
   final Trip? trip;
@@ -1192,6 +1193,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
+                TextButton(onPressed: () => showGooglePlaceDetails(context, name: place.name,
+                  latitude: place.latitude, longitude: place.longitude, address: place.address),
+                  style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 32),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                  child: const Text('Google place details')),
                 if (place.address.isNotEmpty) ...[
                   const SizedBox(height: 4),
                   Text(

@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../explore/services/explore_place_service.dart';
+import '../../explore/widgets/google_place_details_sheet.dart';
 import '../../saved/models/saved_place.dart';
 import '../../saved/services/saved_place_service.dart';
 import '../models/itinerary_activity.dart';
@@ -784,9 +785,12 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
               )
             else
               TextButton.icon(
-                onPressed: () => _openGooglePlace(activity),
+                onPressed: () => activity.latitude != null && activity.longitude != null
+                  ? showGooglePlaceDetails(context, name: activity.title, latitude: activity.latitude!,
+                      longitude: activity.longitude!, address: activity.address ?? '')
+                  : _openGooglePlace(activity),
                 icon: const Icon(Icons.star_outline_rounded, size: 18),
-                label: const Text('Google reviews'),
+                label: const Text('Google place details'),
               ),
             if (widget.trip.canEdit && activity.reservationId == null)
             PopupMenuButton<String>(
@@ -835,8 +839,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
           ),
           const SizedBox(height: 8),
           const Text(
-            'Google reviews open in Google Maps. '
-            'Google ratings are not yet imported into Waypoint.',
+            'Google place details are loaded on request. Ratings and hours are not saved in your itinerary.',
             style: TextStyle(color: muted, fontSize: 10),
           ),
         ],

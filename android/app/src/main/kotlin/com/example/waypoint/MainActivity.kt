@@ -1,5 +1,141 @@
 package com.example.waypoint
 
+import android.content.pm.PackageManager
+import android.location.Location
+import android.text.Html
+import android.text.style.URLSpan
+import com.google.android.gms.maps.model.LatLng
+import com.google.android.libraries.places.api.Places
+import com.google.android.libraries.places.api.model.Place
+import com.google.android.libraries.places.api.model.RectangularBounds
+import com.google.android.libraries.places.api.net.FetchPlaceRequest
+import com.google.android.libraries.places.api.net.FetchResolvedPhotoUriRequest
+import com.google.android.libraries.places.api.net.PlacesClient
+import com.google.android.libraries.places.api.net.SearchByTextRequest
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+import java.text.Normalizer
+import java.util.Locale
+import kotlin.math.cos
 
-class MainActivity : FlutterActivity()
+class MainActivity : FlutterActivity() {
+    private var client: PlacesClient? = null
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "waypoint/google_places")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "details" -> {
+                        val name = call.argument<String>("name").orEmpty().trim()
+                        val lat = call.argument<Double>("latitude")
+                        val lng = call.argument<Double>("longitude")
+                        val address = call.argument<String>("address").orEmpty()
+                        if (name.isEmpty() || lat == null || lng == null ||
+                            !lat.isFinite() || !lng.isFinite() || lat !in -90.0..90.0 || lng !in -180.0..180.0) {
+                            result.error("invalid_place", "A valid name and coordinates are required.", null)
+                        } else {
+                            try {
+                                lookup(name, address, lat, lng, result)
+                            } catch (_: Exception) {
+                                result.error("places_unavailable", "Google Places is unavailable.", null)
+                            }
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    private fun placesClient(): PlacesClient {
+        client?.let { return it }
+        val key = packageManager.getApplicationInfo(packageName, PackageManager.GET_META_DATA)
+            .metaData?.getString("com.google.android.geo.API_KEY").orEmpty()
+        require(key.isNotBlank() && key != "YOUR_API_KEY")
+        if (!Places.isInitialized()) {
+            Places.initializeWithNewPlacesApiEnabled(applicationContext, key, Locale.ENGLISH)
+        }
+        return Places.createClient(applicationContext).also { client = it }
+    }
+
+    private fun normalized(text: String): String =
+        Normalizer.normalize(text.lowercase(Locale.ROOT), Normalizer.Form.NFD)
+            .replace(Regex("\\p{M}+"), "").replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+
+    private fun distance(lat: Double, lng: Double, location: LatLng): Float {
+        val meters = FloatArray(1)
+        Location.distanceBetween(lat, lng, location.latitude, location.longitude, meters)
+        return meters[0]
+    }
+
+    private fun lookup(name: String, address: String, lat: Double, lng: Double, result: MethodChannel.Result) {
+        val sdk = placesClient()
+        // Only search around the known Geoapify point. Never silently select a different place.
+        val radiusLat = 0.01
+        val radiusLng = (0.01 / cos(Math.toRadians(lat)).coerceAtLeast(0.05)).coerceAtMost(0.2)
+        val bounds = RectangularBounds.newInstance(
+            LatLng((lat - radiusLat).coerceAtLeast(-90.0), (lng - radiusLng + 540.0) % 360.0 - 180.0),
+            LatLng((lat + radiusLat).coerceAtMost(90.0), (lng + radiusLng + 540.0) % 360.0 - 180.0)
+        )
+        val request = SearchByTextRequest.builder(
+            listOf(name, address).filter { it.isNotBlank() }.joinToString(", "),
+            listOf(Place.Field.ID, Place.Field.DISPLAY_NAME, Place.Field.LOCATION)
+        ).setLocationRestriction(bounds).setMaxResultCount(5).build()
+        sdk.searchByText(request).addOnSuccessListener { response ->
+            val matches = response.places.filter { place ->
+                val location = place.location
+                location != null && normalized(place.displayName.orEmpty()) == normalized(name) &&
+                    distance(lat, lng, location) <= 500 && !place.id.isNullOrBlank()
+            }
+            // Multiple nearby branches with the same name are ambiguous.
+            if (matches.size != 1) {
+                result.success(null)
+            } else {
+                fetchDetails(sdk, matches.first().id!!, result)
+            }
+        }.addOnFailureListener {
+            result.error("places_unavailable", "Google Places search failed or quota reached.", null)
+        }
+    }
+
+    private fun credits(html: String): Map<String, Any> {
+        val text = Html.fromHtml(html, Html.FROM_HTML_MODE_LEGACY)
+        return mapOf("text" to text.toString(), "links" to text.getSpans(0, text.length, URLSpan::class.java)
+            .map { mapOf("name" to text.subSequence(text.getSpanStart(it), text.getSpanEnd(it)).toString(), "url" to it.url) })
+    }
+
+    private fun fetchDetails(sdk: PlacesClient, id: String, result: MethodChannel.Result) {
+        val fields = listOf(Place.Field.ID, Place.Field.DISPLAY_NAME, Place.Field.FORMATTED_ADDRESS,
+            Place.Field.RATING, Place.Field.USER_RATING_COUNT, Place.Field.OPENING_HOURS,
+            Place.Field.BUSINESS_STATUS, Place.Field.GOOGLE_MAPS_URI, Place.Field.PHOTO_METADATAS)
+        sdk.fetchPlace(FetchPlaceRequest.newInstance(id, fields)).addOnSuccessListener { response ->
+            val place = response.place
+            val data = mutableMapOf<String, Any?>(
+                "id" to id, "name" to place.displayName, "address" to place.formattedAddress,
+                "rating" to place.rating, "ratingCount" to place.userRatingCount,
+                "hours" to (place.openingHours?.weekdayText ?: emptyList<String>()),
+                "status" to place.businessStatus?.name,
+                "mapsUrl" to place.googleMapsUri?.toString(),
+                "credits" to (place.attributions ?: emptyList<String>()).map { credits(it) }
+            )
+            val photo = place.photoMetadatas?.firstOrNull()
+            if (photo == null) {
+                result.success(data)
+            } else {
+                val request = FetchResolvedPhotoUriRequest.builder(photo).setMaxWidth(640).setMaxHeight(480).build()
+                sdk.fetchResolvedPhotoUri(request).addOnSuccessListener { image ->
+                    data["photoUrl"] = image.uri.toString()
+                    data["photoMapsUrl"] = photo.googleMapsUri?.toString()
+                    data["photoCredit"] = credits(photo.attributions)
+                    data["authors"] = photo.authorAttributions?.asList()?.map {
+                        mapOf("name" to it.name, "url" to it.uri, "avatar" to it.photoUri)
+                    } ?: emptyList<Map<String, String?>>()
+                    result.success(data)
+                }.addOnFailureListener { result.success(data) }
+            }
+        }.addOnFailureListener {
+            result.error("places_unavailable", "Google Places details failed or quota reached.", null)
+        }
+    }
+}
