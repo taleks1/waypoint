@@ -55,7 +55,9 @@ class PopularPlaceDiscovery {
     List<String>? allowedCategories,
   }) async {
     if (!AiTripPlannerService.isConfigured || FirebaseAuth.instance.currentUser == null ||
-        countryCode.length != 2) return [];
+        countryCode.length != 2) {
+      return [];
+    }
     final groups = interests.where(categories.containsKey).toSet().toList();
     if (groups.isEmpty) groups.add('History');
     try {
@@ -92,7 +94,9 @@ class PopularPlaceDiscovery {
       final seenNames = <String>{};
       for (final row in rows.take(12)) {
         if (row is! Map || row['name'] is! String || row['localName'] is! String ||
-            !groups.contains(row['interest'])) continue;
+            !groups.contains(row['interest'])) {
+          continue;
+        }
         final names = <String>{(row['name'] as String).trim(), (row['localName'] as String).trim()}
             .where((name) => name.isNotEmpty && name.length <= 120).toList();
         if (names.isEmpty || !seenNames.add(normalize(names.first))) continue;
