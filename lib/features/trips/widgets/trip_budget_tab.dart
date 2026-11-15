@@ -12,6 +12,8 @@ import '../models/trip_reservation.dart';
 import '../services/trip_reservation_service.dart';
 import '../models/budget_expense_group.dart';
 import '../models/budget_city_spending.dart';
+import '../models/personal_trip_budget.dart';
+import '../services/personal_trip_budget_service.dart';
 import '../models/itinerary_activity.dart';
 import '../services/itinerary_service.dart';
 import '../../home/services/profile_push_service.dart';
@@ -47,6 +49,9 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
   late final Stream<List<TripReservation>> _reservations;
   late final Stream<List<ItineraryActivity>> _activities;
   String? _cityFilter;
+  bool _showMyBudget = false;
+  String? _personalCurrency;
+  final _personalBudgetService = PersonalTripBudgetService();
   String? _categoryFilter;
   String? _payerFilter;
   DateTimeRange? _dateFilter;
@@ -366,11 +371,11 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
     );
   }
 
-  Future<void> _addExpense() async {
+  Future<void> _addExpense({String? currency}) async {
     await showTripExpenseSheet(
       context,
       trip: widget.trip,
-      preferredCurrency: _currency,
+      preferredCurrency: currency ?? _currency,
     );
   }
 
@@ -743,6 +748,245 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
     );
   }
 
+  Widget _budgetViewPicker() => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+    child: SegmentedButton<bool>(
+      segments: const [
+        ButtonSegment(value: false, label: Text('Trip budget'), icon: Icon(Icons.groups_outlined)),
+        ButtonSegment(value: true, label: Text('My budget'), icon: Icon(Icons.person_outline)),
+      ],
+      selected: {_showMyBudget},
+      showSelectedIcon: false,
+      onSelectionChanged: (selected) => setState(() => _showMyBudget = selected.single),
+    ),
+  );
+
+  Future<void> _editPersonalTarget(double current, String currency) async {
+    final key = GlobalKey<FormState>();
+    var input = current > 0 ? current.toStringAsFixed(2) : '';
+    double? amount() => double.tryParse(input.trim().replaceAll(',', '.'));
+    final result = await showDialog<double>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('My budget'),
+        content: Form(key: key, child: Column(mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Only you can see this limit. Enter 0 to remove it.'),
+            const SizedBox(height: 12),
+            TextFormField(
+              initialValue: input,
+              autofocus: true,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: InputDecoration(labelText: 'Budget ($currency)'),
+              onChanged: (value) => input = value,
+              validator: (_) {
+                final value = amount();
+                return value == null || !value.isFinite || value < 0 || value > 1000000000
+                  ? 'Enter a valid budget.' : null;
+              },
+            ),
+          ])),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('Cancel')),
+          FilledButton(onPressed: () {
+            if (key.currentState?.validate() == true) {
+              Navigator.pop(dialog, amount());
+            }
+          }, child: const Text('Save')),
+        ],
+      ),
+    );
+    if (!mounted || result == null) return;
+    try {
+      await _personalBudgetService.save(widget.trip.id, amount: result, currency: currency);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not save your personal budget.')));
+    }
+  }
+
+  Widget _myBudget(List<QueryDocumentSnapshot<Map<String, dynamic>>> expenses,
+      List<TripMember> members, Map<String, dynamic> tripData) {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final memberId = canonicalTripMemberId(members, uid);
+    final personal = personalBudgetSpending(expenses, dataFor: (expense) => expense.data(),
+      members: members, memberId: memberId);
+    final balances = personalExpenseBalances(expenses.map((expense) => expense.data()), members, uid);
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: _profileStream,
+      builder: (context, snapshot) {
+        final settings = PersonalTripBudget.fromProfile(snapshot.data?.data(), widget.trip.id);
+        final currency = _personalCurrency ?? settings.currency ?? _currency;
+        final target = settings.target(currency);
+        var privateSpent = 0.0;
+        var sharedSpent = 0.0;
+        var unavailable = 0;
+        var conversions = false;
+        for (final entry in personal.entries) {
+          final value = _rates.convert(entry.share.amount, entry.share.currency, currency);
+          if (value == null) {
+            unavailable++;
+            continue;
+          }
+          if (entry.share.currency != currency) conversions = true;
+          if (entry.share.personal) {
+            privateSpent += value;
+          } else {
+            sharedSpent += value;
+          }
+        }
+        final spent = privateSpent + sharedSpent;
+        final over = target > 0 && spent > target;
+        final rows = personal.entries.toList()
+          ..sort((a, b) => _expenseDate(b.item.data()).compareTo(_expenseDate(a.item.data())));
+        final canEditTarget = snapshot.hasData && !snapshot.hasError && uid != null;
+        return Stack(children: [
+          ListView(
+            key: const PageStorageKey('personal-budget'),
+            padding: const EdgeInsets.only(bottom: 115),
+            children: [
+              _budgetViewPicker(),
+              Container(
+                margin: const EdgeInsets.symmetric(horizontal: 16),
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(color: darkTeal, borderRadius: BorderRadius.circular(18)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Row(children: [
+                    const Expanded(child: Text('My total spending', style: TextStyle(color: Colors.white70, fontSize: 13))),
+                    TextButton.icon(
+                      onPressed: () async {
+                        final chosen = await showTripCurrencyPicker(context, currency);
+                        if (chosen != null && mounted) {
+                          setState(() => _personalCurrency = chosen);
+                        }
+                      },
+                      style: TextButton.styleFrom(foregroundColor: Colors.white),
+                      icon: const Icon(Icons.currency_exchange, size: 17), label: Text(currency),
+                    ),
+                  ]),
+                  Text(formatTripMoney(spent, currency), style: const TextStyle(color: Colors.white,
+                    fontSize: 29, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 12),
+                  LinearProgressIndicator(value: target > 0 ? (spent / target).clamp(0.0, 1.0) : 0,
+                    minHeight: 7, borderRadius: BorderRadius.circular(8), backgroundColor: Colors.white24,
+                    color: over ? const Color(0xFFFFB4A9) : const Color(0xFF9FE1E8)),
+                  Row(children: [
+                    Expanded(child: Text(snapshot.hasError ? 'Personal budget unavailable' :
+                      !snapshot.hasData ? 'Loading your budget…' : target > 0 ?
+                        'My budget: ${formatTripMoney(target, currency)}' : 'Set your personal budget',
+                      style: const TextStyle(color: Colors.white, fontSize: 13))),
+                    IconButton(tooltip: 'Edit my budget', onPressed: canEditTarget ?
+                      () => _editPersonalTarget(target, currency) : null,
+                      icon: const Icon(Icons.edit_outlined, color: Colors.white, size: 19)),
+                  ]),
+                  if (target > 0)
+                    Text(over ? 'Over budget by ${formatTripMoney(spent - target, currency)}' :
+                      'Remaining: ${formatTripMoney(target - spent, currency)}',
+                      style: TextStyle(color: over ? const Color(0xFFFFB4A9) : Colors.white,
+                        fontSize: 14, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 8),
+                  const Text('Your budget is private. Shared expense amounts remain visible according to trip permissions.',
+                    style: TextStyle(color: Colors.white70, fontSize: 11, height: 1.4)),
+                ]),
+              ),
+              Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 0), child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(child: _personalStat('Personal expenses', privateSpent, currency)),
+                  const SizedBox(width: 8),
+                  Expanded(child: _personalStat('My shared expenses', sharedSpent, currency)),
+                ],
+              )),
+              if (unavailable > 0 || personal.unresolvedCount > 0 || conversions)
+                Padding(padding: const EdgeInsets.fromLTRB(20, 12, 20, 0), child: Text(
+                  [
+                    if (conversions) 'Converted amounts are estimates.',
+                    if (unavailable > 0) '$unavailable of your expenses have no exchange rate and are excluded from the total.',
+                    if (personal.unresolvedCount > 0) '${personal.unresolvedCount} trip expenses have incomplete split details and cannot be allocated.',
+                  ].join(' '),
+                  style: const TextStyle(color: muted, fontSize: 11, height: 1.4))),
+              if (unavailable > 0 && !_loadingRates)
+                TextButton(onPressed: () { setState(() => _loadingRates = true); _loadRates(); },
+                  child: const Text('Retry exchange rates')),
+              if (members.length > 1)
+                _personalBalances(balances, members, tripData, expenses),
+              const Padding(padding: EdgeInsets.fromLTRB(20, 23, 20, 12), child: Text('My expenses',
+                style: TextStyle(color: darkTeal, fontWeight: FontWeight.w800, fontSize: 22))),
+              const Padding(padding: EdgeInsets.fromLTRB(20, 0, 20, 12),
+                child: Text('Only your allocated share is included, regardless of who paid or whether it has been reimbursed.',
+                  style: TextStyle(color: muted, fontSize: 12))),
+              if (rows.isEmpty)
+                const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No expenses allocated to you yet.')))
+              else
+                Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Column(children: [
+                  for (final entry in rows)
+                    _myExpenseRow(entry, members, currency),
+                ])),
+            ],
+          ),
+          if (widget.trip.canEditExpenses)
+            Align(alignment: Alignment.bottomCenter, child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 19),
+              child: FilledButton.icon(
+                onPressed: () => _addExpense(currency: currency),
+                style: FilledButton.styleFrom(backgroundColor: teal, minimumSize: const Size(0, 53),
+                  padding: const EdgeInsets.symmetric(horizontal: 23)),
+                icon: const Icon(Icons.add), label: const Text('Add expense'),
+              ),
+            )),
+        ]);
+      },
+    );
+  }
+
+  Widget _personalStat(String label, double amount, String currency) => Container(
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(13)),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(label, style: const TextStyle(color: muted, fontSize: 12)),
+      const SizedBox(height: 7),
+      Text(formatTripMoney(amount, currency), style: const TextStyle(color: darkTeal,
+        fontSize: 18, fontWeight: FontWeight.w800)),
+    ]),
+  );
+
+  Widget _myExpenseRow(PersonalBudgetEntry<QueryDocumentSnapshot<Map<String, dynamic>>> entry,
+      List<TripMember> members, String currency) {
+    final data = entry.item.data();
+    final share = entry.share;
+    final converted = _rates.convert(share.amount, share.currency, currency);
+    final amountText = formatTripMoney(share.amount, share.currency);
+    return Card(
+      margin: const EdgeInsets.only(bottom: 7),
+      child: ListTile(
+        onTap: () => _showPayments(entry.item, members),
+        leading: Icon(share.personal ? Icons.person_outline : Icons.groups_outlined, color: teal),
+        title: Text(data['title'] as String? ?? 'Expense',
+          style: const TextStyle(color: darkTeal, fontWeight: FontWeight.w800)),
+        subtitle: Text(
+          '${share.personal ? 'Personal expense' : 'My share · Total ${formatTripMoney(tripExpenseAmount(data), tripExpenseCurrency(data))}'}'
+          '${share.currency != currency && converted != null ? '\n≈ ${formatTripMoney(converted, currency)}' : ''}',
+          style: const TextStyle(color: muted, fontSize: 12)),
+        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+          Text(amountText, style: const TextStyle(color: darkTeal, fontWeight: FontWeight.w800, fontSize: 12)),
+          if (widget.trip.canEditExpenses)
+            PopupMenuButton<String>(
+              tooltip: 'Expense options',
+              onSelected: (value) {
+                if (value == 'edit') _openExpense(entry.item);
+                if (value == 'delete') _deleteExpense(entry.item);
+                if (value == 'payments') _showPayments(entry.item, members);
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'edit', child: Text('Edit expense')),
+                PopupMenuItem(value: 'payments', child: Text('Payment status')),
+                PopupMenuItem(value: 'delete', child: Text('Delete expense')),
+              ],
+            ),
+        ]),
+      ),
+    );
+  }
+
   Widget _citySpending(BudgetCitySpending breakdown, bool available, bool linksFailed) {
     final rows = breakdown.rows;
     final total = rows.fold<double>(0, (subtotal, row) => subtotal + row.amount);
@@ -1024,6 +1268,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
             final reservations = {for (final booking in reservationSnapshot.data ?? <TripReservation>[]) booking.id: booking};
             final activities = {for (final activity in activitySnapshot.data ?? <ItineraryActivity>[]) activity.id: activity};
             final expenses = expenseSnapshot.data!.docs;
+            if (_showMyBudget) return _myBudget(expenses, roster, tripData);
             final schedule = widget.trip.citySchedule;
             final cityAvailable = reservationSnapshot.hasData && !reservationSnapshot.hasError &&
                 activitySnapshot.hasData && !activitySnapshot.hasError;
@@ -1070,6 +1315,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                 ListView(
                   padding: const EdgeInsets.only(bottom: 115),
                   children: [
+                    _budgetViewPicker(),
                     Container(
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                       decoration: const BoxDecoration(
@@ -1434,7 +1680,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 19),
                     child: FilledButton.icon(
-                      onPressed: _addExpense,
+                      onPressed: () => _addExpense(),
                       style: FilledButton.styleFrom(
                         minimumSize: const Size(0, 53),
                         padding: const EdgeInsets.symmetric(horizontal: 23),

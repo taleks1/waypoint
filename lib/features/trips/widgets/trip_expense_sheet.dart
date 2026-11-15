@@ -378,7 +378,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
                   for (final option in const [
                     ('individuals', 'Individuals'),
                     ('everyone', 'Everyone'),
-                    ('dont_split', "Don't split"),
+                    ('dont_split', 'Personal expense'),
                   ])
                     ListTile(
                       title: Text(option.$2),
@@ -851,7 +851,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
   String _sharePreview(double? amount, List<String> ids) {
     if (ids.isEmpty) return 'Choose at least one participant';
     final count = ids.length;
-    if (_splitMode == 'dont_split') return 'The payer covers the full cost';
+    if (_splitMode == 'dont_split') return 'Only the payer covers this cost. No shared debt.';
     if (amount == null || !amount.isFinite || amount <= 0) {
       return '$count ${count == 1 ? 'person' : 'people'} selected';
     }
@@ -866,7 +866,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
     final splitSummary = switch (_splitMode) {
       'everyone' => '${_preserveSavedEveryone ? 'Saved group' : 'Everyone'} (${splitIds.length})',
       'individuals' => 'Selected people (${splitIds.length})',
-      _ => "Don't split",
+      _ => 'Personal expense',
     };
     final editing = widget.expense != null;
 
