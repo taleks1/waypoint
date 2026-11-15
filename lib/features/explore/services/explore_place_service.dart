@@ -138,6 +138,57 @@ class ExplorePlaceService {
     return score;
   }
 
+  /// A second independent search path for landmarks missing from Places.
+  /// Require verified details, country, radius and category before returning.
+  Future<List<ExplorePlace>> findNamedPlaces({
+    required String name, required String city, required String countryCode,
+    required double latitude, required double longitude,
+    required List<String> categories, int radius = 12000,
+  }) async {
+    if (_apiKey.isEmpty || name.trim().isEmpty || countryCode.length != 2) return [];
+    final uri = Uri.https('api.geoapify.com', '/v1/geocode/search', {
+      'text': '$name, $city',
+      'filter': 'circle:$longitude,$latitude,$radius|countrycode:${countryCode.toLowerCase()}',
+      'bias': 'proximity:$longitude,$latitude',
+      'format': 'geojson', 'limit': '5', 'lang': 'en', 'apiKey': _apiKey,
+    });
+    try {
+      final response = await _client.get(uri).timeout(const Duration(seconds: 12));
+      if (response.statusCode != 200) return [];
+      final decoded = jsonDecode(response.body);
+      final features = decoded is Map ? decoded['features'] : null;
+      if (features is! List) return [];
+      final found = <String, ExplorePlace>{};
+      for (final feature in features) {
+        if (feature is! Map || feature['properties'] is! Map) continue;
+        final p = feature['properties'] as Map;
+        final id = p['place_id']?.toString() ?? '';
+        final type = p['result_type'];
+        if (id.isEmpty || (type != 'amenity' && type != 'building' && type != 'unknown')) {
+          continue;
+        }
+        final detailUri = Uri.parse(_detailsUrl).replace(queryParameters: {
+          'id': id, 'features': 'details', 'lang': 'en', 'apiKey': _apiKey,
+        });
+        final detail = await _client.get(detailUri).timeout(const Duration(seconds: 12));
+        if (detail.statusCode != 200) continue;
+        final data = jsonDecode(detail.body);
+        final rows = data is Map ? data['features'] : null;
+        if (rows is! List) continue;
+        for (final row in rows) {
+          if (!_matchesLocal(row, latitude, longitude, radius, countryCode, categories)) continue;
+          final place = _parsePlace(row, ExplorePlaceCategory.attractions,
+            AttractionFilter.all, null, inferCategory: true);
+          if (place != null) found[place.id] = place;
+        }
+      }
+      return found.values.toList();
+    } catch (error) {
+      debugPrint('Named place geocoding unavailable: ${error.runtimeType}');
+      return [];
+    }
+  }
+
   bool _matchesLocal(dynamic feature, double latitude, double longitude,
       int radius, String? countryCode, List<String> categories) {
     if (feature is! Map || feature['properties'] is! Map) return false;

@@ -22,6 +22,8 @@ import kotlin.math.cos
 
 class MainActivity : FlutterActivity() {
     private var client: PlacesClient? = null
+    // Only exempt Google Place IDs are stored, keyed by the independent place identity.
+    private val matchedIds by lazy { getSharedPreferences("waypoint_matched_google_ids", MODE_PRIVATE) }
     // Metadata only for the currently displayed search; never written to disk.
     private val searchPhotos = mutableMapOf<String, PhotoMetadata>()
     private var searchSession = ""
@@ -35,13 +37,12 @@ class MainActivity : FlutterActivity() {
                         val name = call.argument<String>("name").orEmpty().trim()
                         val lat = call.argument<Double>("latitude")
                         val lng = call.argument<Double>("longitude")
-                        val address = call.argument<String>("address").orEmpty()
                         if (name.isEmpty() || lat == null || lng == null ||
                             !lat.isFinite() || !lng.isFinite() || lat !in -90.0..90.0 || lng !in -180.0..180.0) {
                             result.error("invalid_place", "A valid name and coordinates are required.", null)
                         } else {
                             try {
-                                lookup(name, address, lat, lng, result)
+                                lookup(name, lat, lng, result)
                             } catch (_: Exception) {
                                 result.error("places_unavailable", "Google Places is unavailable.", null)
                             }
@@ -108,8 +109,14 @@ class MainActivity : FlutterActivity() {
         return meters[0]
     }
 
-    private fun lookup(name: String, address: String, lat: Double, lng: Double, result: MethodChannel.Result) {
+    private fun lookup(name: String, lat: Double, lng: Double, result: MethodChannel.Result) {
         val sdk = placesClient()
+        val cacheKey = "${normalized(name)}|$lat|$lng"
+        val knownId = matchedIds.getString(cacheKey, null)
+        if (!knownId.isNullOrBlank()) {
+            fetchDetails(sdk, knownId, result)
+            return
+        }
         // Only search around the known Geoapify point. Never silently select a different place.
         val radiusLat = 0.01
         val radiusLng = (0.01 / cos(Math.toRadians(lat)).coerceAtLeast(0.05)).coerceAtMost(0.2)
@@ -118,7 +125,7 @@ class MainActivity : FlutterActivity() {
             LatLng((lat + radiusLat).coerceAtMost(90.0), (lng + radiusLng + 540.0) % 360.0 - 180.0)
         )
         val request = SearchByTextRequest.builder(
-            listOf(name, address).filter { it.isNotBlank() }.joinToString(", "),
+            name,
             listOf(Place.Field.ID, Place.Field.DISPLAY_NAME, Place.Field.LOCATION)
         ).setLocationRestriction(bounds).setMaxResultCount(5).build()
         sdk.searchByText(request).addOnSuccessListener { response ->
@@ -131,7 +138,9 @@ class MainActivity : FlutterActivity() {
             if (matches.size != 1) {
                 result.success(null)
             } else {
-                fetchDetails(sdk, matches.first().id!!, result)
+                val id = matches.first().id!!
+                matchedIds.edit().putString(cacheKey, id).apply()
+                fetchDetails(sdk, id, result)
             }
         }.addOnFailureListener {
             result.error("places_unavailable", "Google Places search failed or quota reached.", null)
