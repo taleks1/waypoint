@@ -20,6 +20,8 @@ IconData reservationIcon(ReservationType type) => switch (type) {
   ReservationType.accommodation => Icons.hotel_outlined,
   ReservationType.trainBus => Icons.directions_railway_outlined,
   ReservationType.carRental => Icons.directions_car_outlined,
+  ReservationType.taxi => Icons.local_taxi_outlined,
+  ReservationType.otherTransport => Icons.directions_transit_outlined,
   ReservationType.restaurant => Icons.restaurant_outlined,
   ReservationType.activity => Icons.confirmation_number_outlined,
   ReservationType.other => Icons.bookmark_border_rounded,
@@ -380,22 +382,26 @@ class IntercityTransferCard extends StatelessWidget {
   Future<void> _add(BuildContext context) async {
     if (!trip.canEdit) return;
     final mode = await showModalBottomSheet<String>(context: context,
-      showDragHandle: true, useSafeArea: true,
-      builder: (sheet) => SafeArea(top: false, child: Column(mainAxisSize: MainAxisSize.min, children: [
+      showDragHandle: true, useSafeArea: true, isScrollControlled: true,
+      builder: (sheet) => SafeArea(top: false, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
         const Padding(padding: EdgeInsets.all(12), child: Text('How are you traveling?',
           style: TextStyle(color: _dark, fontSize: 20, fontWeight: FontWeight.w800))),
         for (final item in [
           ('Train', Icons.train_outlined), ('Bus', Icons.directions_bus_outlined),
           ('Flight', Icons.flight_outlined), ('Car rental', Icons.directions_car_outlined),
+          ('Taxi / Ride-hailing', Icons.local_taxi_outlined),
+          ('Other transport', Icons.directions_transit_outlined),
         ])
           ListTile(leading: Icon(item.$2, color: _teal), title: Text(item.$1),
             onTap: () => Navigator.pop(sheet, item.$1)),
         const SizedBox(height: 12),
-      ])));
+      ]))));
     if (!context.mounted || mode == null) return;
     final type = switch (mode) {
       'Flight' => ReservationType.flight,
       'Car rental' => ReservationType.carRental,
+      'Taxi / Ride-hailing' => ReservationType.taxi,
+      'Other transport' => ReservationType.otherTransport,
       _ => ReservationType.trainBus,
     };
     await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) =>
@@ -576,8 +582,7 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
     super.dispose();
   }
 
-  bool get _transport => _type == ReservationType.flight ||
-      _type == ReservationType.trainBus || _type == ReservationType.carRental;
+  bool get _transport => _type.isTransport;
 
   bool get _withinTrip {
     final first = DateUtils.dateOnly(widget.trip.startDate);
@@ -586,14 +591,16 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
   }
 
   String get _startLabel => switch (_type) {
-    ReservationType.flight || ReservationType.trainBus => 'Departure',
+    ReservationType.flight || ReservationType.trainBus || ReservationType.taxi ||
+      ReservationType.otherTransport => 'Departure',
     ReservationType.accommodation => 'Check-in',
     ReservationType.carRental => 'Pick-up',
     _ => 'Start',
   };
 
   String get _endLabel => switch (_type) {
-    ReservationType.flight || ReservationType.trainBus => 'Arrival',
+    ReservationType.flight || ReservationType.trainBus || ReservationType.taxi ||
+      ReservationType.otherTransport => 'Arrival',
     ReservationType.accommodation => 'Check-out',
     ReservationType.carRental => 'Drop-off',
     _ => 'End',
@@ -772,9 +779,20 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
               ),
               const SizedBox(height: 13),
               _field(_title, widget.optionMode ? 'Option name' : 'Booking name', isRequired: true, max: 160,
-                hint: _type == ReservationType.flight ? 'e.g. Skopje to Rome' : 'e.g. Hotel Roma'),
+                hint: switch (_type) {
+                  ReservationType.flight => 'e.g. Skopje to Rome',
+                  ReservationType.taxi => 'e.g. Airport taxi',
+                  ReservationType.otherTransport => 'e.g. Ferry or private transfer',
+                  ReservationType.accommodation => 'e.g. Hotel Roma',
+                  _ => 'e.g. Travel reservation',
+                }),
               _field(_provider, 'Provider (optional)',
-                hint: _type == ReservationType.flight ? 'Airline / flight number' : 'Company or venue'),
+                hint: switch (_type) {
+                  ReservationType.flight => 'Airline / flight number',
+                  ReservationType.taxi => 'Taxi company / ride service',
+                  ReservationType.otherTransport => 'Transport provider (if any)',
+                  _ => 'Company or venue',
+                }),
               if (!widget.optionMode) _field(_reference, 'Booking reference (optional)'),
             ]),
             _section('Dates & local times', [

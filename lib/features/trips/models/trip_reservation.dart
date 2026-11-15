@@ -1,6 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-enum ReservationType { flight, accommodation, trainBus, carRental, restaurant, activity, other }
+enum ReservationType { flight, accommodation, trainBus, carRental, taxi, otherTransport, restaurant, activity, other }
 
 extension ReservationTypeLabel on ReservationType {
   String get label => switch (this) {
@@ -8,13 +8,22 @@ extension ReservationTypeLabel on ReservationType {
     ReservationType.accommodation => 'Accommodation',
     ReservationType.trainBus => 'Train / Bus',
     ReservationType.carRental => 'Car rental',
+    ReservationType.taxi => 'Taxi / Ride-hailing',
+    ReservationType.otherTransport => 'Other transport',
     ReservationType.restaurant => 'Restaurant',
     ReservationType.activity => 'Activity / Tour',
     ReservationType.other => 'Other',
   };
 
+  bool get isTransport => switch (this) {
+    ReservationType.flight || ReservationType.trainBus || ReservationType.carRental ||
+      ReservationType.taxi || ReservationType.otherTransport => true,
+    _ => false,
+  };
+
   String get expenseCategory => switch (this) {
-    ReservationType.flight || ReservationType.trainBus || ReservationType.carRental => 'Transport',
+    ReservationType.flight || ReservationType.trainBus || ReservationType.carRental ||
+      ReservationType.taxi || ReservationType.otherTransport => 'Transport',
     ReservationType.accommodation => 'Stay',
     ReservationType.restaurant => 'Food',
     ReservationType.activity => 'Activities',
@@ -61,7 +70,7 @@ class TripReservation {
   final bool addToItinerary;
   final bool intercity;
 
-  bool get isTransport => [ReservationType.flight, ReservationType.trainBus, ReservationType.carRental].contains(type);
+  bool get isTransport => type.isTransport;
 
   static String dayKey(DateTime value) =>
       '${value.year.toString().padLeft(4, '0')}-'

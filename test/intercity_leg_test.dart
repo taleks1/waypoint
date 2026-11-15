@@ -37,6 +37,19 @@ void main() {
     expect(leg.matches(draft), isTrue);
     expect(leg.directions(driving: false).queryParameters['travelmode'], 'transit');
   });
+  test('taxi and other transport drafts link to the city transition', () {
+    final leg = IntercityLeg.forSchedule(schedule, start).first;
+    for (final type in [ReservationType.taxi, ReservationType.otherTransport]) {
+      final draft = leg.draft(type, type.label);
+      expect(draft.isTransport, isTrue);
+      expect(draft.type.expenseCategory, 'Transport');
+      expect(draft.addToItinerary, isTrue);
+      expect(draft.intercity, isTrue);
+      expect(draft.validate(), isNull);
+      expect(leg.matches(draft), isTrue);
+      expect(TripReservation.fromMap('saved', draft.toMap()).type, type);
+    }
+  });
   test('only correct endpoints and transition dates match existing bookings', () {
     final leg = IntercityLeg.forSchedule(schedule, start).first;
     TripReservation booking(String from, String to, DateTime date,
