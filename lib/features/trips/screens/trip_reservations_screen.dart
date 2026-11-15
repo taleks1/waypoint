@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../shared/widgets/waypoint_time_picker.dart';
 import '../models/trip.dart';
 import '../models/trip_reservation.dart';
+import '../models/intercity_leg.dart';
 import '../services/trip_reservation_service.dart';
 import '../widgets/trip_expense_sheet.dart';
 
@@ -294,6 +295,14 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
                               ? 'Shortlist flights and stays. These are not confirmed bookings and prices may change.'
                               : 'Keep all your travel confirmations together.', style: const TextStyle(color: _muted)),
                           const SizedBox(height: 16),
+                          if (!widget.options) ...[
+                            for (final leg in IntercityLeg.forSchedule(trip.citySchedule, trip.startDate))
+                              Padding(padding: const EdgeInsets.only(bottom: 12),
+                                child: IntercityTransferCard(trip: trip, leg: leg, bookings: bookings)),
+                            if (IntercityLeg.forSchedule(trip.citySchedule, trip.startDate).isNotEmpty)
+                              const Padding(padding: EdgeInsets.only(top: 6, bottom: 10), child: Text('All reservations',
+                                style: TextStyle(color: _dark, fontSize: 17, fontWeight: FontWeight.w800))),
+                          ],
                           if (error) const Text('Could not load recorded costs.', style: TextStyle(color: _muted)),
                           if (bookings.isEmpty)
                             Container(
@@ -321,6 +330,146 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
       );
     },
   );
+}
+
+/// Shared card used on the city transition day and in Reservations.
+class IntercityTransferCard extends StatelessWidget {
+  const IntercityTransferCard({super.key, required this.trip, required this.leg,
+    required this.bookings});
+  final Trip trip;
+  final IntercityLeg leg;
+  final List<TripReservation> bookings;
+
+  Future<void> _openDirections(BuildContext context, bool driving) async {
+    try {
+      if (await launchUrl(leg.directions(driving: driving), mode: LaunchMode.externalApplication)) return;
+    } catch (_) {
+      // A failed external launch is reported below.
+    }
+    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Could not open directions.')));
+  }
+
+  Future<void> _add(BuildContext context) async {
+    if (!trip.canEdit) return;
+    final mode = await showModalBottomSheet<String>(context: context,
+      showDragHandle: true, useSafeArea: true,
+      builder: (sheet) => SafeArea(top: false, child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Padding(padding: EdgeInsets.all(12), child: Text('How are you traveling?',
+          style: TextStyle(color: _dark, fontSize: 20, fontWeight: FontWeight.w800))),
+        for (final item in [
+          ('Train', Icons.train_outlined), ('Bus', Icons.directions_bus_outlined),
+          ('Flight', Icons.flight_outlined), ('Car rental', Icons.directions_car_outlined),
+        ])
+          ListTile(leading: Icon(item.$2, color: _teal), title: Text(item.$1),
+            onTap: () => Navigator.pop(sheet, item.$1)),
+        const SizedBox(height: 12),
+      ])));
+    if (!context.mounted || mode == null) return;
+    final type = switch (mode) {
+      'Flight' => ReservationType.flight,
+      'Car rental' => ReservationType.carRental,
+      _ => ReservationType.trainBus,
+    };
+    await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) =>
+      ReservationEditorScreen(trip: trip, draft: leg.draft(type, mode))));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final matches = bookings.where(leg.matches).toList();
+    return Container(
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: _border)),
+      padding: const EdgeInsets.all(14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Container(width: 42, height: 42, decoration: BoxDecoration(color: const Color(0xFFD7EDF1),
+            borderRadius: BorderRadius.circular(13)),
+            child: const Icon(Icons.alt_route_rounded, color: _teal)),
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Intercity transport', style: TextStyle(color: _teal, fontSize: 12, fontWeight: FontWeight.w700)),
+            Text(leg.label, style: const TextStyle(color: _dark, fontSize: 17, fontWeight: FontWeight.w800)),
+            Text('Day ${leg.arrivalDay} · ${_dateLabel(context, leg.arrivalDate)}',
+              style: const TextStyle(color: _muted, fontSize: 12)),
+          ])),
+        ]),
+        const SizedBox(height: 10),
+        if (matches.isEmpty)
+          const Text('No matching transport reservation yet. Add your booking or look up directions.',
+            style: TextStyle(color: _muted, height: 1.4, fontSize: 13))
+        else
+          for (final booking in matches)
+            Padding(padding: const EdgeInsets.only(bottom: 8), child: Row(children: [
+              Icon(reservationIcon(booking.type), color: _teal, size: 20),
+              const SizedBox(width: 10),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(booking.title, style: const TextStyle(color: _dark, fontWeight: FontWeight.w700)),
+                Text(_when(context, booking), style: const TextStyle(color: _muted, fontSize: 12)),
+                if (!booking.addToItinerary)
+                  const Text('Not linked to itinerary', style: TextStyle(color: _muted, fontSize: 12)),
+              ])),
+              if (trip.canEdit)
+                IconButton(tooltip: 'Edit reservation', icon: const Icon(Icons.edit_outlined, color: _teal),
+                  onPressed: () => Navigator.push<bool>(context, MaterialPageRoute(builder: (_) =>
+                    ReservationEditorScreen(trip: trip, booking: booking)))),
+              if (trip.canEditExpenses)
+                IconButton(tooltip: 'Add transport expense', icon: const Icon(Icons.payments_outlined, color: _teal),
+                  onPressed: () => showTripExpenseSheet(context, trip: trip, reservation: booking)),
+            ])),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 4, children: [
+          if (trip.canEdit)
+            FilledButton.icon(onPressed: () => _add(context), icon: const Icon(Icons.add, size: 18),
+              label: Text(matches.isEmpty ? 'Add transport' : 'Add another booking')),
+          OutlinedButton.icon(onPressed: () => _openDirections(context, false),
+            icon: const Icon(Icons.directions_transit_outlined, size: 18), label: const Text('Transit')),
+          OutlinedButton.icon(onPressed: () => _openDirections(context, true),
+            icon: const Icon(Icons.directions_car_outlined, size: 18), label: const Text('Driving')),
+        ]),
+        const Text('Directions open Google Maps. Add confirmed booking details manually; no tickets are purchased here.',
+          style: TextStyle(color: _muted, fontSize: 11, height: 1.4)),
+      ]),
+    );
+  }
+}
+
+/// Keeps the reservation list live when a city transition is shown in itinerary.
+class ItineraryIntercityTransfer extends StatefulWidget {
+  const ItineraryIntercityTransfer({super.key, required this.trip, required this.leg});
+  final Trip trip;
+  final IntercityLeg leg;
+
+  @override
+  State<ItineraryIntercityTransfer> createState() => _ItineraryIntercityTransferState();
+}
+
+class _ItineraryIntercityTransferState extends State<ItineraryIntercityTransfer> {
+  late Stream<List<TripReservation>> _bookings;
+
+  @override
+  void initState() {
+    super.initState();
+    _bookings = TripReservationService().watch(widget.trip.id);
+  }
+
+  @override
+  void didUpdateWidget(covariant ItineraryIntercityTransfer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.trip.id != widget.trip.id) {
+      _bookings = TripReservationService().watch(widget.trip.id);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<List<TripReservation>>(
+    stream: _bookings,
+    builder: (context, snapshot) {
+      if (snapshot.hasError) return const Text('Could not load transport reservations.', style: TextStyle(color: _muted));
+      if (!snapshot.hasData) return const LinearProgressIndicator();
+      return IntercityTransferCard(trip: widget.trip, leg: widget.leg, bookings: snapshot.data!);
+    });
 }
 
 class ReservationEditorScreen extends StatefulWidget {
