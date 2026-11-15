@@ -565,12 +565,29 @@ class TripService {
         },
         'destinations': preview.schedule.destinations.map((city) => city.toTripMap()).toList(),
         'citySchedule': preview.schedule.toMap(),
-        'startDate': Timestamp.fromDate(preview.start), 'endDate': Timestamp.fromDate(preview.end),
+        if (TripEditPlan.canChangeDestination(live.startDate))
+          'startDate': Timestamp.fromDate(preview.start),
+        if (!TripEditPlan.sameDay(preview.end, live.endDate))
+          'endDate': Timestamp.fromDate(preview.end),
         'interests': interests, 'travelers': ?travelers,
         if (updateTitle) 'title': name ?? FieldValue.delete(),
         'planRevision': preview.trip.planRevision + 1,
       });
     }, timeout: const Duration(seconds: 30), maxAttempts: 3);
+  }
+
+  Future<void> updateTravelerCount(String tripId, int count) async {
+    final ref = _tripsCollection.doc(tripId);
+    await _firestore.runTransaction((transaction) async {
+      final data = (await transaction.get(ref)).data();
+      if (data == null) throw StateError('Trip not found.');
+      final trip = Trip.fromMap(tripId, data);
+      if (!trip.canEdit) throw StateError('You do not have permission to edit this trip.');
+      if (count < trip.acceptedTravelerCount || count > 100) {
+        throw StateError('Choose between ${trip.acceptedTravelerCount} and 100 travelers.');
+      }
+      transaction.update(ref, {'travelers': count});
+    });
   }
 
   Future<void> updateTrip({

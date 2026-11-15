@@ -78,6 +78,13 @@ service cloud.firestore {
         && preservesStartedCity(old, next, 3, cityDays(old, 0) + cityDays(old, 1) + cityDays(old, 2))
         && preservesStartedCity(old, next, 4, cityDays(old, 0) + cityDays(old, 1) + cityDays(old, 2) + cityDays(old, 3));
     }
+    function validTravelerEdit(old, next) {
+      return !next.diff(old).affectedKeys().hasAny(['travelers'])
+        || (next.travelers is int && next.travelers <= 100
+          && next.travelers >= 1 + old.get('collaboratorIds', []).toSet()
+            .union(old.get('collaborators', {}).keys().toSet())
+            .difference([old.userId, ''].toSet()).size());
+    }
     function validDestinationEdit(old, next) {
       return (!next.diff(old).affectedKeys().hasAny([
         'destination', 'geocodingId', 'city', 'country', 'countryCode',
@@ -372,6 +379,7 @@ service cloud.firestore {
       allow delete: if owner(resource.data);
       allow update: if validTripTitle(request.resource.data)
         && validDestinationEdit(resource.data, request.resource.data)
+        && validTravelerEdit(resource.data, request.resource.data)
         && (ownerUpdate(resource.data, request.resource.data)
         || (editor(resource.data)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([

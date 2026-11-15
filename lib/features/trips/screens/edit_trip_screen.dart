@@ -126,7 +126,7 @@ class _EditTripScreenState extends State<EditTripScreen> {
       (_canChangeDestination || (!_usesAllocation && !_isHappening));
 
   bool get _canEditReturn => !_isSaving &&
-      (_canChangeDestination || _isHappening || !_usesAllocation);
+      (_canChangeDestination || (_isHappening && (!_usesAllocation || widget.trip.citySchedule != null)) || !_usesAllocation);
 
   Future<void> _pickDate({required bool isStart}) async {
     if (isStart ? !_canEditDeparture : !_canEditReturn) return;
@@ -774,7 +774,7 @@ class _EditTripScreenState extends State<EditTripScreen> {
               date: _endDate,
               onTap: _canEditReturn ? () => _pickDate(isStart: false) : null,
             ),
-            if (_isHappening)
+            if (_isHappening && _canEditReturn)
               const Padding(padding: EdgeInsets.only(top: 8), child: Text(
                 'Your departure stays fixed. Extend your return date to add more days to your trip.',
                 style: TextStyle(color: Color(0xFF527487), fontSize: 12))),
