@@ -21,6 +21,21 @@ void main() {
       oldStart: start, oldSchedule: old, oldCities: [rome, florence],
       newStart: newStart ?? start, newSchedule: target ?? next);
 
+  test('started trip permits future city replacement only', () {
+    const venice = Destination(city: 'Venice', country: 'Italy', countryCode: 'IT',
+      latitude: 45.44, longitude: 12.33);
+    final end = DateTime(2027, 6, 15);
+    final today = DateTime(2027, 6, 11);
+    final replacement = TripCitySchedule.create([rome, venice], [4, 2], 6);
+    expect(MultiCityEditPlan.canReplaceCity(old, start, end, 0, now: today), isFalse);
+    expect(MultiCityEditPlan.canReplaceCity(old, start, end, 1, now: today), isTrue);
+    void validate(TripCitySchedule target) => MultiCityEditPlan.validateRouteEdit(
+      oldStart: start, oldEnd: end, oldSchedule: old, newStart: start,
+      newEnd: end, newSchedule: target, now: today);
+    expect(() => validate(replacement), returnsNormally);
+    expect(() => validate(next), throwsStateError);
+    expect(() => validate(TripCitySchedule.create([venice, florence], [4, 2], 6)), throwsStateError);
+  });
   test('shortened Rome stay archives overflow, Florence stays in Florence', () {
     expect(change(4).edit.reason, 'cityStayShortened');
     expect(change(5).edit.date, DateTime(2027, 6, 13));

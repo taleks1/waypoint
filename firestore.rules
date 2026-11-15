@@ -12,11 +12,46 @@ service cloud.firestore {
     }
     // Departure is stored as a local calendar midnight timestamp.
     // Use the saved departure and trusted server time, not the proposed date.
+    // During a scheduled trip, only replace unstarted city stays.
+    // Original dates, stay lengths and primary location remain immutable.
+    function validFutureCitySlot(old, next, i, offset) {
+      return old.citySchedule[i].days is int
+        && old.citySchedule[i].days > 0
+        && next.citySchedule[i].days == old.citySchedule[i].days
+        && ((old.destinations[i] == next.destinations[i]
+            && old.citySchedule[i] == next.citySchedule[i])
+          || request.time < old.startDate + duration.value(offset, 'd'));
+    }
+    function validFutureCityReplacement(old, next) {
+      return old.startDate is timestamp && old.endDate is timestamp
+        && request.time >= old.startDate && request.time < old.endDate
+        && old.get('citySchedule', []) is list
+        && next.get('citySchedule', []) is list
+        && old.get('destinations', []) is list
+        && next.get('destinations', []) is list
+        && old.citySchedule.size() >= 2 && old.citySchedule.size() <= 5
+        && old.destinations.size() == old.citySchedule.size()
+        && next.destinations.size() == old.destinations.size()
+        && next.citySchedule.size() == old.citySchedule.size()
+        && !next.diff(old).affectedKeys().hasAny([
+          'startDate', 'endDate', 'destination', 'geocodingId', 'city',
+          'country', 'countryCode', 'latitude', 'longitude'
+        ])
+        && validFutureCitySlot(old, next, 0, 0)
+        && validFutureCitySlot(old, next, 1, old.citySchedule[0].days)
+        && (old.citySchedule.size() < 3 || validFutureCitySlot(old, next, 2,
+          old.citySchedule[0].days + old.citySchedule[1].days))
+        && (old.citySchedule.size() < 4 || validFutureCitySlot(old, next, 3,
+          old.citySchedule[0].days + old.citySchedule[1].days + old.citySchedule[2].days))
+        && (old.citySchedule.size() < 5 || validFutureCitySlot(old, next, 4,
+          old.citySchedule[0].days + old.citySchedule[1].days + old.citySchedule[2].days + old.citySchedule[3].days));
+    }
     function validDestinationEdit(old, next) {
       return !next.diff(old).affectedKeys().hasAny([
         'destination', 'geocodingId', 'city', 'country', 'countryCode',
         'latitude', 'longitude', 'destinations', 'citySchedule'
-      ]) || (old.startDate is timestamp && request.time < old.startDate);
+      ]) || (old.startDate is timestamp && request.time < old.startDate)
+        || validFutureCityReplacement(old, next);
     }
     function tripData(tripId) {
       return get(/databases/$(database)/documents/trips/$(tripId)).data;

@@ -1,5 +1,11 @@
 import 'dart:async';
 
+import '../../explore/models/explore_place.dart';
+import '../../explore/services/explore_place_service.dart';
+import '../models/trip_pace.dart';
+import 'ai_itinerary_service.dart';
+import 'smart_itinerary_service.dart';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -13,13 +19,15 @@ import 'multi_city_edit_plan.dart';
 class MultiCityEditPreview {
   const MultiCityEditPreview._({required this.trip, required this.start, required this.end,
     required this.schedule, required this.changes, required this.originals,
-    required this.originalTrip});
+    required this.originalTrip, this.generated = const [], this.usedLocalPlanner = false});
   final Trip trip;
   final DateTime start, end;
   final TripCitySchedule schedule;
   final List<CityActivityChange> changes;
   final Map<String, Map<String, dynamic>> originals;
   final Map<String, dynamic> originalTrip;
+  final List<ItineraryActivity> generated;
+  final bool usedLocalPlanner;
 }
 
 class TripService {
@@ -255,6 +263,7 @@ class TripService {
   Future<MultiCityEditPreview> previewMultiCityEdit({
     required Trip expectedTrip, required DateTime startDate, required DateTime endDate,
     required List<Destination> cities, required List<int> days,
+    bool generateNewCities = true, List<String>? interests, int? travelers,
   }) async {
     final start = TripEditPlan.day(startDate);
     final end = TripEditPlan.day(endDate);
@@ -263,9 +272,7 @@ class TripService {
       const GetOptions(source: Source.server))).data();
     if (data == null) throw StateError('Trip not found.');
     final trip = Trip.fromMap(expectedTrip.id, data);
-    if (!trip.canEdit || !TripEditPlan.canChangeDestination(trip.startDate)) {
-      throw StateError('Only upcoming trips with edit access can change their city schedule.');
-    }
+    if (!trip.canEdit) throw StateError('You do not have permission to edit this trip.');
     if (trip.planRevision != expectedTrip.planRevision ||
         !TripEditPlan.sameDay(trip.startDate, expectedTrip.startDate) ||
         !TripEditPlan.sameDay(trip.endDate, expectedTrip.endDate) ||
@@ -274,9 +281,8 @@ class TripService {
         !_sameValue(trip.citySchedule?.toMap(), expectedTrip.citySchedule?.toMap())) {
       throw StateError('The trip changed. Reopen Edit trip.');
     }
-    if (!TripEditPlan.canChangeDestination(start)) {
-      throw StateError('Choose a future departure date for the revised city schedule.');
-    }
+    MultiCityEditPlan.validateRouteEdit(oldStart: trip.startDate, oldEnd: trip.endDate,
+      oldSchedule: trip.citySchedule, newStart: start, newEnd: end, newSchedule: schedule);
     final originals = await _activeDocuments(trip.id);
     if (originals.length > 350) {
       throw StateError('This itinerary is too large to edit at once.');
@@ -287,14 +293,95 @@ class TripService {
         MultiCityEditPlan.activity(
           activity: ItineraryActivity.fromMap(entry.key, entry.value),
           oldStart: trip.startDate, oldSchedule: trip.citySchedule,
-          oldCities: oldCities, newStart: start, newSchedule: schedule),
+          oldCities: oldCities, newStart: start, newSchedule: schedule,
+          preserveBefore: TripEditPlan.day(DateTime.now())),
     ]..sort((a, b) {
       final order = a.activity.date.compareTo(b.activity.date);
       return order == 0 ? ItineraryActivity.compareOrder(a.activity, b.activity) : order;
     });
+    final generated = <ItineraryActivity>[];
+    var usedLocalPlanner = false;
+    if (generateNewCities) {
+      final oldKeys = oldCities.map(TripCitySchedule.key).toSet();
+      final chosenInterests = interests ?? trip.interests;
+      final pace = TripPace.fromName(data['travelStyle'] as String?);
+      final excluded = changes.where((item) => item.edit.kind != TripActivityEditKind.archive)
+          .map((item) => item.activity.placeId).whereType<String>().toSet();
+      final today = TripEditPlan.day(DateTime.now());
+      for (var i = 0; i < schedule.destinations.length; i++) {
+        final city = schedule.destinations[i];
+        if (oldKeys.contains(TripCitySchedule.key(city))) continue;
+        final first = TripCitySchedule.dateFor(start, schedule.firstDay(i));
+        final last = TripCitySchedule.dateFor(start, schedule.lastDay(i));
+        if (first.isBefore(today)) {
+          throw StateError('Cannot generate a plan for a completed city stay.');
+        }
+        final places = await _newCityPlaces(city, chosenInterests, excluded);
+        if (places.isEmpty) {
+          throw StateError('No verified places found in ${city.city}. Retry or turn off automatic itinerary generation.');
+        }
+        List<ItineraryActivity> plan;
+        try {
+          if (!AiItineraryService.isConfigured) throw StateError('AI unavailable');
+          plan = await AiItineraryService().generate(destination: city.displayName,
+            startDate: first, endDate: last, travelers: travelers ?? trip.effectiveTravelers,
+            interests: chosenInterests, pace: pace, selectedPlaces: const [],
+            recommendations: places, addRecommendedPlaces: true);
+        } catch (_) {
+          usedLocalPlanner = true;
+          plan = SmartItineraryService().buildPlan(startDate: first, endDate: last,
+            latitude: city.latitude, longitude: city.longitude, selectedPlaces: const [],
+            recommendations: places, addRecommendedPlaces: true, pace: pace);
+        }
+        generated.addAll(plan);
+        excluded.addAll(plan.map((item) => item.placeId).whereType<String>());
+      }
+    }
+    if (originals.length + generated.length > 450) {
+      throw StateError('The revised itinerary is too large for one update. Turn off automatic generation and add places later.');
+    }
     return MultiCityEditPreview._(trip: trip, start: start, end: end,
       schedule: schedule, changes: List.unmodifiable(changes), originals: originals,
-      originalTrip: data);
+      originalTrip: data, generated: List.unmodifiable(generated), usedLocalPlanner: usedLocalPlanner);
+  }
+
+  Future<List<ExplorePlace>> _newCityPlaces(Destination city, List<String> interests,
+      Set<String> excluded) async {
+    final service = ExplorePlaceService();
+    try {
+      Future<List<ExplorePlace>> load(ExplorePlaceCategory category,
+          {AttractionFilter filter = AttractionFilter.all}) async {
+        try {
+          return await service.getPlaces(latitude: city.latitude, longitude: city.longitude,
+            category: category, attractionFilter: filter, radius: 12000,
+            strictLocation: true, expectedCountryCode: city.countryCode);
+        } catch (_) {
+          return [];
+        }
+      }
+      final groups = await Future.wait([
+        load(ExplorePlaceCategory.attractions),
+        if (interests.contains('Food')) load(ExplorePlaceCategory.restaurants),
+        if (interests.contains('Museums') || interests.contains('Art') || interests.contains('Art & Culture'))
+          load(ExplorePlaceCategory.attractions, filter: AttractionFilter.museums),
+        if (interests.contains('Nature')) load(ExplorePlaceCategory.attractions, filter: AttractionFilter.nature),
+        if (interests.contains('Cafes')) load(ExplorePlaceCategory.cafes),
+        if (interests.contains('Nightlife')) ...[
+          load(ExplorePlaceCategory.bars), load(ExplorePlaceCategory.nightclubs),
+        ],
+      ]);
+      final unique = <String, ExplorePlace>{};
+      for (var i = 0; i < 80 && unique.length < 60; i++) {
+        for (final group in groups) {
+          if (i < group.length && !excluded.contains(group[i].id)) {
+            unique.putIfAbsent(group[i].id, () => group[i]);
+          }
+        }
+      }
+      return unique.values.take(60).toList();
+    } finally {
+      service.dispose();
+    }
   }
 
   Future<void> applyMultiCityEdit(MultiCityEditPreview preview, {
@@ -314,11 +401,13 @@ class TripService {
     await _firestore.runTransaction((transaction) async {
       final current = (await transaction.get(ref)).data();
       if (current == null || !Trip.fromMap(ref.id, current).canEdit ||
-          !TripEditPlan.canChangeDestination(Trip.fromMap(ref.id, current).startDate) ||
-          !TripEditPlan.canChangeDestination(preview.start) ||
           !_sameRoute(preview.originalTrip, current)) {
         throw StateError('The trip changed. Reopen Edit trip.');
       }
+      final live = Trip.fromMap(ref.id, current);
+      MultiCityEditPlan.validateRouteEdit(oldStart: live.startDate, oldEnd: live.endDate,
+        oldSchedule: live.citySchedule, newStart: preview.start, newEnd: preview.end,
+        newSchedule: preview.schedule);
       // Read every previously reviewed active document before writing.
       for (final entry in preview.originals.entries) {
         final latest = (await transaction.get(ref.collection('activities').doc(entry.key))).data();
@@ -349,10 +438,20 @@ class TripService {
           transaction.update(activityRef, {'date': Timestamp.fromDate(date), 'position': position});
         }
       }
+      for (final activity in preview.generated) {
+        final day = TripCitySchedule.dayNumber(preview.start, activity.date);
+        final position = nextPositions[day] ?? 0;
+        nextPositions[day] = position + 1;
+        transaction.set(ref.collection('activities').doc(), {
+          ...activity.toMap(), 'position': position,
+        });
+      }
       transaction.update(ref, {
-        'destination': primary.displayName, 'geocodingId': primary.id,
-        'city': primary.city, 'country': primary.country, 'countryCode': primary.countryCode,
-        'latitude': primary.latitude, 'longitude': primary.longitude,
+        if (TripEditPlan.canChangeDestination(live.startDate)) ...{
+          'destination': primary.displayName, 'geocodingId': primary.id,
+          'city': primary.city, 'country': primary.country, 'countryCode': primary.countryCode,
+          'latitude': primary.latitude, 'longitude': primary.longitude,
+        },
         'destinations': preview.schedule.destinations.map((city) => city.toTripMap()).toList(),
         'citySchedule': preview.schedule.toMap(),
         'startDate': Timestamp.fromDate(preview.start), 'endDate': Timestamp.fromDate(preview.end),
