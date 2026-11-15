@@ -2,13 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/trip.dart';
-import '../models/trip_reservation.dart';
 import '../services/travel_search_links.dart';
 import '../services/airport_catalog.dart';
 import '../services/destination_search_service.dart';
 import '../widgets/airport_picker.dart';
 import '../widgets/destination_search_field.dart';
-import 'trip_reservations_screen.dart';
 
 const _teal = Color(0xFF087E8B);
 const _dark = Color(0xFF16425B);
@@ -202,50 +200,6 @@ class _TripTravelSearchScreenState extends State<TripTravelSearchScreen> {
     if (link != null) await _openProvider(link);
   }
 
-  TripReservation _draft(Uri link) {
-    final from = _origin.text.trim().toUpperCase();
-    final to = _destination.text.trim().toUpperCase();
-    final city = _hotelCity.text.trim();
-    final details = _flights
-        ? '$_adults adult(s) · ${_cabins[_cabin]}'
-          '${_roundTrip ? ' · Return search: ${TripReservation.dayKey(_end)}' : ' · One way'}'
-          '${_direct ? ' · Direct flights only' : ''}'
-        : '$_adults adult(s) · $_rooms room(s)';
-    return TripReservation(
-      id: '', type: _flights ? ReservationType.flight : ReservationType.accommodation,
-      title: _flights ? 'Flight $from → $to' : 'Stay in $city',
-      date: _start,
-      // A round-trip return search date is not the arrival date of a flight.
-      endDate: _flights ? null : _end,
-      provider: _provider,
-      from: _flights ? from : '',
-      to: _flights ? to : '',
-      address: _flights ? '' : city,
-      url: link.toString(),
-      notes: 'Search preferences: $details',
-    );
-  }
-
-  Future<void> _saveOption() async {
-    if (!widget.trip.canEdit) return;
-    final link = _validatedLink();
-    if (link == null) return;
-    final saved = await Navigator.push<bool>(context, MaterialPageRoute(
-      builder: (_) => ReservationEditorScreen(
-        trip: widget.trip, optionMode: true, draft: _draft(link),
-      ),
-    ));
-    if (mounted && saved == true) {
-      _message('Saved to travel options. Not a confirmed booking.');
-    }
-  }
-
-  void _viewOptions() {
-    Navigator.push(context, MaterialPageRoute(
-      builder: (_) => TripReservationsScreen(trip: widget.trip, options: true),
-    ));
-  }
-
   InputDecoration _decoration(String label, {String? hint, IconData? icon}) =>
       InputDecoration(
         labelText: label, hintText: hint,
@@ -427,25 +381,12 @@ class _TripTravelSearchScreenState extends State<TripTravelSearchScreen> {
               label: Text('Search on $_provider', style: const TextStyle(fontWeight: FontWeight.w800)),
             ),
             const SizedBox(height: 10),
-            if (widget.trip.canEdit)
-              OutlinedButton.icon(
-                onPressed: _saveOption,
-                icon: const Icon(Icons.bookmark_add_outlined),
-                label: const Text('Save search / offer'),
-                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48), foregroundColor: _teal),
-              ),
-            TextButton.icon(
-              onPressed: _viewOptions,
-              icon: const Icon(Icons.bookmarks_outlined),
-              label: const Text('Saved travel options'),
-              style: TextButton.styleFrom(foregroundColor: _teal),
-            ),
             TextButton(
               onPressed: _opening ? null : () => _openProvider(Uri.https(_flights ? 'www.skyscanner.net' : 'www.booking.com', _flights ? '/flights' : '/')),
               child: Text('Open $_provider website instead'),
             ),
             const SizedBox(height: 8),
-            const Text('Waypoint does not sell tickets or reserve rooms. A saved search or offer is not a confirmed reservation. Book on the provider website, then use “I booked this” to record the actual confirmation.',
+            const Text('Waypoint does not sell tickets or reserve rooms. Book on the provider website, then add your confirmed booking in Reservations.',
               textAlign: TextAlign.center, style: TextStyle(color: _muted, fontSize: 12, height: 1.5)),
           ],
         ),

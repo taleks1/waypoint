@@ -203,10 +203,6 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
                 _detail('Departure terminal', booking.departureTerminal),
                 _detail('Arrival terminal', booking.arrivalTerminal),
               ],
-              if (booking.type == ReservationType.accommodation) ...[
-                _detail('Room type', booking.roomType),
-                _detail('Guests', booking.guestDetails),
-              ],
               _detail('Address / meeting point', booking.address),
               _detail('Notes', booking.notes),
               if (!widget.options && linked.isNotEmpty) ...[
@@ -566,8 +562,6 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
   final _arrivalAirport = TextEditingController();
   final _departureTerminal = TextEditingController();
   final _arrivalTerminal = TextEditingController();
-  final _roomType = TextEditingController();
-  final _guestDetails = TextEditingController();
 
   @override
   void initState() {
@@ -594,14 +588,12 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
     _arrivalAirport.text = booking?.arrivalAirport ?? '';
     _departureTerminal.text = booking?.departureTerminal ?? '';
     _arrivalTerminal.text = booking?.arrivalTerminal ?? '';
-    _roomType.text = booking?.roomType ?? '';
-    _guestDetails.text = booking?.guestDetails ?? '';
   }
 
   @override
   void dispose() {
     for (final controller in [_title, _provider, _from, _to, _address, _url, _notes,
-      _flightNumber, _departureAirport, _arrivalAirport, _departureTerminal, _arrivalTerminal, _roomType, _guestDetails]) {
+      _flightNumber, _departureAirport, _arrivalAirport, _departureTerminal, _arrivalTerminal]) {
       controller.dispose();
     }
     super.dispose();
@@ -709,8 +701,11 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
       arrivalAirport: _type == ReservationType.flight ? _arrivalAirport.text.trim() : '',
       departureTerminal: _type == ReservationType.flight ? _departureTerminal.text.trim() : '',
       arrivalTerminal: _type == ReservationType.flight ? _arrivalTerminal.text.trim() : '',
-      roomType: _type == ReservationType.accommodation ? _roomType.text.trim() : '',
-      guestDetails: _type == ReservationType.accommodation ? _guestDetails.text.trim() : '',
+      // Retain older stay details without exposing them in the simplified form.
+      roomType: _type == ReservationType.accommodation
+          ? (widget.booking ?? widget.draft)?.roomType ?? '' : '',
+      guestDetails: _type == ReservationType.accommodation
+          ? (widget.booking ?? widget.draft)?.guestDetails ?? '' : '',
     );
     final error = booking.validate();
     if (error != null) {
@@ -830,54 +825,32 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
     setState(() => controller.text = selected);
   }
 
-  Future<void> _pickFlightEndpoint(bool arrival) async {
-    FocusScope.of(context).unfocus();
-    final airport = arrival ? _arrivalAirport : _departureAirport;
-    final terminal = arrival ? _arrivalTerminal : _departureTerminal;
-    final action = await showModalBottomSheet<String>(
-      context: context, useSafeArea: true, showDragHandle: true,
-      builder: (sheetContext) => SafeArea(top: false, child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 0, 18, 14),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(arrival ? 'Arrival' : 'Departure',
-            style: const TextStyle(color: _dark, fontSize: 20, fontWeight: FontWeight.w800)),
-          ListTile(
-            leading: const Icon(Icons.flight_outlined, color: _teal),
-            title: const Text('Airport'),
-            subtitle: Text(airport.text.isEmpty ? 'Choose airport' : airport.text),
-            trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: () => Navigator.pop(sheetContext, 'airport'),
-          ),
-          ListTile(
-            leading: const Icon(Icons.door_front_door_outlined, color: _teal),
-            title: const Text('Terminal (optional)'),
-            subtitle: Text(terminal.text.isEmpty ? 'Not set' : terminal.text),
-            trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: () => Navigator.pop(sheetContext, 'terminal'),
-          ),
-        ]),
-      )),
-    );
-    if (!mounted || action == null) return;
-    if (action == 'airport') {
-      await _pickAirport(arrival);
-    } else if (action == 'terminal') {
-      await _pickTerminal(arrival);
-    }
-  }
-
   Widget _flightEndpoint(bool arrival) {
     final airport = arrival ? _arrivalAirport : _departureAirport;
     final terminal = arrival ? _arrivalTerminal : _departureTerminal;
-    final label = arrival ? 'Arrival' : 'Departure';
+    final city = (arrival ? _to : _from).text.trim();
+    final airportValue = airport.text.isEmpty ? '' :
+        [airport.text, if (city.isNotEmpty && city.toUpperCase() != airport.text) city].join(' · ');
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _pickerField('$label airport / terminal',
-        [airport.text, if (terminal.text.isNotEmpty) 'Terminal ${terminal.text}']
-            .where((value) => value.isNotEmpty).join(' · '),
-        'Select airport and terminal',
-        arrival ? Icons.flight_land_outlined : Icons.flight_takeoff_outlined,
-        () => _pickFlightEndpoint(arrival),
-        clear: airport.text.isEmpty && terminal.text.isEmpty ? null : () => _clearAirport(arrival)),
+      LayoutBuilder(builder: (context, constraints) {
+        final airportField = _pickerField('Airport', airportValue, 'Select airport',
+          arrival ? Icons.flight_land_outlined : Icons.flight_takeoff_outlined,
+          () => _pickAirport(arrival),
+          clear: airport.text.isEmpty ? null : () => _clearAirport(arrival));
+        final terminalField = _pickerField('Terminal', terminal.text, 'Select',
+          Icons.door_front_door_outlined, () => _pickTerminal(arrival),
+          compact: true,
+          clear: terminal.text.isEmpty ? null : () => setState(terminal.clear));
+        if (constraints.maxWidth < 280) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [airportField, terminalField]);
+        }
+        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(flex: 3, child: airportField),
+          const SizedBox(width: 8),
+          Expanded(flex: 2, child: terminalField),
+        ]);
+      }),
       _scheduleRow(arrival),
     ]);
   }
@@ -889,7 +862,7 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
       final dateField = _pickerField('Date', date == null ? '' : MaterialLocalizations.of(context).formatShortDate(date),
         'Choose date', Icons.calendar_today_outlined, () => _pickDate(end), compact: true,
         clear: end && date != null ? () => setState(() => _endDate = null) : null);
-      final timeField = _pickerField('Time', time, 'Optional',
+      final timeField = _pickerField('Time', time, 'Select time',
         Icons.schedule_outlined, () => _pickTime(end), compact: true,
         clear: time.isEmpty ? null : () => setState(() {
           if (end) {
@@ -982,10 +955,6 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
               const Divider(color: _border, height: 24),
               _scheduleCard(true),
             ]) else ...[
-              if (_type == ReservationType.accommodation) _section('Stay details', [
-                _field(_roomType, 'Room type (optional)', hint: 'e.g. Double room', max: 160),
-                _field(_guestDetails, 'Guests (optional)', hint: 'e.g. 2 adults', max: 160),
-              ]),
               _section('Schedule', [
                 _scheduleCard(false),
                 const Divider(color: _border, height: 24),

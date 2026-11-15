@@ -36,8 +36,7 @@ class ReservationSummary extends StatelessWidget {
         : booking.endDate == null ? '' : localizations.formatShortDate(booking.endDate!);
     final detail = flight
         ? [booking.provider, booking.flightNumber].where((v) => v.isNotEmpty).join(' · ')
-        : [if (nights != null) '$nights ${nights == 1 ? 'night' : 'nights'}',
-          booking.roomType, booking.guestDetails].where((v) => v.isNotEmpty).join(' · ');
+        : (nights == null ? '' : '$nights ${nights == 1 ? 'night' : 'nights'}');
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(10),

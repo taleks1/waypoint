@@ -33,7 +33,8 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: Center(
       child: SizedBox(width: 200, child: ReservationSummary(booking: booking)),
     ))));
-    expect(find.text('3 nights · Double · 2 adults'), findsOneWidget);
+    expect(find.text('3 nights'), findsOneWidget);
+    expect(find.textContaining('Double'), findsNothing);
     expect(find.text('Check-in'), findsOneWidget);
     expect(find.text('Check-out'), findsOneWidget);
     expect(tester.takeException(), isNull);
