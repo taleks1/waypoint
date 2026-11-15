@@ -156,12 +156,12 @@ class _EditTripScreenState extends State<EditTripScreen> {
         'country': widget.trip.country, 'countryCode': widget.trip.countryCode,
         'latitude': widget.trip.latitude, 'longitude': widget.trip.longitude,
       }));
-    return [if (primary != null) primary, ..._additionalDestinations];
+    return [?primary, ..._additionalDestinations];
   }
 
   int get _totalDays => TripCitySchedule.dayNumber(_startDate, _endDate);
   int _daysFor(Destination city) => _cityDays[TripCitySchedule.key(city)] ?? 1;
-  int get _allocated => _routeCities.fold<int>(0, (sum, city) => sum + _daysFor(city));
+  int get _allocated => _routeCities.fold<int>(0, (total, city) => total + _daysFor(city));
   bool get _usesAllocation => widget.trip.citySchedule != null ||
       widget.trip.destinations.length > 1 || _routeCities.length > 1;
 
@@ -406,8 +406,10 @@ class _EditTripScreenState extends State<EditTripScreen> {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Trip schedule updated.')));
       Navigator.pop(context, true);
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error is StateError ? error.message : 'Could not update trip: $error')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error is StateError ? error.message : 'Could not update trip: $error')));
+      }
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
@@ -493,8 +495,8 @@ class _EditTripScreenState extends State<EditTripScreen> {
                 }, icon: const Icon(Icons.close_rounded, size: 20)),
               ]),
               Row(children: [
-                Expanded(child: Text('Day ${cities.take(i).fold<int>(1, (sum, city) => sum + _daysFor(city))}–'
-                  '${cities.take(i + 1).fold<int>(0, (sum, city) => sum + _daysFor(city))}',
+                Expanded(child: Text('Day ${cities.take(i).fold<int>(1, (total, city) => total + _daysFor(city))}–'
+                  '${cities.take(i + 1).fold<int>(0, (total, city) => total + _daysFor(city))}',
                   style: const TextStyle(color: Color(0xFF527487), fontSize: 13))),
                 IconButton.outlined(onPressed: _isSaving || !_canChangeDestination || _daysFor(cities[i]) <= 1 ? null : () =>
                   setState(() => _cityDays[TripCitySchedule.key(cities[i])] = _daysFor(cities[i]) - 1), icon: const Icon(Icons.remove)),
