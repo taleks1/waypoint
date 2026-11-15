@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../trips/models/trip.dart';
+import '../../trips/models/trip_city_schedule.dart';
+import '../../trips/services/destination_search_service.dart';
 import '../../trips/services/itinerary_service.dart';
 import '../../trips/services/trip_service.dart';
 import '../models/explore_place.dart';
@@ -9,8 +11,9 @@ import '../services/explore_place_service.dart';
 class AddPlaceToTripButton extends StatefulWidget {
   final ExplorePlace place;
   final Trip? trip;
+  final Destination? sourceCity;
 
-  const AddPlaceToTripButton({super.key, required this.place, this.trip});
+  const AddPlaceToTripButton({super.key, required this.place, this.trip, this.sourceCity});
 
   @override
   State<AddPlaceToTripButton> createState() => _AddPlaceToTripButtonState();
@@ -62,7 +65,7 @@ class _AddPlaceToTripButtonState extends State<AddPlaceToTripButton> {
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.luggage_outlined, color: teal),
                   title: Text(
-                    trip.destination,
+                    trip.displayTitle,
                     style: const TextStyle(
                       color: darkTeal,
                       fontWeight: FontWeight.w600,
@@ -107,16 +110,36 @@ class _AddPlaceToTripButtonState extends State<AddPlaceToTripButton> {
 
       if (trip == null || !mounted || !trip.canEdit) return;
 
-      final startDate = DateUtils.dateOnly(trip.startDate);
-      final endDate = DateUtils.dateOnly(trip.endDate);
+      final schedule = trip.citySchedule;
+      final source = widget.sourceCity;
+      String? cityKey;
+      var startDate = DateUtils.dateOnly(trip.startDate);
+      var endDate = DateUtils.dateOnly(trip.endDate);
+      var helpText = 'Choose the day for this place';
 
-      // Избор на ден од патувањето.
+      if (schedule != null) {
+        final index = schedule.cityIndexForPlace(
+          widget.place.latitude, widget.place.longitude,
+          cityKey: source == null ? null : TripCitySchedule.key(source),
+        );
+        if (index == null) {
+          throw StateError('This place is not near a scheduled city in this trip.');
+        }
+        final city = schedule.destinations[index];
+        cityKey = TripCitySchedule.key(city);
+        startDate = TripCitySchedule.dateFor(trip.startDate, schedule.firstDay(index));
+        endDate = TripCitySchedule.dateFor(trip.startDate, schedule.lastDay(index));
+        helpText = 'Choose a day in ${city.city}';
+      } else if (trip.destinations.length > 1) {
+        throw StateError('This trip has no city day allocation. Add places directly from its itinerary.');
+      }
+
       final selectedDate = await showDatePicker(
         context: context,
         initialDate: startDate,
         firstDate: startDate,
         lastDate: endDate,
-        helpText: 'Choose the day for this place',
+        helpText: helpText,
       );
 
       if (selectedDate == null || !mounted) return;
@@ -147,13 +170,14 @@ class _AddPlaceToTripButtonState extends State<AddPlaceToTripButton> {
         latitude: widget.place.latitude,
         longitude: widget.place.longitude,
         imageUrl: imageUrl,
+        cityKey: cityKey,
       );
 
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('${widget.place.name} added to ${trip.destination}.'),
+          content: Text('${widget.place.name} added to ${_formatDate(selectedDate)} in ${trip.displayTitle}.'),
           backgroundColor: darkTeal,
         ),
       );

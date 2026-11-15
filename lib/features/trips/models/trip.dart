@@ -57,6 +57,9 @@ class Trip {
           ? nextAutomaticTitle
           : currentTitle;
 
+  String get destinationSummary => destinations.length > 1
+      ? destinations.map((item) => item.city).join(' → ') : destination;
+
   bool get hasCustomTitle => title?.trim().isNotEmpty == true;
   final DateTime startDate;
   final DateTime endDate;

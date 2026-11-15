@@ -31,6 +31,17 @@ void main() {
     expect(TripCitySchedule.fromMap(schedule.toMap(), cities.reversed.toList(), 9), isNull);
     expect(TripCitySchedule.fromMap(schedule.toMap(), cities, 8), isNull);
   });
+  test('place additions are restricted to the matching city dates', () {
+    final schedule = TripCitySchedule.create(cities, [4, 2, 3], 9);
+    final key = TripCitySchedule.key(rome);
+    expect(schedule.cityIndexForPlace(41.9, 12.5, cityKey: key), 0);
+    expect(schedule.allowsPlaceOnDay(4, 41.9, 12.5, cityKey: key), isTrue);
+    expect(schedule.allowsPlaceOnDay(5, 41.9, 12.5, cityKey: key), isFalse);
+    expect(schedule.cityIndexForPlace(43.77, 11.25, cityKey: key), isNull);
+    expect(schedule.cityIndexForPlace(43.77, 11.25), 1);
+    expect(schedule.allowsPlaceOnDay(6, 43.77, 11.25), isTrue);
+    expect(schedule.cityIndexForPlace(0, 0), isNull);
+  });
   test('rejects missing and excessive days', () {
     expect(() => TripCitySchedule.create(cities, [4, 0, 5], 9), throwsStateError);
     expect(() => TripCitySchedule.create(cities, [4, 2, 2], 9), throwsStateError);

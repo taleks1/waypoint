@@ -1205,7 +1205,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
             ),
           ),
           if (widget.trip == null || widget.trip!.canEdit)
-            AddPlaceToTripButton(place: place, trip: widget.trip),
+            AddPlaceToTripButton(place: place, trip: widget.trip,
+              sourceCity: _selectedDestination),
           StreamBuilder<List<SavedPlace>>(
             stream: _savedService.getSavedPlaces(),
             builder: (context, snapshot) {

@@ -1,3 +1,5 @@
+import 'package:latlong2/latlong.dart';
+
 import '../services/destination_search_service.dart';
 
 /// Ordered, contiguous city stays. All dates are calendar dates, inclusive.
@@ -53,6 +55,32 @@ class TripCitySchedule {
     for (var i = 0; i < destinations.length; i++)
       {'cityKey': key(destinations[i]), 'days': days[i]},
   ];
+
+  /// Match an explicitly selected Explore city, or infer the nearest
+  /// scheduled city for a place added from global Explore or Saved.
+  int? cityIndexForPlace(double latitude, double longitude, {String? cityKey}) {
+    if (!latitude.isFinite || !longitude.isFinite ||
+        latitude.abs() > 90 || longitude.abs() > 180) return null;
+    final point = LatLng(latitude, longitude);
+    int? nearest;
+    var best = double.infinity;
+    for (var i = 0; i < destinations.length; i++) {
+      final city = destinations[i];
+      if (cityKey != null && key(city) != cityKey) continue;
+      final distance = const Distance().as(LengthUnit.Meter,
+          LatLng(city.latitude, city.longitude), point);
+      if (distance <= 12000 && distance < best) {
+        best = distance;
+        nearest = i;
+      }
+    }
+    return nearest;
+  }
+
+  bool allowsPlaceOnDay(int day, double latitude, double longitude, {String? cityKey}) {
+    final index = cityIndexForPlace(latitude, longitude, cityKey: cityKey);
+    return index != null && day >= firstDay(index) && day <= lastDay(index);
+  }
 
   int firstDay(int index) => days.take(index).fold<int>(1, (a, b) => a + b);
   int lastDay(int index) => firstDay(index) + days[index] - 1;

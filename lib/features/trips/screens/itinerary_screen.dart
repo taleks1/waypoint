@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../explore/models/explore_place.dart';
 import '../../explore/services/explore_place_service.dart';
 import '../models/trip.dart';
+import '../models/trip_city_schedule.dart';
 import '../services/destination_search_service.dart';
 import '../services/itinerary_service.dart';
 
@@ -147,6 +148,7 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
         placeId: place.id, title: place.name, category: place.category,
         address: place.address, latitude: place.latitude,
         longitude: place.longitude, imageUrl: place.imageUrl,
+        cityKey: _dayDestination == null ? null : TripCitySchedule.key(_dayDestination!),
       );
       if (!mounted) return;
       Navigator.pop(context, true);
