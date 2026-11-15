@@ -54,14 +54,22 @@ service cloud.firestore {
             ? next.citySchedule[i].days == old.citySchedule[i].days
             : request.time < old.startDate + duration.value(offset + next.citySchedule[i].days, 'd')));
     }
+    function validExtendedCityDuration(old, next) {
+      let extra = totalCityDays(next) - totalCityDays(old);
+      return extra >= 0 && next.endDate is timestamp
+        && (extra == 0 ? next.endDate == old.endDate
+          : next.endDate > old.endDate
+            && next.endDate >= old.endDate + duration.value(extra * 24 - 2, 'h')
+            && next.endDate <= old.endDate + duration.value(extra * 24 + 2, 'h'));
+    }
     function validRemainingCityEdit(old, next) {
       return old.startDate is timestamp && old.endDate is timestamp
         && request.time >= old.startDate
         && request.time < old.endDate + duration.value(1, 'd')
         && validCityList(old) && validCityList(next)
-        && totalCityDays(old) == totalCityDays(next)
+        && validExtendedCityDuration(old, next)
         && !next.diff(old).affectedKeys().hasAny([
-          'startDate', 'endDate', 'destination', 'geocodingId', 'city',
+          'startDate', 'destination', 'geocodingId', 'city',
           'country', 'countryCode', 'latitude', 'longitude'
         ])
         && preservesStartedCity(old, next, 0, 0)

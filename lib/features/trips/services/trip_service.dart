@@ -490,7 +490,9 @@ class TripService {
     if (updateTitle && name != null && (name.isEmpty || name.length > 120)) {
       throw ArgumentError('Enter a trip name between 1 and 120 characters.');
     }
-    if (travelers != null && travelers < 1) throw ArgumentError('Invalid travelers.');
+    if (travelers != null && (travelers < 1 || travelers > 100)) {
+      throw ArgumentError('Choose between 1 and 100 travelers.');
+    }
     if (!_sameValue(await _activeDocuments(preview.trip.id), preview.originals)) {
       throw StateError('Activities changed. Review your changes again.');
     }
@@ -502,6 +504,9 @@ class TripService {
         throw StateError('The trip changed. Reopen Edit trip.');
       }
       final live = Trip.fromMap(ref.id, current);
+      if (travelers != null && travelers < live.acceptedTravelerCount) {
+        throw StateError('At least ${live.acceptedTravelerCount} travelers have joined. Remove tripmates separately before reducing the count.');
+      }
       MultiCityEditPlan.validateRouteEdit(oldStart: live.startDate, oldEnd: live.endDate,
         oldSchedule: live.citySchedule, newStart: preview.start, newEnd: preview.end,
         newSchedule: preview.schedule);
@@ -602,6 +607,9 @@ class TripService {
       throw StateError('Trip not found or access denied.');
     }
     final existing = Trip.fromMap(tripId, data);
+    if (travelers != null && (travelers < existing.acceptedTravelerCount || travelers > 100)) {
+      throw StateError('Choose between ${existing.acceptedTravelerCount} and 100 travelers.');
+    }
     if (expectedTrip != null &&
         (existing.planRevision != expectedTrip.planRevision ||
          existing.destination != expectedTrip.destination ||
@@ -622,7 +630,7 @@ class TripService {
     final changesDestinations = destinationChanged || additionalDestinations != null;
     if (existing.citySchedule != null && (changesDestinations ||
         TripCitySchedule.dayNumber(first, last) != existing.durationInDays)) {
-      throw StateError('Changing cities or trip duration requires a new city allocation. This is not available yet. You can shift dates without changing the number of days.');
+      throw StateError('Changing cities or trip duration requires a new city allocation. Use the city schedule editor to redistribute or extend your trip.');
     }
     if (changesDestinations && !TripEditPlan.canChangeDestination(existing.startDate)) {
       throw StateError('The destination is locked once the trip starts.');
@@ -691,6 +699,9 @@ class TripService {
         throw StateError('Trip not found or access denied.');
       }
       final latest = Trip.fromMap(tripId, latestData);
+      if (travelers != null && travelers < latest.acceptedTravelerCount) {
+        throw StateError('More travelers have joined. Reopen Edit trip.');
+      }
       if (latest.planRevision != existing.planRevision ||
           latest.destination != existing.destination ||
           !TripEditPlan.sameDay(latest.startDate, existing.startDate) ||

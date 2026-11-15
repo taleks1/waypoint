@@ -116,12 +116,27 @@ class _EditTripScreenState extends State<EditTripScreen> {
     return '${date.day} ${months[date.month - 1]} ${date.year}';
   }
 
+  bool get _isHappening {
+    final today = DateUtils.dateOnly(DateTime.now());
+    return !today.isBefore(DateUtils.dateOnly(widget.trip.startDate)) &&
+        !today.isAfter(DateUtils.dateOnly(widget.trip.endDate));
+  }
+
+  bool get _canEditDeparture => !_isSaving &&
+      (_canChangeDestination || (!_usesAllocation && !_isHappening));
+
+  bool get _canEditReturn => !_isSaving &&
+      (_canChangeDestination || _isHappening || !_usesAllocation);
+
   Future<void> _pickDate({required bool isStart}) async {
-    if (_isSaving || (_usesAllocation && !_canChangeDestination)) return;
+    if (isStart ? !_canEditDeparture : !_canEditReturn) return;
+    final firstDate = isStart ? DateTime(2020)
+        : _isHappening ? DateUtils.dateOnly(widget.trip.endDate) : _startDate;
+    final initial = isStart ? _startDate : _endDate;
     final picked = await showDatePicker(
       context: context,
-      initialDate: isStart ? _startDate : _endDate,
-      firstDate: isStart ? DateTime(2020) : _startDate,
+      initialDate: initial.isBefore(firstDate) ? firstDate : initial,
+      firstDate: firstDate,
       lastDate: DateTime(2100, 12, 31),
       builder: (context, child) {
         return Theme(
@@ -149,6 +164,9 @@ class _EditTripScreenState extends State<EditTripScreen> {
         _endDate = shiftedEnd.isAfter(maxDate) ? maxDate : shiftedEnd;
       } else {
         _endDate = picked;
+        if (_usesAllocation && _routeCities.length == 1) {
+          _cityDays[TripCitySchedule.key(_routeCities.first)] = _totalDays;
+        }
       }
     });
   }
@@ -378,8 +396,9 @@ class _EditTripScreenState extends State<EditTripScreen> {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('This destination is locked once the trip starts.')));
       return;
     }
-    if (_usesAllocation && datesChanged) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('City schedules and dates are locked once the trip starts.')));
+    if (_isHappening && (!TripEditPlan.sameDay(_startDate, widget.trip.startDate) ||
+        _endDate.isBefore(DateUtils.dateOnly(widget.trip.endDate)))) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Keep the original departure and choose a later return date.')));
       return;
     }
     if (destinationChanged || datesChanged) {
@@ -563,7 +582,7 @@ class _EditTripScreenState extends State<EditTripScreen> {
           style: const TextStyle(color: teal, fontWeight: FontWeight.w700)),
         const SizedBox(height: 6),
         Text(_canChangeDestination ? 'Select a city to edit it above.' : _canEditRemaining
-          ? 'Keep today and completed days. Shorten or extend your current stay, then redistribute future days.'
+          ? 'Keep today and completed days. Redistribute future days, or extend the return date below to add more.'
           : 'Completed stays are locked.',
           style: const TextStyle(color: Color(0xFF527487), fontSize: 12)),
         const SizedBox(height: 8),
@@ -580,7 +599,7 @@ class _EditTripScreenState extends State<EditTripScreen> {
                 Expanded(child: Text(cities[i].displayName,
                   style: const TextStyle(color: darkTeal, fontWeight: FontWeight.w700))),
                 if (!_canReplaceCity(i)) Icon(_canChangeDays(i) ? Icons.today_outlined : Icons.lock_outline, size: 18, color: Colors.grey)
-                else if (_focusedCity == i) const Icon(Icons.check_circle_rounded, size: 20, color: teal),
+
                 IconButton(tooltip: 'Move earlier', onPressed: _isSaving || i == 0 || !_canMoveCity(i, i - 1) ? null : () => _moveCity(i, -1),
                   icon: const Icon(Icons.arrow_upward_rounded, size: 20)),
                 IconButton(tooltip: 'Move later', onPressed: _isSaving || i == cities.length - 1 || !_canMoveCity(i, i + 1) ? null : () => _moveCity(i, 1),
@@ -613,7 +632,7 @@ class _EditTripScreenState extends State<EditTripScreen> {
             child: const Text('Distribute evenly')),
         if (_allocated != _totalDays)
           Text(_allocated < _totalDays
-            ? '${_totalDays - _allocated} days available. Add them to another city or a new destination.'
+            ? '${_totalDays - _allocated} days available. Add them to any editable city or a new destination.'
             : '${_allocated - _totalDays} too many days. Shorten a stay before saving.',
             style: const TextStyle(color: Colors.redAccent)),
       ],
@@ -746,15 +765,19 @@ class _EditTripScreenState extends State<EditTripScreen> {
               icon: Icons.calendar_month_outlined,
               title: 'Departure',
               date: _startDate,
-              onTap: () => _pickDate(isStart: true),
+              onTap: _canEditDeparture ? () => _pickDate(isStart: true) : null,
             ),
             const SizedBox(height: 10),
             _dateTile(
               icon: Icons.event_available_outlined,
               title: 'Return',
               date: _endDate,
-              onTap: () => _pickDate(isStart: false),
+              onTap: _canEditReturn ? () => _pickDate(isStart: false) : null,
             ),
+            if (_isHappening)
+              const Padding(padding: EdgeInsets.only(top: 8), child: Text(
+                'Your departure stays fixed. Extend your return date to add more days to your trip.',
+                style: TextStyle(color: Color(0xFF527487), fontSize: 12))),
 
             const SizedBox(height: 24),
             _sectionTitle('Travelers'),
@@ -798,8 +821,8 @@ class _EditTripScreenState extends State<EditTripScreen> {
                     Text('$joined joined · $planned planned',
                       style: const TextStyle(color: Color(0xFF527487), fontSize: 12)),
                     const SizedBox(height: 4),
-                    const Text('The total includes everyone who has joined. You can increase the planned group size.',
-                      style: TextStyle(color: Color(0xFF527487), fontSize: 12, height: 1.4)),
+                    Text('Increase or decrease your planned group size. Minimum $joined because these travelers have joined the trip.',
+                      style: const TextStyle(color: Color(0xFF527487), fontSize: 12, height: 1.4)),
                   ]),
                 );
               },
@@ -878,7 +901,7 @@ class _EditTripScreenState extends State<EditTripScreen> {
     required IconData icon,
     required String title,
     required DateTime date,
-    required VoidCallback onTap,
+    required VoidCallback? onTap,
   }) {
     return Material(
       color: Colors.white,
@@ -916,7 +939,8 @@ class _EditTripScreenState extends State<EditTripScreen> {
                   ],
                 ),
               ),
-              const Icon(Icons.edit_calendar_outlined, color: teal),
+              Icon(onTap == null ? Icons.lock_outline : Icons.edit_calendar_outlined,
+                color: onTap == null ? Colors.grey : teal),
             ],
           ),
         ),

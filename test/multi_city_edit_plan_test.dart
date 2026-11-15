@@ -61,6 +61,24 @@ void main() {
     expect(MultiCityEditPlan.addedDays(oldSchedule: original, oldCities: [rome, florence],
       newSchedule: inserted, cityIndex: 2, newStart: start, oldTotalDays: 11, now: today), isEmpty);
   });
+  test('ongoing trip can extend return date and allocate the extra days', () {
+    final today = TripCitySchedule.dateFor(start, 2);
+    final oldEnd = TripCitySchedule.dateFor(start, 6);
+    final newEnd = TripCitySchedule.dateFor(start, 8);
+    final extended = TripCitySchedule.create([rome, florence], [5, 3], 8);
+    void validate(TripCitySchedule target, DateTime end, {DateTime? departure}) =>
+      MultiCityEditPlan.validateRouteEdit(oldStart: start, oldEnd: oldEnd,
+        oldSchedule: old, newStart: departure ?? start, newEnd: end,
+        newSchedule: target, now: today);
+    expect(() => validate(extended, newEnd), returnsNormally);
+    expect(MultiCityEditPlan.addedDays(oldSchedule: old, oldCities: old.destinations,
+      newSchedule: extended, cityIndex: 0, newStart: start, oldTotalDays: 6, now: today), [5]);
+    expect(MultiCityEditPlan.addedDays(oldSchedule: old, oldCities: old.destinations,
+      newSchedule: extended, cityIndex: 1, newStart: start, oldTotalDays: 6, now: today), [8]);
+    expect(() => validate(TripCitySchedule.create([rome, florence], [3, 2], 5),
+      TripCitySchedule.dateFor(start, 5)), throwsStateError);
+    expect(() => validate(extended, newEnd, departure: TripCitySchedule.dateFor(start, 2)), throwsStateError);
+  });
   test('completed city and current day are preserved', () {
     const milan = Destination(city: 'Milan', country: 'Italy', countryCode: 'IT',
       latitude: 45.46, longitude: 9.19);

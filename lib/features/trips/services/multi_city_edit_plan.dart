@@ -58,9 +58,9 @@ class MultiCityEditPlan {
     if (oldSchedule == null || current == null ||
         TripEditPlan.day(oldEnd).isBefore(today) ||
         !TripEditPlan.sameDay(oldStart, newStart) ||
-        !TripEditPlan.sameDay(oldEnd, newEnd) ||
+        TripEditPlan.day(newEnd).isBefore(TripEditPlan.day(oldEnd)) ||
         newSchedule.destinations.length <= current) {
-      throw StateError('Keep the original trip dates and all completed/current stays.');
+      throw StateError('Keep the original departure, do not shorten the trip dates, and preserve completed/current stays.');
     }
     final elapsed = minimumStayDays(oldSchedule, oldStart, current, now: today);
     for (var i = 0; i <= current; i++) {
