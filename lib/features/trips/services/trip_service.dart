@@ -8,6 +8,19 @@ import '../models/trip_city_schedule.dart';
 import '../models/itinerary_activity.dart';
 import 'destination_search_service.dart';
 import 'trip_edit_plan.dart';
+import 'multi_city_edit_plan.dart';
+
+class MultiCityEditPreview {
+  const MultiCityEditPreview._({required this.trip, required this.start, required this.end,
+    required this.schedule, required this.changes, required this.originals,
+    required this.originalTrip});
+  final Trip trip;
+  final DateTime start, end;
+  final TripCitySchedule schedule;
+  final List<CityActivityChange> changes;
+  final Map<String, Map<String, dynamic>> originals;
+  final Map<String, dynamic> originalTrip;
+}
 
 class TripService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -204,6 +217,150 @@ class TripService {
     }
     await document.reference.collection('budget').doc('settings').delete();
     await document.reference.delete();
+  }
+
+  bool _sameValue(Object? a, Object? b) {
+    if (a is Map && b is Map) {
+      return a.length == b.length && a.keys.every((key) =>
+        b.containsKey(key) && _sameValue(a[key], b[key]));
+    }
+    if (a is List && b is List) {
+      return a.length == b.length && List.generate(a.length, (i) =>
+        _sameValue(a[i], b[i])).every((same) => same);
+    }
+    return a == b;
+  }
+
+  bool _sameRoute(Map<String, dynamic> a, Map<String, dynamic> b) =>
+      ['userId', 'destination', 'destinations', 'citySchedule', 'startDate',
+        'endDate', 'planRevision', 'city', 'country', 'countryCode',
+        'latitude', 'longitude', 'geocodingId'].every((key) => _sameValue(a[key], b[key]));
+
+  List<Destination> _routeCities(Trip trip) {
+    if (trip.destinations.isNotEmpty) return trip.destinations;
+    final primary = Destination.fromTripMap({
+      'geocodingId': trip.geocodingId, 'city': trip.city, 'country': trip.country,
+      'countryCode': trip.countryCode, 'latitude': trip.latitude, 'longitude': trip.longitude,
+    });
+    return primary == null ? [] : [primary];
+  }
+
+  Future<Map<String, Map<String, dynamic>>> _activeDocuments(String tripId) async {
+    final snapshot = await _tripsCollection.doc(tripId).collection('activities')
+        .get(const GetOptions(source: Source.server)).timeout(const Duration(seconds: 15));
+    return {for (final doc in snapshot.docs)
+      if (doc.data()['archived'] != true) doc.id: doc.data()};
+  }
+
+  Future<MultiCityEditPreview> previewMultiCityEdit({
+    required Trip expectedTrip, required DateTime startDate, required DateTime endDate,
+    required List<Destination> cities, required List<int> days,
+  }) async {
+    final start = TripEditPlan.day(startDate);
+    final end = TripEditPlan.day(endDate);
+    final schedule = TripCitySchedule.create(cities, days, TripCitySchedule.dayNumber(start, end));
+    final data = (await _tripsCollection.doc(expectedTrip.id).get(
+      const GetOptions(source: Source.server))).data();
+    if (data == null) throw StateError('Trip not found.');
+    final trip = Trip.fromMap(expectedTrip.id, data);
+    if (!trip.canEdit || !TripEditPlan.canChangeDestination(trip.startDate)) {
+      throw StateError('Only upcoming trips with edit access can change their city schedule.');
+    }
+    if (trip.planRevision != expectedTrip.planRevision ||
+        !TripEditPlan.sameDay(trip.startDate, expectedTrip.startDate) ||
+        !TripEditPlan.sameDay(trip.endDate, expectedTrip.endDate) ||
+        !_sameValue(trip.destinations.map(TripCitySchedule.key).toList(),
+          expectedTrip.destinations.map(TripCitySchedule.key).toList()) ||
+        !_sameValue(trip.citySchedule?.toMap(), expectedTrip.citySchedule?.toMap())) {
+      throw StateError('The trip changed. Reopen Edit trip.');
+    }
+    if (!TripEditPlan.canChangeDestination(start)) {
+      throw StateError('Choose a future departure date for the revised city schedule.');
+    }
+    final originals = await _activeDocuments(trip.id);
+    if (originals.length > 350) {
+      throw StateError('This itinerary is too large to edit at once.');
+    }
+    final oldCities = _routeCities(trip);
+    final changes = [
+      for (final entry in originals.entries)
+        MultiCityEditPlan.activity(
+          activity: ItineraryActivity.fromMap(entry.key, entry.value),
+          oldStart: trip.startDate, oldSchedule: trip.citySchedule,
+          oldCities: oldCities, newStart: start, newSchedule: schedule),
+    ]..sort((a, b) {
+      final order = a.activity.date.compareTo(b.activity.date);
+      return order == 0 ? ItineraryActivity.compareOrder(a.activity, b.activity) : order;
+    });
+    return MultiCityEditPreview._(trip: trip, start: start, end: end,
+      schedule: schedule, changes: List.unmodifiable(changes), originals: originals,
+      originalTrip: data);
+  }
+
+  Future<void> applyMultiCityEdit(MultiCityEditPreview preview, {
+    required List<String> interests, int? travelers, String? title,
+    required bool updateTitle,
+  }) async {
+    final ref = _tripsCollection.doc(preview.trip.id);
+    final name = title?.trim();
+    if (updateTitle && name != null && (name.isEmpty || name.length > 120)) {
+      throw ArgumentError('Enter a trip name between 1 and 120 characters.');
+    }
+    if (travelers != null && travelers < 1) throw ArgumentError('Invalid travelers.');
+    if (!_sameValue(await _activeDocuments(preview.trip.id), preview.originals)) {
+      throw StateError('Activities changed. Review your changes again.');
+    }
+    final primary = preview.schedule.destinations.first;
+    await _firestore.runTransaction((transaction) async {
+      final current = (await transaction.get(ref)).data();
+      if (current == null || !Trip.fromMap(ref.id, current).canEdit ||
+          !TripEditPlan.canChangeDestination(Trip.fromMap(ref.id, current).startDate) ||
+          !TripEditPlan.canChangeDestination(preview.start) ||
+          !_sameRoute(preview.originalTrip, current)) {
+        throw StateError('The trip changed. Reopen Edit trip.');
+      }
+      // Read every previously reviewed active document before writing.
+      for (final entry in preview.originals.entries) {
+        final latest = (await transaction.get(ref.collection('activities').doc(entry.key))).data();
+        if (!_sameValue(latest, entry.value)) {
+          throw StateError('An activity changed. Review your changes again.');
+        }
+      }
+      // Append migrated visits after existing activities on the target day.
+      final nextPositions = <int, int>{};
+      for (final change in preview.changes) {
+        if (change.edit.kind != TripActivityEditKind.keep) continue;
+        final day = TripCitySchedule.dayNumber(preview.start, change.activity.date);
+        final next = change.activity.position + 1;
+        if (next > (nextPositions[day] ?? 0)) nextPositions[day] = next;
+      }
+      for (final change in preview.changes) {
+        final activityRef = ref.collection('activities').doc(change.activity.id);
+        if (change.edit.kind == TripActivityEditKind.archive) {
+          transaction.update(activityRef, {
+            'archived': true, 'archivedDestination': change.city?.displayName ?? preview.trip.destination,
+            'archiveReason': change.edit.reason, 'archivedAt': FieldValue.serverTimestamp(),
+          });
+        } else if (change.edit.kind == TripActivityEditKind.move) {
+          final date = change.edit.date!;
+          final day = TripCitySchedule.dayNumber(preview.start, date);
+          final position = nextPositions[day] ?? 0;
+          nextPositions[day] = position + 1;
+          transaction.update(activityRef, {'date': Timestamp.fromDate(date), 'position': position});
+        }
+      }
+      transaction.update(ref, {
+        'destination': primary.displayName, 'geocodingId': primary.id,
+        'city': primary.city, 'country': primary.country, 'countryCode': primary.countryCode,
+        'latitude': primary.latitude, 'longitude': primary.longitude,
+        'destinations': preview.schedule.destinations.map((city) => city.toTripMap()).toList(),
+        'citySchedule': preview.schedule.toMap(),
+        'startDate': Timestamp.fromDate(preview.start), 'endDate': Timestamp.fromDate(preview.end),
+        'interests': interests, 'travelers': ?travelers,
+        if (updateTitle) 'title': name ?? FieldValue.delete(),
+        'planRevision': preview.trip.planRevision + 1,
+      });
+    }, timeout: const Duration(seconds: 30), maxAttempts: 3);
   }
 
   Future<void> updateTrip({

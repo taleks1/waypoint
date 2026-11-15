@@ -15,7 +15,7 @@ service cloud.firestore {
     function validDestinationEdit(old, next) {
       return !next.diff(old).affectedKeys().hasAny([
         'destination', 'geocodingId', 'city', 'country', 'countryCode',
-        'latitude', 'longitude', 'destinations'
+        'latitude', 'longitude', 'destinations', 'citySchedule'
       ]) || (old.startDate is timestamp && request.time < old.startDate);
     }
     function tripData(tripId) {
@@ -307,7 +307,7 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'title', 'destination', 'startDate', 'endDate', 'travelers', 'interests',
             'geocodingId', 'city', 'country', 'countryCode', 'latitude', 'longitude',
-            'destinations', 'placesToVisit', 'planRevision'
+            'destinations', 'citySchedule', 'placesToVisit', 'planRevision'
           ]))
         || (signedIn() && updateOwnTripProfile(resource.data, request.resource.data))
         || (signedIn() && leaveMembership(resource.data, request.resource.data))
