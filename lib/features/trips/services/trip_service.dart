@@ -384,6 +384,69 @@ class TripService {
     }
   }
 
+  /// Fill only the selected empty scheduled day. Existing bookings and the
+  /// rest of the itinerary are never removed or regenerated.
+  Future<int> buildEmptyScheduledDay(String tripId, DateTime date) async {
+    final day = TripEditPlan.day(date);
+    final ref = _tripsCollection.doc(tripId);
+    final original = (await ref.get(const GetOptions(source: Source.server))).data();
+    if (original == null) throw StateError('Trip not found.');
+    final trip = Trip.fromMap(tripId, original);
+    if (!trip.isOwner || day.isBefore(TripEditPlan.day(DateTime.now()))) {
+      throw StateError('Only the owner can plan today or a future day.');
+    }
+    final city = trip.destinationForDate(day);
+    if (city == null) throw StateError('This day has no scheduled city.');
+    final originals = await _activeDocuments(tripId);
+    final all = originals.entries.map((entry) =>
+      ItineraryActivity.fromMap(entry.key, entry.value)).toList();
+    final existing = all.where((item) => TripEditPlan.sameDay(item.date, day)).toList();
+    if (existing.any((item) => item.reservationId == null)) {
+      throw StateError('This day already has activities. Use Improve this day instead.');
+    }
+    final places = await _newCityPlaces(city, trip.interests,
+      all.map((item) => item.placeId).whereType<String>().toSet());
+    if (places.isEmpty) throw StateError('No new verified places found in ${city.city}. Try Explore.');
+    final pace = TripPace.fromName(original['travelStyle'] as String?);
+    List<ItineraryActivity> plan;
+    try {
+      if (!AiItineraryService.isConfigured) throw StateError('AI unavailable');
+      plan = await AiItineraryService().generate(destination: city.displayName,
+        startDate: day, endDate: day, travelers: trip.effectiveTravelers,
+        interests: trip.interests, pace: pace, selectedPlaces: const [],
+        recommendations: places, addRecommendedPlaces: true);
+    } catch (_) {
+      plan = SmartItineraryService().buildPlan(startDate: day, endDate: day,
+        latitude: city.latitude, longitude: city.longitude, selectedPlaces: const [],
+        recommendations: places, addRecommendedPlaces: true, pace: pace);
+    }
+    if (!_sameValue(await _activeDocuments(tripId), originals)) {
+      throw StateError('The itinerary changed. Try again.');
+    }
+    await _firestore.runTransaction((transaction) async {
+      final current = (await transaction.get(ref)).data();
+      if (current == null || !Trip.fromMap(tripId, current).isOwner ||
+          !_sameRoute(original, current) || day.isBefore(TripEditPlan.day(DateTime.now()))) {
+        throw StateError('The trip changed. Try again.');
+      }
+      for (final item in existing) {
+        final latest = (await transaction.get(ref.collection('activities').doc(item.id))).data();
+        if (!_sameValue(latest, originals[item.id])) {
+          throw StateError('The day changed. Try again.');
+        }
+      }
+      var position = existing.fold<int>(0, (next, item) =>
+        item.position >= next ? item.position + 1 : next);
+      for (final activity in plan) {
+        transaction.set(ref.collection('activities').doc(), {
+          ...activity.toMap(), 'position': position++,
+        });
+      }
+      transaction.update(ref, {'planRevision': trip.planRevision + 1});
+    }, timeout: const Duration(seconds: 30), maxAttempts: 3);
+    return plan.length;
+  }
+
   Future<void> applyMultiCityEdit(MultiCityEditPreview preview, {
     required List<String> interests, int? travelers, String? title,
     required bool updateTitle,

@@ -20,7 +20,9 @@ class MultiCityEditPlan {
     if (TripEditPlan.day(start).isAfter(today)) return true;
     if (schedule == null || schedule.destinations.length < 2 ||
         TripEditPlan.day(end).isBefore(today) ||
-        index < 0 || index >= schedule.destinations.length) return false;
+        index < 0 || index >= schedule.destinations.length) {
+      return false;
+    }
     return TripCitySchedule.dateFor(start, schedule.firstDay(index)).isAfter(today);
   }
 
