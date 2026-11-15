@@ -174,6 +174,9 @@ class SmartItineraryService {
       throw StateError('This trip already has activities. Edit them in your daily itinerary.');
     }
     final trip = Trip.fromMap(tripId, data);
+    if (trip.destinations.length > 1) {
+      throw StateError('Build a multi-city itinerary during trip creation, or add places to each day manually.');
+    }
     double? latitude = trip.latitude;
     double? longitude = trip.longitude;
     if (latitude == null || longitude == null) {

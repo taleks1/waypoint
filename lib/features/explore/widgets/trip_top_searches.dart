@@ -13,12 +13,14 @@ class TripTopSearches extends StatefulWidget {
     required this.nearbyPlaces,
     required this.placeService,
     this.active = true,
+    this.destinationName,
   });
 
   final Trip trip;
   final List<ExplorePlace> nearbyPlaces;
   final ExplorePlaceService placeService;
   final bool active;
+  final String? destinationName;
 
   @override
   State<TripTopSearches> createState() => _TripTopSearchesState();
@@ -53,8 +55,11 @@ class _TripTopSearchesState extends State<TripTopSearches> {
     if (!oldWidget.active && widget.active) _loadWhenVisible();
   }
 
+  bool get _canUseGoogle => GoogleTopPlacesService.isConfigured &&
+      (widget.destinationName == null || widget.destinationName == widget.trip.destination);
+
   void _loadWhenVisible() {
-    if (!widget.active || !GoogleTopPlacesService.isConfigured ||
+    if (!widget.active || !_canUseGoogle ||
         _googlePlaces != null || _loading) {
       return;
     }
@@ -89,8 +94,8 @@ class _TripTopSearchesState extends State<TripTopSearches> {
   );
 
   Future<void> _search(String category, String label) async {
-    if (!GoogleTopPlacesService.isConfigured) {
-      await _open(_mapsSearch('$label in ${widget.trip.destination}'));
+    if (!_canUseGoogle) {
+      await _open(_mapsSearch('$label in ${(widget.destinationName ?? widget.trip.destination)}'));
       return;
     }
 
@@ -233,7 +238,7 @@ class _TripTopSearchesState extends State<TripTopSearches> {
             final uri = Uri.tryParse(place.mapsUrl);
             _open(uri != null && uri.scheme == 'https'
                 ? uri
-                : _mapsSearch('${place.name}, ${widget.trip.destination}'));
+                : _mapsSearch('${place.name}, ${(widget.destinationName ?? widget.trip.destination)}'));
           },
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -346,7 +351,7 @@ class _TripTopSearchesState extends State<TripTopSearches> {
   Widget build(BuildContext context) {
     final google = _googlePlaces;
     final nearby = widget.nearbyPlaces.take(8).toList();
-    final configured = GoogleTopPlacesService.isConfigured;
+    final configured = _canUseGoogle;
     final attributions = <String, String>{
       for (final place in google ?? <GoogleTopPlace>[])
         for (final item in place.attributions) item.name: item.url,
@@ -370,7 +375,7 @@ class _TripTopSearchesState extends State<TripTopSearches> {
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 10),
             child: Text(
-              '${choices.firstWhere((item) => item.$1 == _selected).$2} in ${widget.trip.city ?? widget.trip.destination}',
+              '${choices.firstWhere((item) => item.$1 == _selected).$2} in ${widget.trip.city ?? (widget.destinationName ?? widget.trip.destination)}',
               style: const TextStyle(color: darkTeal, fontWeight: FontWeight.w700,
                 fontSize: 15),
             ),
@@ -395,7 +400,7 @@ class _TripTopSearchesState extends State<TripTopSearches> {
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: TextButton(
               onPressed: () => _open(_mapsSearch(
-                '${choices.firstWhere((item) => item.$1 == _selected).$2} in ${widget.trip.destination}',
+                '${choices.firstWhere((item) => item.$1 == _selected).$2} in ${(widget.destinationName ?? widget.trip.destination)}',
               )),
               child: const Text('More results on Google Maps'),
             ),
@@ -430,7 +435,7 @@ class _TripTopSearchesState extends State<TripTopSearches> {
             child: TextButton(
               onPressed: () => configured
                   ? _search('attractions', 'Best places to visit')
-                  : _open(_mapsSearch('Best places to visit in ${widget.trip.destination}')),
+                  : _open(_mapsSearch('Best places to visit in ${(widget.destinationName ?? widget.trip.destination)}')),
               child: Text(configured ? 'Retry Google results' : 'More results on Google Maps'),
             ),
           ),

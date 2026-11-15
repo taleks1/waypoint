@@ -25,6 +25,7 @@ class _AiTripPlannerScreenState extends State<AiTripPlannerScreen> {
     'A romantic weekend in Paris for two.',
     '5 days in Rome with a €600 budget, museums and Italian food.',
     'A relaxing summer trip to Barcelona with friends.',
+    '9 days in Rome, Florence and Venice, with Italian food and history.',
   ];
 
   final _prompt = TextEditingController();
@@ -62,7 +63,21 @@ class _AiTripPlannerScreenState extends State<AiTripPlannerScreen> {
         }
       }
       if (!mounted) return;
-      await _review(preferences, matches);
+      final resolved = <Destination>[];
+      if (preferences.requestedDestinations.length > 1) {
+        for (final query in preferences.requestedDestinations) {
+          try {
+            final results = await _destinationService.search(query);
+            final city = query.split(',').first.trim().toLowerCase();
+            final exact = results.where((item) => item.city.trim().toLowerCase() == city).toList();
+            if (exact.length == 1) resolved.add(exact.single);
+          } catch (_) {
+            // Unresolved names remain visible in the destination step.
+          }
+        }
+      }
+      if (!mounted) return;
+      await _review(preferences, matches, resolved);
     } catch (error) {
       if (!mounted) return;
       setState(() => _error = error is StateError
@@ -75,7 +90,8 @@ class _AiTripPlannerScreenState extends State<AiTripPlannerScreen> {
   String _date(DateTime date) =>
       MaterialLocalizations.of(context).formatMediumDate(date);
 
-  Future<void> _review(AiTripPreferences preferences, List<Destination> matches) async {
+  Future<void> _review(AiTripPreferences preferences, List<Destination> matches,
+      List<Destination> resolved) async {
     final requestedCity = preferences.destination?.split(',').first.trim().toLowerCase();
     final exact = matches.where((item) =>
         item.city.trim().toLowerCase() == requestedCity).toList();
@@ -101,9 +117,12 @@ class _AiTripPlannerScreenState extends State<AiTripPlannerScreen> {
             const Text('Check the details from your prompt. We will only ask for missing information.',
               style: TextStyle(color: _muted, height: 1.4)),
             const SizedBox(height: 18),
+            if (preferences.requestedDestinations.length > 1)
+              _detail(Icons.location_on_outlined, 'Destinations', preferences.requestedDestinations.join(' → '))
+            else
             _detail(Icons.location_on_outlined, 'Destination',
               selected?.displayName ?? preferences.destination ?? 'Choose in the next step'),
-            if (selected == null && choices.isNotEmpty)
+            if (preferences.requestedDestinations.length <= 1 && selected == null && choices.isNotEmpty)
               ...choices.take(8).map((item) => ListTile(
                 dense: true, contentPadding: EdgeInsets.zero,
                 title: Text(item.displayName),
@@ -111,7 +130,7 @@ class _AiTripPlannerScreenState extends State<AiTripPlannerScreen> {
                 leading: const Icon(Icons.radio_button_unchecked, color: _teal),
                 onTap: () => setDialogState(() => selected = item),
               )),
-            if (selected != null && choices.length > 1)
+            if (preferences.requestedDestinations.length <= 1 && selected != null && choices.length > 1)
               TextButton(onPressed: () => setDialogState(() => selected = null),
                 child: const Text('Choose a different match')),
             if (selected == null && preferences.destination != null)
@@ -180,7 +199,8 @@ class _AiTripPlannerScreenState extends State<AiTripPlannerScreen> {
             : preferences;
     Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => CreateTripScreen(
       aiPreferences: confirmed,
-      initialDestination: result.destination,
+      initialDestination: preferences.requestedDestinations.length > 1 ? null : result.destination,
+      initialDestinations: resolved,
     )));
   }
 

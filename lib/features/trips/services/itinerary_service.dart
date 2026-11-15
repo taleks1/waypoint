@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import '../models/itinerary_activity.dart';
 import '../models/trip.dart';
+import '../models/trip_city_schedule.dart';
 import 'trip_edit_plan.dart';
 
 class ItineraryService {
@@ -86,6 +87,7 @@ class ItineraryService {
     required double latitude,
     required double longitude,
     String imageUrl = '',
+    String? cityKey,
   }) async {
     _currentUserId;
 
@@ -114,6 +116,14 @@ class ItineraryService {
     if (selectedDate.isBefore(firstTripDay) ||
         selectedDate.isAfter(lastTripDay)) {
       throw ArgumentError('Activity date must be within the trip dates.');
+    }
+
+    final trip = Trip.fromMap(tripId, tripData);
+    final schedule = trip.citySchedule;
+    if (schedule != null && !schedule.allowsPlaceOnDay(
+        TripCitySchedule.dayNumber(trip.startDate, selectedDate), latitude, longitude,
+        cityKey: cityKey)) {
+      throw StateError('Choose a day in the city where this place is located.');
     }
 
     final activity = ItineraryActivity(

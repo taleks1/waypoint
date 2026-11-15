@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../models/trip.dart';
+import '../models/trip_city_schedule.dart';
 import '../models/itinerary_activity.dart';
 import 'destination_search_service.dart';
 import 'trip_edit_plan.dart';
@@ -38,6 +39,8 @@ class TripService {
     String? countryCode,
     double? latitude,
     double? longitude,
+    List<Destination> destinations = const [],
+    TripCitySchedule? citySchedule,
   }) async {
     final userId = _currentUserId;
 
@@ -54,6 +57,8 @@ class TripService {
       id: document.id,
       userId: userId,
       destination: destination.trim(),
+      destinations: destinations,
+      citySchedule: citySchedule,
       startDate: startDate,
       endDate: endDate,
       travelers: travelers,
@@ -253,6 +258,10 @@ class TripService {
             city != existing.city || country != existing.country ||
             countryCode != existing.countryCode || geocodingId != existing.geocodingId));
     final changesDestinations = destinationChanged || additionalDestinations != null;
+    if (existing.citySchedule != null && (changesDestinations ||
+        TripCitySchedule.dayNumber(first, last) != existing.durationInDays)) {
+      throw StateError('Changing cities or trip duration requires a new city allocation. This is not available yet. You can shift dates without changing the number of days.');
+    }
     if (changesDestinations && !TripEditPlan.canChangeDestination(existing.startDate)) {
       throw StateError('The destination is locked once the trip starts.');
     }

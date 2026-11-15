@@ -42,6 +42,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
   final _routePreferences = TripRoutePreferences();
   late int _tab;
   late final PageController _pageController;
+  DateTime? _selectedItineraryDay;
 
   void _selectTab(int index) {
     if (_tab == index) return;
@@ -737,7 +738,14 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _informationRow('Destination', trip.destination),
-                if (trip.destinations.length > 1) ...[
+                if (trip.citySchedule != null) ...[
+                  const SizedBox(height: 11),
+                  for (var i = 0; i < trip.citySchedule!.destinations.length; i++) ...[
+                    _informationRow(trip.citySchedule!.destinations[i].city,
+                      'Day ${trip.citySchedule!.firstDay(i)}–${trip.citySchedule!.lastDay(i)}'),
+                    const SizedBox(height: 8),
+                  ],
+                ] else if (trip.destinations.length > 1) ...[
                   const SizedBox(height: 11),
                   _informationRow('Additional destinations', trip.destinations.where((item) => item.displayName.toLowerCase() != trip.destination.trim().toLowerCase()).map((item) => item.displayName).join(' · ')),
                 ],
@@ -826,6 +834,8 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
   }
 
   Widget _buildWorkspace() {
+    final selectedCity = trip.destinationForDate(_selectedItineraryDay ?? trip.startDate)
+        ?? trip.destinationForDate(trip.startDate);
     return Scaffold(
       backgroundColor: cream,
       appBar: AppBar(
@@ -865,8 +875,10 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
               onPageChanged: (index) => setState(() => _tab = index),
               children: [
                 _KeepTripPage(child: _overview()),
-                _KeepTripPage(child: TripItineraryTab(key: ValueKey('itinerary-${trip.id}'), trip: trip, active: _tab == 1, routePreferences: _routePreferences)),
-                _KeepTripPage(child: ExploreScreen(key: ValueKey('explore-${trip.id}-${trip.planRevision}'), trip: trip, active: _tab == 2)),
+                _KeepTripPage(child: TripItineraryTab(key: ValueKey('itinerary-${trip.id}'), trip: trip, active: _tab == 1, routePreferences: _routePreferences,
+                  onDaySelected: (date) => setState(() => _selectedItineraryDay = date))),
+                _KeepTripPage(child: ExploreScreen(key: ValueKey('explore-${trip.id}-${trip.planRevision}-${selectedCity?.displayName ?? ''}'), trip: trip, active: _tab == 2,
+                  initialDestination: selectedCity)),
                 _KeepTripPage(child: trip.canReadExpenses
                     ? TripBudgetTab(trip: trip)
                     : const Center(child: Text('Expenses are private to the trip owner.'))),

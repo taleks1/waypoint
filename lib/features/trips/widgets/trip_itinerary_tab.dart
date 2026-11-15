@@ -24,11 +24,12 @@ import 'activity_details_sheet.dart';
 import '../services/trip_route_preferences.dart';
 
 class TripItineraryTab extends StatefulWidget {
-  const TripItineraryTab({super.key, required this.trip, this.active = true, this.routePreferences});
+  const TripItineraryTab({super.key, required this.trip, this.active = true, this.routePreferences, this.onDaySelected});
 
   final Trip trip;
   final bool active;
   final TripRoutePreferences? routePreferences;
+  final ValueChanged<DateTime>? onDaySelected;
 
   @override
   State<TripItineraryTab> createState() => _TripItineraryTabState();
@@ -382,6 +383,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
       _selectedDate = _validDay(restoredDay);
       _clearRouteCache();
     });
+    widget.onDaySelected?.call(_selectedDate);
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Activity restored to your itinerary.')),
     );
@@ -881,11 +883,22 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                   fontWeight: FontWeight.w700,
                 ),
                 label: Text('Day ${index + 1}  ·  ${_dayLabel(date)}'),
-                onSelected: (_) => setState(() => _selectedDate = date),
+                onSelected: (_) {
+                   setState(() => _selectedDate = date);
+                   widget.onDaySelected?.call(date);
+                 },
               );
             },
           ),
         ),
+        if (widget.trip.destinationForDate(_selectedDate) != null)
+          Padding(padding: const EdgeInsets.fromLTRB(19, 2, 19, 0),
+            child: Row(children: [
+              const Icon(Icons.location_on_outlined, color: teal, size: 18),
+              const SizedBox(width: 6),
+              Expanded(child: Text(widget.trip.destinationForDate(_selectedDate)!.displayName,
+                style: const TextStyle(color: teal, fontWeight: FontWeight.w700))),
+            ])),
         Padding(
           padding: const EdgeInsets.fromLTRB(19, 8, 19, 10),
           child: Row(
@@ -913,7 +926,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
       builder: (context, snapshot) {
         final canImproveDay = widget.trip.isOwner &&
             AiReplanningService.isConfigured &&
-            widget.trip.destinations.length <= 1 &&
+            (widget.trip.destinations.length <= 1 || widget.trip.citySchedule != null) &&
             !DateUtils.dateOnly(widget.trip.endDate).isBefore(DateUtils.dateOnly(DateTime.now()));
         final activities = (snapshot.data ?? <ItineraryActivity>[])
             .where((item) => DateUtils.isSameDay(item.date, _selectedDate))
@@ -988,7 +1001,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(color: muted),
                                 ),
-                                if (widget.trip.isOwner && snapshot.data!.every((activity) => activity.reservationId != null)) ...[
+                                if (widget.trip.isOwner && widget.trip.destinations.length <= 1 && snapshot.data!.every((activity) => activity.reservationId != null)) ...[
                                   const SizedBox(height: 16),
                                   FilledButton.icon(
                                     onPressed: _buildingItinerary ? null : _buildEmptyItinerary,
@@ -1014,7 +1027,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                         ),
                       )
                     else ...[
-                      if (widget.trip.isOwner && snapshot.data!.every((activity) => activity.reservationId != null))
+                      if (widget.trip.isOwner && widget.trip.destinations.length <= 1 && snapshot.data!.every((activity) => activity.reservationId != null))
                         SliverToBoxAdapter(
                           child: Padding(
                             padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),

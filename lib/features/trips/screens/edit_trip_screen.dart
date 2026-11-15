@@ -140,12 +140,18 @@ class _EditTripScreenState extends State<EditTripScreen> {
   String get _automaticTitle => Trip.automaticTitle(
         _destinationController.text,
         city: _selectedDestination?.city ?? widget.trip.city,
+        destinations: [
+          if (_selectedDestination != null) _selectedDestination!
+          else if (widget.trip.destinations.isNotEmpty) widget.trip.destinations.first,
+          ..._additionalDestinations,
+        ],
       );
 
   void _choosePrimary(Destination value) {
     final previousAutomaticTitle = _automaticTitle;
     final nextAutomaticTitle = Trip.automaticTitle(
       value.displayName, city: value.city,
+      destinations: [value, ..._additionalDestinations.where((item) => item.displayName.toLowerCase() != value.displayName.toLowerCase())],
     );
     setState(() {
       _titleController.text = Trip.titleAfterDestinationChange(

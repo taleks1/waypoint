@@ -13,6 +13,7 @@ import '../widgets/trip_top_searches.dart';
 class ExploreScreen extends StatefulWidget {
   final Trip? trip;
   final String? initialSearch;
+  final Destination? initialDestination;
 
   final bool resultsOnly;
   final bool active;
@@ -25,6 +26,7 @@ class ExploreScreen extends StatefulWidget {
     super.key,
     this.trip,
     this.initialSearch,
+    this.initialDestination,
     this.resultsOnly = false,
     this.active = true,
     this.initialCategory = ExplorePlaceCategory.attractions,
@@ -64,6 +66,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   Destination? _selectedDestination;
 
+  int _placesRequest = 0;
   bool _isLoading = false;
   bool _isSearching = false;
   String? _error;
@@ -187,7 +190,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
     final trip = widget.trip;
 
-    if (trip != null) {
+    final initial = widget.initialDestination;
+    if (initial != null) {
+      _selectedDestination = initial;
+      _searchController.text = initial.displayName;
+      _loadPlaces(latitude: initial.latitude, longitude: initial.longitude);
+    } else if (trip != null) {
       final city = trip.city ?? trip.destination;
       _searchController.text = city;
 
@@ -259,6 +267,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
     required double latitude,
     required double longitude,
   }) async {
+    final request = ++_placesRequest;
+    final countryCode = _selectedDestination?.countryCode;
     setState(() {
       _isLoading = true;
       _error = null;
@@ -273,16 +283,18 @@ class _ExploreScreenState extends State<ExploreScreen> {
         attractionFilter: _selectedAttractionFilter,
         overrideCategories: _customCategories,
         displayCategory: _customCategoryLabel,
+        strictLocation: (widget.trip?.destinations.length ?? 0) > 1 && countryCode?.isNotEmpty == true,
+        expectedCountryCode: countryCode,
       );
 
-      if (!mounted) return;
+      if (!mounted || request != _placesRequest) return;
 
       setState(() {
         _places = results;
         _isLoading = false;
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || request != _placesRequest) return;
 
       setState(() {
         _error = 'Could not load places. Please try again.';
@@ -421,10 +433,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
           bottom: 88 + MediaQuery.paddingOf(context).bottom,
         ),
         children: [
+          if (trip.destinations.length > 1) _tripCityPicker(trip),
           _buildExploreCategoryGrid(),
           const SizedBox(height: 26),
           TripTopSearches(
+            key: ValueKey(_selectedDestination?.displayName),
             trip: trip,
+            destinationName: _selectedDestination?.displayName,
             nearbyPlaces: _places,
             placeService: _placeService,
             active: widget.active,
@@ -458,6 +473,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     const SizedBox(height: 16),
                     _buildTopSearches(),
                   ],
+                  if (widget.resultsOnly && (trip?.destinations.length ?? 0) > 1) _tripCityPicker(trip!),
                   if (_selectedCategory == ExplorePlaceCategory.attractions &&
                       _customCategories == null)
                     _buildAttractionFilters(),
@@ -516,6 +532,36 @@ class _ExploreScreenState extends State<ExploreScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _tripCityPicker(Trip trip) {
+    final cities = trip.destinations;
+    final index = cities.indexWhere((city) => city.displayName == _selectedDestination?.displayName);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Explore a city', style: TextStyle(color: darkTeal, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 8),
+        DropdownButtonFormField<int>(
+          key: ValueKey(index),
+          initialValue: index < 0 ? 0 : index,
+          isExpanded: true,
+          decoration: InputDecoration(
+            prefixIcon: const Icon(Icons.location_on_outlined, color: teal),
+            filled: true, fillColor: Colors.white,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(16),
+              borderSide: BorderSide.none)),
+          items: [
+            for (var i = 0; i < cities.length; i++)
+              DropdownMenuItem(value: i, child: Text(cities[i].displayName,
+                overflow: TextOverflow.ellipsis)),
+          ],
+          onChanged: (value) {
+            if (value != null) _selectDestination(cities[value]);
+          },
+        ),
+      ]),
     );
   }
 
@@ -628,6 +674,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         MaterialPageRoute(
           builder: (_) => ExploreScreen(
             trip: trip,
+            initialDestination: _selectedDestination,
             resultsOnly: true,
             initialCategory: category,
             initialFilter: filter,
@@ -671,6 +718,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         MaterialPageRoute(
           builder: (_) => ExploreScreen(
             trip: trip,
+            initialDestination: _selectedDestination,
             resultsOnly: true,
             initialCustomCategories: keys,
             initialCategoryLabel: label,
@@ -1157,7 +1205,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
             ),
           ),
           if (widget.trip == null || widget.trip!.canEdit)
-            AddPlaceToTripButton(place: place, trip: widget.trip),
+            AddPlaceToTripButton(place: place, trip: widget.trip,
+              sourceCity: _selectedDestination),
           StreamBuilder<List<SavedPlace>>(
             stream: _savedService.getSavedPlaces(),
             builder: (context, snapshot) {
