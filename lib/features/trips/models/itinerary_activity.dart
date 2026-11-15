@@ -80,6 +80,48 @@ class ItineraryActivity {
     return order == 0 ? a.id.compareTo(b.id) : order;
   }
 
+  /// Keep the manually planned route intact, but insert timed bookings next
+  /// to their scheduled time. Without timed stops, bookings are shown first
+  /// rather than pretending untimed places have a particular hour.
+  static List<ItineraryActivity> orderForDay(Iterable<ItineraryActivity> activities) {
+    final ordered = activities.toList()..sort(compareOrder);
+    final bookings = <ItineraryActivity>[];
+    final stops = <ItineraryActivity>[];
+    int? minutes(ItineraryActivity activity) {
+      if (!RegExp(r'^([01][0-9]|2[0-3]):[0-5][0-9]$').hasMatch(activity.time)) {
+        return null;
+      }
+      return _legacyPosition(activity.time);
+    }
+    for (final activity in ordered) {
+      if (activity.reservationId != null && minutes(activity) != null) {
+        bookings.add(activity);
+      } else {
+        stops.add(activity);
+      }
+    }
+    bookings.sort((a, b) {
+      final time = minutes(a)!.compareTo(minutes(b)!);
+      return time == 0 ? compareOrder(a, b) : time;
+    });
+    for (final booking in bookings) {
+      final time = minutes(booking)!;
+      var after = -1;
+      var before = -1;
+      for (var i = 0; i < stops.length; i++) {
+        final other = minutes(stops[i]);
+        if (other == null) continue;
+        if (other > time) {
+          before = i;
+          break;
+        }
+        after = i;
+      }
+      stops.insert(before >= 0 ? before : after + 1, booking);
+    }
+    return stops;
+  }
+
   factory ItineraryActivity.fromMap(String id, Map<String, dynamic> map) {
     return ItineraryActivity(
       id: id,

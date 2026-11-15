@@ -941,10 +941,10 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
             AiReplanningService.isConfigured &&
             (widget.trip.destinations.length <= 1 || widget.trip.citySchedule != null) &&
             !DateUtils.dateOnly(widget.trip.endDate).isBefore(DateUtils.dateOnly(DateTime.now()));
-        final activities = (snapshot.data ?? <ItineraryActivity>[])
-            .where((item) => DateUtils.isSameDay(item.date, _selectedDate))
-            .toList()
-          ..sort(ItineraryActivity.compareOrder);
+        final activities = ItineraryActivity.orderForDay(
+          (snapshot.data ?? <ItineraryActivity>[])
+              .where((item) => DateUtils.isSameDay(item.date, _selectedDate)),
+        );
         final canBuildEmpty = widget.trip.isOwner &&
             (widget.trip.citySchedule != null
               ? !DateUtils.dateOnly(_selectedDate).isBefore(DateUtils.dateOnly(DateTime.now())) &&

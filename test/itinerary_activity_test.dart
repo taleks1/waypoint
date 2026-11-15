@@ -33,6 +33,22 @@ void main() {
     expect(restored.toMap()['hasManualTime'], isTrue);
   });
 
+  test('timed reservations are inserted among scheduled stops without changing the route', () {
+    ItineraryActivity stop(String id, int position, String time, {bool booking = false}) =>
+        ItineraryActivity(id: id, title: id, time: time, position: position,
+          description: '', date: date, reservationId: booking ? id : null);
+    final first = stop('museum', 0, '10:00');
+    final second = stop('park', 1, '');
+    final third = stop('dinner', 2, '19:00');
+    final flight = stop('flight', 3, '06:30', booking: true);
+    final hotel = stop('hotel', 4, '14:00', booking: true);
+    final night = stop('night', 5, '21:00', booking: true);
+    expect(ItineraryActivity.orderForDay([first, second, third, flight, hotel, night])
+      .map((a) => a.id), ['flight', 'museum', 'park', 'hotel', 'dinner', 'night']);
+    expect(ItineraryActivity.orderForDay([second, hotel, flight]).map((a) => a.id),
+      ['flight', 'hotel', 'park']);
+  });
+
   test('untimed activities preserve their explicit order', () {
     final first = ItineraryActivity.fromMap('z', {
       ...legacy(''),

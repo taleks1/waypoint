@@ -198,7 +198,6 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
             alignment: Alignment.centerLeft,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               _detail('Provider', booking.provider),
-              _detail('Booking reference', booking.reference),
               if (booking.type == ReservationType.flight) ...[
                 _detail('Flight number', booking.flightNumber),
                 _detail('Departure terminal', booking.departureTerminal),
@@ -557,7 +556,6 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
 
   final _title = TextEditingController();
   final _provider = TextEditingController();
-  final _reference = TextEditingController();
   final _from = TextEditingController();
   final _to = TextEditingController();
   final _address = TextEditingController();
@@ -585,7 +583,6 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
     _title.text = booking?.title ?? '';
     final provider = booking?.provider ?? '';
     _provider.text = _converting && (provider == 'Skyscanner' || provider == 'Booking.com') ? '' : provider;
-    _reference.text = booking?.reference ?? '';
     _from.text = booking?.from ?? '';
     _to.text = booking?.to ?? '';
     _address.text = booking?.address ?? '';
@@ -603,7 +600,7 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
 
   @override
   void dispose() {
-    for (final controller in [_title, _provider, _reference, _from, _to, _address, _url, _notes,
+    for (final controller in [_title, _provider, _from, _to, _address, _url, _notes,
       _flightNumber, _departureAirport, _arrivalAirport, _departureTerminal, _arrivalTerminal, _roomType, _guestDetails]) {
       controller.dispose();
     }
@@ -684,6 +681,9 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
       selectedCode: controller.text, airportsOnly: true);
     if (!mounted || selected == null) return;
     setState(() {
+      if (controller.text != selected.code) {
+        (arrival ? _arrivalTerminal : _departureTerminal).clear();
+      }
       controller.text = selected.code;
       // Preserve separately entered intercity city names.
       final route = arrival ? _to : _from;
@@ -699,7 +699,7 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
       id: widget.booking?.id ?? '',
       type: _type, title: _title.text.trim(),
       date: _date, endDate: _endDate, startTime: _startTime, endTime: _endTime,
-      provider: _provider.text.trim(), reference: widget.optionMode ? '' : _reference.text.trim(),
+      provider: _provider.text.trim(), reference: widget.optionMode ? '' : widget.booking?.reference ?? '',
       from: _transport ? _from.text.trim() : '', to: _transport ? _to.text.trim() : '',
       address: _address.text.trim(), url: _url.text.trim(), notes: _notes.text.trim(),
       addToItinerary: !widget.optionMode && _linked && _withinTrip,
@@ -778,17 +778,111 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
     ]),
   );
 
-  Widget _choiceRow(String label, String value, IconData icon, VoidCallback onTap, {VoidCallback? clear}) =>
-      ListTile(
-        contentPadding: EdgeInsets.zero,
-        leading: Icon(icon, color: _teal),
-        title: Text(label, style: const TextStyle(color: _muted, fontSize: 12)),
-        subtitle: Text(value, style: const TextStyle(color: _dark, fontSize: 14, fontWeight: FontWeight.w700)),
-        trailing: clear == null
-            ? const Icon(Icons.chevron_right_rounded, color: _teal)
-            : IconButton(tooltip: 'Clear $label', onPressed: _saving ? null : clear, icon: const Icon(Icons.close, color: _muted)),
-        onTap: _saving ? null : onTap,
-      );
+  Widget _pickerField(String label, String value, String hint, IconData icon,
+      VoidCallback onTap, {VoidCallback? clear}) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(13),
+      onTap: _saving ? null : onTap,
+      child: InputDecorator(
+        decoration: _decoration(label).copyWith(
+          prefixIcon: Icon(icon, color: _teal, size: 18),
+          prefixIconConstraints: const BoxConstraints(minWidth: 32),
+          suffixIconConstraints: const BoxConstraints(minWidth: 32),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
+          suffixIcon: clear == null
+              ? const Icon(Icons.expand_more_rounded, color: _teal)
+              : IconButton(tooltip: 'Clear $label', onPressed: _saving ? null : clear,
+                  icon: const Icon(Icons.close_rounded, size: 18, color: _muted)),
+        ),
+        child: Text(value.isEmpty ? hint : value, maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: value.isEmpty ? _muted : _dark,
+              fontSize: 14, fontWeight: FontWeight.w600)),
+      ),
+    ),
+  );
+
+  void _clearAirport(bool arrival) {
+    setState(() {
+      final airport = arrival ? _arrivalAirport : _departureAirport;
+      final terminal = arrival ? _arrivalTerminal : _departureTerminal;
+      airport.clear();
+      terminal.clear();
+      if (!_intercity) {
+        (arrival ? _to : _from).clear();
+      }
+    });
+  }
+
+  Future<void> _pickTerminal(bool arrival) async {
+    FocusScope.of(context).unfocus();
+    final controller = arrival ? _arrivalTerminal : _departureTerminal;
+    final selected = await showModalBottomSheet<String>(
+      context: context, useSafeArea: true, isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => _ReservationTerminalPicker(
+        label: arrival ? 'Arrival terminal' : 'Departure terminal',
+        initial: controller.text,
+      ),
+    );
+    if (!mounted || selected == null) return;
+    setState(() => controller.text = selected);
+  }
+
+  Widget _flightEndpoint(bool arrival) {
+    final airport = arrival ? _arrivalAirport : _departureAirport;
+    final terminal = arrival ? _arrivalTerminal : _departureTerminal;
+    final label = arrival ? 'Arrival' : 'Departure';
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _pickerField('$label airport', airport.text, 'Choose airport',
+        arrival ? Icons.flight_land_outlined : Icons.flight_takeoff_outlined,
+        () => _pickAirport(arrival),
+        clear: airport.text.isEmpty ? null : () => _clearAirport(arrival)),
+      _pickerField('$label terminal', terminal.text, 'Select terminal (optional)',
+        Icons.door_front_door_outlined, () => _pickTerminal(arrival),
+        clear: terminal.text.isEmpty ? null : () => setState(terminal.clear)),
+      _scheduleRow(arrival),
+    ]);
+  }
+
+  Widget _scheduleRow(bool end) {
+    final date = end ? _endDate : _date;
+    final time = end ? _endTime : _startTime;
+    return LayoutBuilder(builder: (context, constraints) {
+      final dateField = _pickerField('Date', date == null ? '' : _dateLabel(context, date),
+        'Choose date', Icons.calendar_today_outlined, () => _pickDate(end),
+        clear: end && date != null ? () => setState(() => _endDate = null) : null);
+      final timeField = _pickerField('Time', time, 'Optional',
+        Icons.schedule_outlined, () => _pickTime(end),
+        clear: time.isEmpty ? null : () => setState(() {
+          if (end) {
+            _endTime = '';
+          } else {
+            _startTime = '';
+          }
+        }));
+      if (constraints.maxWidth < 310) {
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [dateField, timeField]);
+      }
+      return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(flex: 3, child: dateField), const SizedBox(width: 8),
+        Expanded(flex: 2, child: timeField),
+      ]);
+    });
+  }
+
+  Widget _scheduleCard(bool end) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Padding(padding: const EdgeInsets.only(bottom: 9),
+        child: Text(end ? _endLabel : _startLabel,
+          style: const TextStyle(color: _teal, fontSize: 14, fontWeight: FontWeight.w800))),
+      if (_type == ReservationType.flight) _flightEndpoint(end)
+      else _scheduleRow(end),
+    ],
+  );
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -845,56 +939,43 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
                   ReservationType.otherTransport => 'Transport provider (if any)',
                   _ => 'Company or venue',
                 }),
-              if (!widget.optionMode) _field(_reference, 'Booking reference (optional)'),
             ]),
             if (_type == ReservationType.flight) _section('Flight details', [
               _field(_flightNumber, 'Flight number (optional)', hint: 'e.g. W6 1234', max: 40),
-              _choiceRow('Departure airport', _departureAirport.text.isEmpty ? 'Choose airport' : _departureAirport.text,
-                Icons.flight_takeoff_outlined, () => _pickAirport(false),
-                clear: _departureAirport.text.isEmpty ? null : () => setState(_departureAirport.clear)),
-              _field(_departureTerminal, 'Departure terminal (optional)', max: 40),
-              const Divider(color: _border),
-              _choiceRow('Arrival airport', _arrivalAirport.text.isEmpty ? 'Choose airport' : _arrivalAirport.text,
-                Icons.flight_land_outlined, () => _pickAirport(true),
-                clear: _arrivalAirport.text.isEmpty ? null : () => setState(_arrivalAirport.clear)),
-              _field(_arrivalTerminal, 'Arrival terminal (optional)', max: 40),
-            ]),
-            if (_type == ReservationType.accommodation) _section('Stay details', [
-              _field(_roomType, 'Room type (optional)', hint: 'e.g. Double room', max: 160),
-              _field(_guestDetails, 'Guests (optional)', hint: 'e.g. 2 adults', max: 160),
-            ]),
-            _section('Dates & local times', [
-              _choiceRow('$_startLabel date', _dateLabel(context, _date), Icons.calendar_month_outlined, () => _pickDate(false)),
-              _choiceRow('$_startLabel time (optional)', _startTime.isEmpty ? 'Not set' : _startTime, Icons.schedule_outlined, () => _pickTime(false),
-                clear: _startTime.isEmpty ? null : () => setState(() => _startTime = '')),
-              const Divider(color: _border),
-              _choiceRow('$_endLabel date (optional)', _endDate == null ? 'Not set' : _dateLabel(context, _endDate!), Icons.calendar_month_outlined, () => _pickDate(true),
-                clear: _endDate == null ? null : () => setState(() => _endDate = null)),
-              _choiceRow('$_endLabel time (optional)', _endTime.isEmpty ? 'Not set' : _endTime, Icons.schedule_outlined, () => _pickTime(true),
-                clear: _endTime.isEmpty ? null : () => setState(() => _endTime = '')),
-              const Text('Enter the local dates and times shown on your confirmation.', style: TextStyle(color: _muted, fontSize: 12)),
-            ]),
-            _section('Location & confirmation', [
-              if (_transport) ...[
-                if (!widget.optionMode)
-                  SwitchListTile.adaptive(contentPadding: EdgeInsets.zero,
-                    title: const Text('Intercity transport'),
-                    subtitle: const Text('Match this reservation to your city schedule.'),
-                    value: _intercity, onChanged: _saving ? null : (value) => setState(() => _intercity = value)),
-                _field(_from, _intercity ? 'Departure city' : 'From (optional)',
-                  isRequired: _intercity, hint: _intercity ? 'e.g. Rome, Italy' : 'Airport, station or pick-up'),
-                _field(_to, _intercity ? 'Arrival city' : 'To (optional)',
-                  isRequired: _intercity, hint: _intercity ? 'e.g. Florence, Italy' : 'Airport, station or drop-off'),
-                if (_intercity) const Text('Use city names here. Enter stations or airports in the address or notes.',
-                  style: TextStyle(color: _muted, fontSize: 12)),
+              _scheduleCard(false),
+              const Divider(color: _border, height: 24),
+              _scheduleCard(true),
+            ]) else ...[
+              if (_type == ReservationType.accommodation) _section('Stay details', [
+                _field(_roomType, 'Room type (optional)', hint: 'e.g. Double room', max: 160),
+                _field(_guestDetails, 'Guests (optional)', hint: 'e.g. 2 adults', max: 160),
+              ]),
+              _section('Schedule', [
+                _scheduleCard(false),
+                const Divider(color: _border, height: 24),
+                _scheduleCard(true),
+              ]),
+            ],
+            if (_transport && !widget.optionMode &&
+                (widget.trip.destinations.length > 1 || _intercity)) _section('Between cities', [
+              SwitchListTile.adaptive(contentPadding: EdgeInsets.zero,
+                title: const Text('Intercity transport'),
+                subtitle: const Text('Match this reservation to your city schedule.'),
+                value: _intercity, onChanged: _saving ? null : (value) => setState(() => _intercity = value)),
+              if (_intercity) ...[
+                _field(_from, 'Departure city', isRequired: true, hint: 'e.g. Rome, Italy'),
+                _field(_to, 'Arrival city', isRequired: true, hint: 'e.g. Florence, Italy'),
               ],
-              _field(_address, 'Address / meeting point (optional)'),
-              _field(_url, widget.optionMode ? 'Public offer / search link (optional)' : 'Booking link (optional)', url: true, max: 2048),
-              _field(_notes, 'Notes (optional)', max: 2000, lines: 3,
-                hint: widget.optionMode ? 'Quoted price, baggage, room details...' : null),
-              const Text('Booking details are visible to accepted travelmates. Do not include payment card details, passwords or private sign-in links.',
-                style: TextStyle(color: _muted, fontSize: 12, height: 1.4)),
             ]),
+            if (_transport && _type != ReservationType.flight && !_intercity) _section('Route', [
+              _field(_from, 'From (optional)', hint: 'Station or pick-up'),
+              _field(_to, 'To (optional)', hint: 'Station or drop-off'),
+            ]),
+            if (widget.optionMode) _section('Offer link', [
+              _field(_url, 'Public offer / search link (optional)', url: true, max: 2048),
+            ]),
+            if (!widget.optionMode) _field(_notes, 'Notes (optional)', max: 2000, lines: 2,
+              hint: 'Anything else you want to remember'),
             if (!widget.optionMode) _section('Itinerary', [
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
@@ -938,6 +1019,54 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
           ],
         ),
       ),
+    ),
+  );
+}
+
+/// Terminal suggestions are generic, not an airport-specific live terminal list.
+class _ReservationTerminalPicker extends StatefulWidget {
+  const _ReservationTerminalPicker({required this.label, required this.initial});
+  final String label;
+  final String initial;
+
+  @override
+  State<_ReservationTerminalPicker> createState() => _ReservationTerminalPickerState();
+}
+
+class _ReservationTerminalPickerState extends State<_ReservationTerminalPicker> {
+  late final TextEditingController _custom = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _custom.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.viewInsetsOf(context).bottom + 20),
+    child: SingleChildScrollView(
+      child: Column(mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(widget.label, style: const TextStyle(color: _dark, fontSize: 20, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          const Text('Choose or enter the terminal from your ticket.', style: TextStyle(color: _muted)),
+          const SizedBox(height: 12),
+          Wrap(spacing: 8, runSpacing: 6, children: [
+            for (final terminal in ['1', '2', '3', '4', '5', 'A', 'B', 'C', 'D'])
+              ChoiceChip(label: Text('Terminal $terminal'),
+                selected: _custom.text == terminal,
+                onSelected: (_) => Navigator.pop(context, terminal)),
+          ]),
+          const SizedBox(height: 12),
+          TextField(controller: _custom, maxLength: 40,
+            decoration: const InputDecoration(labelText: 'Other terminal', border: OutlineInputBorder())),
+          const SizedBox(height: 10),
+          FilledButton(onPressed: () => Navigator.pop(context, _custom.text.trim()),
+            child: const Text('Done')),
+          TextButton(onPressed: () => Navigator.pop(context, ''),
+            child: const Text('Not set')),
+        ]),
     ),
   );
 }
