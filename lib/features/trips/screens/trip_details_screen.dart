@@ -5,6 +5,10 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../explore/screens/explore_screen.dart';
 import '../models/trip.dart';
+import '../models/itinerary_activity.dart';
+import '../models/trip_reservation.dart';
+import '../services/trip_reservation_service.dart';
+import '../widgets/trip_city_overview.dart';
 import '../services/trip_service.dart';
 import '../services/trip_budget_settings_service.dart';
 import '../services/trip_collaboration_service.dart';
@@ -43,6 +47,20 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
   late int _tab;
   late final PageController _pageController;
   DateTime? _selectedItineraryDay;
+  late final Stream<List<ItineraryActivity>> _cityActivities;
+  late final Stream<List<TripReservation>> _cityBookings;
+
+  DateTime get _workspaceDay {
+    final day = DateUtils.dateOnly(_selectedItineraryDay ?? trip.startDate);
+    final first = DateUtils.dateOnly(trip.startDate);
+    final last = DateUtils.dateOnly(trip.endDate);
+    return day.isBefore(first) || day.isAfter(last) ? first : day;
+  }
+
+  void _openCityDay(DateTime date) {
+    setState(() => _selectedItineraryDay = DateUtils.dateOnly(date));
+    _selectTab(1);
+  }
 
   void _selectTab(int index) {
     if (_tab == index) return;
@@ -66,6 +84,8 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     _tab = widget.initialTab >= 0 && widget.initialTab < 4 ? widget.initialTab : 0;
     _pageController = PageController(initialPage: _tab);
     _tripStream = FirebaseFirestore.instance.collection('trips').doc(widget.trip.id).snapshots();
+    _cityActivities = ItineraryService().getActivities(widget.trip.id);
+    _cityBookings = TripReservationService().watch(widget.trip.id);
 
     _syncMemberProfile();
     if (widget.trip.isOwner) {
@@ -647,6 +667,26 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+        if (trip.citySchedule != null && trip.citySchedule!.destinations.length > 1) ...[
+          _sectionHeading('Your city route'),
+          const SizedBox(height: 5),
+          Text('${trip.citySchedule!.destinations.length} cities · ${trip.durationInDays} days',
+            style: const TextStyle(color: muted, fontSize: 12)),
+          const SizedBox(height: 12),
+          StreamBuilder<List<ItineraryActivity>>(
+            stream: _cityActivities,
+            builder: (context, activities) => StreamBuilder<List<TripReservation>>(
+              stream: _cityBookings,
+              builder: (context, bookings) => TripCityOverview(
+                trip: trip,
+                activities: activities.hasError ? null : activities.data,
+                bookings: bookings.hasError ? null : bookings.data,
+                onDaySelected: _openCityDay,
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+        ],
         _sectionHeading('Plan your adventure'),
         const SizedBox(height: 5),
         const Text(
@@ -738,15 +778,8 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _informationRow('Destination', trip.destination),
-                if (trip.citySchedule != null) ...[
-                  const SizedBox(height: 11),
-                  for (var i = 0; i < trip.citySchedule!.destinations.length; i++) ...[
-                    _informationRow(trip.citySchedule!.destinations[i].city,
-                      'Day ${trip.citySchedule!.firstDay(i)}–${trip.citySchedule!.lastDay(i)}'),
-                    const SizedBox(height: 8),
-                  ],
-                ] else if (trip.destinations.length > 1) ...[
+                _informationRow('Destination', trip.destinationSummary),
+                if (trip.citySchedule == null && trip.destinations.length > 1) ...[
                   const SizedBox(height: 11),
                   _informationRow('Additional destinations', trip.destinations.where((item) => item.displayName.toLowerCase() != trip.destination.trim().toLowerCase()).map((item) => item.displayName).join(' · ')),
                 ],
@@ -835,7 +868,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
   }
 
   Widget _buildWorkspace() {
-    final selectedCity = trip.destinationForDate(_selectedItineraryDay ?? trip.startDate)
+    final selectedCity = trip.destinationForDate(_workspaceDay)
         ?? trip.destinationForDate(trip.startDate);
     return Scaffold(
       backgroundColor: cream,
@@ -877,7 +910,12 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
               children: [
                 _KeepTripPage(child: _overview()),
                 _KeepTripPage(child: TripItineraryTab(key: ValueKey('itinerary-${trip.id}'), trip: trip, active: _tab == 1, routePreferences: _routePreferences,
-                  onDaySelected: (date) => setState(() => _selectedItineraryDay = date))),
+                  selectedDay: _workspaceDay,
+                  onDaySelected: (date) {
+                    if (!DateUtils.isSameDay(_selectedItineraryDay, date)) {
+                      setState(() => _selectedItineraryDay = date);
+                    }
+                  })),
                 _KeepTripPage(child: ExploreScreen(key: ValueKey('explore-${trip.id}-${trip.planRevision}-${selectedCity?.displayName ?? ''}'), trip: trip, active: _tab == 2,
                   initialDestination: selectedCity)),
                 _KeepTripPage(child: trip.canReadExpenses

@@ -10,6 +10,7 @@ import '../../saved/services/saved_place_service.dart';
 import '../models/itinerary_activity.dart';
 import '../models/intercity_leg.dart';
 import '../models/trip.dart';
+import '../models/trip_city_schedule.dart';
 import '../screens/archived_trip_activities_screen.dart';
 import '../screens/ai_replanning_screen.dart';
 import '../screens/whole_trip_replanning_screen.dart';
@@ -27,12 +28,13 @@ import 'activity_details_sheet.dart';
 import '../services/trip_route_preferences.dart';
 
 class TripItineraryTab extends StatefulWidget {
-  const TripItineraryTab({super.key, required this.trip, this.active = true, this.routePreferences, this.onDaySelected});
+  const TripItineraryTab({super.key, required this.trip, this.active = true, this.routePreferences, this.onDaySelected, this.selectedDay});
 
   final Trip trip;
   final bool active;
   final TripRoutePreferences? routePreferences;
   final ValueChanged<DateTime>? onDaySelected;
+  final DateTime? selectedDay;
 
   @override
   State<TripItineraryTab> createState() => _TripItineraryTabState();
@@ -74,14 +76,19 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
         .doc(widget.trip.id)
         .collection('expenses')
         .snapshots();
-    _selectedDate = DateUtils.dateOnly(widget.trip.startDate);
+    _selectedDate = _validDay(widget.selectedDay ?? widget.trip.startDate);
   }
 
   @override
   void didUpdateWidget(covariant TripItineraryTab oldWidget) {
     super.didUpdateWidget(oldWidget);
     // A plan revision must refresh route data, not recreate the day picker.
-    _selectedDate = _validDay(_selectedDate);
+    final requested = widget.selectedDay;
+    if (requested != null && !DateUtils.isSameDay(oldWidget.selectedDay, requested)) {
+      _selectedDate = _validDay(requested);
+    } else {
+      _selectedDate = _validDay(_selectedDate);
+    }
     if (oldWidget.trip.planRevision != widget.trip.planRevision) {
       _clearRouteCache();
       _expandedActivities.clear();
@@ -866,47 +873,106 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
     );
   }
 
+  void _selectDay(DateTime date) {
+    if (DateUtils.isSameDay(date, _selectedDate)) return;
+    setState(() => _selectedDate = _validDay(date));
+    widget.onDaySelected?.call(_selectedDate);
+  }
+
+  Widget _dayChip(DateTime date) {
+    final selected = DateUtils.isSameDay(date, _selectedDate);
+    final day = TripCitySchedule.dayNumber(widget.trip.startDate, date);
+    return ChoiceChip(
+      showCheckmark: false,
+      selected: selected,
+      backgroundColor: Colors.white,
+      selectedColor: teal,
+      labelStyle: TextStyle(color: selected ? Colors.white : darkTeal, fontWeight: FontWeight.w700),
+      label: Text('Day $day · ${_dayLabel(date)}'),
+      onSelected: (_) => _selectDay(date),
+    );
+  }
+
+  Widget _cityDayPicker(TripCitySchedule schedule, int index) {
+    final city = schedule.destinations[index];
+    final days = schedule.datesForCity(widget.trip.startDate, index);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 12, 18, 4),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const Text('Cities', style: TextStyle(color: darkTeal, fontSize: 13, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 5),
+        Wrap(spacing: 7, runSpacing: 4, children: [
+          for (var i = 0; i < schedule.destinations.length; i++)
+            ChoiceChip(
+              showCheckmark: false,
+              selected: i == index,
+              backgroundColor: Colors.white,
+              selectedColor: teal,
+              avatar: Icon(Icons.location_on_outlined, size: 16,
+                color: i == index ? Colors.white : teal),
+              label: Text(schedule.destinations[i].city,
+                style: TextStyle(color: i == index ? Colors.white : darkTeal, fontWeight: FontWeight.w700)),
+              onSelected: (_) {
+                if (i != index) {
+                  _selectDay(TripCitySchedule.dateFor(widget.trip.startDate, schedule.firstDay(i)));
+                }
+              },
+            ),
+        ]),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(13),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFE0EBEF))),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              const Icon(Icons.calendar_month_outlined, color: teal, size: 20),
+              const SizedBox(width: 8),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(city.displayName, style: const TextStyle(color: darkTeal, fontWeight: FontWeight.w800, fontSize: 16)),
+                Text('${_dayLabel(days.first)} – ${_dayLabel(days.last)} · ${days.length} ${days.length == 1 ? 'day' : 'days'}',
+                  style: const TextStyle(color: muted, fontSize: 12)),
+              ])),
+            ]),
+            const SizedBox(height: 9),
+            // Wrap short stays so a day opened from Overview is always visible.
+            if (days.length <= 7)
+              Wrap(spacing: 6, runSpacing: 2, children: [for (final date in days) _dayChip(date)])
+            else
+              SizedBox(height: 52, child: ListView.separated(
+                key: ValueKey('city-days-$index'),
+                scrollDirection: Axis.horizontal,
+                itemCount: days.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (_, i) => _dayChip(days[i]),
+              )),
+          ]),
+        ),
+      ]),
+    );
+  }
+
   List<Widget> _dayHeader(List<QueryDocumentSnapshot<Map<String, dynamic>>> expenses,
       bool expensesLoaded) {
     final days = _days;
+    final schedule = widget.trip.citySchedule;
+    final cityIndex = schedule?.cityIndexForDay(TripCitySchedule.dayNumber(widget.trip.startDate, _selectedDate));
     return [
-        const SizedBox(height: 12),
-        SizedBox(
-          height: 59,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 18),
-            itemCount: days.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 8),
-            itemBuilder: (context, index) {
-              final date = days[index];
-              final selected = DateUtils.isSameDay(date, _selectedDate);
-              return ChoiceChip(
-                showCheckmark: false,
-                selected: selected,
-                backgroundColor: Colors.white,
-                selectedColor: teal,
-                labelStyle: TextStyle(
-                  color: selected ? Colors.white : darkTeal,
-                  fontWeight: FontWeight.w700,
-                ),
-                label: Text('Day ${index + 1}  ·  ${_dayLabel(date)}'),
-                onSelected: (_) {
-                   setState(() => _selectedDate = date);
-                   widget.onDaySelected?.call(date);
-                 },
-              );
-            },
+        if (schedule != null && cityIndex != null && schedule.destinations.length > 1)
+          _cityDayPicker(schedule, cityIndex)
+        else ...[
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 59,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              itemCount: days.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 8),
+              itemBuilder: (_, index) => _dayChip(days[index]),
+            ),
           ),
-        ),
-        if (widget.trip.destinationForDate(_selectedDate) != null)
-          Padding(padding: const EdgeInsets.fromLTRB(19, 2, 19, 0),
-            child: Row(children: [
-              const Icon(Icons.location_on_outlined, color: teal, size: 18),
-              const SizedBox(width: 6),
-              Expanded(child: Text(widget.trip.destinationForDate(_selectedDate)!.displayName,
-                style: const TextStyle(color: teal, fontWeight: FontWeight.w700))),
-            ])),
+        ],
         for (final leg in IntercityLeg.forSchedule(widget.trip.citySchedule, widget.trip.startDate))
           if (DateUtils.isSameDay(leg.arrivalDate, _selectedDate))
             Padding(padding: const EdgeInsets.fromLTRB(18, 12, 18, 4),
