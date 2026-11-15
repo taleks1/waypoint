@@ -672,7 +672,9 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
       final settings = await TripBudgetSettingsService().document(widget.trip.id).get();
       final currency = settings.data()?['budgetCurrency'];
       if (!mounted || _currencyChosen || currency is! String ||
-          !tripCurrencyCodes.contains(currency)) return;
+          !tripCurrencyCodes.contains(currency)) {
+        return;
+      }
       setState(() => _currency = currency);
     } catch (_) {
       // Default to EUR when no budget settings are accessible.
@@ -685,7 +687,9 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
       final catalog = await AirportCatalog.load();
       final entry = catalog.suggest(city, widget.trip.countryCode);
       if (!mounted || _importing || _type != ReservationType.flight || _arrivalAirport.text.isNotEmpty ||
-          entry == null || entry.metropolitan) return;
+          entry == null || entry.metropolitan) {
+        return;
+      }
       final matches = catalog.search(city).where((a) => !a.metropolitan &&
         a.city.toLowerCase() == entry.city.toLowerCase() && a.countryCode == entry.countryCode);
       if (matches.length != 1) return;
