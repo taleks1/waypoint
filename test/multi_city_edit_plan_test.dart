@@ -34,6 +34,9 @@ void main() {
       newEnd: end, newSchedule: target, now: today);
     expect(() => validate(replacement), returnsNormally);
     expect(() => validate(next), returnsNormally);
+    expect(MultiCityEditPlan.minimumStayDays(old, start, 0, now: today), 2);
+    expect(() => validate(TripCitySchedule.create([rome, florence], [2, 4], 6)), returnsNormally);
+    expect(() => validate(TripCitySchedule.create([rome, florence], [5, 1], 6)), returnsNormally);
     expect(() => validate(TripCitySchedule.create([rome, florence], [1, 5], 6)), throwsStateError);
     expect(() => validate(TripCitySchedule.create([venice, florence], [4, 2], 6)), throwsStateError);
   });
@@ -69,6 +72,9 @@ void main() {
       oldStart: start, oldEnd: end, oldSchedule: original, newStart: start,
       newEnd: end, newSchedule: target, now: today);
     expect(() => validate(revised), returnsNormally);
+    expect(MultiCityEditPlan.minimumStayDays(original, start, 0, now: today), 2);
+    expect(MultiCityEditPlan.minimumStayDays(original, start, 1, now: today), 2);
+    expect(MultiCityEditPlan.minimumStayDays(original, start, 2, now: today), 1);
     expect(() => validate(TripCitySchedule.create([rome, florence, milan], [1, 3, 5], 9)),
       throwsStateError);
     final visit = ItineraryActivity(id: 'today', title: 'Visit', time: '',

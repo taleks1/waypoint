@@ -179,12 +179,8 @@ class _EditTripScreenState extends State<EditTripScreen> {
   bool _canChangeDays(int index) => _canChangeDestination ||
       (_currentCityIndex != null && index >= _currentCityIndex!);
 
-  int _minimumDays(int index) {
-    final current = _currentCityIndex;
-    if (current == null || index != current) return 1;
-    return TripCitySchedule.dayNumber(widget.trip.startDate, DateUtils.dateOnly(DateTime.now())) -
-        widget.trip.citySchedule!.firstDay(current) + 1;
-  }
+  int _minimumDays(int index) => MultiCityEditPlan.minimumStayDays(
+    widget.trip.citySchedule, widget.trip.startDate, index);
 
   bool _canMoveCity(int index, int next) =>
       _canReplaceCity(index) && _canReplaceCity(next);
@@ -598,12 +594,18 @@ class _EditTripScreenState extends State<EditTripScreen> {
                 Expanded(child: Text('Day ${cities.take(i).fold<int>(1, (total, city) => total + _daysFor(city))}–'
                   '${cities.take(i + 1).fold<int>(0, (total, city) => total + _daysFor(city))}',
                   style: const TextStyle(color: Color(0xFF527487), fontSize: 13))),
-                IconButton.outlined(onPressed: _isSaving || !_canChangeDays(i) || _daysFor(cities[i]) <= _minimumDays(i) ? null : () =>
+                IconButton.outlined(tooltip: i == _currentCityIndex
+                    ? 'Minimum ${_minimumDays(i)} days including today' : 'Remove one day',
+                  onPressed: _isSaving || !_canChangeDays(i) || _daysFor(cities[i]) <= _minimumDays(i) ? null : () =>
                   setState(() => _cityDays[TripCitySchedule.key(cities[i])] = _daysFor(cities[i]) - 1), icon: const Icon(Icons.remove)),
                 Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: Text('${_daysFor(cities[i])}')),
                 IconButton.outlined(onPressed: _isSaving || !_canChangeDays(i) || _allocated >= _totalDays ? null : () =>
                   setState(() => _cityDays[TripCitySchedule.key(cities[i])] = _daysFor(cities[i]) + 1), icon: const Icon(Icons.add)),
               ]),
+              if (i == _currentCityIndex)
+                Padding(padding: const EdgeInsets.only(top: 6), child: Text(
+                  'Current stay · minimum ${_minimumDays(i)} days including today. You can extend it with available days.',
+                  style: const TextStyle(color: teal, fontSize: 12, height: 1.4))),
             ]),
           ))),
         if (_canChangeDestination)

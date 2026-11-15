@@ -20,6 +20,19 @@ class MultiCityEditPlan {
     return city == null ? null : schedule.destinations.indexOf(city);
   }
 
+  /// The current stay must include today and every day already spent in it.
+  /// Future stays can be shortened to one day; completed stays keep their duration.
+  static int minimumStayDays(TripCitySchedule? schedule, DateTime start,
+      int index, {DateTime? now}) {
+    final current = currentCityIndex(schedule, start, now: now);
+    if (schedule == null || current == null || index > current || index < 0) {
+      return 1;
+    }
+    if (index < current) return schedule.days[index];
+    return TripCitySchedule.dayNumber(start, TripEditPlan.day(now ?? DateTime.now())) -
+        schedule.firstDay(current) + 1;
+  }
+
   static bool canReplaceCity(TripCitySchedule? schedule, DateTime start,
       DateTime end, int index, {DateTime? now}) {
     final today = TripEditPlan.day(now ?? DateTime.now());
@@ -49,8 +62,7 @@ class MultiCityEditPlan {
         newSchedule.destinations.length <= current) {
       throw StateError('Keep the original trip dates and all completed/current stays.');
     }
-    final elapsed = TripCitySchedule.dayNumber(oldStart, today) -
-        oldSchedule.firstDay(current) + 1;
+    final elapsed = minimumStayDays(oldSchedule, oldStart, current, now: today);
     for (var i = 0; i <= current; i++) {
       if (TripCitySchedule.key(oldSchedule.destinations[i]) !=
             TripCitySchedule.key(newSchedule.destinations[i]) ||
