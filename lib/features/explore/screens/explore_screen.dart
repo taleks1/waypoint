@@ -1210,7 +1210,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
         strictLocation: destination?.countryCode.isNotEmpty == true);
       if (!mounted) return;
       if (destination != _selectedDestination || category != _selectedCategory ||
-          filter != _selectedAttractionFilter || custom != _customCategories) return;
+          filter != _selectedAttractionFilter || custom != _customCategories) {
+        return;
+      }
       String normalized(String s) => s.toLowerCase().trim().replaceAll(RegExp(r'\s+'), ' ');
       final googleName = normalized(google['name'] as String);
       final matches = candidates.where((p) => normalized(p.name) == googleName &&
@@ -1299,7 +1301,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     if (_googlePlaces.isNotEmpty) {
       return ListView.separated(
         key: ValueKey(_googleSession),
-        cacheExtent: 0,
+        scrollCacheExtent: const ScrollCacheExtent.pixels(0),
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 25),
         itemCount: _googlePlaces.length,
         separatorBuilder: (_, _) => const SizedBox(height: 15),

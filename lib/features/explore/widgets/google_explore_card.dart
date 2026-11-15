@@ -55,7 +55,7 @@ class _GoogleExploreCardState extends State<GoogleExploreCard> {
     showGooglePlaceDetails(context, name: p['name'] as String,
       latitude: (p['latitude'] as num).toDouble(), longitude: (p['longitude'] as num).toDouble(),
       address: p['address']?.toString() ?? '', googleId: p['id'] as String,
-      loadedDetails: _photo.then((photo) => <String, dynamic>{...p, if (photo != null) ...photo}));
+      loadedDetails: _photo.then((photo) => <String, dynamic>{...p, ...?photo}));
   }
 
   Future<void> _add() async {
