@@ -51,6 +51,13 @@ class TripReservation {
     this.notes = '',
     this.addToItinerary = false,
     this.intercity = false,
+    this.flightNumber = '',
+    this.departureAirport = '',
+    this.arrivalAirport = '',
+    this.departureTerminal = '',
+    this.arrivalTerminal = '',
+    this.roomType = '',
+    this.guestDetails = '',
   });
 
   final String id;
@@ -69,6 +76,25 @@ class TripReservation {
   final String notes;
   final bool addToItinerary;
   final bool intercity;
+  final String flightNumber;
+  final String departureAirport;
+  final String arrivalAirport;
+  final String departureTerminal;
+  final String arrivalTerminal;
+  final String roomType;
+  final String guestDetails;
+
+  /// Calendar nights, not elapsed hours (local dates can cross DST).
+  int? get nights {
+    if (type != ReservationType.accommodation || endDate == null) return null;
+    final start = DateTime.utc(date.year, date.month, date.day);
+    final end = DateTime.utc(endDate!.year, endDate!.month, endDate!.day);
+    return end.difference(start).inDays;
+  }
+
+  static bool validAirportCode(String value) =>
+      value.isEmpty || RegExp(r'^[A-Z]{3}$').hasMatch(value);
+
 
   bool get isTransport => type.isTransport;
 
@@ -106,6 +132,20 @@ class TripReservation {
       return 'Enter both cities for intercity transport.';
     }
     if (!validTime(startTime) || !validTime(endTime)) return 'Enter a valid local time.';
+    if (!validAirportCode(departureAirport) || !validAirportCode(arrivalAirport)) {
+      return 'Enter a valid three-letter airport code.';
+    }
+    if ([flightNumber, departureTerminal, arrivalTerminal].any((v) => v.length > 40) ||
+        [roomType, guestDetails].any((v) => v.length > 160)) {
+      return 'One or more flight or stay details are too long.';
+    }
+    if (type != ReservationType.flight &&
+        [flightNumber, departureAirport, arrivalAirport, departureTerminal, arrivalTerminal].any((v) => v.isNotEmpty)) {
+      return 'Flight details are only available for flights.';
+    }
+    if (type != ReservationType.accommodation && (roomType.isNotEmpty || guestDetails.isNotEmpty)) {
+      return 'Room details are only available for accommodation.';
+    }
     if (!validUrl(url)) return 'Enter a valid http or https booking link.';
     if ([provider, reference, from, to, address].any((v) => v.length > 300) ||
         url.length > 2048 || notes.length > 2000) {
@@ -130,6 +170,13 @@ class TripReservation {
     'notes': notes.trim(),
     'addToItinerary': addToItinerary,
     'intercity': intercity,
+    'flightNumber': flightNumber.trim(),
+    'departureAirport': departureAirport.trim(),
+    'arrivalAirport': arrivalAirport.trim(),
+    'departureTerminal': departureTerminal.trim(),
+    'arrivalTerminal': arrivalTerminal.trim(),
+    'roomType': roomType.trim(),
+    'guestDetails': guestDetails.trim(),
   };
 
   factory TripReservation.fromMap(String id, Map<String, dynamic> data) {
@@ -150,6 +197,13 @@ class TripReservation {
       notes: data['notes'] as String? ?? '',
       addToItinerary: data['addToItinerary'] == true,
       intercity: data['intercity'] == true,
+      flightNumber: data['flightNumber'] as String? ?? '',
+      departureAirport: data['departureAirport'] as String? ?? '',
+      arrivalAirport: data['arrivalAirport'] as String? ?? '',
+      departureTerminal: data['departureTerminal'] as String? ?? '',
+      arrivalTerminal: data['arrivalTerminal'] as String? ?? '',
+      roomType: data['roomType'] as String? ?? '',
+      guestDetails: data['guestDetails'] as String? ?? '',
     );
   }
 

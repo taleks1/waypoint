@@ -8,6 +8,8 @@ import '../models/trip_reservation.dart';
 import '../models/intercity_leg.dart';
 import '../services/trip_reservation_service.dart';
 import '../widgets/trip_expense_sheet.dart';
+import '../widgets/airport_picker.dart';
+import '../widgets/reservation_summary.dart';
 
 const _teal = Color(0xFF087E8B);
 const _dark = Color(0xFF16425B);
@@ -178,7 +180,9 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
             Text(widget.options ? '${booking.type.label} · Not booked' : booking.type.label, style: const TextStyle(color: _teal, fontSize: 12, fontWeight: FontWeight.w700)),
             const SizedBox(height: 3),
             Text(_when(context, booking), style: const TextStyle(color: _muted, fontSize: 12)),
-            if (route.isNotEmpty) Text(route, style: const TextStyle(color: _dark, fontSize: 12)),
+            if (route.isNotEmpty && booking.type != ReservationType.flight) Text(route, style: const TextStyle(color: _dark, fontSize: 12)),
+            if (booking.type == ReservationType.flight || booking.type == ReservationType.accommodation)
+              Padding(padding: const EdgeInsets.only(top: 9), child: ReservationSummary(booking: booking)),
             if (!widget.options && needsReview)
               const Text('Check route or dates', style: TextStyle(color: Color(0xFF9A5B12), fontWeight: FontWeight.w700, fontSize: 12)),
             if (!widget.options && totals.isNotEmpty)
@@ -195,6 +199,15 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               _detail('Provider', booking.provider),
               _detail('Booking reference', booking.reference),
+              if (booking.type == ReservationType.flight) ...[
+                _detail('Flight number', booking.flightNumber),
+                _detail('Departure terminal', booking.departureTerminal),
+                _detail('Arrival terminal', booking.arrivalTerminal),
+              ],
+              if (booking.type == ReservationType.accommodation) ...[
+                _detail('Room type', booking.roomType),
+                _detail('Guests', booking.guestDetails),
+              ],
               _detail('Address / meeting point', booking.address),
               _detail('Notes', booking.notes),
               if (!widget.options && linked.isNotEmpty) ...[
@@ -550,6 +563,13 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
   final _address = TextEditingController();
   final _url = TextEditingController();
   final _notes = TextEditingController();
+  final _flightNumber = TextEditingController();
+  final _departureAirport = TextEditingController();
+  final _arrivalAirport = TextEditingController();
+  final _departureTerminal = TextEditingController();
+  final _arrivalTerminal = TextEditingController();
+  final _roomType = TextEditingController();
+  final _guestDetails = TextEditingController();
 
   @override
   void initState() {
@@ -572,11 +592,19 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
     // A saved search link is not a booking confirmation link.
     _url.text = _converting ? '' : booking?.url ?? '';
     _notes.text = booking?.notes ?? '';
+    _flightNumber.text = booking?.flightNumber ?? '';
+    _departureAirport.text = booking?.departureAirport ?? '';
+    _arrivalAirport.text = booking?.arrivalAirport ?? '';
+    _departureTerminal.text = booking?.departureTerminal ?? '';
+    _arrivalTerminal.text = booking?.arrivalTerminal ?? '';
+    _roomType.text = booking?.roomType ?? '';
+    _guestDetails.text = booking?.guestDetails ?? '';
   }
 
   @override
   void dispose() {
-    for (final controller in [_title, _provider, _reference, _from, _to, _address, _url, _notes]) {
+    for (final controller in [_title, _provider, _reference, _from, _to, _address, _url, _notes,
+      _flightNumber, _departureAirport, _arrivalAirport, _departureTerminal, _arrivalTerminal, _roomType, _guestDetails]) {
       controller.dispose();
     }
     super.dispose();
@@ -648,6 +676,23 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
     });
   }
 
+  Future<void> _pickAirport(bool arrival) async {
+    FocusScope.of(context).unfocus();
+    final controller = arrival ? _arrivalAirport : _departureAirport;
+    final selected = await showAirportPicker(context,
+      title: arrival ? 'Arrival airport' : 'Departure airport',
+      selectedCode: controller.text, airportsOnly: true);
+    if (!mounted || selected == null) return;
+    setState(() {
+      controller.text = selected.code;
+      // Preserve separately entered intercity city names.
+      final route = arrival ? _to : _from;
+      if (!_intercity && route.text.trim().isEmpty) {
+        route.text = selected.location.isEmpty ? selected.code : selected.location;
+      }
+    });
+  }
+
   Future<void> _save() async {
     if (_saving || (_converting && !_confirmed) || !_form.currentState!.validate()) return;
     final booking = TripReservation(
@@ -659,6 +704,13 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
       address: _address.text.trim(), url: _url.text.trim(), notes: _notes.text.trim(),
       addToItinerary: !widget.optionMode && _linked && _withinTrip,
       intercity: !widget.optionMode && _transport && _intercity,
+      flightNumber: _type == ReservationType.flight ? _flightNumber.text.trim() : '',
+      departureAirport: _type == ReservationType.flight ? _departureAirport.text.trim() : '',
+      arrivalAirport: _type == ReservationType.flight ? _arrivalAirport.text.trim() : '',
+      departureTerminal: _type == ReservationType.flight ? _departureTerminal.text.trim() : '',
+      arrivalTerminal: _type == ReservationType.flight ? _arrivalTerminal.text.trim() : '',
+      roomType: _type == ReservationType.accommodation ? _roomType.text.trim() : '',
+      guestDetails: _type == ReservationType.accommodation ? _guestDetails.text.trim() : '',
     );
     final error = booking.validate();
     if (error != null) {
@@ -788,12 +840,28 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
                 }),
               _field(_provider, 'Provider (optional)',
                 hint: switch (_type) {
-                  ReservationType.flight => 'Airline / flight number',
+                  ReservationType.flight => 'Airline name',
                   ReservationType.taxi => 'Taxi company / ride service',
                   ReservationType.otherTransport => 'Transport provider (if any)',
                   _ => 'Company or venue',
                 }),
               if (!widget.optionMode) _field(_reference, 'Booking reference (optional)'),
+            ]),
+            if (_type == ReservationType.flight) _section('Flight details', [
+              _field(_flightNumber, 'Flight number (optional)', hint: 'e.g. W6 1234', max: 40),
+              _choiceRow('Departure airport', _departureAirport.text.isEmpty ? 'Choose airport' : _departureAirport.text,
+                Icons.flight_takeoff_outlined, () => _pickAirport(false),
+                clear: _departureAirport.text.isEmpty ? null : () => setState(_departureAirport.clear)),
+              _field(_departureTerminal, 'Departure terminal (optional)', max: 40),
+              const Divider(color: _border),
+              _choiceRow('Arrival airport', _arrivalAirport.text.isEmpty ? 'Choose airport' : _arrivalAirport.text,
+                Icons.flight_land_outlined, () => _pickAirport(true),
+                clear: _arrivalAirport.text.isEmpty ? null : () => setState(_arrivalAirport.clear)),
+              _field(_arrivalTerminal, 'Arrival terminal (optional)', max: 40),
+            ]),
+            if (_type == ReservationType.accommodation) _section('Stay details', [
+              _field(_roomType, 'Room type (optional)', hint: 'e.g. Double room', max: 160),
+              _field(_guestDetails, 'Guests (optional)', hint: 'e.g. 2 adults', max: 160),
             ]),
             _section('Dates & local times', [
               _choiceRow('$_startLabel date', _dateLabel(context, _date), Icons.calendar_month_outlined, () => _pickDate(false)),

@@ -10,14 +10,16 @@ const _canvas = Color(0xFFF0F7FA);
 Future<AirportEntry?> showAirportPicker(BuildContext context, {
   required String title,
   String? selectedCode,
+  bool airportsOnly = false,
 }) => Navigator.push<AirportEntry>(context, MaterialPageRoute(
-  builder: (_) => AirportPickerScreen(title: title, selectedCode: selectedCode),
+  builder: (_) => AirportPickerScreen(title: title, selectedCode: selectedCode, airportsOnly: airportsOnly),
 ));
 
 class AirportPickerScreen extends StatefulWidget {
-  const AirportPickerScreen({super.key, required this.title, this.selectedCode});
+  const AirportPickerScreen({super.key, required this.title, this.selectedCode, this.airportsOnly = false});
   final String title;
   final String? selectedCode;
+  final bool airportsOnly;
 
   @override
   State<AirportPickerScreen> createState() => _AirportPickerScreenState();
@@ -82,7 +84,7 @@ class _AirportPickerScreenState extends State<AirportPickerScreen> {
             ),
           ),
         ),
-        Padding(
+        if (!widget.airportsOnly) Padding(
           padding: const EdgeInsets.symmetric(horizontal: 18),
           child: Wrap(spacing: 8, children: [
             ChoiceChip(label: const Text('All airports & cities'), selected: !_citiesOnly,
@@ -104,7 +106,8 @@ class _AirportPickerScreenState extends State<AirportPickerScreen> {
               return const Center(child: CircularProgressIndicator(color: _teal));
             }
             final catalog = snapshot.data!;
-            final results = catalog.search(_search.text, citiesOnly: _citiesOnly);
+            final results = catalog.search(_search.text, citiesOnly: _citiesOnly)
+                .where((entry) => !widget.airportsOnly || !entry.metropolitan).toList();
             final code = _search.text.trim().toUpperCase();
             final manual = RegExp(r'^[A-Z]{3}$').hasMatch(code) && catalog.byCode(code) == null;
             if (results.isEmpty && !manual) {
