@@ -901,9 +901,11 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const Text('Cities', style: TextStyle(color: darkTeal, fontSize: 13, fontWeight: FontWeight.w800)),
         const SizedBox(height: 5),
-        Wrap(spacing: 7, runSpacing: 4, children: [
-          for (var i = 0; i < schedule.destinations.length; i++)
-            ChoiceChip(
+        SizedBox(height: 48, child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          itemCount: schedule.destinations.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 7),
+          itemBuilder: (context, i) => ChoiceChip(
               showCheckmark: false,
               selected: i == index,
               backgroundColor: Colors.white,
@@ -918,8 +920,8 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                 }
               },
             ),
-        ]),
-        const SizedBox(height: 12),
+        )),
+        const SizedBox(height: 8),
         Container(
           padding: const EdgeInsets.all(13),
           decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16),
@@ -935,17 +937,13 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
               ])),
             ]),
             const SizedBox(height: 9),
-            // Wrap short stays so a day opened from Overview is always visible.
-            if (days.length <= 7)
-              Wrap(spacing: 6, runSpacing: 2, children: [for (final date in days) _dayChip(date)])
-            else
-              SizedBox(height: 52, child: ListView.separated(
-                key: ValueKey('city-days-$index'),
-                scrollDirection: Axis.horizontal,
-                itemCount: days.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 8),
-                itemBuilder: (_, i) => _dayChip(days[i]),
-              )),
+            SizedBox(height: 52, child: ListView.separated(
+              key: PageStorageKey('city-days-${widget.trip.id}-$index'),
+              scrollDirection: Axis.horizontal,
+              itemCount: days.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 8),
+              itemBuilder: (_, i) => _dayChip(days[i]),
+            )),
           ]),
         ),
       ]),

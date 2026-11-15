@@ -55,6 +55,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
+  final GlobalKey _resultsHeadingKey = GlobalKey();
   final TextEditingController _placeSearchController = TextEditingController();
   String _placeQuery = '';
   List<String>? _customCategories;
@@ -519,21 +520,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
   @override
   Widget build(BuildContext context) {
     final trip = widget.trip;
-    if (trip != null && !widget.resultsOnly) {
-      return ListView(
-        key: const PageStorageKey('trip-explore'),
-        padding: EdgeInsets.only(
-          top: 20,
-          bottom: 88 + MediaQuery.paddingOf(context).bottom,
-        ),
-        children: [
-          if (trip.destinations.length > 1) _tripCityPicker(trip),
-          _buildExploreCategoryGrid(),
-          const SizedBox(height: 26),
-          _buildTopSearches(),
-        ],
-      );
-    }
 
     return Scaffold(
       backgroundColor: cream,
@@ -551,10 +537,15 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (!widget.resultsOnly) ...[
-                    if (widget.trip == null) _buildHeader(),
-                    const SizedBox(height: 16),
-                    _buildSearchField(),
-                    if (_suggestions.isNotEmpty) _buildSuggestions(),
+                    if (trip == null) ...[
+                      _buildHeader(),
+                      const SizedBox(height: 16),
+                      _buildSearchField(),
+                      if (_suggestions.isNotEmpty) _buildSuggestions(),
+                    ] else if (trip.destinations.length > 1) ...[
+                      const SizedBox(height: 18),
+                      _tripCityPicker(trip),
+                    ],
                     const SizedBox(height: 18),
                     _buildExploreCategoryGrid(),
                     const SizedBox(height: 16),
@@ -567,12 +558,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   const SizedBox(height: 12),
                   _buildPlaceSearchField(),
                   Padding(
+                    key: _resultsHeadingKey,
                     padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
                     child: Row(
                       children: [
                         Expanded(
                           child: Text(
-                            'Places in ${_selectedDestination?.city ?? widget.trip?.city ?? 'your destination'}',
+                            '${_customCategoryLabel ?? (_selectedCategory == ExplorePlaceCategory.attractions && _selectedAttractionFilter != AttractionFilter.all ? _selectedAttractionFilter.label : _selectedCategory.label)} in ${_selectedDestination?.city ?? widget.trip?.city ?? 'your destination'}',
                             style: const TextStyle(
                               fontSize: 19,
                               fontWeight: FontWeight.w800,
@@ -777,26 +769,20 @@ class _ExploreScreenState extends State<ExploreScreen> {
     );
   }
 
+  void _revealInlineResults() {
+    if (widget.trip == null || widget.resultsOnly) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final heading = _resultsHeadingKey.currentContext;
+      if (!mounted || heading == null) return;
+      Scrollable.ensureVisible(heading, duration: const Duration(milliseconds: 260),
+        alignment: 0.08, curve: Curves.easeOut);
+    });
+  }
+
   Future<void> _chooseExploreFilter(
     ExplorePlaceCategory category, {
     AttractionFilter filter = AttractionFilter.all,
   }) async {
-    final trip = widget.trip;
-    if (trip != null && !widget.resultsOnly) {
-      await Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => ExploreScreen(
-            trip: trip,
-            initialDestination: _selectedDestination,
-            resultsOnly: true,
-            initialCategory: category,
-            initialFilter: filter,
-          ),
-        ),
-      );
-      return;
-    }
     setState(() {
       _selectedCategory = category;
       _selectedAttractionFilter = filter;
@@ -806,6 +792,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
       _placeQuery = '';
       _placeSearchController.clear();
     });
+
+    _revealInlineResults();
 
     final destination = _selectedDestination;
     if (destination != null) {
@@ -826,22 +814,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
     String label,
     List<String> keys,
   ) async {
-    final trip = widget.trip;
-    if (trip != null && !widget.resultsOnly) {
-      await Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => ExploreScreen(
-            trip: trip,
-            initialDestination: _selectedDestination,
-            resultsOnly: true,
-            initialCustomCategories: keys,
-            initialCategoryLabel: label,
-          ),
-        ),
-      );
-      return;
-    }
     setState(() {
       _selectedCategory = ExplorePlaceCategory.attractions;
       _selectedAttractionFilter = AttractionFilter.all;
@@ -851,6 +823,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
       _placeQuery = '';
       _placeSearchController.clear();
     });
+
+    _revealInlineResults();
 
     final destination = _selectedDestination;
     if (destination != null) {
@@ -1076,7 +1050,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
             ),
             itemBuilder: (context, index) {
               final entry = visible[index];
-              final selected = widget.trip == null &&
+              final selected = _customCategories == null &&
                   _selectedCategory == entry.$3 &&
                   _selectedAttractionFilter == entry.$4;
               return Material(
@@ -1165,16 +1139,21 @@ class _ExploreScreenState extends State<ExploreScreen> {
             separatorBuilder: (_, _) => const SizedBox(width: 8),
             itemBuilder: (context, index) {
               final item = items[index];
-              return ActionChip(
+              final selected = _customCategories == null && _selectedCategory == item.$2 &&
+                  _selectedAttractionFilter == item.$3;
+              return ChoiceChip(
+                showCheckmark: false,
+                selected: selected,
                 label: Text(item.$1),
-                onPressed: () => _chooseExploreFilter(
+                onSelected: (_) => _chooseExploreFilter(
                   item.$2,
                   filter: item.$3,
                 ),
-                side: const BorderSide(color: Color(0xFFDDEBF0)),
+                side: BorderSide(color: selected ? teal : const Color(0xFFDDEBF0)),
+                selectedColor: teal,
                 backgroundColor: Colors.white,
-                labelStyle: const TextStyle(
-                  color: darkTeal,
+                labelStyle: TextStyle(
+                  color: selected ? Colors.white : darkTeal,
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),

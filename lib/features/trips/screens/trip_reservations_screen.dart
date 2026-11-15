@@ -452,63 +452,66 @@ class IntercityTransferCard extends StatelessWidget {
     final matches = bookings.where(leg.matches).toList();
     final mismatched = bookings.where((booking) => booking.intercity && leg.matchesRoute(booking) && !leg.matches(booking)).toList();
     return Container(
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16),
         border: Border.all(color: _border)),
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Container(width: 42, height: 42, decoration: BoxDecoration(color: const Color(0xFFD7EDF1),
-            borderRadius: BorderRadius.circular(13)),
-            child: const Icon(Icons.alt_route_rounded, color: _teal)),
-          const SizedBox(width: 12),
+          Container(width: 36, height: 36, decoration: BoxDecoration(color: const Color(0xFFD7EDF1),
+            borderRadius: BorderRadius.circular(10)),
+            child: const Icon(Icons.alt_route_rounded, color: _teal, size: 20)),
+          const SizedBox(width: 10),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Intercity transport', style: TextStyle(color: _teal, fontSize: 12, fontWeight: FontWeight.w700)),
-            Text(leg.label, style: const TextStyle(color: _dark, fontSize: 17, fontWeight: FontWeight.w800)),
+            const Text('Intercity transport', style: TextStyle(color: _muted, fontSize: 11, fontWeight: FontWeight.w600)),
+            Text(leg.label, style: const TextStyle(color: _dark, fontSize: 15, fontWeight: FontWeight.w800)),
             Text('Day ${leg.arrivalDay} · ${_dateLabel(context, leg.arrivalDate)}',
-              style: const TextStyle(color: _muted, fontSize: 12)),
+              style: const TextStyle(color: _muted, fontSize: 11)),
           ])),
+          PopupMenuButton<bool>(
+            tooltip: 'Directions',
+            icon: const Icon(Icons.directions_outlined, color: _teal, size: 21),
+            onSelected: (driving) => _openDirections(context, driving),
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: false, child: ListTile(leading: Icon(Icons.directions_transit_outlined), title: Text('Transit'))),
+              PopupMenuItem(value: true, child: ListTile(leading: Icon(Icons.directions_car_outlined), title: Text('Driving'))),
+            ],
+          ),
+          if (trip.canEdit)
+            IconButton.filledTonal(
+              tooltip: 'Add transport booking',
+              style: IconButton.styleFrom(backgroundColor: const Color(0xFFD7EDF1),
+                foregroundColor: _teal, minimumSize: const Size(36, 36), padding: EdgeInsets.zero),
+              onPressed: () => _add(context),
+              icon: const Icon(Icons.add_rounded, size: 22),
+            ),
         ]),
-        const SizedBox(height: 10),
         if (mismatched.isNotEmpty)
-          const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('Saved transport dates do not match this transfer. Review the booking in Reservations.',
-            style: TextStyle(color: Color(0xFF9A5B12), fontSize: 12, height: 1.4))),
+          const Padding(padding: EdgeInsets.only(top: 8), child: Text('Check saved transport dates in Reservations.',
+            style: TextStyle(color: Color(0xFF9A5B12), fontSize: 11))),
         if (matches.isEmpty)
-          const Text('No matching transport reservation yet. Add your booking or look up directions.',
-            style: TextStyle(color: _muted, height: 1.4, fontSize: 13))
-        else
+          const Padding(padding: EdgeInsets.only(left: 46, top: 6),
+            child: Text('No booking yet', style: TextStyle(color: _muted, fontSize: 12)))
+        else ...[
+          const Divider(color: _border, height: 15),
           for (final booking in matches)
-            Padding(padding: const EdgeInsets.only(bottom: 8), child: Row(children: [
-              Icon(reservationIcon(booking.type), color: _teal, size: 20),
-              const SizedBox(width: 10),
+            Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Row(children: [
+              Icon(reservationIcon(booking.type), color: _teal, size: 19),
+              const SizedBox(width: 9),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(booking.title, style: const TextStyle(color: _dark, fontWeight: FontWeight.w700)),
-                Text(_when(context, booking), style: const TextStyle(color: _muted, fontSize: 12)),
-                if (booking.provider.isNotEmpty) Text(booking.provider, style: const TextStyle(color: _muted, fontSize: 12)),
+                Text(booking.title, style: const TextStyle(color: _dark, fontWeight: FontWeight.w700, fontSize: 13)),
+                Text(_when(context, booking), style: const TextStyle(color: _muted, fontSize: 11)),
+                if (booking.provider.isNotEmpty) Text(booking.provider, style: const TextStyle(color: _muted, fontSize: 11)),
                 if (showExpenseSummary && trip.canReadExpenses && expensesLoaded)
                   Text(_recordedCost(booking), style: const TextStyle(color: _dark, fontWeight: FontWeight.w700, fontSize: 12)),
                 if (!booking.addToItinerary)
-                  const Text('Not linked to itinerary', style: TextStyle(color: _muted, fontSize: 12)),
+                  const Text('Not linked to itinerary', style: TextStyle(color: _muted, fontSize: 11)),
               ])),
               if (trip.canEdit)
-                IconButton(tooltip: 'Edit reservation', icon: const Icon(Icons.edit_outlined, color: _teal),
+                IconButton(tooltip: 'Edit reservation', icon: const Icon(Icons.edit_outlined, color: _teal, size: 19),
                   onPressed: () => Navigator.push<bool>(context, MaterialPageRoute(builder: (_) =>
                     ReservationEditorScreen(trip: trip, booking: booking)))),
-              if (showExpenseSummary && trip.canEditExpenses)
-                IconButton(tooltip: 'Add transport expense', icon: const Icon(Icons.payments_outlined, color: _teal),
-                  onPressed: () => showTripExpenseSheet(context, trip: trip, reservation: booking)),
             ])),
-        const SizedBox(height: 8),
-        Wrap(spacing: 8, runSpacing: 4, children: [
-          if (trip.canEdit)
-            FilledButton.icon(onPressed: () => _add(context), icon: const Icon(Icons.add, size: 18),
-              label: Text(matches.isEmpty ? 'Add transport' : 'Add another booking')),
-          OutlinedButton.icon(onPressed: () => _openDirections(context, false),
-            icon: const Icon(Icons.directions_transit_outlined, size: 18), label: const Text('Transit')),
-          OutlinedButton.icon(onPressed: () => _openDirections(context, true),
-            icon: const Icon(Icons.directions_car_outlined, size: 18), label: const Text('Driving')),
-        ]),
-        const Text('Directions open Google Maps. Add confirmed booking details manually; no tickets are purchased here.',
-          style: TextStyle(color: _muted, fontSize: 11, height: 1.4)),
+        ],
       ]),
     );
   }
