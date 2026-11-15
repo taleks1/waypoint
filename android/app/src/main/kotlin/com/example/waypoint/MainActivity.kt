@@ -20,6 +20,8 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.text.Normalizer
 import java.util.Locale
+import java.util.Calendar
+import java.util.TimeZone
 import kotlin.math.cos
 
 class MainActivity : FlutterActivity() {
@@ -29,6 +31,9 @@ class MainActivity : FlutterActivity() {
     // Metadata only for the currently displayed search; never written to disk.
     private val searchPhotos = mutableMapOf<String, PhotoMetadata>()
     private var searchSession = ""
+    // The daily quota applies to Text Search only. Do not block saved-ID details or photos.
+    // In-memory only: restarting the activity permits a retry after a quota increase.
+    private var searchBlockedUntil = 0L
     // One-use, in-memory photo metadata for currently requested detail cards.
     private val detailPhotos = linkedMapOf<String, PhotoMetadata>()
 
@@ -126,6 +131,32 @@ class MainActivity : FlutterActivity() {
         return meters[0]
     }
 
+    private fun nextPacificMidnight(): Long =
+        Calendar.getInstance(TimeZone.getTimeZone("America/Los_Angeles")).apply {
+            add(Calendar.DAY_OF_MONTH, 1)
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+
+    private fun rejectBlockedSearch(result: MethodChannel.Result): Boolean {
+        if (System.currentTimeMillis() >= searchBlockedUntil) return false
+        result.error("search_daily_quota", "Google Places Text Search daily quota reached.", null)
+        return true
+    }
+
+    private fun noteSearchFailure(error: Exception) {
+        val message = (error as? ApiException)?.statusMessage ?: error.message.orEmpty()
+        if (message.contains("quota", ignoreCase = true) &&
+            message.contains("SearchTextRequest per day", ignoreCase = true)) {
+            if (System.currentTimeMillis() >= searchBlockedUntil) {
+                searchBlockedUntil = nextPacificMidnight()
+                Log.w("WaypointPlaces", "Text Search paused until the daily quota resets or the app is restarted.")
+            }
+        }
+    }
+
     private fun logFailure(operation: String, error: Exception) {
         val apiError = error as? ApiException
         val code = apiError?.statusCode
@@ -167,6 +198,7 @@ class MainActivity : FlutterActivity() {
             fetchDetails(sdk, knownId, deferPhoto, result)
             return
         }
+        if (rejectBlockedSearch(result)) return
         // Only search around the known Geoapify point. Never silently select a different place.
         val radiusLat = 0.01
         val radiusLng = (0.01 / cos(Math.toRadians(lat)).coerceAtLeast(0.05)).coerceAtMost(0.2)
@@ -206,6 +238,7 @@ class MainActivity : FlutterActivity() {
                 respondWithPlace(sdk, matches.first(), id, deferPhoto, result)
             }
         }.addOnFailureListener { error ->
+            noteSearchFailure(error)
             logFailure("lookup", error)
             result.error("places_unavailable", "Google Places search failed or quota reached.", (error as? ApiException)?.statusCode)
         }
@@ -219,6 +252,7 @@ class MainActivity : FlutterActivity() {
 
     private fun search(query: String, lat: Double, lng: Double, session: String, countryCode: String,
         includedType: String, categorical: Boolean, result: MethodChannel.Result) {
+        if (rejectBlockedSearch(result)) return
         val sdk = placesClient()
         searchPhotos.clear()
         searchSession = session
@@ -273,6 +307,7 @@ class MainActivity : FlutterActivity() {
                 result.success(places)
             }
         }.addOnFailureListener { error ->
+            noteSearchFailure(error)
             logFailure("category search", error)
             result.error("places_unavailable", "Google search failed or quota reached.", (error as? ApiException)?.statusCode)
         }
