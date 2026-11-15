@@ -15,8 +15,8 @@ void main() {
   final schedule = TripCitySchedule.create(cities, [2, 2], 4);
   Map<String, dynamic> expense(double amount, int day, {String? reservation, String? activity}) => {
     'amount': amount, 'date': Timestamp.fromDate(DateTime(2026, 12, day)),
-    if (reservation != null) 'reservationId': reservation,
-    if (activity != null) 'activityId': activity,
+    'reservationId': ?reservation,
+    'activityId': ?activity,
   };
 
   test('uses scheduled booking and activity dates, separates transfers and outside dates', () {
@@ -41,7 +41,7 @@ void main() {
       },
       convert: (data) => data['amount'] as double);
     expect(result.rows.map((r) => r.amount), [60, 35, 30, 5]);
-    expect(result.rows.fold<int>(0, (sum, row) => sum + row.expenseCount), rows.length);
+    expect(result.rows.fold<int>(0, (count, row) => count + row.expenseCount), rows.length);
     expect(result.bucketFor(rows[2]), BudgetCitySpending.transferKey);
     expect(result.bucketFor(rows[0]), TripCitySchedule.key(cities.first));
   });

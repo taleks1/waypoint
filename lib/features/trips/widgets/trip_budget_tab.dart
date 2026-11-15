@@ -745,7 +745,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
 
   Widget _citySpending(BudgetCitySpending breakdown, bool available, bool linksFailed) {
     final rows = breakdown.rows;
-    final total = rows.fold<double>(0, (sum, row) => sum + row.amount);
+    final total = rows.fold<double>(0, (subtotal, row) => subtotal + row.amount);
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       padding: const EdgeInsets.all(14),
