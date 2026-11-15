@@ -1301,7 +1301,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     if (_googlePlaces.isNotEmpty) {
       return ListView.separated(
         key: ValueKey(_googleSession),
-        scrollCacheExtent: const ScrollCacheExtent.pixels(0),
+        scrollCacheExtent: const .pixels(0),
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 25),
         itemCount: _googlePlaces.length,
         separatorBuilder: (_, _) => const SizedBox(height: 15),
