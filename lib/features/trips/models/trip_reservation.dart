@@ -41,6 +41,7 @@ class TripReservation {
     this.url = '',
     this.notes = '',
     this.addToItinerary = false,
+    this.intercity = false,
   });
 
   final String id;
@@ -58,6 +59,9 @@ class TripReservation {
   final String url;
   final String notes;
   final bool addToItinerary;
+  final bool intercity;
+
+  bool get isTransport => [ReservationType.flight, ReservationType.trainBus, ReservationType.carRental].contains(type);
 
   static String dayKey(DateTime value) =>
       '${value.year.toString().padLeft(4, '0')}-'
@@ -89,6 +93,9 @@ class TripReservation {
     if (endDate != null && dayKey(endDate!).compareTo(dayKey(date)) < 0) {
       return 'End date cannot be before the start date.';
     }
+    if (intercity && (!isTransport || from.trim().isEmpty || to.trim().isEmpty)) {
+      return 'Enter both cities for intercity transport.';
+    }
     if (!validTime(startTime) || !validTime(endTime)) return 'Enter a valid local time.';
     if (!validUrl(url)) return 'Enter a valid http or https booking link.';
     if ([provider, reference, from, to, address].any((v) => v.length > 300) ||
@@ -113,6 +120,7 @@ class TripReservation {
     'url': url.trim(),
     'notes': notes.trim(),
     'addToItinerary': addToItinerary,
+    'intercity': intercity,
   };
 
   factory TripReservation.fromMap(String id, Map<String, dynamic> data) {
@@ -132,6 +140,7 @@ class TripReservation {
       url: data['url'] as String? ?? '',
       notes: data['notes'] as String? ?? '',
       addToItinerary: data['addToItinerary'] == true,
+      intercity: data['intercity'] == true,
     );
   }
 

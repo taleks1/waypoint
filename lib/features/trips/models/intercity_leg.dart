@@ -42,26 +42,34 @@ class IntercityLeg {
 
   /// Existing bookings are suggested only when both endpoints and the
   /// transition dates match. Unrelated city bookings are never moved.
+  bool matchesRoute(TripReservation booking) =>
+      booking.isTransport && _matchesCity(booking.from, from, allowShortFrom) &&
+          _matchesCity(booking.to, to, allowShortTo);
+
   bool matches(TripReservation booking) {
-    if (![ReservationType.flight, ReservationType.trainBus, ReservationType.carRental]
-        .contains(booking.type)) {
-      return false;
-    }
-    if (!_matchesCity(booking.from, from, allowShortFrom) ||
-        !_matchesCity(booking.to, to, allowShortTo)) {
-      return false;
-    }
+    if (!matchesRoute(booking)) return false;
     final day = TripReservation.dayKey(booking.date);
     final first = TripReservation.dayKey(departureDate);
     final last = TripReservation.dayKey(arrivalDate);
-    return day == first || day == last;
+    if (day != first && day != last) return false;
+    // Rental drop-off can be later; train and flight arrival must match the stay.
+    return booking.type == ReservationType.carRental || booking.endDate == null ||
+        TripReservation.dayKey(booking.endDate!) == last;
   }
 
   TripReservation draft(ReservationType type, String mode) => TripReservation(
     id: '', type: type, title: '$mode · $label', date: arrivalDate,
     endDate: arrivalDate, from: from.displayName, to: to.displayName,
-    addToItinerary: true,
+    addToItinerary: true, intercity: true,
   );
+
+  /// Keep existing reservations intact, but identify those that no longer
+  /// fit the schedule. Untagged unrelated bookings are not treated as transfers.
+  static List<TripReservation> needingReview(List<IntercityLeg> legs,
+      Iterable<TripReservation> bookings, {List<IntercityLeg> previous = const []}) =>
+    bookings.where((booking) =>
+      (booking.intercity || previous.any((leg) => leg.matches(booking))) &&
+      !legs.any((leg) => leg.matches(booking))).toList();
 
   Uri directions({required bool driving}) => Uri.https('www.google.com', '/maps/dir/', {
     'api': '1', 'origin': from.displayName, 'destination': to.displayName,

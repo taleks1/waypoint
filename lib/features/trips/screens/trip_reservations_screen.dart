@@ -151,6 +151,7 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
           ifAbsent: () => tripExpenseAmount(data));
     }
     final route = [booking.from, booking.to].where((v) => v.isNotEmpty).join(' → ');
+    final needsReview = booking.intercity && !IntercityLeg.forSchedule(trip.citySchedule, trip.startDate).any((leg) => leg.matches(booking));
     return Card(
       key: ValueKey(booking.id),
       elevation: 0,
@@ -176,6 +177,8 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
             const SizedBox(height: 3),
             Text(_when(context, booking), style: const TextStyle(color: _muted, fontSize: 12)),
             if (route.isNotEmpty) Text(route, style: const TextStyle(color: _dark, fontSize: 12)),
+            if (!widget.options && needsReview)
+              const Text('Check route or dates', style: TextStyle(color: Color(0xFF9A5B12), fontWeight: FontWeight.w700, fontSize: 12)),
             if (!widget.options && totals.isNotEmpty)
               Text(totals.entries.map((e) => formatTripMoney(e.value, e.key)).join(' + '),
                 style: const TextStyle(color: _dark, fontWeight: FontWeight.w800)),
@@ -295,12 +298,15 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
                               ? 'Shortlist flights and stays. These are not confirmed bookings and prices may change.'
                               : 'Keep all your travel confirmations together.', style: const TextStyle(color: _muted)),
                           const SizedBox(height: 16),
+                          if (!widget.options && IntercityLeg.needingReview(IntercityLeg.forSchedule(trip.citySchedule, trip.startDate), bookings).isNotEmpty)
+                            const Padding(padding: EdgeInsets.only(bottom: 12), child: Text('Some intercity reservations no longer match your city schedule. Check their original dates and route below. They have not been changed.',
+                              style: TextStyle(color: Color(0xFF9A5B12), height: 1.4))),
                           if (!widget.options && IntercityLeg.forSchedule(trip.citySchedule, trip.startDate).isNotEmpty) ...[
                             const Padding(padding: EdgeInsets.only(bottom: 10), child: Text('Between cities',
                               style: TextStyle(color: _dark, fontSize: 19, fontWeight: FontWeight.w800))),
                             for (final leg in IntercityLeg.forSchedule(trip.citySchedule, trip.startDate))
                               Padding(padding: const EdgeInsets.only(bottom: 12),
-                                child: IntercityTransferCard(trip: trip, leg: leg, bookings: bookings)),
+                                child: IntercityTransferCard(trip: trip, leg: leg, bookings: bookings, expenses: expenses, expensesLoaded: loaded)),
                             const Padding(padding: EdgeInsets.only(top: 6, bottom: 10), child: Text('All reservations',
                                 style: TextStyle(color: _dark, fontSize: 17, fontWeight: FontWeight.w800))),
                           ],
@@ -336,10 +342,26 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
 /// Shared card used on the city transition day and in Reservations.
 class IntercityTransferCard extends StatelessWidget {
   const IntercityTransferCard({super.key, required this.trip, required this.leg,
-    required this.bookings});
+    required this.bookings, this.expenses = const [], this.expensesLoaded = false});
   final Trip trip;
   final IntercityLeg leg;
   final List<TripReservation> bookings;
+  final List<QueryDocumentSnapshot<Map<String, dynamic>>> expenses;
+  final bool expensesLoaded;
+
+  String _recordedCost(TripReservation booking) {
+    final totals = <String, double>{};
+    for (final expense in expenses) {
+      final data = expense.data();
+      if (data['reservationId'] != booking.id &&
+          data['activityId'] != TripReservationService.itineraryId(booking.id)) continue;
+      final currency = tripExpenseCurrency(data);
+      totals.update(currency, (value) => value + tripExpenseAmount(data),
+        ifAbsent: () => tripExpenseAmount(data));
+    }
+    return totals.isEmpty ? 'No cost recorded' : totals.entries.map((entry) =>
+      formatTripMoney(entry.value, entry.key)).join(' + ');
+  }
 
   Future<void> _openDirections(BuildContext context, bool driving) async {
     try {
@@ -381,6 +403,7 @@ class IntercityTransferCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final matches = bookings.where(leg.matches).toList();
+    final mismatched = bookings.where((booking) => booking.intercity && leg.matchesRoute(booking) && !leg.matches(booking)).toList();
     return Container(
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18),
         border: Border.all(color: _border)),
@@ -399,6 +422,9 @@ class IntercityTransferCard extends StatelessWidget {
           ])),
         ]),
         const SizedBox(height: 10),
+        if (mismatched.isNotEmpty)
+          const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('Saved transport dates do not match this transfer. Review the booking in Reservations.',
+            style: TextStyle(color: Color(0xFF9A5B12), fontSize: 12, height: 1.4))),
         if (matches.isEmpty)
           const Text('No matching transport reservation yet. Add your booking or look up directions.',
             style: TextStyle(color: _muted, height: 1.4, fontSize: 13))
@@ -410,6 +436,9 @@ class IntercityTransferCard extends StatelessWidget {
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(booking.title, style: const TextStyle(color: _dark, fontWeight: FontWeight.w700)),
                 Text(_when(context, booking), style: const TextStyle(color: _muted, fontSize: 12)),
+                if (booking.provider.isNotEmpty) Text(booking.provider, style: const TextStyle(color: _muted, fontSize: 12)),
+                if (trip.canReadExpenses && expensesLoaded)
+                  Text(_recordedCost(booking), style: const TextStyle(color: _dark, fontWeight: FontWeight.w700, fontSize: 12)),
                 if (!booking.addToItinerary)
                   const Text('Not linked to itinerary', style: TextStyle(color: _muted, fontSize: 12)),
               ])),
@@ -496,6 +525,7 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
   late String _startTime;
   late String _endTime;
   late bool _linked;
+  late bool _intercity;
   bool _saving = false;
   bool _confirmed = false;
   bool get _converting => widget.sourceOptionId != null;
@@ -519,6 +549,7 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
     _startTime = booking?.startTime ?? '';
     _endTime = booking?.endTime ?? '';
     _linked = !widget.optionMode && (booking?.addToItinerary ?? false);
+    _intercity = !widget.optionMode && (booking?.intercity ?? false);
     _title.text = booking?.title ?? '';
     final provider = booking?.provider ?? '';
     _provider.text = _converting && (provider == 'Skyscanner' || provider == 'Booking.com') ? '' : provider;
@@ -614,6 +645,7 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
       from: _transport ? _from.text.trim() : '', to: _transport ? _to.text.trim() : '',
       address: _address.text.trim(), url: _url.text.trim(), notes: _notes.text.trim(),
       addToItinerary: !widget.optionMode && _linked && _withinTrip,
+      intercity: !widget.optionMode && _transport && _intercity,
     );
     final error = booking.validate();
     if (error != null) {
@@ -752,8 +784,17 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
             ]),
             _section('Location & confirmation', [
               if (_transport) ...[
-                _field(_from, 'From (optional)', hint: 'Airport, station or pick-up'),
-                _field(_to, 'To (optional)', hint: 'Airport, station or drop-off'),
+                if (!widget.optionMode)
+                  SwitchListTile.adaptive(contentPadding: EdgeInsets.zero,
+                    title: const Text('Intercity transport'),
+                    subtitle: const Text('Match this reservation to your city schedule.'),
+                    value: _intercity, onChanged: _saving ? null : (value) => setState(() => _intercity = value)),
+                _field(_from, _intercity ? 'Departure city' : 'From (optional)',
+                  isRequired: _intercity, hint: _intercity ? 'e.g. Rome, Italy' : 'Airport, station or pick-up'),
+                _field(_to, _intercity ? 'Arrival city' : 'To (optional)',
+                  isRequired: _intercity, hint: _intercity ? 'e.g. Florence, Italy' : 'Airport, station or drop-off'),
+                if (_intercity) const Text('Use city names here. Enter stations or airports in the address or notes.',
+                  style: TextStyle(color: _muted, fontSize: 12)),
               ],
               _field(_address, 'Address / meeting point (optional)'),
               _field(_url, widget.optionMode ? 'Public offer / search link (optional)' : 'Booking link (optional)', url: true, max: 2048),

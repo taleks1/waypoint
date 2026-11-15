@@ -31,6 +31,7 @@ void main() {
     expect(draft.to, florence.displayName);
     expect(draft.date, leg.arrivalDate);
     expect(draft.addToItinerary, isTrue);
+    expect(TripReservation.fromMap('saved', draft.toMap()).intercity, isTrue);
     expect(draft.type.expenseCategory, 'Transport');
     expect(draft.validate(), isNull);
     expect(leg.matches(draft), isTrue);
@@ -58,5 +59,7 @@ void main() {
     expect(next.arrivalDay, 3);
     expect(next.matches(booking), isFalse);
     expect(booking.date, DateTime(2027, 6, 14));
+    expect(IntercityLeg.needingReview([next], [booking]), [booking]);
+    expect(IntercityLeg.needingReview([leg], [booking]), isEmpty);
   });
 }
