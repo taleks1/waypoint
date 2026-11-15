@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import '../models/trip.dart';
 import '../models/trip_reservation.dart';
+import 'trip_members_service.dart';
 
 class TripReservationService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
@@ -24,10 +25,16 @@ class TripReservationService {
 
   static String itineraryId(String reservationId) => 'reservation_$reservationId';
 
-  Future<void> save(String tripId, TripReservation booking, {String? sourceOptionId}) async {
+  Future<void> save(String tripId, TripReservation booking, {String? sourceOptionId,
+      double? initialCost, String currency = 'EUR'}) async {
     final error = booking.validate();
     if (error != null) throw ArgumentError(error);
-    if (FirebaseAuth.instance.currentUser == null) throw StateError('Sign in first.');
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) throw StateError('Sign in first.');
+    if (initialCost != null && (booking.id.isNotEmpty || !initialCost.isFinite ||
+        initialCost <= 0 || !RegExp(r'^[A-Z]{3}$').hasMatch(currency))) {
+      throw ArgumentError('Enter a valid cost for a new reservation.');
+    }
     final parent = _trip(tripId);
     final reservations = parent.collection('reservations');
     final ref = booking.id.isEmpty ? reservations.doc() : reservations.doc(booking.id);
@@ -69,6 +76,36 @@ class TripReservationService {
           (TripReservation.dayKey(day).compareTo(TripReservation.dayKey(trip.startDate)) < 0 ||
            TripReservation.dayKey(day).compareTo(TripReservation.dayKey(trip.endDate)) > 0)) {
         throw StateError('Choose a booking date within the trip to add it to the itinerary.');
+      }
+      if (initialCost != null) {
+        if (!trip.canEditExpenses) {
+          throw StateError('You do not have permission to record expenses.');
+        }
+        final payer = buildTripMembers(tripData, currentUid: user.uid,
+          currentName: user.displayName, currentEmail: user.email)
+          .firstWhere((member) => member.isCurrentUser(user.uid) && member.isActive);
+        // Save the reservation and its initial expense atomically.
+        transaction.set(parent.collection('expenses').doc(itineraryId(ref.id)), {
+          'title': booking.title.trim(),
+          'amount': initialCost,
+          'currency': currency,
+          'category': booking.type.expenseCategory,
+          'note': '',
+          'paidByMemberId': payer.id,
+          'paidByName': payer.name,
+          'paidByUid': payer.accountUid,
+          'splitMode': 'dont_split',
+          'splitMemberIds': [payer.id],
+          'splitMemberNames': {payer.id: payer.name},
+          'splitCount': 1,
+          'date': Timestamp.fromDate(day),
+          'reservationId': ref.id,
+          'activityId': booking.addToItinerary ? itineraryId(ref.id) : null,
+          'activityTitle': booking.addToItinerary ? booking.title.trim() : null,
+          'createdAt': FieldValue.serverTimestamp(),
+          'settledMemberIds': <String>[],
+          'paymentReports': <String, dynamic>{},
+        });
       }
       final data = booking.toMap();
       data['updatedAt'] = FieldValue.serverTimestamp();
