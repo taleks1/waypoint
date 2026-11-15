@@ -7,6 +7,7 @@ import '../../explore/services/explore_place_service.dart';
 import '../../saved/models/saved_place.dart';
 import '../../saved/services/saved_place_service.dart';
 import '../models/itinerary_activity.dart';
+import '../models/intercity_leg.dart';
 import '../models/trip.dart';
 import '../screens/archived_trip_activities_screen.dart';
 import '../screens/ai_replanning_screen.dart';
@@ -862,7 +863,8 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
     );
   }
 
-  List<Widget> _dayHeader() {
+  List<Widget> _dayHeader(List<QueryDocumentSnapshot<Map<String, dynamic>>> expenses,
+      bool expensesLoaded) {
     final days = _days;
     return [
         const SizedBox(height: 12),
@@ -902,6 +904,11 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
               Expanded(child: Text(widget.trip.destinationForDate(_selectedDate)!.displayName,
                 style: const TextStyle(color: teal, fontWeight: FontWeight.w700))),
             ])),
+        for (final leg in IntercityLeg.forSchedule(widget.trip.citySchedule, widget.trip.startDate))
+          if (DateUtils.isSameDay(leg.arrivalDate, _selectedDate))
+            Padding(padding: const EdgeInsets.fromLTRB(18, 12, 18, 4),
+              child: ItineraryIntercityTransfer(key: ValueKey(leg.key), trip: widget.trip, leg: leg,
+                expenses: expenses, expensesLoaded: expensesLoaded)),
         Padding(
           padding: const EdgeInsets.fromLTRB(19, 8, 19, 10),
           child: Row(
@@ -972,7 +979,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                   key: const PageStorageKey('trip-itinerary'),
                   slivers: [
                     SliverToBoxAdapter(
-                      child: Column(children: _dayHeader()),
+                      child: Column(children: _dayHeader(expenses, expenseSnapshot.hasData)),
                     ),
                     if (snapshot.hasError)
                       const SliverFillRemaining(

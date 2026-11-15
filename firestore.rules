@@ -232,9 +232,9 @@ service cloud.firestore {
       ]) && data.keys().hasOnly([
         'type', 'title', 'date', 'endDate', 'startTime', 'endTime',
         'provider', 'reference', 'from', 'to', 'address', 'url', 'notes',
-        'addToItinerary', 'createdAt', 'updatedAt'
+        'addToItinerary', 'createdAt', 'updatedAt', 'intercity'
       ])
-      && data.type in ['flight', 'accommodation', 'trainBus', 'carRental', 'restaurant', 'activity', 'other']
+      && data.type in ['flight', 'accommodation', 'trainBus', 'carRental', 'taxi', 'otherTransport', 'restaurant', 'activity', 'other']
       && data.title is string && data.title.size() > 0 && data.title.size() <= 160
       && validReservationDay(data.date)
       && (data.endDate == null || (validReservationDay(data.endDate) && data.endDate >= data.date))
@@ -245,6 +245,9 @@ service cloud.firestore {
       && validReservationText(data.url, 2048)
       && (data.url == '' || data.url.matches('https?://[^ ]+'))
       && data.addToItinerary is bool
+      && data.get('intercity', false) is bool
+      && (!data.get('intercity', false) || (data.type in ['flight', 'trainBus', 'carRental', 'taxi', 'otherTransport']
+        && data.from.size() > 0 && data.to.size() > 0))
       && data.createdAt is timestamp && data.updatedAt == request.time;
     }
     function validReservationDay(value) {

@@ -50,6 +50,9 @@ void main() {
     expect(ReservationType.activity.expenseCategory, 'Activities');
     expect(ReservationType.trainBus.expenseCategory, 'Transport');
     expect(ReservationType.carRental.expenseCategory, 'Transport');
+    expect(ReservationType.taxi.expenseCategory, 'Transport');
+    expect(ReservationType.otherTransport.expenseCategory, 'Transport');
+    expect(ReservationType.other.isTransport, isFalse);
     expect(ReservationType.other.expenseCategory, 'Other');
   });
 }

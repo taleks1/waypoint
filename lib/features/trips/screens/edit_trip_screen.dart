@@ -527,6 +527,14 @@ class _EditTripScreenState extends State<EditTripScreen> {
                     '${_formatDate(TripCitySchedule.dateFor(preview.start, preview.schedule.firstDay(i)))}–'
                     '${_formatDate(TripCitySchedule.dateFor(preview.start, preview.schedule.lastDay(i)))}')),
               const Divider(),
+              if (preview.transportWarnings.isNotEmpty)
+                ExpansionTile(initiallyExpanded: true,
+                  leading: const Icon(Icons.warning_amber_rounded, color: Color(0xFF9A5B12)),
+                  title: Text('Review transport (${preview.transportWarnings.length})'),
+                  subtitle: const Text('These bookings no longer match the revised route or dates. They will not be changed.'),
+                  children: [for (final booking in preview.transportWarnings)
+                    ListTile(dense: true, title: Text(booking.title),
+                      subtitle: Text('${booking.from} → ${booking.to} · ${_formatDate(booking.date)}'))]),
               if (preview.unfilledDays.isNotEmpty)
                 Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(
                   'Not enough verified places for Day ${preview.unfilledDays.join(', ')}. You can add places later from Explore or Generate this day.',
