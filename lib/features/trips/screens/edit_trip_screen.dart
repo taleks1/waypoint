@@ -167,20 +167,44 @@ class _EditTripScreenState extends State<EditTripScreen> {
     return cities.isEmpty ? null : cities[_focusedCity.clamp(0, cities.length - 1).toInt()];
   }
 
+  int? get _currentCityIndex => MultiCityEditPlan.currentCityIndex(
+    widget.trip.citySchedule, widget.trip.startDate);
+
+  bool get _canEditRemaining => _canChangeDestination || _currentCityIndex != null;
+
   bool _canReplaceCity(int index) => MultiCityEditPlan.canReplaceCity(
     widget.trip.citySchedule, widget.trip.startDate, widget.trip.endDate, index);
 
+  bool _canChangeDays(int index) => _canChangeDestination ||
+      (_currentCityIndex != null && index >= _currentCityIndex!);
+
+  int _minimumDays(int index) {
+    final current = _currentCityIndex;
+    if (current == null || index != current) return 1;
+    return TripCitySchedule.dayNumber(widget.trip.startDate, DateUtils.dateOnly(DateTime.now())) -
+        widget.trip.citySchedule!.firstDay(current) + 1;
+  }
+
+  bool _canMoveCity(int index, int next) =>
+      _canReplaceCity(index) && _canReplaceCity(next);
+
   bool get _hasNewCities {
-    final oldKeys = widget.trip.destinations.map(TripCitySchedule.key).toSet();
-    if (oldKeys.isEmpty && widget.trip.latitude != null && widget.trip.longitude != null) {
-      final original = Destination.fromTripMap({
-        'city': widget.trip.city, 'country': widget.trip.country,
-        'countryCode': widget.trip.countryCode, 'latitude': widget.trip.latitude,
-        'longitude': widget.trip.longitude,
-      });
-      if (original != null) oldKeys.add(TripCitySchedule.key(original));
+    final old = widget.trip.citySchedule;
+    final cities = _routeCities;
+    for (final city in cities) {
+      final key = TripCitySchedule.key(city);
+      final index = old?.destinations.indexWhere((item) => TripCitySchedule.key(item) == key) ?? -1;
+      if (index >= 0) {
+        if (_daysFor(city) > old!.days[index]) return true;
+      } else if (!widget.trip.destinations.any((item) => TripCitySchedule.key(item) == key)) {
+        if (widget.trip.destinations.isEmpty && city.latitude == widget.trip.latitude &&
+            city.longitude == widget.trip.longitude) {
+          continue;
+        }
+        return true;
+      }
     }
-    return _routeCities.any((city) => !oldKeys.contains(TripCitySchedule.key(city)));
+    return false;
   }
 
   int get _totalDays => TripCitySchedule.dayNumber(_startDate, _endDate);
@@ -210,31 +234,44 @@ class _EditTripScreenState extends State<EditTripScreen> {
       _titleController.text = Trip.titleAfterDestinationChange(
         currentTitle: _titleController.text, previousAutomaticTitle: previous,
         nextAutomaticTitle: _automaticTitle);
-      if (balance && cities.length > 1 && _totalDays >= cities.length) _balanceDays();
+      if (cities.length == 1) {
+        _cityDays[TripCitySchedule.key(primary)] = _totalDays;
+      } else if (balance && _canChangeDestination && _totalDays >= cities.length) {
+        _balanceDays();
+      }
     });
   }
 
   Future<void> _addCity() async {
-    if (_isSaving || !_canChangeDestination || _routeCities.length >= TripCitySchedule.maxCities) return;
+    if (_isSaving || !_canEditRemaining || _routeCities.length >= TripCitySchedule.maxCities) return;
     if (_routeCities.isEmpty) {
       await _changeDestination();
       return;
     }
     final selected = await Navigator.of(context).push<Destination>(
       MaterialPageRoute(builder: (_) => const _DestinationPickerScreen()));
-    if (!mounted || selected == null || !_canChangeDestination) return;
+    if (!mounted || selected == null || !_canEditRemaining) return;
     final cities = _routeCities;
     if (cities.any((city) => TripCitySchedule.key(city) == TripCitySchedule.key(selected))) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('This city is already in your trip.')));
       return;
     }
-    _setRoute([...cities, selected], focus: cities.length);
+    if (_canChangeDestination) {
+      _setRoute([...cities, selected], focus: cities.length);
+    } else {
+      final current = _currentCityIndex!;
+      final insertion = (_focusedCity + 1).clamp(current + 1, cities.length).toInt();
+      final available = _totalDays - _allocated;
+      _cityDays[TripCitySchedule.key(selected)] = available > 0 ? available : 1;
+      cities.insert(insertion, selected);
+      _setRoute(cities, balance: false, focus: insertion);
+    }
   }
 
   void _moveCity(int index, int offset) {
     final cities = _routeCities;
     final next = index + offset;
-    if (next < 0 || next >= cities.length) return;
+    if (next < 0 || next >= cities.length || !_canMoveCity(index, next)) return;
     final city = cities.removeAt(index);
     cities.insert(next, city);
     // Preserve each city's duration when changing its travel order.
@@ -524,7 +561,9 @@ class _EditTripScreenState extends State<EditTripScreen> {
         Text('Time in each city · $_allocated / $_totalDays days',
           style: const TextStyle(color: teal, fontWeight: FontWeight.w700)),
         const SizedBox(height: 6),
-        Text(_canChangeDestination ? 'Select a city to edit it above.' : 'Select a future city to replace it. Current and completed stays are locked.',
+        Text(_canChangeDestination ? 'Select a city to edit it above.' : _canEditRemaining
+          ? 'Keep today and completed days. Shorten or extend your current stay, then redistribute future days.'
+          : 'Completed stays are locked.',
           style: const TextStyle(color: Color(0xFF527487), fontSize: 12)),
         const SizedBox(height: 8),
         for (var i = 0; i < cities.length; i++)
@@ -539,25 +578,25 @@ class _EditTripScreenState extends State<EditTripScreen> {
               Row(children: [
                 Expanded(child: Text(cities[i].displayName,
                   style: const TextStyle(color: darkTeal, fontWeight: FontWeight.w700))),
-                if (!_canReplaceCity(i)) const Icon(Icons.lock_outline, size: 18, color: Colors.grey)
+                if (!_canReplaceCity(i)) Icon(_canChangeDays(i) ? Icons.today_outlined : Icons.lock_outline, size: 18, color: Colors.grey)
                 else if (_focusedCity == i) const Icon(Icons.check_circle_rounded, size: 20, color: teal),
-                IconButton(tooltip: 'Move earlier', onPressed: _isSaving || !_canChangeDestination || i == 0 ? null : () => _moveCity(i, -1),
+                IconButton(tooltip: 'Move earlier', onPressed: _isSaving || i == 0 || !_canMoveCity(i, i - 1) ? null : () => _moveCity(i, -1),
                   icon: const Icon(Icons.arrow_upward_rounded, size: 20)),
-                IconButton(tooltip: 'Move later', onPressed: _isSaving || !_canChangeDestination || i == cities.length - 1 ? null : () => _moveCity(i, 1),
+                IconButton(tooltip: 'Move later', onPressed: _isSaving || i == cities.length - 1 || !_canMoveCity(i, i + 1) ? null : () => _moveCity(i, 1),
                   icon: const Icon(Icons.arrow_downward_rounded, size: 20)),
-                IconButton(tooltip: 'Remove city', onPressed: _isSaving || !_canChangeDestination ? null : () {
+                IconButton(tooltip: 'Remove city', onPressed: _isSaving || !_canReplaceCity(i) ? null : () {
                   final next = _routeCities..removeAt(i);
-                  _setRoute(next);
+                  _setRoute(next, balance: _canChangeDestination);
                 }, icon: const Icon(Icons.close_rounded, size: 20)),
               ]),
               Row(children: [
                 Expanded(child: Text('Day ${cities.take(i).fold<int>(1, (total, city) => total + _daysFor(city))}–'
                   '${cities.take(i + 1).fold<int>(0, (total, city) => total + _daysFor(city))}',
                   style: const TextStyle(color: Color(0xFF527487), fontSize: 13))),
-                IconButton.outlined(onPressed: _isSaving || !_canChangeDestination || _daysFor(cities[i]) <= 1 ? null : () =>
+                IconButton.outlined(onPressed: _isSaving || !_canChangeDays(i) || _daysFor(cities[i]) <= _minimumDays(i) ? null : () =>
                   setState(() => _cityDays[TripCitySchedule.key(cities[i])] = _daysFor(cities[i]) - 1), icon: const Icon(Icons.remove)),
                 Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: Text('${_daysFor(cities[i])}')),
-                IconButton.outlined(onPressed: _isSaving || !_canChangeDestination || _allocated >= _totalDays ? null : () =>
+                IconButton.outlined(onPressed: _isSaving || !_canChangeDays(i) || _allocated >= _totalDays ? null : () =>
                   setState(() => _cityDays[TripCitySchedule.key(cities[i])] = _daysFor(cities[i]) + 1), icon: const Icon(Icons.add)),
               ]),
             ]),
@@ -566,9 +605,12 @@ class _EditTripScreenState extends State<EditTripScreen> {
           TextButton(onPressed: _isSaving || _totalDays < cities.length ? null : () => setState(_balanceDays),
             child: const Text('Distribute evenly')),
         if (_allocated != _totalDays)
-          const Text('Allocate every trip day before saving.', style: TextStyle(color: Colors.redAccent)),
+          Text(_allocated < _totalDays
+            ? '${_totalDays - _allocated} days available. Add them to another city or a new destination.'
+            : '${_allocated - _totalDays} too many days. Shorten a stay before saving.',
+            style: const TextStyle(color: Colors.redAccent)),
       ],
-      if (_canChangeDestination && cities.length < TripCitySchedule.maxCities)
+      if (_canEditRemaining && cities.length < TripCitySchedule.maxCities)
         TextButton.icon(onPressed: _isSaving ? null : _addCity,
           icon: const Icon(Icons.add_location_alt_outlined), label: const Text('Add another destination')),
     ]);
@@ -665,7 +707,9 @@ class _EditTripScreenState extends State<EditTripScreen> {
                   style: const TextStyle(color: darkTeal, fontWeight: FontWeight.w600)),
                 subtitle: Text(_canReplaceCity(_focusedCity)
                     ? 'Tap to change this city'
-                    : 'Current or completed stay is locked.'),
+                    : _canChangeDays(_focusedCity)
+                      ? 'Current city · adjust its remaining days below'
+                      : 'Completed stay is locked.'),
                 trailing: Icon(
                   _canReplaceCity(_focusedCity) ? Icons.edit_location_alt_outlined : Icons.lock_outline,
                   color: _canReplaceCity(_focusedCity) ? teal : Colors.grey,
@@ -682,8 +726,8 @@ class _EditTripScreenState extends State<EditTripScreen> {
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 value: _generateNewCities,
-                title: const Text('Generate itinerary for new cities', style: TextStyle(color: darkTeal, fontWeight: FontWeight.w700)),
-                subtitle: const Text('Find real places and plan the new city days. Review before saving.'),
+                title: const Text('Generate itinerary for new days', style: TextStyle(color: darkTeal, fontWeight: FontWeight.w700)),
+                subtitle: const Text('Plan newly added cities and extra days in existing cities. Review before saving.'),
                 onChanged: _isSaving ? null : (value) => setState(() => _generateNewCities = value),
               ),
             ],
