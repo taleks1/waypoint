@@ -11,6 +11,9 @@ import '../models/trip.dart';
 import '../models/trip_reservation.dart';
 import '../services/trip_reservation_service.dart';
 import '../models/budget_expense_group.dart';
+import '../models/budget_city_spending.dart';
+import '../models/itinerary_activity.dart';
+import '../services/itinerary_service.dart';
 import '../../home/services/profile_push_service.dart';
 import '../services/trip_members_service.dart';
 import '../services/trip_expense_payment_service.dart';
@@ -42,10 +45,12 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
   late final Stream<DocumentSnapshot<Map<String, dynamic>>> _tripStream;
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _expenseStream;
   late final Stream<List<TripReservation>> _reservations;
+  late final Stream<List<ItineraryActivity>> _activities;
+  String? _cityFilter;
   String? _categoryFilter;
   String? _payerFilter;
   DateTimeRange? _dateFilter;
-  bool get _hasFilters => _categoryFilter != null || _payerFilter != null || _dateFilter != null;
+  bool get _hasFilters => _categoryFilter != null || _payerFilter != null || _dateFilter != null || _cityFilter != null;
 
   String _currency = 'EUR';
   String? _lastSavedCurrency;
@@ -102,6 +107,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
     _settingsStream = _budgetSettings.watch(widget.trip.id);
     _loadRates();
     _reservations = TripReservationService().watch(widget.trip.id);
+    _activities = ItineraryService().getActivities(widget.trip.id);
     _expenseStream = _tripDocument
         .collection('expenses')
         .snapshots();
@@ -643,10 +649,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
   }
 
   Widget _groupedExpenses(List<QueryDocumentSnapshot<Map<String, dynamic>>> expenses,
-      List<TripMember> members) => StreamBuilder<List<TripReservation>>(
-    stream: _reservations,
-    builder: (context, snapshot) {
-      final reservations = {for (final booking in snapshot.data ?? <TripReservation>[]) booking.id: booking};
+      List<TripMember> members, Map<String, TripReservation> reservations, bool reservationError) {
       final groups = groupBudgetExpenses(expenses, dataFor: (e) => e.data());
       String title(BudgetExpenseGroup<QueryDocumentSnapshot<Map<String, dynamic>>> group) {
         final booking = reservations[group.reservationId];
@@ -671,7 +674,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
         return _sort == _ExpenseSort.oldest ? a.earliestDate.compareTo(b.earliestDate) : -order;
       });
       return Column(children: [
-        if (snapshot.hasError)
+        if (reservationError)
           const Padding(padding: EdgeInsets.only(bottom: 8),
             child: Text('Reservation names unavailable. Linked expenses are still grouped.',
               style: TextStyle(color: muted, fontSize: 12))),
@@ -681,8 +684,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
           else
             _reservationGroup(group, title(group), reservations[group.reservationId], members),
       ]);
-    },
-  );
+  }
 
   Widget _reservationGroup(BudgetExpenseGroup<QueryDocumentSnapshot<Map<String, dynamic>>> group,
       String title, TripReservation? booking, List<TripMember> members) {
@@ -737,6 +739,77 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
           for (final expense in group.items) _expenseRow(expense, members),
         ],
       ),
+    );
+  }
+
+  Widget _citySpending(BudgetCitySpending breakdown, bool available) {
+    final rows = breakdown.rows;
+    final total = rows.fold<double>(0, (sum, row) => sum + row.amount);
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          const Expanded(child: Text('Spending by city', style: TextStyle(color: darkTeal,
+            fontSize: 17, fontWeight: FontWeight.w800))),
+          if (_cityFilter != null)
+            TextButton(onPressed: () => setState(() => _cityFilter = null), child: const Text('Show all')),
+        ]),
+        if (!available)
+          const Text('Loading trip links… City breakdown will be available when they load.',
+            style: TextStyle(color: muted, fontSize: 12))
+        else ...[
+          const Text('Tap a city to filter expenses', style: TextStyle(color: muted, fontSize: 12)),
+          const SizedBox(height: 10),
+          for (final row in rows)
+            Padding(padding: const EdgeInsets.only(bottom: 5), child: Material(
+              color: _cityFilter == row.key ? const Color(0xFFD7EDF1) : Colors.transparent,
+              borderRadius: BorderRadius.circular(12),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => setState(() => _cityFilter = _cityFilter == row.key ? null : row.key),
+                child: Padding(padding: const EdgeInsets.all(9), child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Row(children: [
+                      Icon(row.key == BudgetCitySpending.transferKey ? Icons.train_outlined :
+                        row.key == BudgetCitySpending.unassignedKey ? Icons.receipt_long_outlined :
+                        Icons.location_on_outlined, color: teal, size: 20),
+                      const SizedBox(width: 8),
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(row.label, style: const TextStyle(color: darkTeal, fontWeight: FontWeight.w700)),
+                        Text(row.dayCount == null ? '${row.expenseCount} expenses' :
+                          '${row.dayCount} ${row.dayCount == 1 ? 'day' : 'days'} · ${row.expenseCount} expenses',
+                          style: const TextStyle(color: muted, fontSize: 11)),
+                      ])),
+                      Flexible(child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                        Text(formatTripMoney(row.amount, _currency), textAlign: TextAlign.end,
+                          style: const TextStyle(color: darkTeal, fontWeight: FontWeight.w800)),
+                        if (row.dayCount != null)
+                          Text('${formatTripMoney(row.amount / row.dayCount!, _currency)}/day',
+                            textAlign: TextAlign.end, style: const TextStyle(color: muted, fontSize: 11)),
+                        if (row.missingRates > 0)
+                          Text('${row.missingRates} unconverted', style: const TextStyle(color: muted, fontSize: 11)),
+                      ])),
+                    ]),
+                    const SizedBox(height: 8),
+                    LinearProgressIndicator(value: total > 0 ? (row.amount / total).clamp(0.0, 1.0) : 0,
+                      minHeight: 5, color: teal, backgroundColor: const Color(0xFFE6EFF3),
+                      borderRadius: BorderRadius.circular(8)),
+                  ],
+                )),
+              ),
+            )),
+          const Divider(),
+          Row(children: [
+            const Expanded(child: Text('Total spent', style: TextStyle(color: darkTeal, fontWeight: FontWeight.w800))),
+            Text(formatTripMoney(total, _currency), style: const TextStyle(color: teal, fontWeight: FontWeight.w800)),
+          ]),
+          const SizedBox(height: 6),
+          const Text('Linked bookings and activities use their scheduled dates; other expenses use their recorded dates. Transfers are separate.',
+            style: TextStyle(color: muted, fontSize: 11, height: 1.4)),
+        ],
+      ]),
     );
   }
 
@@ -942,7 +1015,23 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
               _lastSavedCurrency = saved;
             }
 
+            return StreamBuilder<List<TripReservation>>(
+              stream: _reservations,
+              builder: (context, reservationSnapshot) => StreamBuilder<List<ItineraryActivity>>(
+                stream: _activities,
+                builder: (context, activitySnapshot) {
+            final reservations = {for (final booking in reservationSnapshot.data ?? <TripReservation>[]) booking.id: booking};
+            final activities = {for (final activity in activitySnapshot.data ?? <ItineraryActivity>[]) activity.id: activity};
             final expenses = expenseSnapshot.data!.docs;
+            final schedule = widget.trip.citySchedule;
+            final cityAvailable = reservationSnapshot.hasData && !reservationSnapshot.hasError &&
+                activitySnapshot.hasData && !activitySnapshot.hasError;
+            final citySpending = schedule == null || schedule.destinations.length < 2 ? null :
+              BudgetCitySpending.calculate(schedule: schedule, start: widget.trip.startDate,
+                expenses: expenses.map((e) => e.data()), reservations: reservations,
+                activities: activities, convert: _converted);
+            final activeCityFilter = cityAvailable && citySpending != null &&
+                citySpending.rows.any((row) => row.key == _cityFilter) ? _cityFilter : null;
             final budget = _budget(settings);
             final personalBalances = personalExpenseBalances(expenses.map((e) => e.data()),
               roster, FirebaseAuth.instance.currentUser?.uid);
@@ -969,7 +1058,8 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                   ifAbsent: () => amount);
             }
 
-            final ordered = expenses.where((expense) => _matchesFilters(expense.data(), roster)).toList()
+            final ordered = expenses.where((expense) => _matchesFilters(expense.data(), roster) &&
+              (activeCityFilter == null || citySpending!.bucketFor(expense.data()) == activeCityFilter)).toList()
               ..sort((a, b) => _compareExpenses(a.data(), b.data()));
             final overBudget = budget > 0 && spent > budget;
             const overBudgetColor = Color(0xFFFFB4A9);
@@ -1241,6 +1331,8 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                           ],
                         ),
                       ),
+                    if (citySpending != null)
+                      _citySpending(citySpending, cityAvailable),
                     if (roster.length > 1)
                       _personalBalances(personalBalances, roster, tripData, expenses),
                     Padding(
@@ -1287,7 +1379,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                           Expanded(child: Text('${ordered.length} matching expenses · Trip totals are unchanged',
                             style: const TextStyle(color: muted, fontSize: 12))),
                           TextButton(onPressed: () => setState(() {
-                            _categoryFilter = null; _payerFilter = null; _dateFilter = null;
+                            _categoryFilter = null; _payerFilter = null; _dateFilter = null; _cityFilter = null;
                           }), child: const Text('Clear')),
                         ]),
                       ),
@@ -1319,7 +1411,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                     else
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: _groupedExpenses(ordered, roster),
+                        child: _groupedExpenses(ordered, roster, reservations, reservationSnapshot.hasError),
                       ),
                     if (ordered.any(
                       (expense) =>
@@ -1352,6 +1444,9 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                   ),
                 ),
               ],
+            );
+                },
+              ),
             );
               },
             );
