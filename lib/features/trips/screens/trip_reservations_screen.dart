@@ -10,6 +10,11 @@ import '../services/trip_reservation_service.dart';
 import '../widgets/trip_expense_sheet.dart';
 import '../widgets/airport_picker.dart';
 import '../widgets/reservation_summary.dart';
+import '../widgets/trip_currency_picker.dart';
+import '../services/trip_budget_settings_service.dart';
+import '../services/ai_trip_planner_service.dart';
+import '../services/reservation_import_service.dart';
+import '../services/airport_catalog.dart';
 
 const _teal = Color(0xFF087E8B);
 const _dark = Color(0xFF16425B);
@@ -69,8 +74,33 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
 
   Future<void> _edit(Trip trip, [TripReservation? booking]) async {
     if (!trip.canEdit) return;
+    ReservationType? type;
+    if (booking == null && !widget.options) {
+      type = await showModalBottomSheet<ReservationType>(
+        context: context, useSafeArea: true, showDragHandle: true, isScrollControlled: true,
+        builder: (sheet) => SafeArea(top: false, child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text('Quick add', style: TextStyle(color: _dark, fontSize: 23, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 5),
+              const Text('What would you like to add?', style: TextStyle(color: _muted)),
+              const SizedBox(height: 12),
+              for (final item in ReservationType.values)
+                ListTile(
+                  leading: Icon(reservationIcon(item), color: _teal),
+                  title: Text(item.label, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => Navigator.pop(sheet, item),
+                ),
+            ]),
+        )),
+      );
+      if (!mounted || type == null) return;
+    }
     await Navigator.push<bool>(context, MaterialPageRoute(
-      builder: (_) => ReservationEditorScreen(trip: trip, booking: booking, optionMode: widget.options),
+      builder: (_) => ReservationEditorScreen(trip: trip, booking: booking,
+        initialType: type, optionMode: widget.options),
     ));
   }
 
@@ -525,12 +555,13 @@ class _ItineraryIntercityTransferState extends State<ItineraryIntercityTransfer>
 }
 
 class ReservationEditorScreen extends StatefulWidget {
-  const ReservationEditorScreen({super.key, required this.trip, this.booking, this.draft, this.optionMode = false, this.sourceOptionId});
+  const ReservationEditorScreen({super.key, required this.trip, this.booking, this.draft, this.optionMode = false, this.sourceOptionId, this.initialType});
   final Trip trip;
   final TripReservation? booking;
   final TripReservation? draft;
   final bool optionMode;
   final String? sourceOptionId;
+  final ReservationType? initialType;
 
   @override
   State<ReservationEditorScreen> createState() => _ReservationEditorScreenState();
@@ -548,6 +579,12 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
   late bool _intercity;
   bool _saving = false;
   bool _confirmed = false;
+  bool _importing = false;
+  String _currency = 'EUR';
+  bool _currencyChosen = false;
+  final _cost = TextEditingController();
+  bool get _quick => !widget.optionMode && widget.booking == null && !_converting;
+  bool get _canRecordCost => _quick && widget.trip.canEditExpenses;
   bool get _converting => widget.sourceOptionId != null;
 
   final _title = TextEditingController();
@@ -567,12 +604,13 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
   void initState() {
     super.initState();
     final booking = widget.booking ?? widget.draft;
-    _type = booking?.type ?? ReservationType.flight;
+    _type = booking?.type ?? widget.initialType ?? ReservationType.flight;
     _date = DateUtils.dateOnly(booking?.date ?? widget.trip.startDate);
-    _endDate = booking?.endDate;
+    _endDate = booking?.endDate ?? (_quick && _type == ReservationType.accommodation
+        ? DateUtils.dateOnly(widget.trip.endDate) : null);
     _startTime = booking?.startTime ?? '';
     _endTime = booking?.endTime ?? '';
-    _linked = !widget.optionMode && (booking?.addToItinerary ?? false);
+    _linked = !widget.optionMode && (booking?.addToItinerary ?? _quick);
     _intercity = !widget.optionMode && (booking?.intercity ?? false);
     _title.text = booking?.title ?? '';
     final provider = booking?.provider ?? '';
@@ -588,11 +626,17 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
     _arrivalAirport.text = booking?.arrivalAirport ?? '';
     _departureTerminal.text = booking?.departureTerminal ?? '';
     _arrivalTerminal.text = booking?.arrivalTerminal ?? '';
+    if (_canRecordCost) {
+      _loadCurrency();
+    }
+    if (_quick && booking == null && _type == ReservationType.flight) {
+      _suggestArrival();
+    }
   }
 
   @override
   void dispose() {
-    for (final controller in [_title, _provider, _from, _to, _address, _url, _notes,
+    for (final controller in [_title, _provider, _from, _to, _address, _url, _notes, _cost,
       _flightNumber, _departureAirport, _arrivalAirport, _departureTerminal, _arrivalTerminal]) {
       controller.dispose();
     }
@@ -622,6 +666,105 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
     ReservationType.carRental => 'Drop-off',
     _ => 'End',
   };
+
+  Future<void> _loadCurrency() async {
+    try {
+      final settings = await TripBudgetSettingsService().document(widget.trip.id).get();
+      final currency = settings.data()?['budgetCurrency'];
+      if (!mounted || _currencyChosen || currency is! String ||
+          !tripCurrencyCodes.contains(currency)) return;
+      setState(() => _currency = currency);
+    } catch (_) {
+      // Default to EUR when no budget settings are accessible.
+    }
+  }
+
+  Future<void> _suggestArrival() async {
+    try {
+      final city = widget.trip.city ?? widget.trip.destination.split(',').first;
+      final catalog = await AirportCatalog.load();
+      final entry = catalog.suggest(city, widget.trip.countryCode);
+      if (!mounted || _type != ReservationType.flight || _arrivalAirport.text.isNotEmpty ||
+          entry == null || entry.metropolitan) return;
+      final matches = catalog.search(city).where((a) => !a.metropolitan &&
+        a.city.toLowerCase() == entry.city.toLowerCase() && a.countryCode == entry.countryCode);
+      if (matches.length != 1) return;
+      setState(() {
+        _arrivalAirport.text = entry.code;
+        _to.text = entry.location;
+      });
+    } catch (_) {
+      // Manual offline selection is still available.
+    }
+  }
+
+  String get _bookingTitle {
+    if (_quick && _type == ReservationType.flight && !_intercity) {
+      return 'Flight ${_departureAirport.text.trim()} → ${_arrivalAirport.text.trim()}';
+    }
+    return _title.text.trim();
+  }
+
+  Future<void> _chooseCurrency() async {
+    final selected = await showTripCurrencyPicker(context, _currency);
+    if (!mounted || selected == null) return;
+    setState(() {
+      _currency = selected;
+      _currencyChosen = true;
+    });
+  }
+
+  Future<void> _importBooking() async {
+    if (_importing || _saving) return;
+    final source = await showDialog<String>(context: context,
+      builder: (_) => const _ReservationImportDialog());
+    if (!mounted || source == null) return;
+    setState(() => _importing = true);
+    try {
+      final result = await ReservationImportService().extract(source, _type);
+      if (!mounted) return;
+      setState(() {
+        if (result.title.isNotEmpty) _title.text = result.title;
+        if (result.provider.isNotEmpty) _provider.text = result.provider;
+        if (_type == ReservationType.flight) {
+          if (result.flightNumber.isNotEmpty) _flightNumber.text = result.flightNumber;
+          if (result.departureAirport.isNotEmpty) {
+            if (_departureAirport.text != result.departureAirport) _departureTerminal.clear();
+            _departureAirport.text = result.departureAirport;
+            if (!_intercity) _from.text = result.departureAirport;
+          }
+          if (result.arrivalAirport.isNotEmpty) {
+            if (_arrivalAirport.text != result.arrivalAirport) _arrivalTerminal.clear();
+            _arrivalAirport.text = result.arrivalAirport;
+            if (!_intercity) _to.text = result.arrivalAirport;
+          }
+        }
+        if (result.startDate != null) _date = result.startDate!;
+        if (result.endDate != null && !result.endDate!.isBefore(_date)) {
+          _endDate = result.endDate;
+        } else if (_endDate?.isBefore(_date) == true) {
+          _endDate = null;
+        }
+        if (result.startTime.isNotEmpty) _startTime = result.startTime;
+        if (result.endTime.isNotEmpty) _endTime = result.endTime;
+        if (_canRecordCost && result.amount != null && tripCurrencyCodes.contains(result.currency)) {
+          _cost.text = result.amount!.toString();
+          _currency = result.currency;
+          _currencyChosen = true;
+        }
+        if (!_withinTrip) _linked = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Check the extracted details before saving. Missing fields use your current values.')));
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Could not extract the booking. Try again or enter details manually.')));
+      }
+    } finally {
+      if (mounted) setState(() => _importing = false);
+    }
+  }
 
   Future<void> _pickDate(bool end) async {
     FocusScope.of(context).unfocus();
@@ -686,10 +829,22 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
   }
 
   Future<void> _save() async {
-    if (_saving || (_converting && !_confirmed) || !_form.currentState!.validate()) return;
+    if (_saving || _importing || (_converting && !_confirmed) || !_form.currentState!.validate()) return;
+    if (_quick && _type == ReservationType.flight && !_intercity &&
+        (_departureAirport.text.isEmpty || _arrivalAirport.text.isEmpty ||
+         _departureAirport.text == _arrivalAirport.text)) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Choose different departure and arrival airports.')));
+      return;
+    }
+    final costText = _cost.text.trim();
+    final cost = costText.isEmpty ? null : double.tryParse(costText.replaceAll(',', '.'));
+    if (_canRecordCost && costText.isNotEmpty && (cost == null || !cost.isFinite || cost <= 0)) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter a valid positive cost.')));
+      return;
+    }
     final booking = TripReservation(
       id: widget.booking?.id ?? '',
-      type: _type, title: _title.text.trim(),
+      type: _type, title: _bookingTitle,
       date: _date, endDate: _endDate, startTime: _startTime, endTime: _endTime,
       provider: _provider.text.trim(), reference: widget.optionMode ? '' : widget.booking?.reference ?? '',
       from: _transport ? _from.text.trim() : '', to: _transport ? _to.text.trim() : '',
@@ -718,7 +873,8 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
       if (widget.optionMode) {
         await _service.saveOption(widget.trip.id, booking);
       } else {
-        await _service.save(widget.trip.id, booking, sourceOptionId: widget.sourceOptionId);
+        await _service.save(widget.trip.id, booking, sourceOptionId: widget.sourceOptionId,
+          initialCost: _canRecordCost ? cost : null, currency: _currency);
       }
       if (mounted) Navigator.pop(context, true);
     } catch (_) {
@@ -825,35 +981,57 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
     setState(() => controller.text = selected);
   }
 
-  Widget _flightEndpoint(bool arrival) {
+  Widget _flightAirport(bool arrival) {
     final airport = arrival ? _arrivalAirport : _departureAirport;
-    final terminal = arrival ? _arrivalTerminal : _departureTerminal;
     final city = (arrival ? _to : _from).text.trim();
-    final airportValue = airport.text.isEmpty ? '' :
-        [airport.text, if (city.isNotEmpty && city.toUpperCase() != airport.text) city].join(' · ');
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      LayoutBuilder(builder: (context, constraints) {
-        final airportField = _pickerField('Airport', airportValue, 'Select airport',
-          arrival ? Icons.flight_land_outlined : Icons.flight_takeoff_outlined,
-          () => _pickAirport(arrival),
-          clear: airport.text.isEmpty ? null : () => _clearAirport(arrival));
-        final terminalField = _pickerField('Terminal', terminal.text, 'Select',
-          Icons.door_front_door_outlined, () => _pickTerminal(arrival),
-          compact: true,
-          clear: terminal.text.isEmpty ? null : () => setState(terminal.clear));
-        if (constraints.maxWidth < 280) {
-          return Column(crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [airportField, terminalField]);
-        }
-        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(flex: 3, child: airportField),
-          const SizedBox(width: 8),
-          Expanded(flex: 2, child: terminalField),
-        ]);
-      }),
-      _scheduleRow(arrival),
-    ]);
+    final value = airport.text.isEmpty ? '' : [
+      airport.text, if (city.isNotEmpty && city.toUpperCase() != airport.text) city,
+    ].join(' · ');
+    return _pickerField(arrival ? 'To' : 'From', value, 'Airport',
+      arrival ? Icons.flight_land_outlined : Icons.flight_takeoff_outlined,
+      () => _pickAirport(arrival), compact: true,
+      clear: airport.text.isEmpty ? null : () => _clearAirport(arrival));
   }
+
+  Widget _flightRoute() => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Expanded(child: _flightAirport(false)),
+    const SizedBox(width: 8),
+    Expanded(child: _flightAirport(true)),
+  ]);
+
+  Widget _extraDetails() => ExpansionTile(
+    tilePadding: EdgeInsets.zero,
+    childrenPadding: const EdgeInsets.only(top: 8),
+    shape: const Border(),
+    collapsedShape: const Border(),
+    maintainState: true,
+    title: const Text('Add more details',
+      style: TextStyle(color: _teal, fontWeight: FontWeight.w700)),
+    children: [
+      _field(_provider, _type == ReservationType.flight ? 'Airline' : 'Provider'),
+      if (_type == ReservationType.flight) ...[
+        _pickerField('Departure terminal', _departureTerminal.text, 'Select terminal',
+          Icons.door_front_door_outlined, () => _pickTerminal(false),
+          clear: _departureTerminal.text.isEmpty ? null : () => setState(_departureTerminal.clear)),
+        _pickerField('Arrival terminal', _arrivalTerminal.text, 'Select terminal',
+          Icons.door_front_door_outlined, () => _pickTerminal(true),
+          clear: _arrivalTerminal.text.isEmpty ? null : () => setState(_arrivalTerminal.clear)),
+      ],
+      _field(_notes, 'Notes', max: 2000, lines: 2),
+    ],
+  );
+
+  Widget _costField() => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Expanded(child: TextFormField(
+      controller: _cost, enabled: !_saving && !_importing,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      decoration: _decoration('Total cost (optional)', hint: '0.00'),
+    )),
+    const SizedBox(width: 8),
+    OutlinedButton(onPressed: _saving || _importing ? null : _chooseCurrency,
+      style: OutlinedButton.styleFrom(minimumSize: const Size(76, 54)),
+      child: Text(_currency)),
+  ]);
 
   Widget _scheduleRow(bool end) {
     final date = end ? _endDate : _date;
@@ -888,8 +1066,7 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
       Padding(padding: const EdgeInsets.only(bottom: 9),
         child: Text(end ? _endLabel : _startLabel,
           style: const TextStyle(color: _teal, fontSize: 14, fontWeight: FontWeight.w800))),
-      if (_type == ReservationType.flight) _flightEndpoint(end)
-      else _scheduleRow(end),
+      _scheduleRow(end),
     ],
   );
 
@@ -900,7 +1077,7 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
       backgroundColor: _background, foregroundColor: _dark,
       title: Text(widget.optionMode ? (widget.booking == null ? 'Save travel option' : 'Edit travel option')
           : _converting ? 'Confirm reservation'
-          : widget.booking == null ? 'Add reservation' : 'Edit reservation', style: const TextStyle(fontWeight: FontWeight.w800)),
+          : widget.booking == null ? 'Add ${_type.label.toLowerCase()}' : 'Edit reservation', style: const TextStyle(fontWeight: FontWeight.w800)),
     ),
     body: SafeArea(
       top: false,
@@ -914,53 +1091,50 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
               const Padding(padding: EdgeInsets.only(bottom: 16), child: Text('Save a public offer or search link for later. This does not make a booking.', style: TextStyle(color: _muted, height: 1.4))),
             if (_converting)
               const Padding(padding: EdgeInsets.only(bottom: 16), child: Text('Review the actual booking confirmation. Correct dates, times and provider details before saving. A round trip may need two flight reservations.', style: TextStyle(color: _muted, height: 1.4))),
-            _section(widget.optionMode ? 'Option details' : 'Booking details', [
-              DropdownButtonFormField<ReservationType>(
-                initialValue: _type,
-                isExpanded: true,
-                decoration: _decoration('Booking type'),
-                items: [
-                  for (final type in ReservationType.values)
-                    if (!widget.optionMode || type == ReservationType.flight || type == ReservationType.accommodation)
-                    DropdownMenuItem(value: type, child: Row(children: [
-                      Icon(reservationIcon(type), color: _teal, size: 19),
-                      const SizedBox(width: 9),
-                      Expanded(child: Text(type.label)),
-                    ])),
-                ],
-                onChanged: _saving ? null : (value) {
-                  if (value != null) setState(() => _type = value);
-                },
-              ),
-              const SizedBox(height: 13),
-              _field(_title, widget.optionMode ? 'Option name' : 'Booking name', isRequired: true, max: 160,
-                hint: switch (_type) {
-                  ReservationType.flight => 'e.g. Skopje to Rome',
-                  ReservationType.taxi => 'e.g. Airport taxi',
-                  ReservationType.otherTransport => 'e.g. Ferry or private transfer',
-                  ReservationType.accommodation => 'e.g. Hotel Roma',
-                  _ => 'e.g. Travel reservation',
-                }),
-              _field(_provider, 'Provider (optional)',
-                hint: switch (_type) {
-                  ReservationType.flight => 'Airline name',
-                  ReservationType.taxi => 'Taxi company / ride service',
-                  ReservationType.otherTransport => 'Transport provider (if any)',
-                  _ => 'Company or venue',
-                }),
-            ]),
-            if (_type == ReservationType.flight) _section('Flight details', [
-              _field(_flightNumber, 'Flight number (optional)', hint: 'e.g. W6 1234', max: 40),
+            if (_quick && !_intercity && AiTripPlannerService.isConfigured &&
+                (_type == ReservationType.flight || _type == ReservationType.accommodation))
+              Padding(padding: const EdgeInsets.only(bottom: 14),
+                child: OutlinedButton.icon(
+                  onPressed: _saving || _importing ? null : _importBooking,
+                  icon: _importing ? const SizedBox(width: 18, height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.auto_awesome),
+                  label: Text(_importing ? 'Extracting details…' : 'Import booking with AI'),
+                )),
+            _section(_type == ReservationType.flight ? 'Flight details' : _type.label, [
+              if (!_quick) ...[
+                DropdownButtonFormField<ReservationType>(
+                  initialValue: _type, isExpanded: true,
+                  decoration: _decoration('Booking type'),
+                  items: [
+                    for (final type in ReservationType.values)
+                      if (!widget.optionMode || type == ReservationType.flight || type == ReservationType.accommodation)
+                        DropdownMenuItem(value: type, child: Text(type.label)),
+                  ],
+                  onChanged: _saving || _importing ? null : (value) {
+                    if (value != null) setState(() => _type = value);
+                  },
+                ),
+                const SizedBox(height: 12),
+              ],
+              if (!_quick || _type != ReservationType.flight || _intercity)
+                _field(_title, _type == ReservationType.accommodation ? 'Hotel or accommodation name' : 'Name',
+                  isRequired: true, max: 160),
+              if (_type == ReservationType.flight) ...[
+                _flightRoute(),
+                _field(_flightNumber, 'Flight number', hint: 'e.g. W6 1234', max: 40),
+              ],
               _scheduleCard(false),
-              const Divider(color: _border, height: 24),
+              const SizedBox(height: 6),
               _scheduleCard(true),
-            ]) else ...[
-              _section('Schedule', [
-                _scheduleCard(false),
-                const Divider(color: _border, height: 24),
-                _scheduleCard(true),
-              ]),
-            ],
+              if (_canRecordCost) ...[
+                const SizedBox(height: 10),
+                _costField(),
+                const SizedBox(height: 5),
+                const Text('Added to Budget as paid by you, without splitting. Edit the split in Budget.',
+                  style: TextStyle(color: _muted, fontSize: 12)),
+              ],
+              _extraDetails(),
+            ]),
             if (_transport && !widget.optionMode &&
                 (widget.trip.destinations.length > 1 || _intercity)) _section('Between cities', [
               SwitchListTile.adaptive(contentPadding: EdgeInsets.zero,
@@ -979,8 +1153,6 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
             if (widget.optionMode) _section('Offer link', [
               _field(_url, 'Public offer / search link (optional)', url: true, max: 2048),
             ]),
-            if (!widget.optionMode) _field(_notes, 'Notes (optional)', max: 2000, lines: 2,
-              hint: 'Anything else you want to remember'),
             if (!widget.optionMode) _section('Itinerary', [
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
@@ -996,11 +1168,6 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
                 const Text('Saving removes the linked itinerary entry. Recorded expenses stay in Budget.',
                   style: TextStyle(color: _muted, fontSize: 12)),
             ]),
-            if (!widget.optionMode) const Padding(
-              padding: EdgeInsets.only(bottom: 14),
-              child: Text('After saving, use Add expense to record the cost and split it with your travelmates.',
-                style: TextStyle(color: _muted, fontSize: 13)),
-            ),
             if (_converting)
               Padding(
                 padding: const EdgeInsets.only(bottom: 14),
@@ -1014,12 +1181,12 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
               ),
             FilledButton(
               key: const Key('save-reservation'),
-              onPressed: _saving || (_converting && !_confirmed) ? null : _save,
+              onPressed: _saving || _importing || (_converting && !_confirmed) ? null : _save,
               style: FilledButton.styleFrom(backgroundColor: _teal, foregroundColor: Colors.white,
                 minimumSize: const Size.fromHeight(52), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
               child: _saving
                   ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                  : Text(widget.optionMode ? (widget.booking == null ? 'Save option' : 'Save changes') : _converting ? 'Confirm reservation' : widget.booking == null ? 'Save reservation' : 'Save changes', style: const TextStyle(fontWeight: FontWeight.w800)),
+                  : Text(widget.optionMode ? (widget.booking == null ? 'Save option' : 'Save changes') : _converting ? 'Confirm reservation' : widget.booking == null ? 'Save ${_type.label.toLowerCase()}' : 'Save changes', style: const TextStyle(fontWeight: FontWeight.w800)),
             ),
           ],
         ),
@@ -1073,5 +1240,39 @@ class _ReservationTerminalPickerState extends State<_ReservationTerminalPicker> 
             child: const Text('Not set')),
         ]),
     ),
+  );
+}
+
+class _ReservationImportDialog extends StatefulWidget {
+  const _ReservationImportDialog();
+
+  @override
+  State<_ReservationImportDialog> createState() => _ReservationImportDialogState();
+}
+
+class _ReservationImportDialogState extends State<_ReservationImportDialog> {
+  final _text = TextEditingController();
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    scrollable: true,
+    title: const Text('Import booking with AI'),
+    content: Column(mainAxisSize: MainAxisSize.min, children: [
+      const Text('Paste only travel details from your confirmation. Remove names, booking codes, email addresses, passport and payment information first. The text is sent to Gemini for extraction.'),
+      const SizedBox(height: 12),
+      TextField(controller: _text, minLines: 4, maxLines: 8, maxLength: 4000,
+        onChanged: (_) => setState(() {}),
+        decoration: const InputDecoration(hintText: 'Paste flight or hotel details…', border: OutlineInputBorder())),
+    ]),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+      FilledButton(onPressed: _text.text.trim().length < 10 ? null :
+        () => Navigator.pop(context, _text.text.trim()), child: const Text('Extract details')),
+    ],
   );
 }
