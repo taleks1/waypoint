@@ -35,10 +35,11 @@ class TripTimelinePlaceCard extends StatelessWidget {
     key: ValueKey(activity.id), name: activity.title, latitude: activity.latitude,
     longitude: activity.longitude, address: activity.address ?? '',
     active: active && activity.reservationId == null,
-    builder: (context, details) => _buildCard(context, details),
+    builder: (context, details, photoDetails) => _buildCard(context, details, photoDetails),
   );
 
-  Widget _buildCard(BuildContext context, Future<Map<String, dynamic>?>? details) {
+  Widget _buildCard(BuildContext context, Future<Map<String, dynamic>?>? details,
+      Future<Map<String, dynamic>?>? photoDetails) {
     final imageUrl = activity.imageUrl?.trim() ?? '';
     final displayCost = cost;
     return Container(
@@ -183,7 +184,7 @@ class TripTimelinePlaceCard extends StatelessWidget {
                       const SizedBox(width: 8),
                       Stack(
                         children: [
-                          LivePlacePreview(details: details, fallbackUrl: imageUrl,
+                          LivePlacePreview(details: photoDetails, fallbackUrl: imageUrl,
                             fallbackImage: activity.placeId?.isNotEmpty == true && active
                                 ? () => placesService.getPlaceImage(activity.placeId!) : null,
                             width: 94, height: 94),
@@ -210,7 +211,7 @@ class TripTimelinePlaceCard extends StatelessWidget {
                   ),
                 ),
               ),
-              LivePlaceCredits(details: details),
+              LivePlaceCredits(details: photoDetails),
               if (expanded) ...this.details,
             ],
           ),

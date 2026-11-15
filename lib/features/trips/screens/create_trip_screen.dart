@@ -1467,6 +1467,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
             child: ListView.builder(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 25),
               itemCount: recommendations.length,
+              scrollCacheExtent: const .pixels(0),
               itemBuilder: (context, index) {
                 final place = recommendations[index];
                 final selected = _selectedPlaces.containsKey(place.id);
@@ -1474,7 +1475,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
                 return LivePlaceData(
                   key: ValueKey(place.id), name: place.name, latitude: place.latitude,
                   longitude: place.longitude, address: place.address,
-                  builder: (context, details) => Padding(
+                  builder: (context, details, photoDetails) => Padding(
                   padding: const EdgeInsets.only(bottom: 7),
                   child: Material(
                     color: selected ? const Color(0xFFE0F2F3) : Colors.white.withValues(alpha: 0.93),
@@ -1488,7 +1489,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Row(children: [
-                            _placeThumbnail(place, details),
+                            _placeThumbnail(place, photoDetails),
                             const SizedBox(width: 10),
                             Expanded(
                               child: Column(
@@ -1538,7 +1539,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
                               size: 23,
                             ),
                           ]),
-                          LivePlaceCredits(details: details),
+                          LivePlaceCredits(details: photoDetails),
                           ],
                         ),
                       ),

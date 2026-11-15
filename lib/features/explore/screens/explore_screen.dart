@@ -274,7 +274,15 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   String get _googleCategory {
     if (_customCategoryLabel != null) return _customCategoryLabel!;
-    if (_selectedCategory != ExplorePlaceCategory.attractions) return _selectedCategory.label;
+    if (_selectedCategory != ExplorePlaceCategory.attractions) {
+      return switch (_selectedCategory) {
+        ExplorePlaceCategory.restaurants => 'best restaurants',
+        ExplorePlaceCategory.cafes => 'popular cafes and coffee shops',
+        ExplorePlaceCategory.bars => 'popular bars and pubs',
+        ExplorePlaceCategory.nightclubs => 'popular nightclubs',
+        _ => _selectedCategory.label,
+      };
+    }
     return switch (_selectedAttractionFilter) {
       AttractionFilter.all => 'popular tourist attractions and landmarks',
       AttractionFilter.historical => 'historic landmarks and monuments',
@@ -283,6 +291,17 @@ class _ExploreScreenState extends State<ExploreScreen> {
       AttractionFilter.nature => 'parks and gardens',
       AttractionFilter.photoSpots => 'scenic landmarks and viewpoints',
       AttractionFilter.entertainment => 'entertainment and amusement parks',
+    };
+  }
+
+  String get _googleIncludedType {
+    if (_customCategoryLabel != null) return '';
+    return switch (_selectedCategory) {
+      ExplorePlaceCategory.restaurants => 'restaurant',
+      ExplorePlaceCategory.cafes => 'cafe',
+      ExplorePlaceCategory.bars => 'bar',
+      ExplorePlaceCategory.nightclubs => 'night_club',
+      ExplorePlaceCategory.attractions => '',
     };
   }
 
@@ -295,7 +314,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     _googleSession = null;
     if (previousSession != null) await _googleService.releaseSearch(previousSession);
     if (!mounted || request != _placesRequest) return;
-    final countryCode = _selectedDestination?.countryCode;
+    final countryCode = _selectedDestination?.countryCode ?? widget.trip?.countryCode;
     setState(() {
       _isLoading = true;
       _error = null;
@@ -315,11 +334,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
       final session = '${DateTime.now().microsecondsSinceEpoch}-$request';
       _googleSession = session;
       final city = _selectedDestination?.displayName ?? widget.trip?.destination ?? '';
-      final query = _placeQuery.trim().isEmpty ? _googleCategory : _placeQuery.trim();
+      final categorical = _placeQuery.trim().isEmpty;
+      final query = categorical ? _googleCategory : _placeQuery.trim();
       try {
         final google = await _googleService.search(
           query: '$query in $city', latitude: latitude, longitude: longitude, session: session,
-          countryCode: countryCode ?? '',
+          countryCode: countryCode ?? '', categorical: categorical,
+          includedType: categorical ? _googleIncludedType : '',
         );
         if (!mounted || request != _placesRequest) return;
         if (google.isNotEmpty) {
@@ -329,7 +350,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
           });
           return;
         }
-      } catch (_) {
+      } catch (error) {
+        debugPrint('Google Explore search unavailable: ${error.runtimeType}');
         // Show independently sourced results if Google fails or quota is reached.
       }
       if (!mounted || request != _placesRequest) return;
@@ -344,8 +366,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
         attractionFilter: _selectedAttractionFilter,
         overrideCategories: _customCategories,
         displayCategory: _customCategoryLabel,
-        strictLocation: (widget.trip?.destinations.length ?? 0) > 1 && countryCode?.isNotEmpty == true,
+        strictLocation: countryCode?.isNotEmpty == true,
         expectedCountryCode: countryCode,
+        prioritizeQuality: true,
         nameQuery: _placeQuery.trim().isEmpty ? null : _placeQuery.trim(),
       );
 

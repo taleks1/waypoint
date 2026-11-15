@@ -9,11 +9,12 @@ class NativeGooglePlacesService {
   Future<List<Map<String, dynamic>>> search({
     required String query, required double latitude, required double longitude,
     required String session, String countryCode = '',
+    String includedType = '', bool categorical = false,
   }) async {
     if (!supported) return [];
     final rows = await _channel.invokeListMethod<dynamic>('search', {
       'query': query, 'latitude': latitude, 'longitude': longitude, 'session': session,
-      'countryCode': countryCode,
+      'countryCode': countryCode, 'includedType': includedType, 'categorical': categorical,
     }).timeout(const Duration(seconds: 30));
     return (rows ?? []).whereType<Map>().map((row) =>
         Map<String, dynamic>.from(row)).toList();
@@ -40,12 +41,24 @@ class NativeGooglePlacesService {
 
   Future<Map<String, dynamic>?> details({
     required String name, required double latitude, required double longitude,
-    String address = '',
+    String address = '', bool deferPhoto = false,
   }) async {
     if (!supported) return null;
     final result = await _channel.invokeMapMethod<String, dynamic>('details', {
       'name': name, 'latitude': latitude, 'longitude': longitude, 'address': address,
+      'deferPhoto': deferPhoto,
     }).timeout(const Duration(seconds: 35));
     return result;
+  }
+
+  Future<Map<String, dynamic>?> detailPhoto(String token) async {
+    if (!supported || token.isEmpty) return null;
+    try {
+      return await _channel.invokeMapMethod<String, dynamic>('detailPhoto', {'token': token})
+          .timeout(const Duration(seconds: 20));
+    } catch (error) {
+      debugPrint('Google detail photo unavailable: ${error.runtimeType}');
+      return null;
+    }
   }
 }

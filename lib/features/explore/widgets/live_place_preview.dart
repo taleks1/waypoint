@@ -11,7 +11,8 @@ class LivePlaceData extends StatefulWidget {
   final String name, address;
   final double? latitude, longitude;
   final bool active;
-  final Widget Function(BuildContext, Future<Map<String, dynamic>?>?) builder;
+  final Widget Function(BuildContext, Future<Map<String, dynamic>?>?,
+      Future<Map<String, dynamic>?>?) builder;
 
   @override
   State<LivePlaceData> createState() => _LivePlaceDataState();
@@ -19,22 +20,32 @@ class LivePlaceData extends StatefulWidget {
 
 class _LivePlaceDataState extends State<LivePlaceData> {
   Future<Map<String, dynamic>?>? _details;
+  Future<Map<String, dynamic>?>? _photoDetails;
 
   void _load() {
     final lat = widget.latitude, lon = widget.longitude;
     if (!widget.active || !NativeGooglePlacesService.supported ||
         lat == null || lon == null || widget.name.trim().isEmpty) {
       _details = null;
+      _photoDetails = null;
       return;
     }
     _details = _fetch(lat, lon);
+    _photoDetails = _details!.then((data) async {
+      if (data == null) return null;
+      final token = data['photoToken']?.toString() ?? '';
+      if (token.isEmpty) return data;
+      final photo = await NativeGooglePlacesService().detailPhoto(token);
+      return <String, dynamic>{...data, ...?photo};
+    });
   }
 
   Future<Map<String, dynamic>?> _fetch(double lat, double lon) async {
     try {
       return await NativeGooglePlacesService().details(name: widget.name,
-        latitude: lat, longitude: lon, address: widget.address);
-    } catch (_) {
+        latitude: lat, longitude: lon, address: widget.address, deferPhoto: true);
+    } catch (error) {
+      debugPrint('Google place details unavailable: ${error.runtimeType}');
       return null;
     }
   }
@@ -56,7 +67,7 @@ class _LivePlaceDataState extends State<LivePlaceData> {
   }
 
   @override
-  Widget build(BuildContext context) => widget.builder(context, _details);
+  Widget build(BuildContext context) => widget.builder(context, _details, _photoDetails);
 }
 
 /// A fixed-size thumbnail. Credits are rendered in a full-width footer.

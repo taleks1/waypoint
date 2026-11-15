@@ -4,6 +4,8 @@ import android.content.pm.PackageManager
 import android.location.Location
 import android.text.Html
 import android.text.style.URLSpan
+import android.util.Log
+import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.libraries.places.api.Places
 import com.google.android.libraries.places.api.model.Place
@@ -27,6 +29,8 @@ class MainActivity : FlutterActivity() {
     // Metadata only for the currently displayed search; never written to disk.
     private val searchPhotos = mutableMapOf<String, PhotoMetadata>()
     private var searchSession = ""
+    // One-use, in-memory photo metadata for currently requested detail cards.
+    private val detailPhotos = linkedMapOf<String, PhotoMetadata>()
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -37,12 +41,13 @@ class MainActivity : FlutterActivity() {
                         val name = call.argument<String>("name").orEmpty().trim()
                         val lat = call.argument<Double>("latitude")
                         val lng = call.argument<Double>("longitude")
+                        val deferPhoto = call.argument<Boolean>("deferPhoto") == true
                         if (name.isEmpty() || lat == null || lng == null ||
                             !lat.isFinite() || !lng.isFinite() || lat !in -90.0..90.0 || lng !in -180.0..180.0) {
                             result.error("invalid_place", "A valid name and coordinates are required.", null)
                         } else {
                             try {
-                                lookup(name, lat, lng, result)
+                                lookup(name, lat, lng, deferPhoto, result)
                             } catch (_: Exception) {
                                 result.error("places_unavailable", "Google Places is unavailable.", null)
                             }
@@ -54,12 +59,14 @@ class MainActivity : FlutterActivity() {
                         val lng = call.argument<Double>("longitude")
                         val session = call.argument<String>("session").orEmpty()
                         val countryCode = call.argument<String>("countryCode").orEmpty()
+                        val includedType = call.argument<String>("includedType").orEmpty()
+                        val categorical = call.argument<Boolean>("categorical") == true
                         if (query.isBlank() || session.isBlank() || lat == null || lng == null ||
                             !lat.isFinite() || !lng.isFinite() || lat !in -90.0..90.0 || lng !in -180.0..180.0) {
                             result.error("invalid_search", "A city and search query are required.", null)
                         } else {
                             try {
-                                search(query, lat, lng, session, countryCode, result)
+                                search(query, lat, lng, session, countryCode, includedType, categorical, result)
                             } catch (_: Exception) {
                                 result.error("places_unavailable", "Google Places is unavailable.", null)
                             }
@@ -72,6 +79,16 @@ class MainActivity : FlutterActivity() {
                         if (photo == null) result.success(null)
                         else try {
                             fetchSearchPhoto(photo, result)
+                        } catch (_: Exception) {
+                            result.success(null)
+                        }
+                    }
+                    "detailPhoto" -> {
+                        val token = call.argument<String>("token").orEmpty()
+                        val metadata = detailPhotos.remove(token)
+                        if (metadata == null) result.success(null)
+                        else try {
+                            fetchSearchPhoto(metadata, result)
                         } catch (_: Exception) {
                             result.success(null)
                         }
@@ -109,12 +126,38 @@ class MainActivity : FlutterActivity() {
         return meters[0]
     }
 
-    private fun lookup(name: String, lat: Double, lng: Double, result: MethodChannel.Result) {
+    private fun logFailure(operation: String, error: Exception) {
+        val code = (error as? ApiException)?.statusCode
+        Log.w("WaypointPlaces", "$operation failed (status=${code ?: "unknown"})")
+    }
+
+    private fun aliases(name: String): Set<String> {
+        val value = normalized(name)
+        // Known language variants; still require a unique nearby result.
+        val groups = listOf(
+            setOf("colosseum", "colosseo", "anfiteatro flavio"),
+            setOf("trevi fountain", "fontana di trevi"),
+            setOf("roman forum", "foro romano"),
+            setOf("pantheon", "pantheon di roma", "pantheon of rome"),
+            setOf("spanish steps", "scalinata di trinita dei monti"),
+            setOf("eiffel tower", "tour eiffel"),
+            setOf("louvre museum", "musee du louvre", "louvre"),
+            setOf("brandenburg gate", "brandenburger tor")
+        )
+        return groups.firstOrNull { value in it } ?: setOf(value)
+    }
+
+    private fun detailsFields() = listOf(Place.Field.ID, Place.Field.DISPLAY_NAME,
+        Place.Field.LOCATION, Place.Field.FORMATTED_ADDRESS, Place.Field.RATING,
+        Place.Field.USER_RATING_COUNT, Place.Field.OPENING_HOURS,
+        Place.Field.BUSINESS_STATUS, Place.Field.GOOGLE_MAPS_URI, Place.Field.PHOTO_METADATAS)
+
+    private fun lookup(name: String, lat: Double, lng: Double, deferPhoto: Boolean, result: MethodChannel.Result) {
         val sdk = placesClient()
         val cacheKey = "${normalized(name)}|$lat|$lng"
         val knownId = matchedIds.getString(cacheKey, null)
         if (!knownId.isNullOrBlank()) {
-            fetchDetails(sdk, knownId, result)
+            fetchDetails(sdk, knownId, deferPhoto, result)
             return
         }
         // Only search around the known Geoapify point. Never silently select a different place.
@@ -126,13 +169,23 @@ class MainActivity : FlutterActivity() {
         )
         val request = SearchByTextRequest.builder(
             name,
-            listOf(Place.Field.ID, Place.Field.DISPLAY_NAME, Place.Field.LOCATION)
-        ).setLocationRestriction(bounds).setMaxResultCount(5).build()
+            detailsFields()
+        ).setLocationRestriction(bounds).setMaxResultCount(10).build()
         sdk.searchByText(request).addOnSuccessListener { response ->
-            val matches = response.places.filter { place ->
+            val expected = aliases(name)
+            val candidates = response.places.filter { place ->
                 val location = place.location
-                location != null && normalized(place.displayName.orEmpty()) == normalized(name) &&
-                    distance(lat, lng, location) <= 500 && !place.id.isNullOrBlank()
+                location != null && distance(lat, lng, location) <= 500 &&
+                    !place.id.isNullOrBlank()
+            }.distinctBy { it.id }
+            val exact = candidates.filter { normalized(it.displayName.orEmpty()) in expected }
+            val matches = if (exact.isNotEmpty()) exact else candidates.filter { place ->
+                // Allow a longer descriptive name only for a close, unique match.
+                val actual = normalized(place.displayName.orEmpty())
+                val requested = normalized(name)
+                val shared = requested.length >= 10 && actual.length >= 10 &&
+                    (actual.startsWith("$requested ") || requested.startsWith("$actual "))
+                shared && distance(lat, lng, place.location!!) <= 100
             }
             // Multiple nearby branches with the same name are ambiguous.
             if (matches.size != 1) {
@@ -140,10 +193,12 @@ class MainActivity : FlutterActivity() {
             } else {
                 val id = matches.first().id!!
                 matchedIds.edit().putString(cacheKey, id).apply()
-                fetchDetails(sdk, id, result)
+                // Text Search already returned the full live details; no extra Details request.
+                respondWithPlace(sdk, matches.first(), id, deferPhoto, result)
             }
-        }.addOnFailureListener {
-            result.error("places_unavailable", "Google Places search failed or quota reached.", null)
+        }.addOnFailureListener { error ->
+            logFailure("lookup", error)
+            result.error("places_unavailable", "Google Places search failed or quota reached.", (error as? ApiException)?.statusCode)
         }
     }
 
@@ -153,7 +208,8 @@ class MainActivity : FlutterActivity() {
             .map { mapOf("name" to text.subSequence(text.getSpanStart(it), text.getSpanEnd(it)).toString(), "url" to it.url) })
     }
 
-    private fun search(query: String, lat: Double, lng: Double, session: String, countryCode: String, result: MethodChannel.Result) {
+    private fun search(query: String, lat: Double, lng: Double, session: String, countryCode: String,
+        includedType: String, categorical: Boolean, result: MethodChannel.Result) {
         val sdk = placesClient()
         searchPhotos.clear()
         searchSession = session
@@ -167,8 +223,15 @@ class MainActivity : FlutterActivity() {
             Place.Field.FORMATTED_ADDRESS, Place.Field.ADDRESS_COMPONENTS, Place.Field.RATING, Place.Field.USER_RATING_COUNT,
             Place.Field.OPENING_HOURS, Place.Field.BUSINESS_STATUS, Place.Field.GOOGLE_MAPS_URI,
             Place.Field.PHOTO_METADATAS)
-        val request = SearchByTextRequest.builder(query, fields)
-            .setLocationRestriction(bounds).setMaxResultCount(10).build()
+        val builder = SearchByTextRequest.builder(query, fields)
+            .setLocationRestriction(bounds).setMaxResultCount(20)
+        if (categorical) {
+            builder.setRankPreference(SearchByTextRequest.RankPreference.RELEVANCE)
+            if (includedType.isNotBlank()) {
+                builder.setIncludedType(includedType).setStrictTypeFiltering(true)
+            }
+        }
+        val request = builder.build()
         sdk.searchByText(request).addOnSuccessListener { response ->
             if (session != searchSession) {
                 result.success(emptyList<Map<String, Any?>>())
@@ -182,7 +245,7 @@ class MainActivity : FlutterActivity() {
                         distance(lat, lng, location) <= 12000 &&
                         !it.id.isNullOrBlank() && !it.displayName.isNullOrBlank() &&
                         it.businessStatus?.name != "CLOSED_PERMANENTLY"
-                }.distinctBy { it.id }.take(6).map { place ->
+                }.distinctBy { it.id }.take(15).map { place ->
                     val id = place.id!!
                     val photo = place.photoMetadatas?.firstOrNull()
                     if (photo != null) searchPhotos[id] = photo
@@ -197,8 +260,9 @@ class MainActivity : FlutterActivity() {
                 }
                 result.success(places)
             }
-        }.addOnFailureListener {
-            result.error("places_unavailable", "Google search failed or quota reached.", null)
+        }.addOnFailureListener { error ->
+            logFailure("category search", error)
+            result.error("places_unavailable", "Google search failed or quota reached.", (error as? ApiException)?.statusCode)
         }
     }
 
@@ -212,39 +276,53 @@ class MainActivity : FlutterActivity() {
                     mapOf("name" to it.name, "url" to it.uri, "avatar" to it.photoUri)
                 } ?: emptyList<Map<String, String?>>())
             ))
-        }.addOnFailureListener { result.success(null) }
+        }.addOnFailureListener { error ->
+            logFailure("photo", error)
+            result.success(null)
+        }
     }
 
-    private fun fetchDetails(sdk: PlacesClient, id: String, result: MethodChannel.Result) {
-        val fields = listOf(Place.Field.ID, Place.Field.DISPLAY_NAME, Place.Field.FORMATTED_ADDRESS,
-            Place.Field.RATING, Place.Field.USER_RATING_COUNT, Place.Field.OPENING_HOURS,
-            Place.Field.BUSINESS_STATUS, Place.Field.GOOGLE_MAPS_URI, Place.Field.PHOTO_METADATAS)
-        sdk.fetchPlace(FetchPlaceRequest.newInstance(id, fields)).addOnSuccessListener { response ->
-            val place = response.place
-            val data = mutableMapOf<String, Any?>(
-                "id" to id, "name" to place.displayName, "address" to place.formattedAddress,
-                "rating" to place.rating, "ratingCount" to place.userRatingCount,
-                "hours" to (place.openingHours?.weekdayText ?: emptyList<String>()),
-                "status" to place.businessStatus?.name,
-                "mapsUrl" to place.googleMapsUri?.toString(),
-                "credits" to (place.attributions ?: emptyList<String>()).map { credits(it) }
-            )
-            val photo = place.photoMetadatas?.firstOrNull()
-            if (photo == null) {
+    private fun fetchDetails(sdk: PlacesClient, id: String, deferPhoto: Boolean, result: MethodChannel.Result) {
+        sdk.fetchPlace(FetchPlaceRequest.newInstance(id, detailsFields())).addOnSuccessListener { response ->
+            respondWithPlace(sdk, response.place, id, deferPhoto, result)
+        }.addOnFailureListener { error ->
+            logFailure("details", error)
+            result.error("places_unavailable", "Google Places details failed or quota reached.", (error as? ApiException)?.statusCode)
+        }
+    }
+
+    private fun respondWithPlace(sdk: PlacesClient, place: Place, id: String,
+        deferPhoto: Boolean, result: MethodChannel.Result) {
+        val data = mutableMapOf<String, Any?>(
+            "id" to id, "name" to place.displayName, "address" to place.formattedAddress,
+            "rating" to place.rating, "ratingCount" to place.userRatingCount,
+            "hours" to (place.openingHours?.weekdayText ?: emptyList<String>()),
+            "status" to place.businessStatus?.name,
+            "mapsUrl" to place.googleMapsUri?.toString(),
+            "credits" to (place.attributions ?: emptyList<String>()).map { credits(it) }
+        )
+        val photo = place.photoMetadatas?.firstOrNull()
+        if (photo == null) {
+            result.success(data)
+        } else if (deferPhoto) {
+            val token = java.util.UUID.randomUUID().toString()
+            if (detailPhotos.size >= 32) detailPhotos.remove(detailPhotos.keys.first())
+            detailPhotos[token] = photo
+            data["photoToken"] = token
+            result.success(data)
+        } else {
+            val request = FetchResolvedPhotoUriRequest.builder(photo).setMaxWidth(640).setMaxHeight(480).build()
+            sdk.fetchResolvedPhotoUri(request).addOnSuccessListener { image ->
+                data["photoUrl"] = image.uri.toString()
+                data["photoCredit"] = credits(photo.attributions)
+                data["authors"] = photo.authorAttributions?.asList()?.map {
+                    mapOf("name" to it.name, "url" to it.uri, "avatar" to it.photoUri)
+                } ?: emptyList<Map<String, String?>>()
                 result.success(data)
-            } else {
-                val request = FetchResolvedPhotoUriRequest.builder(photo).setMaxWidth(640).setMaxHeight(480).build()
-                sdk.fetchResolvedPhotoUri(request).addOnSuccessListener { image ->
-                    data["photoUrl"] = image.uri.toString()
-                    data["photoCredit"] = credits(photo.attributions)
-                    data["authors"] = photo.authorAttributions?.asList()?.map {
-                        mapOf("name" to it.name, "url" to it.uri, "avatar" to it.photoUri)
-                    } ?: emptyList<Map<String, String?>>()
-                    result.success(data)
-                }.addOnFailureListener { result.success(data) }
+            }.addOnFailureListener { error ->
+                logFailure("photo", error)
+                result.success(data)
             }
-        }.addOnFailureListener {
-            result.error("places_unavailable", "Google Places details failed or quota reached.", null)
         }
     }
 }
