@@ -172,18 +172,9 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
     List<QueryDocumentSnapshot<Map<String, dynamic>>> expenses = const [],
     bool expensesLoaded = false,
   }) {
-    final linked = expenses.where((expense) {
-      final data = expense.data();
-      return data['reservationId'] == booking.id ||
-          data['activityId'] == TripReservationService.itineraryId(booking.id);
-    }).toList();
-    final totals = <String, double>{};
-    for (final expense in linked) {
-      final data = expense.data();
-      final currency = tripExpenseCurrency(data);
-      totals.update(currency, (value) => value + tripExpenseAmount(data),
-          ifAbsent: () => tripExpenseAmount(data));
-    }
+    final linked = expenses.where((expense) =>
+      isReservationExpense(expense.data(), booking.id)).toList();
+    final totals = reservationExpenseTotals(linked.map((expense) => expense.data()), booking.id);
     final route = [booking.from, booking.to].where((v) => v.isNotEmpty).join(' → ');
     final needsReview = booking.intercity && !IntercityLeg.forSchedule(trip.citySchedule, trip.startDate).any((leg) => leg.matches(booking));
     return Card(
@@ -237,7 +228,7 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
                 ),
               if (!widget.options && trip.canReadExpenses && linked.isNotEmpty) ...[
                 Row(children: [
-                  const Expanded(child: Text('Recorded costs',
+                  const Expanded(child: Text('Total cost',
                     style: TextStyle(color: _dark, fontWeight: FontWeight.w700))),
                   Expanded(child: Text(
                     totals.entries.map((e) => formatTripMoney(e.value, e.key)).join(' + '),
@@ -593,6 +584,7 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
   String _currency = 'EUR';
   bool _currencyChosen = false;
   final _cost = TextEditingController();
+  Stream<QuerySnapshot<Map<String, dynamic>>>? _recordedExpenses;
   bool get _quick => !widget.optionMode && widget.booking == null && !_converting;
   bool get _canRecordCost => _quick && widget.trip.canEditExpenses;
   bool get _converting => widget.sourceOptionId != null;
@@ -638,6 +630,10 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
     _arrivalTerminal.text = booking?.arrivalTerminal ?? '';
     if (_canRecordCost) {
       _loadCurrency();
+    }
+    if (!widget.optionMode && widget.booking != null && widget.trip.canReadExpenses) {
+      _recordedExpenses = FirebaseFirestore.instance.collection('trips')
+          .doc(widget.trip.id).collection('expenses').snapshots();
     }
     if (_quick && booking == null && _type == ReservationType.flight) {
       _suggestArrival();
@@ -1049,6 +1045,64 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
       child: Text(_currency)),
   ]);
 
+  Widget _editExpenses() {
+    final booking = widget.booking!;
+    return _section('Expenses', [
+      StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: _recordedExpenses,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return const Text('Could not load recorded costs.', style: TextStyle(color: _muted));
+          }
+          if (!snapshot.hasData) {
+            return const LinearProgressIndicator(color: _teal);
+          }
+          final linked = snapshot.data!.docs.where((expense) =>
+              isReservationExpense(expense.data(), booking.id)).toList();
+          final totals = reservationExpenseTotals(linked.map((expense) => expense.data()), booking.id);
+          final total = totals.entries.map((e) => formatTripMoney(e.value, e.key)).join(' + ');
+          final canEdit = widget.trip.canEditExpenses && !_saving && !_importing;
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              const Expanded(child: Text('Total cost',
+                style: TextStyle(color: _dark, fontWeight: FontWeight.w800, fontSize: 16))),
+              Expanded(child: Text(total.isEmpty ? 'No cost recorded' : total,
+                textAlign: TextAlign.end,
+                style: const TextStyle(color: _teal, fontWeight: FontWeight.w800, fontSize: 16))),
+            ]),
+            if (linked.isNotEmpty) const Divider(color: _border, height: 22),
+            for (final expense in linked)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(expense.data()['title'] as String? ?? 'Expense',
+                  style: const TextStyle(color: _dark, fontWeight: FontWeight.w600)),
+                subtitle: Text(formatTripMoney(tripExpenseAmount(expense.data()),
+                  tripExpenseCurrency(expense.data()))),
+                trailing: canEdit ? const Icon(Icons.edit_outlined, color: _teal) : null,
+                onTap: canEdit ? () => showTripExpenseSheet(
+                  context, trip: widget.trip, reservation: booking, expense: expense) : null,
+              ),
+            if (widget.trip.canEditExpenses) ...[
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: !canEdit ? null : () async {
+                  FocusScope.of(context).unfocus();
+                  await showTripExpenseSheet(context, trip: widget.trip,
+                    reservation: booking, additionalReservationExpense: true,
+                    preferredCurrency: totals.length == 1 ? totals.keys.first : null);
+                },
+                icon: const Icon(Icons.add_rounded),
+                label: const Text('Add expense'),
+              ),
+              const Text('Extra luggage, room upgrades and other costs are saved directly to Budget. The total updates here automatically.',
+                style: TextStyle(color: _muted, fontSize: 12, height: 1.4)),
+            ],
+          ]);
+        },
+      ),
+    ]);
+  }
+
   Widget _scheduleRow(bool end) {
     final date = end ? _endDate : _date;
     final time = end ? _endTime : _startTime;
@@ -1184,6 +1238,7 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
                 const Text('Saving removes the linked itinerary entry. Recorded expenses stay in Budget.',
                   style: TextStyle(color: _muted, fontSize: 12)),
             ]),
+            if (_recordedExpenses != null) _editExpenses(),
             if (_converting)
               Padding(
                 padding: const EdgeInsets.only(bottom: 14),

@@ -20,6 +20,25 @@ double tripExpenseAmount(Map<String, dynamic> data) =>
 String tripExpenseCurrency(Map<String, dynamic> data) =>
     data['currency'] as String? ?? 'EUR';
 
+/// Match both current reservation links and older itinerary-linked expenses.
+bool isReservationExpense(Map<String, dynamic> data, String reservationId) =>
+    data['reservationId'] == reservationId ||
+    data['activityId'] == 'reservation_$reservationId';
+
+/// Sum each expense once and keep different currencies separate.
+Map<String, double> reservationExpenseTotals(
+    Iterable<Map<String, dynamic>> expenses, String reservationId) {
+  final totals = <String, double>{};
+  for (final data in expenses) {
+    if (!isReservationExpense(data, reservationId)) continue;
+    final currency = tripExpenseCurrency(data);
+    final amount = tripExpenseAmount(data);
+    if (!amount.isFinite) continue;
+    totals.update(currency, (value) => value + amount, ifAbsent: () => amount);
+  }
+  return totals;
+}
+
 String formatTripMoney(num amount, String currency) {
   final prefix = switch (currency) {
     'MKD' => 'MKD ',
@@ -37,6 +56,7 @@ Future<bool> showTripExpenseSheet(
   ItineraryActivity? activity,
   TripReservation? reservation,
   String? preferredCurrency,
+  bool additionalReservationExpense = false,
   DocumentSnapshot<Map<String, dynamic>>? expense,
 }) async {
   return await showModalBottomSheet<bool>(
@@ -50,6 +70,7 @@ Future<bool> showTripExpenseSheet(
           activity: activity,
           reservation: reservation,
           preferredCurrency: preferredCurrency,
+          additionalReservationExpense: additionalReservationExpense,
           expense: expense,
         ),
       ) ??
@@ -63,6 +84,7 @@ class TripExpenseSheet extends StatefulWidget {
     this.activity,
     this.reservation,
     this.preferredCurrency,
+    this.additionalReservationExpense = false,
     this.expense,
   });
 
@@ -70,6 +92,7 @@ class TripExpenseSheet extends StatefulWidget {
   final ItineraryActivity? activity;
   final TripReservation? reservation;
   final String? preferredCurrency;
+  final bool additionalReservationExpense;
   final DocumentSnapshot<Map<String, dynamic>>? expense;
 
   @override
@@ -133,7 +156,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
     }
     final reservation = widget.reservation;
     if (reservation != null) {
-      _title.text = reservation.title;
+      _title.text = widget.additionalReservationExpense ? '' : reservation.title;
       _date = DateUtils.dateOnly(reservation.date);
       _category = reservation.type.expenseCategory;
     }
@@ -867,7 +890,8 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
             controller: _title,
             textCapitalization: TextCapitalization.sentences,
             textInputAction: TextInputAction.next,
-            decoration: _fieldDecoration('e.g. Dinner in Paris'),
+            decoration: _fieldDecoration(widget.additionalReservationExpense
+                ? 'e.g. Extra luggage or room upgrade' : 'e.g. Dinner in Paris'),
             style: const TextStyle(color: darkTeal, fontSize: 15),
           ),
           const SizedBox(height: 16),
