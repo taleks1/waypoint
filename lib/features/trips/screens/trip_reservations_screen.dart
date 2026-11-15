@@ -687,7 +687,7 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
       controller.text = selected.code;
       // Preserve separately entered intercity city names.
       final route = arrival ? _to : _from;
-      if (!_intercity && route.text.trim().isEmpty) {
+      if (!_intercity && (selected.location.isNotEmpty || route.text.trim().isEmpty)) {
         route.text = selected.location.isEmpty ? selected.code : selected.location;
       }
     });
