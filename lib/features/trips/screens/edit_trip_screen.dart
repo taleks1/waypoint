@@ -81,6 +81,7 @@ class _EditTripScreenState extends State<EditTripScreen> {
     }
     _startDate = DateUtils.dateOnly(widget.trip.startDate);
     _endDate = DateUtils.dateOnly(widget.trip.endDate);
+    _focusedCity = _currentCityIndex ?? 0;
     _travelers = widget.trip.travelers;
     _tripStream = FirebaseFirestore.instance.collection('trips').doc(widget.trip.id).snapshots();
     _selectedInterests = List<String>.from(widget.trip.interests);
@@ -511,6 +512,10 @@ class _EditTripScreenState extends State<EditTripScreen> {
                     '${_formatDate(TripCitySchedule.dateFor(preview.start, preview.schedule.firstDay(i)))}–'
                     '${_formatDate(TripCitySchedule.dateFor(preview.start, preview.schedule.lastDay(i)))}')),
               const Divider(),
+              if (preview.unfilledDays.isNotEmpty)
+                Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(
+                  'Not enough verified places for Day ${preview.unfilledDays.join(', ')}. You can add places later from Explore or Generate this day.',
+                  style: const TextStyle(color: Color(0xFF527487), height: 1.4))),
               if (preview.generated.isNotEmpty)
                 ExpansionTile(initiallyExpanded: true,
                   title: Text('New activities (${preview.generated.length})'),
@@ -612,7 +617,8 @@ class _EditTripScreenState extends State<EditTripScreen> {
       ],
       if (_canEditRemaining && cities.length < TripCitySchedule.maxCities)
         TextButton.icon(onPressed: _isSaving ? null : _addCity,
-          icon: const Icon(Icons.add_location_alt_outlined), label: const Text('Add another destination')),
+          icon: const Icon(Icons.add_location_alt_outlined),
+          label: Text(_canChangeDestination ? 'Add another destination' : 'Add next destination')),
     ]);
   }
 

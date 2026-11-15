@@ -21,7 +21,7 @@ void main() {
       oldStart: start, oldSchedule: old, oldCities: [rome, florence],
       newStart: newStart ?? start, newSchedule: target ?? next);
 
-  test('started trip permits future city replacement only', () {
+  test('started trip permits future changes without removing elapsed days', () {
     const venice = Destination(city: 'Venice', country: 'Italy', countryCode: 'IT',
       latitude: 45.44, longitude: 12.33);
     final end = DateTime(2027, 6, 15);
@@ -57,6 +57,26 @@ void main() {
       newSchedule: inserted, cityIndex: 1, newStart: start, oldTotalDays: 11, now: today), [4, 5]);
     expect(MultiCityEditPlan.addedDays(oldSchedule: original, oldCities: [rome, florence],
       newSchedule: inserted, cityIndex: 2, newStart: start, oldTotalDays: 11, now: today), isEmpty);
+  });
+  test('completed city and current day are preserved', () {
+    const milan = Destination(city: 'Milan', country: 'Italy', countryCode: 'IT',
+      latitude: 45.46, longitude: 9.19);
+    final original = TripCitySchedule.create([rome, florence, milan], [2, 4, 3], 9);
+    final today = TripCitySchedule.dateFor(start, 4);
+    final end = TripCitySchedule.dateFor(start, 9);
+    final revised = TripCitySchedule.create([rome, florence, milan], [2, 2, 5], 9);
+    void validate(TripCitySchedule target) => MultiCityEditPlan.validateRouteEdit(
+      oldStart: start, oldEnd: end, oldSchedule: original, newStart: start,
+      newEnd: end, newSchedule: target, now: today);
+    expect(() => validate(revised), returnsNormally);
+    expect(() => validate(TripCitySchedule.create([rome, florence, milan], [1, 3, 5], 9)),
+      throwsStateError);
+    final visit = ItineraryActivity(id: 'today', title: 'Visit', time: '',
+      description: '', date: today);
+    final change = MultiCityEditPlan.activity(activity: visit, oldStart: start,
+      oldSchedule: original, oldCities: original.destinations, newStart: start,
+      newSchedule: revised, preserveBefore: TripCitySchedule.dateFor(start, 5));
+    expect(change.edit.kind, TripActivityEditKind.keep);
   });
   test('shortened Rome stay archives overflow, Florence stays in Florence', () {
     expect(change(4).edit.reason, 'cityStayShortened');

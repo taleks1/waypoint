@@ -32,8 +32,8 @@ service cloud.firestore {
         && data.destinations[i] is map
         && data.destinations[i].city is string
         && data.destinations[i].country is string
-        && data.destinations[i].latitude is number
-        && data.destinations[i].longitude is number
+        && (data.destinations[i].latitude is int || data.destinations[i].latitude is float)
+        && (data.destinations[i].longitude is int || data.destinations[i].longitude is float)
       );
     }
     function validCityList(data) {

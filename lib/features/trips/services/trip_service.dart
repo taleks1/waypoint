@@ -19,7 +19,8 @@ import 'multi_city_edit_plan.dart';
 class MultiCityEditPreview {
   const MultiCityEditPreview._({required this.trip, required this.start, required this.end,
     required this.schedule, required this.changes, required this.originals,
-    required this.originalTrip, this.generated = const [], this.usedLocalPlanner = false});
+    required this.originalTrip, this.generated = const [], this.usedLocalPlanner = false,
+    this.unfilledDays = const []});
   final Trip trip;
   final DateTime start, end;
   final TripCitySchedule schedule;
@@ -28,6 +29,7 @@ class MultiCityEditPreview {
   final Map<String, dynamic> originalTrip;
   final List<ItineraryActivity> generated;
   final bool usedLocalPlanner;
+  final List<int> unfilledDays;
 }
 
 class TripService {
@@ -288,30 +290,39 @@ class TripService {
       throw StateError('This itinerary is too large to edit at once.');
     }
     final oldCities = _routeCities(trip);
+    final today = TripEditPlan.day(DateTime.now());
+    final tomorrow = DateTime(today.year, today.month, today.day + 1);
     final changes = [
       for (final entry in originals.entries)
         MultiCityEditPlan.activity(
           activity: ItineraryActivity.fromMap(entry.key, entry.value),
           oldStart: trip.startDate, oldSchedule: trip.citySchedule,
           oldCities: oldCities, newStart: start, newSchedule: schedule,
-          preserveBefore: TripEditPlan.day(DateTime.now().add(const Duration(days: 1)))),
+          preserveBefore: tomorrow),
     ]..sort((a, b) {
       final order = a.activity.date.compareTo(b.activity.date);
       return order == 0 ? ItineraryActivity.compareOrder(a.activity, b.activity) : order;
     });
     final generated = <ItineraryActivity>[];
+    final unfilledDays = <int>[];
     var usedLocalPlanner = false;
     if (generateNewCities) {
       final chosenInterests = interests ?? trip.interests;
       final pace = TripPace.fromName(data['travelStyle'] as String?);
       final excluded = changes.where((item) => item.edit.kind != TripActivityEditKind.archive)
           .map((item) => item.activity.placeId).whereType<String>().toSet();
-      final occupied = <int>{
-        for (final change in changes)
-          if (change.edit.kind != TripActivityEditKind.archive &&
-              change.activity.reservationId == null)
-            TripCitySchedule.dayNumber(start, change.edit.date ?? change.activity.date),
-      };
+      final occupied = <int>{};
+      for (final change in changes) {
+        if (change.edit.kind == TripActivityEditKind.archive ||
+            change.activity.reservationId != null || change.city == null) {
+          continue;
+        }
+        final day = TripCitySchedule.dayNumber(start, change.edit.date ?? change.activity.date);
+        final city = schedule.destinationForDay(day);
+        if (city != null && TripCitySchedule.key(city) == TripCitySchedule.key(change.city!)) {
+          occupied.add(day);
+        }
+      }
       for (var i = 0; i < schedule.destinations.length; i++) {
         final city = schedule.destinations[i];
         final days = MultiCityEditPlan.addedDays(oldSchedule: trip.citySchedule,
@@ -329,31 +340,33 @@ class TripService {
           }
         }
         for (final run in runs) {
-        final first = TripCitySchedule.dateFor(start, run.first);
-        final last = TripCitySchedule.dateFor(start, run.last);
-        final places = await _newCityPlaces(city, chosenInterests, excluded);
-        if (places.isEmpty) {
-          throw StateError('No verified places found in ${city.city}. Retry or turn off automatic itinerary generation.');
-        }
-        List<ItineraryActivity> plan;
-        try {
-          if (!AiItineraryService.isConfigured) throw StateError('AI unavailable');
-          plan = await AiItineraryService().generate(destination: city.displayName,
-            startDate: first, endDate: last, travelers: travelers ?? trip.effectiveTravelers,
-            interests: chosenInterests, pace: pace, selectedPlaces: const [],
-            recommendations: places, addRecommendedPlaces: true);
-          final covered = plan.map((item) => TripCitySchedule.dayNumber(start, item.date)).toSet();
-          if (!covered.containsAll(run) && places.length >= run.length) {
-            throw StateError('AI skipped new days. Use local route planning.');
+          final first = TripCitySchedule.dateFor(start, run.first);
+          final last = TripCitySchedule.dateFor(start, run.last);
+          final places = await _newCityPlaces(city, chosenInterests, excluded);
+          if (places.isEmpty) {
+            throw StateError('No verified places found in ${city.city}. Retry or turn off automatic itinerary generation.');
           }
-        } catch (_) {
-          usedLocalPlanner = true;
-          plan = SmartItineraryService().buildPlan(startDate: first, endDate: last,
-            latitude: city.latitude, longitude: city.longitude, selectedPlaces: const [],
-            recommendations: places, addRecommendedPlaces: true, pace: pace);
-        }
-        generated.addAll(plan);
-        excluded.addAll(plan.map((item) => item.placeId).whereType<String>());
+          List<ItineraryActivity> plan;
+          try {
+            if (!AiItineraryService.isConfigured) throw StateError('AI unavailable');
+            plan = await AiItineraryService().generate(destination: city.displayName,
+              startDate: first, endDate: last, travelers: travelers ?? trip.effectiveTravelers,
+              interests: chosenInterests, pace: pace, selectedPlaces: const [],
+              recommendations: places, addRecommendedPlaces: true);
+            final covered = plan.map((item) => TripCitySchedule.dayNumber(start, item.date)).toSet();
+            if (!covered.containsAll(run) && places.length >= run.length) {
+              throw StateError('AI skipped new days. Use local route planning.');
+            }
+          } catch (_) {
+            usedLocalPlanner = true;
+            plan = SmartItineraryService().buildPlan(startDate: first, endDate: last,
+              latitude: city.latitude, longitude: city.longitude, selectedPlaces: const [],
+              recommendations: places, addRecommendedPlaces: true, pace: pace);
+          }
+          final filled = plan.map((item) => TripCitySchedule.dayNumber(start, item.date)).toSet();
+          unfilledDays.addAll(run.where((day) => !filled.contains(day)));
+          generated.addAll(plan);
+          excluded.addAll(plan.map((item) => item.placeId).whereType<String>());
         }
       }
     }
@@ -362,7 +375,8 @@ class TripService {
     }
     return MultiCityEditPreview._(trip: trip, start: start, end: end,
       schedule: schedule, changes: List.unmodifiable(changes), originals: originals,
-      originalTrip: data, generated: List.unmodifiable(generated), usedLocalPlanner: usedLocalPlanner);
+      originalTrip: data, generated: List.unmodifiable(generated), usedLocalPlanner: usedLocalPlanner,
+      unfilledDays: List.unmodifiable(unfilledDays));
   }
 
   Future<List<ExplorePlace>> _newCityPlaces(Destination city, List<String> interests,
