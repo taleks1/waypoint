@@ -294,7 +294,7 @@ class TripService {
           activity: ItineraryActivity.fromMap(entry.key, entry.value),
           oldStart: trip.startDate, oldSchedule: trip.citySchedule,
           oldCities: oldCities, newStart: start, newSchedule: schedule,
-          preserveBefore: TripEditPlan.day(DateTime.now())),
+          preserveBefore: TripEditPlan.day(DateTime.now().add(const Duration(days: 1)))),
     ]..sort((a, b) {
       final order = a.activity.date.compareTo(b.activity.date);
       return order == 0 ? ItineraryActivity.compareOrder(a.activity, b.activity) : order;
@@ -302,20 +302,35 @@ class TripService {
     final generated = <ItineraryActivity>[];
     var usedLocalPlanner = false;
     if (generateNewCities) {
-      final oldKeys = oldCities.map(TripCitySchedule.key).toSet();
       final chosenInterests = interests ?? trip.interests;
       final pace = TripPace.fromName(data['travelStyle'] as String?);
       final excluded = changes.where((item) => item.edit.kind != TripActivityEditKind.archive)
           .map((item) => item.activity.placeId).whereType<String>().toSet();
-      final today = TripEditPlan.day(DateTime.now());
+      final occupied = <int>{
+        for (final change in changes)
+          if (change.edit.kind != TripActivityEditKind.archive &&
+              change.activity.reservationId == null)
+            TripCitySchedule.dayNumber(start, change.edit.date ?? change.activity.date),
+      };
       for (var i = 0; i < schedule.destinations.length; i++) {
         final city = schedule.destinations[i];
-        if (oldKeys.contains(TripCitySchedule.key(city))) continue;
-        final first = TripCitySchedule.dateFor(start, schedule.firstDay(i));
-        final last = TripCitySchedule.dateFor(start, schedule.lastDay(i));
-        if (first.isBefore(today)) {
-          throw StateError('Cannot generate a plan for a completed city stay.');
+        final days = MultiCityEditPlan.addedDays(oldSchedule: trip.citySchedule,
+          oldCities: oldCities, newSchedule: schedule, cityIndex: i,
+          newStart: start, oldTotalDays: trip.durationInDays)
+          .where((day) => !occupied.contains(day)).toList();
+        if (days.isEmpty) continue;
+        // Plan contiguous unoccupied runs, so existing stops are not duplicated.
+        final runs = <List<int>>[];
+        for (final day in days) {
+          if (runs.isEmpty || day != runs.last.last + 1) {
+            runs.add([day]);
+          } else {
+            runs.last.add(day);
+          }
         }
+        for (final run in runs) {
+        final first = TripCitySchedule.dateFor(start, run.first);
+        final last = TripCitySchedule.dateFor(start, run.last);
         final places = await _newCityPlaces(city, chosenInterests, excluded);
         if (places.isEmpty) {
           throw StateError('No verified places found in ${city.city}. Retry or turn off automatic itinerary generation.');
@@ -327,6 +342,10 @@ class TripService {
             startDate: first, endDate: last, travelers: travelers ?? trip.effectiveTravelers,
             interests: chosenInterests, pace: pace, selectedPlaces: const [],
             recommendations: places, addRecommendedPlaces: true);
+          final covered = plan.map((item) => TripCitySchedule.dayNumber(start, item.date)).toSet();
+          if (!covered.containsAll(run) && places.length >= run.length) {
+            throw StateError('AI skipped new days. Use local route planning.');
+          }
         } catch (_) {
           usedLocalPlanner = true;
           plan = SmartItineraryService().buildPlan(startDate: first, endDate: last,
@@ -335,6 +354,7 @@ class TripService {
         }
         generated.addAll(plan);
         excluded.addAll(plan.map((item) => item.placeId).whereType<String>());
+        }
       }
     }
     if (originals.length + generated.length > 450) {
@@ -471,6 +491,15 @@ class TripService {
       MultiCityEditPlan.validateRouteEdit(oldStart: live.startDate, oldEnd: live.endDate,
         oldSchedule: live.citySchedule, newStart: preview.start, newEnd: preview.end,
         newSchedule: preview.schedule);
+      // The preview may have crossed midnight. Never change a day that has
+      // since become current or past; require a fresh review instead.
+      final today = TripEditPlan.day(DateTime.now());
+      if (preview.changes.any((change) => change.edit.kind != TripActivityEditKind.keep &&
+          (!TripEditPlan.day(change.activity.date).isAfter(today) ||
+            (change.edit.date != null && !TripEditPlan.day(change.edit.date!).isAfter(today)))) ||
+          preview.generated.any((activity) => !TripEditPlan.day(activity.date).isAfter(today))) {
+        throw StateError('A planned day has already started. Review the changes again.');
+      }
       // Read every previously reviewed active document before writing.
       for (final entry in preview.originals.entries) {
         final latest = (await transaction.get(ref.collection('activities').doc(entry.key))).data();

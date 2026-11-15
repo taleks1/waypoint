@@ -33,8 +33,30 @@ void main() {
       oldStart: start, oldEnd: end, oldSchedule: old, newStart: start,
       newEnd: end, newSchedule: target, now: today);
     expect(() => validate(replacement), returnsNormally);
-    expect(() => validate(next), throwsStateError);
+    expect(() => validate(next), returnsNormally);
+    expect(() => validate(TripCitySchedule.create([rome, florence], [1, 5], 6)), throwsStateError);
     expect(() => validate(TripCitySchedule.create([venice, florence], [4, 2], 6)), throwsStateError);
+  });
+  test('day three can shorten current stay, extend next or insert a city', () {
+    const milan = Destination(city: 'Milan', country: 'Italy', countryCode: 'IT',
+      latitude: 45.46, longitude: 9.19);
+    final original = TripCitySchedule.create([rome, florence], [5, 6], 11);
+    final today = TripCitySchedule.dateFor(start, 3);
+    final end = TripCitySchedule.dateFor(start, 11);
+    final extended = TripCitySchedule.create([rome, florence], [3, 8], 11);
+    final inserted = TripCitySchedule.create([rome, milan, florence], [3, 2, 6], 11);
+    void validate(TripCitySchedule target) => MultiCityEditPlan.validateRouteEdit(
+      oldStart: start, oldEnd: end, oldSchedule: original, newStart: start,
+      newEnd: end, newSchedule: target, now: today);
+    expect(() => validate(extended), returnsNormally);
+    expect(() => validate(inserted), returnsNormally);
+    expect(() => validate(TripCitySchedule.create([rome, florence], [2, 9], 11)), throwsStateError);
+    expect(MultiCityEditPlan.addedDays(oldSchedule: original, oldCities: [rome, florence],
+      newSchedule: extended, cityIndex: 1, newStart: start, oldTotalDays: 11, now: today), [10, 11]);
+    expect(MultiCityEditPlan.addedDays(oldSchedule: original, oldCities: [rome, florence],
+      newSchedule: inserted, cityIndex: 1, newStart: start, oldTotalDays: 11, now: today), [4, 5]);
+    expect(MultiCityEditPlan.addedDays(oldSchedule: original, oldCities: [rome, florence],
+      newSchedule: inserted, cityIndex: 2, newStart: start, oldTotalDays: 11, now: today), isEmpty);
   });
   test('shortened Rome stay archives overflow, Florence stays in Florence', () {
     expect(change(4).edit.reason, 'cityStayShortened');

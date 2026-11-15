@@ -11,19 +11,21 @@ class CityActivityChange {
 }
 
 class MultiCityEditPlan {
-  /// Upcoming trips can be freely allocated. Once a scheduled multi-city
-  /// trip begins, only cities whose stays have not yet started may be
-  /// replaced, with their original dates and duration preserved.
+  /// Index of the stay containing today, or null outside the trip.
+  static int? currentCityIndex(TripCitySchedule? schedule, DateTime start,
+      {DateTime? now}) {
+    if (schedule == null) return null;
+    final day = TripCitySchedule.dayNumber(start, TripEditPlan.day(now ?? DateTime.now()));
+    final city = schedule.destinationForDay(day);
+    return city == null ? null : schedule.destinations.indexOf(city);
+  }
+
   static bool canReplaceCity(TripCitySchedule? schedule, DateTime start,
       DateTime end, int index, {DateTime? now}) {
     final today = TripEditPlan.day(now ?? DateTime.now());
     if (TripEditPlan.day(start).isAfter(today)) return true;
-    if (schedule == null || schedule.destinations.length < 2 ||
-        TripEditPlan.day(end).isBefore(today) ||
-        index < 0 || index >= schedule.destinations.length) {
-      return false;
-    }
-    return TripCitySchedule.dateFor(start, schedule.firstDay(index)).isAfter(today);
+    final current = currentCityIndex(schedule, start, now: today);
+    return current != null && !TripEditPlan.day(end).isBefore(today) && index > current;
   }
 
   static void validateRouteEdit({
@@ -39,21 +41,48 @@ class MultiCityEditPlan {
       }
       return;
     }
-    if (oldSchedule == null || oldSchedule.destinations.length < 2 ||
+    final current = currentCityIndex(oldSchedule, oldStart, now: today);
+    if (oldSchedule == null || current == null ||
         TripEditPlan.day(oldEnd).isBefore(today) ||
         !TripEditPlan.sameDay(oldStart, newStart) ||
         !TripEditPlan.sameDay(oldEnd, newEnd) ||
-        oldSchedule.destinations.length != newSchedule.destinations.length) {
-      throw StateError('During a trip, replace only cities whose stay has not started. Dates and stay durations stay unchanged.');
+        newSchedule.destinations.length <= current) {
+      throw StateError('Keep the original trip dates and all completed/current stays.');
     }
-    for (var i = 0; i < oldSchedule.destinations.length; i++) {
-      if (oldSchedule.days[i] != newSchedule.days[i] ||
-          (TripCitySchedule.key(oldSchedule.destinations[i]) !=
-              TripCitySchedule.key(newSchedule.destinations[i]) &&
-            !canReplaceCity(oldSchedule, oldStart, oldEnd, i, now: today))) {
-        throw StateError('Current and completed city stays are locked.');
+    final elapsed = TripCitySchedule.dayNumber(oldStart, today) -
+        oldSchedule.firstDay(current) + 1;
+    for (var i = 0; i <= current; i++) {
+      if (TripCitySchedule.key(oldSchedule.destinations[i]) !=
+            TripCitySchedule.key(newSchedule.destinations[i]) ||
+          (i < current && oldSchedule.days[i] != newSchedule.days[i]) ||
+          (i == current && newSchedule.days[i] < elapsed)) {
+        throw StateError('Keep completed stays and at least the elapsed days of your current city.');
       }
     }
+  }
+
+  /// New city stays and additional ordinal days of existing stays need
+  /// plans; previously scheduled ordinal days are migrated, not duplicated.
+  static List<int> addedDays({
+    required TripCitySchedule? oldSchedule,
+    required List<Destination> oldCities,
+    required TripCitySchedule newSchedule,
+    required int cityIndex,
+    required DateTime newStart,
+    required int oldTotalDays,
+    DateTime? now,
+  }) {
+    final key = TripCitySchedule.key(newSchedule.destinations[cityIndex]);
+    final oldIndex = oldSchedule?.destinations.indexWhere((city) =>
+        TripCitySchedule.key(city) == key) ?? -1;
+    final previousDays = oldIndex >= 0 ? oldSchedule!.days[oldIndex]
+        : oldCities.any((city) => TripCitySchedule.key(city) == key)
+          ? (oldCities.length == 1 ? oldTotalDays : newSchedule.days[cityIndex]) : 0;
+    final first = newSchedule.firstDay(cityIndex);
+    final last = newSchedule.lastDay(cityIndex);
+    final today = TripCitySchedule.dayNumber(newStart, TripEditPlan.day(now ?? DateTime.now()));
+    return [for (var day = first + previousDays; day <= last; day++)
+      if (day >= today) day];
   }
 
   /// Preserve each flexible visit's day within its original city stay.
