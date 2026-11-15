@@ -84,6 +84,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
   String _creationStatus = '';
   String? _loadedPlaceKey;
   List<ExplorePlace> _recommendations = [];
+  final Map<String, int> _popularCounts = {};
 
   static const _popular = [
     ('New York City', 'United States', '🇺🇸'),
@@ -374,6 +375,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
     });
 
     try {
+      final popularCounts = <String, int>{};
       Future<List<ExplorePlace>> loadCity(Destination city) async {
       Future<List<ExplorePlace>> places(ExplorePlaceCategory category, {
         AttractionFilter filter = AttractionFilter.all,
@@ -431,7 +433,9 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
         }
       }
 
-      return PopularPlaceDiscovery.merge(await popular, unique.values.toList()).take(60).toList();
+      final preferred = await popular;
+      popularCounts[TripCitySchedule.key(city)] = preferred.length;
+      return PopularPlaceDiscovery.merge(preferred, unique.values.toList()).take(60).toList();
       }
       final loaded = <String, List<ExplorePlace>>{};
       final seen = <String>{};
@@ -448,6 +452,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
       }
       setState(() {
         _placesByCity..clear()..addAll(loaded);
+        _popularCounts..clear()..addAll(popularCounts);
         _recommendationCity = 0;
         _recommendations = loaded[TripCitySchedule.key(cities.first)] ?? [];
         _placesError = _recommendations.isEmpty
@@ -1372,6 +1377,8 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
 
   Widget _placesPage() {
     final recommendations = _visibleRecommendations;
+    final popularCount = _destinations.isEmpty ? 0 :
+        _popularCounts[TripCitySchedule.key(_destinations[_recommendationCity])] ?? 0;
     return Column(
       children: [
         Padding(
@@ -1411,6 +1418,16 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
             ],
           ),
         ),
+        if (!_loadingPlaces && recommendations.isNotEmpty && popularCount == 0 &&
+            AiTripPlannerService.isConfigured)
+          Padding(padding: const EdgeInsets.fromLTRB(22, 0, 22, 8), child: Row(children: [
+            const Expanded(child: Text('Top picks could not be verified. Showing nearby places instead.',
+              style: TextStyle(color: muted, fontSize: 12))),
+            TextButton(onPressed: () {
+              setState(() => _loadedPlaceKey = null);
+              _loadRecommendations();
+            }, child: const Text('Retry')),
+          ])),
         if (_loadingPlaces)
           const Expanded(
             child: Center(child: CircularProgressIndicator()),
