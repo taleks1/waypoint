@@ -11,6 +11,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import '../models/trip.dart';
 import '../models/trip_city_schedule.dart';
+import '../models/intercity_leg.dart';
+import '../models/trip_reservation.dart';
 import '../models/itinerary_activity.dart';
 import 'destination_search_service.dart';
 import 'trip_edit_plan.dart';
@@ -20,7 +22,7 @@ class MultiCityEditPreview {
   const MultiCityEditPreview._({required this.trip, required this.start, required this.end,
     required this.schedule, required this.changes, required this.originals,
     required this.originalTrip, this.generated = const [], this.usedLocalPlanner = false,
-    this.unfilledDays = const []});
+    this.unfilledDays = const [], this.transportWarnings = const []});
   final Trip trip;
   final DateTime start, end;
   final TripCitySchedule schedule;
@@ -30,6 +32,7 @@ class MultiCityEditPreview {
   final List<ItineraryActivity> generated;
   final bool usedLocalPlanner;
   final List<int> unfilledDays;
+  final List<TripReservation> transportWarnings;
 }
 
 class TripService {
@@ -373,10 +376,17 @@ class TripService {
     if (originals.length + generated.length > 450) {
       throw StateError('The revised itinerary is too large for one update. Turn off automatic generation and add places later.');
     }
+    final bookingSnapshot = await _tripsCollection.doc(trip.id).collection('reservations')
+        .get(const GetOptions(source: Source.server)).timeout(const Duration(seconds: 15));
+    final transportWarnings = IntercityLeg.needingReview(
+      IntercityLeg.forSchedule(schedule, start),
+      bookingSnapshot.docs.map(TripReservation.fromDocument),
+      previous: IntercityLeg.forSchedule(trip.citySchedule, trip.startDate));
     return MultiCityEditPreview._(trip: trip, start: start, end: end,
       schedule: schedule, changes: List.unmodifiable(changes), originals: originals,
       originalTrip: data, generated: List.unmodifiable(generated), usedLocalPlanner: usedLocalPlanner,
-      unfilledDays: List.unmodifiable(unfilledDays));
+      unfilledDays: List.unmodifiable(unfilledDays),
+      transportWarnings: List.unmodifiable(transportWarnings));
   }
 
   Future<List<ExplorePlace>> _newCityPlaces(Destination city, List<String> interests,

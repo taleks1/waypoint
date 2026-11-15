@@ -354,7 +354,9 @@ class IntercityTransferCard extends StatelessWidget {
     for (final expense in expenses) {
       final data = expense.data();
       if (data['reservationId'] != booking.id &&
-          data['activityId'] != TripReservationService.itineraryId(booking.id)) continue;
+          data['activityId'] != TripReservationService.itineraryId(booking.id)) {
+        continue;
+      }
       final currency = tripExpenseCurrency(data);
       totals.update(currency, (value) => value + tripExpenseAmount(data),
         ifAbsent: () => tripExpenseAmount(data));
@@ -469,9 +471,12 @@ class IntercityTransferCard extends StatelessWidget {
 
 /// Keeps the reservation list live when a city transition is shown in itinerary.
 class ItineraryIntercityTransfer extends StatefulWidget {
-  const ItineraryIntercityTransfer({super.key, required this.trip, required this.leg});
+  const ItineraryIntercityTransfer({super.key, required this.trip, required this.leg,
+    this.expenses = const [], this.expensesLoaded = false});
   final Trip trip;
   final IntercityLeg leg;
+  final List<QueryDocumentSnapshot<Map<String, dynamic>>> expenses;
+  final bool expensesLoaded;
 
   @override
   State<ItineraryIntercityTransfer> createState() => _ItineraryIntercityTransferState();
@@ -500,7 +505,8 @@ class _ItineraryIntercityTransferState extends State<ItineraryIntercityTransfer>
     builder: (context, snapshot) {
       if (snapshot.hasError) return const Text('Could not load transport reservations.', style: TextStyle(color: _muted));
       if (!snapshot.hasData) return const LinearProgressIndicator();
-      return IntercityTransferCard(trip: widget.trip, leg: widget.leg, bookings: snapshot.data!);
+      return IntercityTransferCard(trip: widget.trip, leg: widget.leg, bookings: snapshot.data!,
+        expenses: widget.expenses, expensesLoaded: widget.expensesLoaded);
     });
 }
 

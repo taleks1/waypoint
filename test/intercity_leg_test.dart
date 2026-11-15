@@ -51,6 +51,20 @@ void main() {
     expect(leg.matches(booking('Rome', 'Florence', leg.arrivalDate,
       type: ReservationType.accommodation)), isFalse);
   });
+  test('overnight arrival must match scheduled city day, car rental may span stays', () {
+    final leg = IntercityLeg.forSchedule(schedule, start).first;
+    TripReservation booking(ReservationType type, DateTime end) => TripReservation(
+      id: 'b', type: type, title: 'Transfer', date: leg.departureDate,
+      endDate: end, from: rome.displayName, to: florence.displayName);
+    expect(leg.matches(booking(ReservationType.trainBus, leg.arrivalDate)), isTrue);
+    expect(leg.matches(booking(ReservationType.trainBus, leg.departureDate)), isFalse);
+    expect(leg.matches(booking(ReservationType.carRental, DateTime(2027, 6, 18))), isTrue);
+    final unrelated = TripReservation(id: 'hotel', type: ReservationType.accommodation,
+      title: 'Hotel', date: leg.arrivalDate);
+    expect(IntercityLeg.needingReview([], [unrelated]), isEmpty);
+    final older = booking(ReservationType.trainBus, leg.arrivalDate);
+    expect(IntercityLeg.needingReview([], [older], previous: [leg]), [older]);
+  });
   test('changing schedule recomputes transfer date without modifying booking', () {
     final leg = IntercityLeg.forSchedule(schedule, start).first;
     final booking = leg.draft(ReservationType.trainBus, 'Train');
