@@ -41,7 +41,7 @@ void main() {
       },
       convert: (data) => data['amount'] as double);
     expect(result.rows.map((r) => r.amount), [60, 35, 30, 5]);
-    expect(result.rows.fold<int>(0, (count, row) => count + row.expenseCount), rows.length);
+    expect(result.rows.fold<int>(0, (expenseCountSoFar, row) => expenseCountSoFar + row.expenseCount), rows.length);
     expect(result.bucketFor(rows[2]), BudgetCitySpending.transferKey);
     expect(result.bucketFor(rows[0]), TripCitySchedule.key(cities.first));
   });
