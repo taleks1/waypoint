@@ -225,6 +225,13 @@ class ItineraryService {
       if (activityData == null || activityData['archived'] != true) {
         throw StateError('This activity is no longer archived.');
       }
+      final activity = ItineraryActivity.fromMap(activityId, activityData);
+      final schedule = trip.citySchedule;
+      if (schedule != null && activity.latitude != null && activity.longitude != null &&
+          !schedule.allowsPlaceOnDay(TripCitySchedule.dayNumber(trip.startDate, day),
+            activity.latitude!, activity.longitude!)) {
+        throw StateError('Choose a day in the original city of this place.');
+      }
       transaction.update(activityRef, {
         'archived': FieldValue.delete(),
         'archivedDestination': FieldValue.delete(),
