@@ -96,6 +96,47 @@ Map<String, double> unpaidExpenseTotals(
   return totals;
 }
 
+/// Net outstanding amounts between the current user and each tripmate.
+/// Positive means the tripmate owes the user, negative means the user owes them.
+/// Keep currencies separate because reimbursements use the original currency.
+Map<String, Map<String, double>> personalExpenseBalances(
+  Iterable<Map<String, dynamic>> expenses, List<TripMember> members, String? uid,
+) {
+  final totals = <String, Map<String, double>>{};
+  TripMember? current;
+  for (final member in members) {
+    if (member.isCurrentUser(uid)) {
+      current = member;
+      break;
+    }
+  }
+  if (current == null) return totals;
+  final mine = current.id;
+  void add(String memberId, String currency, double amount) {
+    final currencies = totals.putIfAbsent(memberId, () => {});
+    currencies.update(currency, (value) => value + amount, ifAbsent: () => amount);
+  }
+  for (final data in expenses) {
+    final payment = expensePayment(data, members);
+    if (payment == null) continue;
+    if (payment.payerId == mine) {
+      for (final share in payment.shares.entries) {
+        if (!payment.isPaid(share.key)) {
+          add(share.key, payment.currency, share.value);
+        }
+      }
+    } else {
+      final due = payment.dueFor(mine);
+      if (due > 0) add(payment.payerId, payment.currency, -due);
+    }
+  }
+  for (final currencies in totals.values) {
+    currencies.removeWhere((_, value) => value.abs() < 0.005);
+  }
+  totals.removeWhere((_, currencies) => currencies.isEmpty);
+  return totals;
+}
+
 /// Reimbursements survive ordinary edits; changing the original payer,
 /// currency or allocated amounts requires reviewing payment statuses.
 List<String> retainedSettlements(Map<String, dynamic> oldData,

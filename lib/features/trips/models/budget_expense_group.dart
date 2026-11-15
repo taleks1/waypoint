@@ -34,10 +34,16 @@ List<BudgetExpenseGroup<T>> groupBudgetExpenses<T>(Iterable<T> items,
     final dates = rows.map((row) => date(dataFor(row))).toList()..sort();
     final oldest = rows.reduce((a, b) => date(dataFor(a)).isAfter(date(dataFor(b))) ? b : a);
     final first = dataFor(oldest);
-    final linkedTitle = rows.map((row) => dataFor(row)['activityTitle']).whereType<String>()
-        .where((value) => value.trim().isNotEmpty).firstOrNull;
-    return BudgetExpenseGroup(reservationId: id, items: rows,
-      fallbackTitle: linkedTitle ?? first['title'] as String? ?? 'Reservation expenses',
+    String? linkedTitle;
+    for (final row in rows) {
+      final value = dataFor(row)['activityTitle'];
+      if (value is String && value.trim().isNotEmpty) {
+        linkedTitle = value;
+        break;
+      }
+    }
+    return BudgetExpenseGroup<T>(reservationId: id, items: rows,
+      fallbackTitle: linkedTitle ?? (first['title'] as String?) ?? 'Reservation expenses',
       category: first['category'] as String? ?? 'Other',
       earliestDate: dates.first, latestDate: dates.last);
   }

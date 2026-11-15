@@ -610,8 +610,11 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                   final latest = dates.isEmpty ? widget.trip.endDate : dates.last;
                   final first = DateUtils.dateOnly(earliest.isBefore(widget.trip.startDate) ? earliest : widget.trip.startDate);
                   final last = DateUtils.dateOnly(latest.isAfter(widget.trip.endDate) ? latest : widget.trip.endDate);
+                  final initial = range;
+                  final validInitial = initial != null && !initial.start.isBefore(first) && !initial.end.isAfter(last)
+                      ? initial : null;
                   final selected = await showDateRangePicker(context: context,
-                    firstDate: first, lastDate: last, initialDateRange: range);
+                    firstDate: first, lastDate: last, initialDateRange: validInitial);
                   if (selected != null && context.mounted) update(() => range = selected);
                 },
               ),
@@ -734,6 +737,41 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
           for (final expense in group.items) _expenseRow(expense, members),
         ],
       ),
+    );
+  }
+
+  Widget _personalBalances(Map<String, Map<String, double>> balances, List<TripMember> members,
+      Map<String, dynamic> tripData, List<QueryDocumentSnapshot<Map<String, dynamic>>> expenses) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          const Expanded(child: Text('Your balances', style: TextStyle(color: darkTeal,
+            fontSize: 17, fontWeight: FontWeight.w800))),
+          TextButton(onPressed: () => _groupBalances(tripData, expenses), child: const Text('View all')),
+        ]),
+        if (balances.isEmpty)
+          const Text('No outstanding balances with tripmates.', style: TextStyle(color: muted, fontSize: 12)),
+        for (final member in members)
+          if (balances.containsKey(member.id))
+            for (final entry in balances[member.id]!.entries)
+              ListTile(
+                dense: true, contentPadding: EdgeInsets.zero,
+                leading: CircleAvatar(backgroundColor: teal.withValues(alpha: 0.10),
+                  child: Text(member.initial, style: const TextStyle(color: teal))),
+                title: Text(member.name, style: const TextStyle(color: darkTeal, fontWeight: FontWeight.w700)),
+                subtitle: Text(entry.value > 0 ? 'Owes you' : 'You owe',
+                  style: const TextStyle(color: muted, fontSize: 12)),
+                trailing: Text(formatTripMoney(entry.value.abs(), entry.key),
+                  style: TextStyle(color: entry.value > 0 ? teal : Colors.deepOrange,
+                    fontWeight: FontWeight.w800)),
+              ),
+        if (balances.isNotEmpty)
+          const Text('Net outstanding amounts in original currencies.',
+            style: TextStyle(color: muted, fontSize: 11)),
+      ]),
     );
   }
 
@@ -906,6 +944,8 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
 
             final expenses = expenseSnapshot.data!.docs;
             final budget = _budget(settings);
+            final personalBalances = personalExpenseBalances(expenses.map((e) => e.data()),
+              roster, FirebaseAuth.instance.currentUser?.uid);
             final attention = expenses.where((expense) => needsPaymentAttention(
                 expense.data(), roster, FirebaseAuth.instance.currentUser?.uid,
                 canConfirm: widget.trip.canEditExpenses)).toList();
@@ -1179,6 +1219,8 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                           ],
                         ),
                       ),
+                    if (roster.length > 1)
+                      _personalBalances(personalBalances, roster, tripData, expenses),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(20, 23, 20, 17),
                       child: Row(
