@@ -157,12 +157,24 @@ class _GoogleExploreCardState extends State<GoogleExploreCard> {
     );
   }
 
-  Widget _footer() => Row(children: [
-    const Text('Google Maps', style: TextStyle(color: Color(0xFF5E5E5E),
-      fontSize: 12, fontWeight: FontWeight.w400)),
-    const Spacer(),
-    TextButton(onPressed: _details, child: const Text('View details')),
-  ]);
+  Widget _footer() {
+    const attribution = Text('Google Maps',
+      style: TextStyle(color: Color(0xFF5E5E5E),
+        fontSize: 12, fontWeight: FontWeight.w400));
+    final details = TextButton(
+      onPressed: _details,
+      style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6)),
+      child: const Text('View details', textAlign: TextAlign.center),
+    );
+    // Keep attribution and the action readable even on narrow carousel cards
+    // or with larger accessibility text. Wrap instead of overflowing a Row.
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 4,
+      children: [attribution, details],
+    );
+  }
 
   Widget _placeholder(bool loading) => ColoredBox(
     color: const Color(0xFFE4F1F4),
