@@ -215,11 +215,6 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
               Padding(padding: const EdgeInsets.only(top: 9), child: ReservationSummary(booking: booking)),
             if (!widget.options && needsReview)
               const Text('Check route or dates', style: TextStyle(color: Color(0xFF9A5B12), fontWeight: FontWeight.w700, fontSize: 12)),
-            if (!widget.options && totals.isNotEmpty)
-              Text(totals.entries.map((e) => formatTripMoney(e.value, e.key)).join(' + '),
-                style: const TextStyle(color: _dark, fontWeight: FontWeight.w800)),
-            if (!widget.options && trip.canReadExpenses && expensesLoaded && linked.isEmpty)
-              const Text('No cost recorded', style: TextStyle(color: _muted, fontSize: 12)),
           ]),
         ),
         children: [
@@ -235,14 +230,32 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
               ],
               _detail('Address / meeting point', booking.address),
               _detail('Notes', booking.notes),
-              if (!widget.options && linked.isNotEmpty) ...[
-                const Text('Recorded costs', style: TextStyle(color: _dark, fontWeight: FontWeight.w700)),
+              if (!widget.options && trip.canReadExpenses && expensesLoaded && linked.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 10),
+                  child: Text('No cost recorded', style: TextStyle(color: _muted, fontSize: 12)),
+                ),
+              if (!widget.options && trip.canReadExpenses && linked.isNotEmpty) ...[
+                Row(children: [
+                  const Expanded(child: Text('Recorded costs',
+                    style: TextStyle(color: _dark, fontWeight: FontWeight.w700))),
+                  Expanded(child: Text(
+                    totals.entries.map((e) => formatTripMoney(e.value, e.key)).join(' + '),
+                    textAlign: TextAlign.end,
+                    style: const TextStyle(color: _dark, fontWeight: FontWeight.w800))),
+                ]),
                 for (final expense in linked)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(expense.data()['title'] as String? ?? 'Expense'),
                     subtitle: Text(formatTripMoney(tripExpenseAmount(expense.data()), tripExpenseCurrency(expense.data()))),
-                    trailing: trip.canEditExpenses ? const Icon(Icons.edit_outlined) : null,
+                    trailing: trip.canEditExpenses ? IconButton(
+                      tooltip: 'Edit expense',
+                      icon: const Icon(Icons.edit_outlined, color: _teal),
+                      onPressed: () => showTripExpenseSheet(
+                        context, trip: trip, reservation: booking, expense: expense,
+                      ),
+                    ) : null,
                     onTap: trip.canEditExpenses ? () => showTripExpenseSheet(
                       context, trip: trip, reservation: booking, expense: expense,
                     ) : null,
@@ -259,12 +272,6 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
                     onPressed: () => _openLink(booking.url),
                     icon: const Icon(Icons.open_in_new_rounded, size: 17),
                     label: Text(widget.options ? 'Open offer / search' : 'Open booking'),
-                  ),
-                if (!widget.options && trip.canEditExpenses)
-                  OutlinedButton.icon(
-                    onPressed: () => showTripExpenseSheet(context, trip: trip, reservation: booking),
-                    icon: const Icon(Icons.payments_outlined, size: 17),
-                    label: const Text('Add expense'),
                   ),
                 if (widget.options && trip.canEdit)
                   FilledButton.icon(
@@ -346,7 +353,8 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
                               style: TextStyle(color: _dark, fontSize: 19, fontWeight: FontWeight.w800))),
                             for (final leg in IntercityLeg.forSchedule(trip.citySchedule, trip.startDate))
                               Padding(padding: const EdgeInsets.only(bottom: 12),
-                                child: IntercityTransferCard(trip: trip, leg: leg, bookings: bookings, expenses: expenses, expensesLoaded: loaded)),
+                                child: IntercityTransferCard(trip: trip, leg: leg, bookings: bookings,
+                                  expenses: expenses, expensesLoaded: loaded, showExpenseSummary: false)),
                             const Padding(padding: EdgeInsets.only(top: 6, bottom: 10), child: Text('All reservations',
                                 style: TextStyle(color: _dark, fontSize: 17, fontWeight: FontWeight.w800))),
                           ],
@@ -382,12 +390,14 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
 /// Shared card used on the city transition day and in Reservations.
 class IntercityTransferCard extends StatelessWidget {
   const IntercityTransferCard({super.key, required this.trip, required this.leg,
-    required this.bookings, this.expenses = const [], this.expensesLoaded = false});
+    required this.bookings, this.expenses = const [], this.expensesLoaded = false,
+    this.showExpenseSummary = true});
   final Trip trip;
   final IntercityLeg leg;
   final List<TripReservation> bookings;
   final List<QueryDocumentSnapshot<Map<String, dynamic>>> expenses;
   final bool expensesLoaded;
+  final bool showExpenseSummary;
 
   String _recordedCost(TripReservation booking) {
     final totals = <String, double>{};
@@ -483,7 +493,7 @@ class IntercityTransferCard extends StatelessWidget {
                 Text(booking.title, style: const TextStyle(color: _dark, fontWeight: FontWeight.w700)),
                 Text(_when(context, booking), style: const TextStyle(color: _muted, fontSize: 12)),
                 if (booking.provider.isNotEmpty) Text(booking.provider, style: const TextStyle(color: _muted, fontSize: 12)),
-                if (trip.canReadExpenses && expensesLoaded)
+                if (showExpenseSummary && trip.canReadExpenses && expensesLoaded)
                   Text(_recordedCost(booking), style: const TextStyle(color: _dark, fontWeight: FontWeight.w700, fontSize: 12)),
                 if (!booking.addToItinerary)
                   const Text('Not linked to itinerary', style: TextStyle(color: _muted, fontSize: 12)),
@@ -492,7 +502,7 @@ class IntercityTransferCard extends StatelessWidget {
                 IconButton(tooltip: 'Edit reservation', icon: const Icon(Icons.edit_outlined, color: _teal),
                   onPressed: () => Navigator.push<bool>(context, MaterialPageRoute(builder: (_) =>
                     ReservationEditorScreen(trip: trip, booking: booking)))),
-              if (trip.canEditExpenses)
+              if (showExpenseSummary && trip.canEditExpenses)
                 IconButton(tooltip: 'Add transport expense', icon: const Icon(Icons.payments_outlined, color: _teal),
                   onPressed: () => showTripExpenseSheet(context, trip: trip, reservation: booking)),
             ])),
