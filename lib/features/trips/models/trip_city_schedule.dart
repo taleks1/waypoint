@@ -60,7 +60,9 @@ class TripCitySchedule {
   /// scheduled city for a place added from global Explore or Saved.
   int? cityIndexForPlace(double latitude, double longitude, {String? cityKey}) {
     if (!latitude.isFinite || !longitude.isFinite ||
-        latitude.abs() > 90 || longitude.abs() > 180) return null;
+        latitude.abs() > 90 || longitude.abs() > 180) {
+      return null;
+    }
     final point = LatLng(latitude, longitude);
     int? nearest;
     var best = double.infinity;
