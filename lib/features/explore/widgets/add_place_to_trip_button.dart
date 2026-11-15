@@ -120,7 +120,7 @@ class _AddPlaceToTripButtonState extends State<AddPlaceToTripButton> {
       if (schedule != null) {
         final index = schedule.cityIndexForPlace(
           widget.place.latitude, widget.place.longitude,
-          cityKey: source == null ? null : TripCitySchedule.key(source),
+          cityKey: source == null || widget.trip == null ? null : TripCitySchedule.key(source),
         );
         if (index == null) {
           throw StateError('This place is not near a scheduled city in this trip.');

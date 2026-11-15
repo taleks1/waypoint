@@ -74,6 +74,8 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
   bool _includeMorePlaces = true;
   bool _isSaving = false;
   bool _automaticPlanning = true;
+  bool _creationOffline = false;
+  final _completedCityPlans = <int, List<ItineraryActivity>>{};
   int _creationPhase = 0;
   String? _placesError;
   String? _creationError;
@@ -552,7 +554,8 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
     });
   }
 
-  Future<void> _createTrip({required bool automatic, bool offline = false}) async {
+  Future<void> _createTrip({required bool automatic, bool offline = false,
+      bool resume = false}) async {
     if (_isSaving || _destinations.isEmpty || !_datesMatchDuration) {
       if (!_isSaving && !_datesMatchDuration) {
         _showMessage('Select valid dates before creating your trip.');
@@ -573,9 +576,11 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
       return;
     }
 
+    if (!resume) _completedCityPlans.clear();
     setState(() {
       _isSaving = true;
       _automaticPlanning = automatic;
+      _creationOffline = offline;
       _creationPhase = 0;
       _creationError = null;
       _creationStatus = automatic
@@ -588,6 +593,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
     bool budgetSaved = false;
     final budget = _budgetAmount;
     final currency = _budgetCurrency;
+    String? planningCity;
 
     try {
       final primary = _destinations.first;
@@ -598,12 +604,21 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
       if (automatic) {
         for (var i = 0; i < _destinations.length; i++) {
           final city = _destinations[i];
+          planningCity = city.displayName;
+          final completed = _completedCityPlans[i];
+          if (completed != null) {
+            activities.addAll(completed);
+            continue;
+          }
           final start = schedule == null ? _startDate! : TripCitySchedule.dateFor(_startDate!, schedule.firstDay(i));
           final end = schedule == null ? _endDate! : TripCitySchedule.dateFor(_startDate!, schedule.lastDay(i));
           final chosen = schedule == null ? selected : _citySelected(i).map(_withImage).toList();
           final recommended = schedule == null ? _visibleRecommendations.map(_withImage).toList()
               : _cityPlaces(i).map(_withImage).toList();
-          if (chosen.isEmpty && !_includeMorePlaces) continue;
+          if (chosen.isEmpty && !_includeMorePlaces) {
+            _completedCityPlans[i] = [];
+            continue;
+          }
           if (chosen.isEmpty && recommended.isEmpty) {
             throw StateError('No places found in ${city.city}. Retry recommendations or create a manual trip.');
           }
@@ -620,9 +635,12 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
                   recommendations: recommended, addRecommendedPlaces: _includeMorePlaces,
                   budget: budget == null || schedule == null ? budget : budget * schedule.days[i] / _tripDays,
                   currency: currency);
+          if (!mounted) return;
+          _completedCityPlans[i] = cityPlan;
           activities.addAll(cityPlan);
         }
       }
+      planningCity = null;
 
       if (!mounted) return;
       setState(() {
@@ -711,9 +729,11 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
       }
 
       setState(() {
-        _creationError = error is StateError ? error.message : error.toString();
+        final message = error is StateError ? error.message : error.toString();
+        _creationError = planningCity == null ? message : '$planningCity: $message';
         _isSaving = false;
-        _step = 5;
+        // Stay on the progress screen; retry only unfinished cities.
+        _step = 6;
       });
     }
   }
@@ -1525,7 +1545,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
           'Your trip, day by day',
           description:
               AiItineraryService.isConfigured
-                  ? 'Gemini will organize your selected places into daily routes using your preferences. You can edit every stop afterward.'
+                  ? 'Gemini will organize your selected places into daily routes for the entire trip. Choose your planning method once for all destinations. You can edit every stop afterward.'
                   : 'Create a manual trip or use the local route planner.',
         ),
         const TripPlanningIllustration(),
@@ -1572,18 +1592,51 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
               subtitle: Text('${_cityDays[i]} days · ${_citySelected(i).length} selected places'),
             ),
         ],
-        if (_creationError != null) ...[
-          const SizedBox(height: 18),
-          Text(
-            _creationError!,
-            style: const TextStyle(color: Colors.redAccent),
-          ),
-        ],
+
       ],
     );
   }
 
   Widget _buildingPage() {
+    if (_creationError != null && !_isSaving) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const Icon(Icons.info_outline_rounded, color: teal, size: 44),
+        const SizedBox(height: 18),
+        const Text('Your trip is not finished yet', textAlign: TextAlign.center,
+          style: TextStyle(color: darkTeal, fontSize: 24, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 12),
+        Text(_creationError!, textAlign: TextAlign.center,
+          style: const TextStyle(color: muted, height: 1.4)),
+        if (_automaticPlanning && _destinations.length > 1) ...[
+          const SizedBox(height: 20),
+          for (var i = 0; i < _destinations.length; i++)
+            ListTile(
+              leading: Icon(_completedCityPlans.containsKey(i)
+                ? Icons.check_circle_rounded : Icons.circle_outlined,
+                color: _completedCityPlans.containsKey(i) ? teal : muted),
+              title: Text(_destinations[i].displayName),
+              subtitle: Text(_completedCityPlans.containsKey(i) ? 'Prepared' : 'Not yet prepared'),
+            ),
+          const SizedBox(height: 8),
+          Text('${_completedCityPlans.length} of ${_destinations.length} destinations prepared. Retry continues with unfinished cities.',
+            textAlign: TextAlign.center, style: const TextStyle(color: muted, fontSize: 13)),
+        ],
+        const SizedBox(height: 20),
+        FilledButton.icon(
+          onPressed: () => _createTrip(automatic: _automaticPlanning,
+            offline: _creationOffline, resume: true),
+          icon: const Icon(Icons.refresh_rounded), label: const Text('Retry planning'),
+        ),
+        if (_automaticPlanning && !_creationOffline)
+          TextButton(onPressed: () => _createTrip(automatic: true, offline: true),
+            child: const Text('Use local planner instead')),
+        TextButton(onPressed: () => setState(() {
+          _completedCityPlans.clear();
+          _creationError = null;
+          _step = 5;
+        }), child: const Text('Change planning options')),
+      ]);
+    }
     final steps = [
       (_automaticPlanning ? 'Plan your daily routes' : 'Prepare your trip', Icons.map_outlined),
       ('Create your trip', Icons.luggage_outlined),
@@ -1600,7 +1653,8 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
             textAlign: TextAlign.center,
             style: const TextStyle(color: darkTeal, fontSize: 29, height: 1.15, fontWeight: FontWeight.w900)),
           const SizedBox(height: 10),
-          Text(_destinations.isEmpty ? 'Waypoint' : _destinations.first.displayName,
+          Text(_destinations.isEmpty ? 'Waypoint' : Trip.automaticTitle(
+            _destinations.first.displayName, city: _destinations.first.city, destinations: _destinations),
             textAlign: TextAlign.center,
             style: const TextStyle(color: teal, fontSize: 16, fontWeight: FontWeight.w700)),
           const SizedBox(height: 6),
@@ -1636,6 +1690,10 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
               ClipRRect(borderRadius: BorderRadius.circular(8),
                 child: const LinearProgressIndicator(color: teal, backgroundColor: Color(0xFFE0F0F3))),
               const SizedBox(height: 12),
+              if (_automaticPlanning && _destinations.length > 1 && _creationPhase == 0)
+                Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(
+                  '${_completedCityPlans.length} / ${_destinations.length} cities prepared',
+                  textAlign: TextAlign.center, style: const TextStyle(color: teal, fontWeight: FontWeight.w700))),
               Text(_creationStatus, textAlign: TextAlign.center,
                 style: const TextStyle(color: muted, fontSize: 13)),
             ]),
@@ -1696,7 +1754,9 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
                   _step == 4
                       ? 'Continue'
                       : _step == 5
-                          ? (AiItineraryService.isConfigured ? 'Build itinerary with AI' : 'Build itinerary locally')
+                          ? (AiItineraryService.isConfigured
+                              ? (_destinations.length > 1 ? 'Build entire itinerary with AI' : 'Build itinerary with AI')
+                              : 'Build itinerary locally')
                           : 'Continue',
                   style: const TextStyle(
                     fontSize: 16,
@@ -1712,11 +1772,6 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
               ),
             ),
             if (_step == 5) ...[
-              if (AiItineraryService.isConfigured && _creationError != null)
-                TextButton(
-                  onPressed: () => _createTrip(automatic: true, offline: true),
-                  child: const Text('Use local planner instead'),
-                ),
               const SizedBox(height: 11),
               TextButton(
                 onPressed: () => _createTrip(automatic: false),
@@ -1737,7 +1792,9 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return PopScope(
+      canPop: !_isSaving,
+      child: Scaffold(
       backgroundColor: cream,
       body: _gradientBackground(
         SafeArea(
@@ -1750,6 +1807,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
             ],
           ),
         ),
+      ),
       ),
     );
   }
