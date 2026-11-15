@@ -49,7 +49,9 @@ class PopularPlaceDiscovery {
   // obtained from the provider. Other cities use the general AI discovery.
   static List<List<String>> landmarkSeeds(String city, String countryCode) {
     if (countryCode.toUpperCase() != 'IT' ||
-        !['rome', 'roma'].contains(normalize(city))) return [];
+        !['rome', 'roma'].contains(normalize(city))) {
+      return [];
+    }
     return const [
       ['Colosseum', 'Colosseo', 'Anfiteatro Flavio'],
       ['Trevi Fountain', 'Fontana di Trevi'],
@@ -112,8 +114,13 @@ class PopularPlaceDiscovery {
     final suggestions = await ai;
     // Keep the first iconic landmark prominent while allowing other interests
     // into the first few slots of a short itinerary.
-    return preferred.isEmpty ? suggestions : merge(
-      [preferred.first, ...suggestions], preferred.skip(1).toList());
+    if (preferred.isEmpty) return suggestions;
+    final mixed = <ExplorePlace>[];
+    for (var i = 0; i < preferred.length || i < suggestions.length; i++) {
+      if (i < preferred.length) mixed.add(preferred[i]);
+      if (i < suggestions.length) mixed.add(suggestions[i]);
+    }
+    return merge(mixed, const []);
   }
 
   /// Returns a bounded list in model recommendation order; unverified names
