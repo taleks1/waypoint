@@ -44,9 +44,13 @@ class IntercityLeg {
   /// transition dates match. Unrelated city bookings are never moved.
   bool matches(TripReservation booking) {
     if (![ReservationType.flight, ReservationType.trainBus, ReservationType.carRental]
-        .contains(booking.type)) return false;
+        .contains(booking.type)) {
+      return false;
+    }
     if (!_matchesCity(booking.from, from, allowShortFrom) ||
-        !_matchesCity(booking.to, to, allowShortTo)) return false;
+        !_matchesCity(booking.to, to, allowShortTo)) {
+      return false;
+    }
     final day = TripReservation.dayKey(booking.date);
     final first = TripReservation.dayKey(departureDate);
     final last = TripReservation.dayKey(arrivalDate);

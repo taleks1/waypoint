@@ -295,12 +295,13 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
                               ? 'Shortlist flights and stays. These are not confirmed bookings and prices may change.'
                               : 'Keep all your travel confirmations together.', style: const TextStyle(color: _muted)),
                           const SizedBox(height: 16),
-                          if (!widget.options) ...[
+                          if (!widget.options && IntercityLeg.forSchedule(trip.citySchedule, trip.startDate).isNotEmpty) ...[
+                            const Padding(padding: EdgeInsets.only(bottom: 10), child: Text('Between cities',
+                              style: TextStyle(color: _dark, fontSize: 19, fontWeight: FontWeight.w800))),
                             for (final leg in IntercityLeg.forSchedule(trip.citySchedule, trip.startDate))
                               Padding(padding: const EdgeInsets.only(bottom: 12),
                                 child: IntercityTransferCard(trip: trip, leg: leg, bookings: bookings)),
-                            if (IntercityLeg.forSchedule(trip.citySchedule, trip.startDate).isNotEmpty)
-                              const Padding(padding: EdgeInsets.only(top: 6, bottom: 10), child: Text('All reservations',
+                            const Padding(padding: EdgeInsets.only(top: 6, bottom: 10), child: Text('All reservations',
                                 style: TextStyle(color: _dark, fontSize: 17, fontWeight: FontWeight.w800))),
                           ],
                           if (error) const Text('Could not load recorded costs.', style: TextStyle(color: _muted)),
@@ -346,8 +347,10 @@ class IntercityTransferCard extends StatelessWidget {
     } catch (_) {
       // A failed external launch is reported below.
     }
-    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Could not open directions.')));
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open directions.')));
+    }
   }
 
   Future<void> _add(BuildContext context) async {
