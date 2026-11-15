@@ -971,6 +971,8 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
 
             final ordered = expenses.where((expense) => _matchesFilters(expense.data(), roster)).toList()
               ..sort((a, b) => _compareExpenses(a.data(), b.data()));
+            final overBudget = budget > 0 && spent > budget;
+            const overBudgetColor = Color(0xFFFFB4A9);
 
             return Stack(
               children: [
@@ -1018,12 +1020,6 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                           ),
                           const Align(alignment: Alignment.centerLeft,
                             child: Text('Total spent', style: TextStyle(color: Colors.white70, fontSize: 12))),
-                          if (budget > 0)
-                            Align(alignment: Alignment.centerLeft,
-                              child: Text(budget >= spent
-                                ? 'Remaining: ${formatTripMoney(budget - spent, _currency)}'
-                                : 'Over budget: ${formatTripMoney(spent - budget, _currency)}',
-                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600))),
                           const SizedBox(height: 6),
                           SizedBox(
                             width: 260,
@@ -1033,7 +1029,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                                   : 0,
                               minHeight: 7,
                               backgroundColor: Colors.white24,
-                              color: const Color(0xFF9FE1E8),
+                              color: overBudget ? overBudgetColor : const Color(0xFF9FE1E8),
                               borderRadius: BorderRadius.circular(20),
                             ),
                           ),
@@ -1059,6 +1055,32 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                               ),
                             ],
                           ),
+                          if (budget > 0)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  if (overBudget) ...[
+                                    const Icon(Icons.warning_amber_rounded, color: overBudgetColor, size: 18),
+                                    const SizedBox(width: 6),
+                                  ],
+                                  Flexible(
+                                    child: Text(
+                                      overBudget
+                                        ? 'Over budget by ${formatTripMoney(spent - budget, _currency)}'
+                                        : 'Remaining: ${formatTripMoney(budget - spent, _currency)}',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        color: overBudget ? overBudgetColor : Colors.white,
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                           const SizedBox(height: 2),
                           Wrap(
                             alignment: WrapAlignment.center,
