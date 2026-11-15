@@ -684,7 +684,7 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
       final city = widget.trip.city ?? widget.trip.destination.split(',').first;
       final catalog = await AirportCatalog.load();
       final entry = catalog.suggest(city, widget.trip.countryCode);
-      if (!mounted || _type != ReservationType.flight || _arrivalAirport.text.isNotEmpty ||
+      if (!mounted || _importing || _type != ReservationType.flight || _arrivalAirport.text.isNotEmpty ||
           entry == null || entry.metropolitan) return;
       final matches = catalog.search(city).where((a) => !a.metropolitan &&
         a.city.toLowerCase() == entry.city.toLowerCase() && a.countryCode == entry.countryCode);
@@ -900,7 +900,7 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
   }) => Padding(
     padding: const EdgeInsets.only(bottom: 13),
     child: TextFormField(
-      controller: controller, enabled: !_saving, maxLines: lines,
+      controller: controller, enabled: !_saving && !_importing, maxLines: lines,
       keyboardType: url ? TextInputType.url : TextInputType.text,
       textCapitalization: url ? TextCapitalization.none : TextCapitalization.sentences,
       decoration: _decoration(label, hint: hint),
@@ -934,7 +934,7 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
     padding: const EdgeInsets.only(bottom: 10),
     child: InkWell(
       borderRadius: BorderRadius.circular(13),
-      onTap: _saving ? null : onTap,
+      onTap: _saving || _importing ? null : onTap,
       child: InputDecorator(
         decoration: _decoration(label).copyWith(
           prefixIcon: compact ? null : Icon(icon, color: _teal, size: 18),
@@ -943,7 +943,7 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
           contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
           suffixIcon: clear == null
               ? const Icon(Icons.expand_more_rounded, color: _teal)
-              : IconButton(tooltip: 'Clear $label', onPressed: _saving ? null : clear,
+              : IconButton(tooltip: 'Clear $label', onPressed: _saving || _importing ? null : clear,
                   icon: const Icon(Icons.close_rounded, size: 18, color: _muted)),
         ),
         child: Text(value.isEmpty ? hint : value, maxLines: 2,
@@ -1007,6 +1007,8 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
     maintainState: true,
     title: const Text('Add more details',
       style: TextStyle(color: _teal, fontWeight: FontWeight.w700)),
+    subtitle: _provider.text.trim().isEmpty ? null : Text(_provider.text.trim(),
+      style: const TextStyle(color: _muted, fontSize: 12)),
     children: [
       _field(_provider, _type == ReservationType.flight ? 'Airline' : 'Provider'),
       if (_type == ReservationType.flight) ...[
@@ -1140,7 +1142,7 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
               SwitchListTile.adaptive(contentPadding: EdgeInsets.zero,
                 title: const Text('Intercity transport'),
                 subtitle: const Text('Match this reservation to your city schedule.'),
-                value: _intercity, onChanged: _saving ? null : (value) => setState(() => _intercity = value)),
+                value: _intercity, onChanged: _saving || _importing ? null : (value) => setState(() => _intercity = value)),
               if (_intercity) ...[
                 _field(_from, 'Departure city', isRequired: true, hint: 'e.g. Rome, Italy'),
                 _field(_to, 'Arrival city', isRequired: true, hint: 'e.g. Florence, Italy'),
@@ -1162,7 +1164,7 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
                     : 'The start date must be within your trip dates.',
                     style: const TextStyle(color: _muted, fontSize: 12)),
                 value: _linked && _withinTrip,
-                onChanged: _saving || !_withinTrip ? null : (value) => setState(() => _linked = value),
+                onChanged: _saving || _importing || !_withinTrip ? null : (value) => setState(() => _linked = value),
               ),
               if (widget.booking?.addToItinerary == true && !_linked)
                 const Text('Saving removes the linked itinerary entry. Recorded expenses stay in Budget.',
