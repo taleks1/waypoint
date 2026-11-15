@@ -126,7 +126,6 @@ class MainActivity : FlutterActivity() {
                 val request = FetchResolvedPhotoUriRequest.builder(photo).setMaxWidth(640).setMaxHeight(480).build()
                 sdk.fetchResolvedPhotoUri(request).addOnSuccessListener { image ->
                     data["photoUrl"] = image.uri.toString()
-                    data["photoMapsUrl"] = photo.googleMapsUri?.toString()
                     data["photoCredit"] = credits(photo.attributions)
                     data["authors"] = photo.authorAttributions?.asList()?.map {
                         mapOf("name" to it.name, "url" to it.uri, "avatar" to it.photoUri)

@@ -100,8 +100,6 @@ class _GooglePlaceDetailsState extends State<_GooglePlaceDetails> {
                         : const Icon(Icons.person_outline),
                     title: Text(author['name']?.toString() ?? 'Photo contributor'),
                     onTap: () => _open(author['url']?.toString())),
-              TextButton(onPressed: () => _open(data['photoMapsUrl']?.toString() ?? data['mapsUrl']?.toString() ?? _fallback),
-                child: const Text('View photo on Google Maps')),
             ],
             if (rating != null) Row(children: [
               const Icon(Icons.star_rounded, color: Colors.amber),
