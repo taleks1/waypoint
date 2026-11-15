@@ -5,6 +5,7 @@ import '../models/trip.dart';
 import '../models/trip_city_schedule.dart';
 import '../services/trip_service.dart';
 import '../services/trip_edit_plan.dart';
+import '../services/multi_city_edit_plan.dart';
 import '../services/destination_search_service.dart';
 import '../widgets/destination_search_field.dart';
 
@@ -29,6 +30,8 @@ class _EditTripScreenState extends State<EditTripScreen> {
   final _additionalDestinations = <Destination>[];
   bool _extrasChanged = false;
   final _cityDays = <String, int>{};
+  int _focusedCity = 0;
+  bool _generateNewCities = true;
   final TripService _tripService = TripService();
 
   late DateTime _startDate;
@@ -159,6 +162,27 @@ class _EditTripScreenState extends State<EditTripScreen> {
     return [?primary, ..._additionalDestinations];
   }
 
+  Destination? get _focusedDestination {
+    final cities = _routeCities;
+    return cities.isEmpty ? null : cities[_focusedCity.clamp(0, cities.length - 1).toInt()];
+  }
+
+  bool _canReplaceCity(int index) => MultiCityEditPlan.canReplaceCity(
+    widget.trip.citySchedule, widget.trip.startDate, widget.trip.endDate, index);
+
+  bool get _hasNewCities {
+    final oldKeys = widget.trip.destinations.map(TripCitySchedule.key).toSet();
+    if (oldKeys.isEmpty && widget.trip.latitude != null && widget.trip.longitude != null) {
+      final original = Destination.fromTripMap({
+        'city': widget.trip.city, 'country': widget.trip.country,
+        'countryCode': widget.trip.countryCode, 'latitude': widget.trip.latitude,
+        'longitude': widget.trip.longitude,
+      });
+      if (original != null) oldKeys.add(TripCitySchedule.key(original));
+    }
+    return _routeCities.any((city) => !oldKeys.contains(TripCitySchedule.key(city)));
+  }
+
   int get _totalDays => TripCitySchedule.dayNumber(_startDate, _endDate);
   int _daysFor(Destination city) => _cityDays[TripCitySchedule.key(city)] ?? 1;
   int get _allocated => _routeCities.fold<int>(0, (total, city) => total + _daysFor(city));
@@ -174,7 +198,7 @@ class _EditTripScreenState extends State<EditTripScreen> {
     }
   }
 
-  void _setRoute(List<Destination> cities) {
+  void _setRoute(List<Destination> cities, {bool balance = true, int? focus}) {
     final previous = _automaticTitle;
     setState(() {
       final primary = cities.first;
@@ -182,10 +206,11 @@ class _EditTripScreenState extends State<EditTripScreen> {
       _destinationController.text = primary.displayName;
       _additionalDestinations..clear()..addAll(cities.skip(1));
       _extrasChanged = true;
+      _focusedCity = (focus ?? _focusedCity).clamp(0, cities.length - 1).toInt();
       _titleController.text = Trip.titleAfterDestinationChange(
         currentTitle: _titleController.text, previousAutomaticTitle: previous,
         nextAutomaticTitle: _automaticTitle);
-      if (cities.length > 1 && _totalDays >= cities.length) _balanceDays();
+      if (balance && cities.length > 1 && _totalDays >= cities.length) _balanceDays();
     });
   }
 
@@ -203,7 +228,7 @@ class _EditTripScreenState extends State<EditTripScreen> {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('This city is already in your trip.')));
       return;
     }
-    _setRoute([...cities, selected]);
+    _setRoute([...cities, selected], focus: cities.length);
   }
 
   void _moveCity(int index, int offset) {
@@ -213,9 +238,7 @@ class _EditTripScreenState extends State<EditTripScreen> {
     final city = cities.removeAt(index);
     cities.insert(next, city);
     // Preserve each city's duration when changing its travel order.
-    final oldDays = Map<String, int>.of(_cityDays);
-    _setRoute(cities);
-    setState(() { _cityDays..clear()..addAll(oldDays); });
+    _setRoute(cities, balance: false, focus: next);
   }
 
   String get _automaticTitle => Trip.automaticTitle(
@@ -253,19 +276,33 @@ class _EditTripScreenState extends State<EditTripScreen> {
   }
 
   Future<void> _changeDestination() async {
-    if (_isSaving || !_canChangeDestination) return;
+    if (_isSaving || !_canReplaceCity(_focusedCity)) return;
+    final index = _focusedCity;
     final selected = await Navigator.of(context).push<Destination>(
       MaterialPageRoute(builder: (_) => const _DestinationPickerScreen()),
     );
-    if (!mounted || selected == null) return;
-    if (!_canChangeDestination) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('The destination is locked once the trip starts.'),
-      ));
-      setState(() {});
+    if (!mounted || selected == null || !_canReplaceCity(index)) return;
+    final cities = _routeCities;
+    if (cities.isEmpty) {
+      _choosePrimary(selected);
       return;
     }
-    _choosePrimary(selected);
+    if (index >= cities.length) return;
+    final key = TripCitySchedule.key(selected);
+    if (TripCitySchedule.key(cities[index]) == key) return;
+    if (cities.any((city) => TripCitySchedule.key(city) == key)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('This city is already in your trip.')));
+      return;
+    }
+    if (!_usesAllocation) {
+      _choosePrimary(selected);
+      return;
+    }
+    final days = _daysFor(cities[index]);
+    cities[index] = selected;
+    _cityDays[key] = days;
+    _setRoute(cities, balance: false, focus: index);
   }
 
   Future<void> _saveTrip() async {
@@ -285,13 +322,6 @@ class _EditTripScreenState extends State<EditTripScreen> {
         _destinationController.text.trim() != widget.trip.destination.trim() ||
         (location != null && (location.latitude != widget.trip.latitude ||
             location.longitude != widget.trip.longitude));
-    if ((destinationChanged || _extrasChanged) && !_canChangeDestination) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('The destination is locked once the trip starts. Reopen Edit Trip to continue.'),
-      ));
-      setState(() {});
-      return;
-    }
     final datesChanged = !TripEditPlan.sameDay(_startDate, widget.trip.startDate) ||
         !TripEditPlan.sameDay(_endDate, widget.trip.endDate);
     final savedSchedule = widget.trip.citySchedule;
@@ -299,15 +329,19 @@ class _EditTripScreenState extends State<EditTripScreen> {
     final proposedDays = proposedCities.length == 1
         ? [_totalDays] : proposedCities.map(_daysFor).toList();
     final allocationChanged = _usesAllocation &&
-        (savedSchedule == null ||
+        (savedSchedule == null ? _canChangeDestination || _extrasChanged :
           savedSchedule.destinations.length != proposedCities.length ||
           List.generate(proposedCities.length, (i) =>
             i >= savedSchedule.destinations.length ||
             TripCitySchedule.key(proposedCities[i]) != TripCitySchedule.key(savedSchedule.destinations[i]) ||
             proposedDays[i] != savedSchedule.days[i]).any((changed) => changed));
-    if (_usesAllocation && _canChangeDestination &&
+    if (_usesAllocation &&
         (destinationChanged || datesChanged || allocationChanged || _extrasChanged)) {
       await _saveCitySchedule();
+      return;
+    }
+    if ((destinationChanged || _extrasChanged) && !_canChangeDestination) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('This destination is locked once the trip starts.')));
       return;
     }
     if (_usesAllocation && datesChanged) {
@@ -392,7 +426,8 @@ class _EditTripScreenState extends State<EditTripScreen> {
     try {
       final preview = await _tripService.previewMultiCityEdit(
         expectedTrip: widget.trip, startDate: _startDate, endDate: _endDate,
-        cities: cities, days: days);
+        cities: cities, days: days, generateNewCities: _generateNewCities,
+        interests: List.of(_selectedInterests), travelers: _travelersChanged ? _travelers : null);
       if (!mounted) return;
       final confirmed = await _reviewSchedule(preview);
       if (!mounted || confirmed != true) return;
@@ -428,7 +463,7 @@ class _EditTripScreenState extends State<EditTripScreen> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const Text('Review your changes', style: TextStyle(color: darkTeal, fontSize: 23, fontWeight: FontWeight.w800)),
             const SizedBox(height: 8),
-            Text('${moved.length} moved · ${archived.length} archived', style: const TextStyle(color: teal, fontWeight: FontWeight.w700)),
+            Text('${preview.generated.length} new · ${moved.length} moved · ${archived.length} archived', style: const TextStyle(color: teal, fontWeight: FontWeight.w700)),
             const SizedBox(height: 10),
             Expanded(child: ListView(children: [
               for (var i = 0; i < preview.schedule.destinations.length; i++)
@@ -439,6 +474,17 @@ class _EditTripScreenState extends State<EditTripScreen> {
                     '${_formatDate(TripCitySchedule.dateFor(preview.start, preview.schedule.firstDay(i)))}–'
                     '${_formatDate(TripCitySchedule.dateFor(preview.start, preview.schedule.lastDay(i)))}')),
               const Divider(),
+              if (preview.generated.isNotEmpty)
+                ExpansionTile(initiallyExpanded: true,
+                  title: Text('New activities (${preview.generated.length})'),
+                  subtitle: Text(preview.usedLocalPlanner
+                    ? 'Includes local route planning' : 'Generated with AI'),
+                  children: [
+                    for (final item in preview.generated)
+                      ListTile(dense: true, leading: const Icon(Icons.add_location_alt_outlined, color: teal),
+                        title: Text(item.title),
+                        subtitle: Text('${preview.schedule.destinationForDay(TripCitySchedule.dayNumber(preview.start, item.date))?.city ?? ''} · ${_formatDate(item.date)}')),
+                  ]),
               if (moved.isNotEmpty)
                 ExpansionTile(initiallyExpanded: true, title: Text('Moved activities (${moved.length})'),
                   children: [for (final item in moved) ListTile(dense: true,
@@ -477,14 +523,24 @@ class _EditTripScreenState extends State<EditTripScreen> {
       if (cities.length > 1) ...[
         Text('Time in each city · $_allocated / $_totalDays days',
           style: const TextStyle(color: teal, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 6),
+        Text(_canChangeDestination ? 'Select a city to edit it above.' : 'Select a future city to replace it. Current and completed stays are locked.',
+          style: const TextStyle(color: Color(0xFF527487), fontSize: 12)),
         const SizedBox(height: 8),
         for (var i = 0; i < cities.length; i++)
-          Card(color: Colors.white, child: Padding(
+          Card(color: _focusedCity == i ? const Color(0xFFE0F0F3) : Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16),
+              side: BorderSide(color: _focusedCity == i ? teal : Colors.transparent)),
+            child: InkWell(borderRadius: BorderRadius.circular(16),
+              onTap: _isSaving ? null : () => setState(() => _focusedCity = i),
+              child: Padding(
             padding: const EdgeInsets.all(12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 Expanded(child: Text(cities[i].displayName,
                   style: const TextStyle(color: darkTeal, fontWeight: FontWeight.w700))),
+                if (!_canReplaceCity(i)) const Icon(Icons.lock_outline, size: 18, color: Colors.grey)
+                else if (_focusedCity == i) const Icon(Icons.check_circle_rounded, size: 20, color: teal),
                 IconButton(tooltip: 'Move earlier', onPressed: _isSaving || !_canChangeDestination || i == 0 ? null : () => _moveCity(i, -1),
                   icon: const Icon(Icons.arrow_upward_rounded, size: 20)),
                 IconButton(tooltip: 'Move later', onPressed: _isSaving || !_canChangeDestination || i == cities.length - 1 ? null : () => _moveCity(i, 1),
@@ -505,7 +561,7 @@ class _EditTripScreenState extends State<EditTripScreen> {
                   setState(() => _cityDays[TripCitySchedule.key(cities[i])] = _daysFor(cities[i]) + 1), icon: const Icon(Icons.add)),
               ]),
             ]),
-          )),
+          ))),
         if (_canChangeDestination)
           TextButton(onPressed: _isSaving || _totalDays < cities.length ? null : () => setState(_balanceDays),
             child: const Text('Distribute evenly')),
@@ -605,22 +661,32 @@ class _EditTripScreenState extends State<EditTripScreen> {
               child: ListTile(
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
                 leading: const Icon(Icons.location_on_outlined, color: teal),
-                title: Text(_destinationController.text,
+                title: Text(_focusedDestination?.displayName ?? _destinationController.text,
                   style: const TextStyle(color: darkTeal, fontWeight: FontWeight.w600)),
-                subtitle: Text(_canChangeDestination
-                    ? 'Tap to change destination'
-                    : 'Destination is locked once the trip starts.'),
+                subtitle: Text(_canReplaceCity(_focusedCity)
+                    ? 'Tap to change this city'
+                    : 'Current or completed stay is locked.'),
                 trailing: Icon(
-                  _canChangeDestination ? Icons.search : Icons.lock_outline,
-                  color: _canChangeDestination ? teal : Colors.grey,
+                  _canReplaceCity(_focusedCity) ? Icons.edit_location_alt_outlined : Icons.lock_outline,
+                  color: _canReplaceCity(_focusedCity) ? teal : Colors.grey,
                 ),
-                onTap: _isSaving || !_canChangeDestination
+                onTap: _isSaving || !_canReplaceCity(_focusedCity)
                     ? null : _changeDestination,
               ),
             ),
 
             const SizedBox(height: 16),
             _cityAllocation(),
+            if (_usesAllocation && _hasNewCities) ...[
+              const SizedBox(height: 12),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                value: _generateNewCities,
+                title: const Text('Generate itinerary for new cities', style: TextStyle(color: darkTeal, fontWeight: FontWeight.w700)),
+                subtitle: const Text('Find real places and plan the new city days. Review before saving.'),
+                onChanged: _isSaving ? null : (value) => setState(() => _generateNewCities = value),
+              ),
+            ],
             const SizedBox(height: 24),
             _sectionTitle('Travel dates'),
 
@@ -746,7 +812,7 @@ class _EditTripScreenState extends State<EditTripScreen> {
                         ),
                       )
                     : const Icon(Icons.save_outlined),
-                label: Text(_isSaving ? 'Saving...' : 'Save changes'),
+                label: Text(_isSaving ? 'Preparing changes…' : _usesAllocation ? 'Review changes' : 'Save changes'),
               ),
             ),
             const SizedBox(height: 20),
