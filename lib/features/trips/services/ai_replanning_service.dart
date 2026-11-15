@@ -17,6 +17,7 @@ import '../models/trip_pace.dart';
 import '../models/whole_trip_replan.dart';
 import '../models/trip_city_schedule.dart';
 import 'ai_trip_planner_service.dart';
+import 'popular_place_discovery.dart';
 import 'destination_search_service.dart';
 import 'trip_budget_settings_service.dart';
 
@@ -266,7 +267,23 @@ class AiReplanningService {
         inferCategory: true, radius: 10000,
         expectedCountryCode: destination.countryCode, strictLocation: true,
         prioritizeQuality: true);
-      return results.where((place) => !existingIds.contains(place.id)).take(40).toList();
+      final interests = switch (type) {
+        ReplanPlaceType.nightclub || ReplanPlaceType.bar => ['Nightlife'],
+        ReplanPlaceType.restaurant => ['Food'],
+        ReplanPlaceType.cafe => ['Cafes'],
+        ReplanPlaceType.museum => ['Museums'],
+        ReplanPlaceType.beach => ['Beaches'],
+        ReplanPlaceType.park => ['Nature'],
+        ReplanPlaceType.shopping => ['Shopping'],
+        ReplanPlaceType.attraction => ['History'],
+        _ => ['History', 'Museums', 'Food'],
+      };
+      final preferred = await PopularPlaceDiscovery().find(service: places,
+        city: destination.city, country: destination.country, countryCode: destination.countryCode,
+        latitude: destination.latitude, longitude: destination.longitude,
+        interests: interests, allowedCategories: type.categories);
+      return PopularPlaceDiscovery.merge(preferred, results)
+          .where((place) => !existingIds.contains(place.id)).take(40).toList();
     } catch (_) {
       throw StateError('Could not load local places. Check Geoapify and your connection.');
     } finally {

@@ -10,6 +10,7 @@ import '../models/ai_trip_preferences.dart';
 import '../models/trip_pace.dart';
 import '../models/trip_city_schedule.dart';
 import '../services/ai_trip_planner_service.dart';
+import '../services/popular_place_discovery.dart';
 import '../services/trip_budget_settings_service.dart';
 import '../models/itinerary_activity.dart';
 import '../services/destination_search_service.dart';
@@ -408,6 +409,9 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
           places(ExplorePlaceCategory.attractions),
       ];
 
+      final popular = PopularPlaceDiscovery().find(service: _exploreService,
+        city: city.city, country: city.country, countryCode: city.countryCode,
+        latitude: city.latitude, longitude: city.longitude, interests: sortedInterests);
       final results = await Future.wait(
         requests.map((request) async {
           try {
@@ -427,7 +431,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
         }
       }
 
-      return unique.values.take(60).toList();
+      return PopularPlaceDiscovery.merge(await popular, unique.values.toList()).take(60).toList();
       }
       final loaded = <String, List<ExplorePlace>>{};
       final seen = <String>{};
@@ -516,7 +520,8 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
   // traveler can deselect them rather than losing them silently.
   List<ExplorePlace> get _visibleRecommendations {
     // Keep the provider order stable: checking a place only changes its checkmark.
-    final limit = _cityLimit(_recommendationCity);
+    final selectionLimit = _cityLimit(_recommendationCity);
+    final limit = selectionLimit < 24 ? 24 : selectionLimit;
     final selected = _destinations.length <= 1
         ? _selectedPlaces.values.toList() : _citySelected(_recommendationCity);
     final visible = <String, ExplorePlace>{};
@@ -618,7 +623,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
           final start = schedule == null ? _startDate! : TripCitySchedule.dateFor(_startDate!, schedule.firstDay(i));
           final end = schedule == null ? _endDate! : TripCitySchedule.dateFor(_startDate!, schedule.lastDay(i));
           final chosen = schedule == null ? selected : _citySelected(i).map(_withImage).toList();
-          final recommended = schedule == null ? _visibleRecommendations.map(_withImage).toList()
+          final recommended = schedule == null ? _recommendations.map(_withImage).toList()
               : _cityPlaces(i).map(_withImage).toList();
           if (chosen.isEmpty && !_includeMorePlaces) {
             _completedCityPlans[i] = [];
@@ -1294,12 +1299,9 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
     ],
   );
 
-  Widget _placeThumbnail(ExplorePlace place) => LivePlaceData(
-    key: ValueKey(place.id), name: place.name, latitude: place.latitude,
-    longitude: place.longitude, address: place.address,
-    builder: (context, details) => LivePlacePreview(details: details,
-      fallbackUrl: _imageUrls[place.id] ?? place.imageUrl, width: 92, height: 92),
-  );
+  Widget _placeThumbnail(ExplorePlace place, Future<Map<String, dynamic>?>? details) =>
+    LivePlacePreview(details: details, fallbackUrl: _imageUrls[place.id] ?? place.imageUrl,
+      fallbackImage: () => _exploreService.getPlaceImage(place.id), width: 88, height: 88);
 
   Future<void> _suggestCityDays() async {
     if (_allocating || _tripDays < _destinations.length) return;
@@ -1452,7 +1454,10 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
                 final place = recommendations[index];
                 final selected = _selectedPlaces.containsKey(place.id);
 
-                return Padding(
+                return LivePlaceData(
+                  key: ValueKey(place.id), name: place.name, latitude: place.latitude,
+                  longitude: place.longitude, address: place.address,
+                  builder: (context, details) => Padding(
                   padding: const EdgeInsets.only(bottom: 7),
                   child: Material(
                     color: selected ? const Color(0xFFE0F2F3) : Colors.white.withValues(alpha: 0.93),
@@ -1462,9 +1467,11 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
                       borderRadius: BorderRadius.circular(18),
                       child: Padding(
                         padding: const EdgeInsets.all(9),
-                        child: Row(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            _placeThumbnail(place),
+                            Row(children: [
+                            _placeThumbnail(place, details),
                             const SizedBox(width: 10),
                             Expanded(
                               child: Column(
@@ -1489,6 +1496,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
                                       fontSize: 12,
                                     ),
                                   ),
+                                  LivePlaceRating(details: details),
                                   if (place.address.isNotEmpty) ...[
                                     const SizedBox(height: 3),
                                     Text(
@@ -1512,12 +1520,14 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
                               color: selected ? teal : muted,
                               size: 23,
                             ),
+                          ]),
+                          LivePlaceCredits(details: details),
                           ],
                         ),
                       ),
                     ),
                   ),
-                );
+                ));
               },
             ),
           ),

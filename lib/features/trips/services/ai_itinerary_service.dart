@@ -112,6 +112,8 @@ class AiItineraryService {
         'Use the given dates and maximum daily and total counts. '
         'The recommendation list is pre-ranked by independent place quality signals. '
         'Favor relevant, prominent attractions before optimizing geographic proximity. '
+        'The first optional candidates include independently verified iconic places. '
+        'Use these before lower-ranked candidates unless the stated interests require otherwise. '
         'Spread visits across the trip; group nearby locations using coordinates. '
         'Respect the pace and interests; restaurants and cafes can be meal breaks. '
         'When additional places are allowed, choose suitable extras up to the limits. '

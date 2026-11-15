@@ -102,13 +102,16 @@ class TripTimelinePlaceCard extends StatelessWidget {
                           children: [
                             Text(
                               activity.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 color: darkTeal,
                                 fontSize: 16,
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
-                            const SizedBox(height: 7),
+                            LivePlaceRating(details: details),
+                            const SizedBox(height: 5),
                             if (activity.reservationId != null)
                               Row(children: [
                                 const Icon(Icons.confirmation_number_outlined, size: 15, color: muted),
@@ -181,7 +184,9 @@ class TripTimelinePlaceCard extends StatelessWidget {
                       Stack(
                         children: [
                           LivePlacePreview(details: details, fallbackUrl: imageUrl,
-                            width: 100, height: 97),
+                            fallbackImage: activity.placeId?.isNotEmpty == true && active
+                                ? () => placesService.getPlaceImage(activity.placeId!) : null,
+                            width: 94, height: 94),
                           Positioned(
                             right: 2,
                             top: 2,
@@ -205,6 +210,7 @@ class TripTimelinePlaceCard extends StatelessWidget {
                   ),
                 ),
               ),
+              LivePlaceCredits(details: details),
               if (expanded) ...this.details,
             ],
           ),
