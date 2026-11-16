@@ -23,6 +23,13 @@ class _SavedPlacesScreenState extends State<SavedPlacesScreen> {
   final _placeService = ExplorePlaceService();
   final Map<String, Future<String?>> _images = {};
 
+  @override
+  void dispose() {
+    _placeService.dispose();
+    _images.clear();
+    super.dispose();
+  }
+
   Future<String?> _image(SavedPlace place) {
     if (place.imageUrl.startsWith('https://')) {
       return Future.value(place.imageUrl);
@@ -34,8 +41,12 @@ class _SavedPlacesScreenState extends State<SavedPlacesScreen> {
   }
 
   Future<void> _openInGoogle(SavedPlace place) async {
-    final query = [place.name, place.city, place.country]
-        .where((part) => part.trim().isNotEmpty).join(', ');
+    final preciseLocation = place.address.trim().isNotEmpty
+        ? place.address : place.locationLabel;
+    final query = [
+      place.name,
+      if (preciseLocation != 'Location not available') preciseLocation,
+    ].where((part) => part.trim().isNotEmpty).join(', ');
     final location = query.trim().isNotEmpty ? query
         : place.latitude != null && place.longitude != null
           ? '${place.latitude},${place.longitude}' : place.name;
