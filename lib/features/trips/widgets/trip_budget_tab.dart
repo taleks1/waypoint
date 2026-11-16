@@ -1045,17 +1045,20 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                       foregroundColor: teal,
                       backgroundColor: Colors.white,
                       side: const BorderSide(color: teal),
+                      padding: const EdgeInsets.symmetric(horizontal: 9),
                     ),
-                    icon: const Icon(Icons.group_add_outlined, size: 20),
-                    label: const Text('Shared cost'),
+                    icon: const Icon(Icons.group_add_outlined, size: 19),
+                    label: const Text('Shared cost', style: TextStyle(fontSize: 12)),
                   )),
                   const SizedBox(width: 8),
                 ],
                 Expanded(child: FilledButton.icon(
                 onPressed: () => _addExpense(currency: currency, personal: true),
                 style: FilledButton.styleFrom(backgroundColor: teal, minimumSize: const Size(0, 53),
-                  padding: const EdgeInsets.symmetric(horizontal: 23)),
-                icon: const Icon(Icons.add), label: Text(solo ? 'Add expense' : 'Personal cost'),
+                  padding: const EdgeInsets.symmetric(horizontal: 9)),
+                icon: const Icon(Icons.add, size: 19),
+                label: Text(solo ? 'Add expense' : 'Personal cost',
+                  style: const TextStyle(fontSize: 12)),
               )),
               ]),
             )),
@@ -1076,8 +1079,9 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
     return Card(
       margin: const EdgeInsets.only(bottom: 7),
       child: ListTile(
-        onTap: () => (isPrivate || solo) && _currentTrip.canEdit
-            ? _openExpense(entry.item) : _showPayments(entry.item, members),
+        onTap: isPrivate || solo
+          ? (_currentTrip.canEdit ? () => _openExpense(entry.item) : null)
+          : () => _showPayments(entry.item, members),
         leading: Icon(solo ? Icons.receipt_long_outlined : isPrivate ? Icons.lock_outline : Icons.groups_outlined, color: teal),
         title: Text(data['title'] as String? ?? 'Expense',
           style: const TextStyle(color: darkTeal, fontWeight: FontWeight.w800)),
