@@ -187,6 +187,9 @@ class TripOverviewDashboard extends StatelessWidget {
       activities: activities ?? const [], reservations: bookings ?? const [],
       groupExpenses: groupExpenses ?? const [],
     );
+    final reservationsToReview = bookings == null ? 0 : bookings!
+        .where((booking) => booking.outsideTripDates(trip.startDate, trip.endDate))
+        .length;
     final currencyTotals = summary.groupSpending.entries.toList()..sort((a, b) => a.key.compareTo(b.key));
     final extraCurrencies = currencyTotals.length > 2
       ? ' · +${currencyTotals.length - 2} currencies' : '';
@@ -207,6 +210,44 @@ class TripOverviewDashboard extends StatelessWidget {
           onDaySelected: onOpenDay),
       ],
       _heading('Reservations', action: 'View all', onAction: onReservations),
+      if (reservationsToReview > 0) ...[
+        InkWell(
+          key: const ValueKey('overview-reservations-warning'),
+          borderRadius: BorderRadius.circular(16),
+          onTap: onReservations,
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            margin: const EdgeInsets.only(bottom: 8),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFF6E9),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFF1CF97)),
+            ),
+            child: Row(children: [
+              const Icon(Icons.warning_amber_rounded,
+                color: Color(0xFF9A5B12), size: 24),
+              const SizedBox(width: 10),
+              Expanded(child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '$reservationsToReview ${reservationsToReview == 1 ? 'reservation needs' : 'reservations need'} review',
+                    style: const TextStyle(
+                      color: Color(0xFF86500F), fontSize: 13,
+                      fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 3),
+                  const Text('Booking dates do not match the trip. '
+                      'Original reservations were not changed.',
+                    style: TextStyle(color: Color(0xFF86500F), fontSize: 11)),
+                ],
+              )),
+              const Icon(Icons.chevron_right_rounded,
+                color: Color(0xFF9A5B12), size: 21),
+            ]),
+          ),
+        ),
+      ],
       _reservationPreview(context, summary),
       _heading('Budget & travelers'),
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
