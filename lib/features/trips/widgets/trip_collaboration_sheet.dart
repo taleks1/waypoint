@@ -257,8 +257,8 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
                   const SizedBox(height: 16),
                   const Text('Trip access', style: TextStyle(color: Color(0xFF16425B), fontWeight: FontWeight.w700)),
                   const SizedBox(height: 8),
-                  for (final option in [('view', 'Can view', 'See the trip and itinerary', Icons.visibility_outlined),
-                    ('edit', 'Can edit', 'Help plan and update the trip', Icons.edit_calendar_outlined)])
+                  for (final option in [('view', 'Can view', 'View trip plans, reservations and shared costs', Icons.visibility_outlined),
+                    ('edit', 'Can edit', 'Edit plans, reservations, shared costs and budget', Icons.edit_calendar_outlined)])
                     Padding(padding: const EdgeInsets.only(bottom: 8), child: Material(
                       color: _role == option.$1 ? const Color(0xFFE4F3F5) : const Color(0xFFF6F9FA),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14),
