@@ -553,8 +553,10 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
         );
         if (mounted) Navigator.pop(context, true);
       } catch (error) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not save personal expense: $error')));
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Could not save personal expense: $error')));
+        }
       } finally {
         if (mounted) setState(() => _saving = false);
       }

@@ -488,12 +488,20 @@ test('personal trip budget is private and independent of shared trip permissions
 
 
 test('private purchases cannot be read or written by other tripmates', async () => {
+  await invite('edit');
+  await assertSucceeds(accept(friendDb(), 'edit'));
+  await assertSucceeds(updateDoc(trip(ownerDb()), { expenseAccess: 'edit' }));
   const own = doc(ownerDb(), 'users', ownerUid, 'personalExpenses', 'ticket');
   const friendView = doc(friendDb(), 'users', ownerUid, 'personalExpenses', 'ticket');
   const data = { tripId, title: 'Ticket', amount: 18, currency: 'EUR', category: 'Activities',
     note: '', date: new Date(), createdAt: serverTimestamp(), updatedAt: serverTimestamp() };
   await assertSucceeds(setDoc(own, data));
   await assertSucceeds(getDoc(own));
+  const ownPurchases = await assertSucceeds(getDocs(query(
+    collection(ownerDb(), 'users', ownerUid, 'personalExpenses'), where('tripId', '==', tripId))));
+  if (ownPurchases.size !== 1) throw new Error('Expected one private purchase');
+  const shared = await assertSucceeds(getDocs(collection(ownerDb(), 'trips', tripId, 'expenses')));
+  if (shared.docs.some((expense) => expense.id === 'ticket')) throw new Error('Private expense leaked into trip');
   await assertFails(getDoc(friendView));
   await assertFails(getDocs(collection(friendDb(), 'users', ownerUid, 'personalExpenses')));
   await assertFails(setDoc(friendView, data));
