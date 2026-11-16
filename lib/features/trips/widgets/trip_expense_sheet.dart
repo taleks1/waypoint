@@ -310,6 +310,14 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
     return ids.fold<int>(0, (count, id) => count + 1 + (names[id]?.length ?? 0));
   }
 
+  String _coveredAmountPreview(double? amount, int units, int total) {
+    final shares = '$units ${units == 1 ? 'share' : 'shares'}';
+    if (amount == null || !amount.isFinite || amount <= 0 || total <= 0) {
+      return shares;
+    }
+    return '$shares · ≈ ${formatTripMoney(amount * units / total, _currency)}';
+  }
+
   Future<void> _choosePayer(List<TripMember> members) async {
     final chosen = await showModalBottomSheet<String>(
       context: context,
@@ -504,8 +512,11 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                '${1 + (extra[member.id]?.length ?? 0)} '
-                                '${1 + (extra[member.id]?.length ?? 0) == 1 ? 'share' : 'shares'}',
+                                _coveredAmountPreview(
+                                  amount,
+                                  1 + (extra[member.id]?.length ?? 0),
+                                  count,
+                                ),
                                 style: const TextStyle(color: _muted, fontSize: 12),
                               ),
                               for (final name in extra[member.id] ?? const <String>[])
