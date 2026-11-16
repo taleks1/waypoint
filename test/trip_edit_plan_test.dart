@@ -49,6 +49,41 @@ void main() {
         now: DateTime(2027, 6, 1)), isFalse);
   });
 
+  test('future trip cannot move its departure into the past', () {
+    String? issue(DateTime departure) => TripEditPlan.dateEditError(
+      oldStart: DateTime(2027, 5, 10),
+      oldEnd: DateTime(2027, 5, 15),
+      newStart: departure, newEnd: DateTime(2027, 5, 15),
+      now: DateTime(2027, 5, 8));
+    expect(issue(DateTime(2027, 5, 9)), isNull);
+    expect(issue(DateTime(2027, 5, 8)), 'Choose a future departure date.');
+    expect(issue(DateTime(2027, 5, 7)), 'Choose a future departure date.');
+  });
+
+  test('ongoing trip cannot change departure or shorten its return', () {
+    String? issue(DateTime departure, DateTime returning) =>
+      TripEditPlan.dateEditError(
+        oldStart: DateTime(2027, 5, 10), oldEnd: DateTime(2027, 5, 15),
+        newStart: departure, newEnd: returning,
+        now: DateTime(2027, 5, 12));
+    expect(issue(DateTime(2027, 5, 11), DateTime(2027, 5, 15)),
+      'Departure is locked once the trip starts.');
+    expect(issue(DateTime(2027, 5, 10), DateTime(2027, 5, 14)),
+      'An ongoing trip can only extend its return date.');
+    expect(issue(DateTime(2027, 5, 10), DateTime(2027, 5, 17)), isNull);
+  });
+
+  test('past trip dates are locked but unchanged dates are accepted', () {
+    String? issue(DateTime departure, DateTime returning) =>
+      TripEditPlan.dateEditError(
+        oldStart: DateTime(2027, 5, 10), oldEnd: DateTime(2027, 5, 15),
+        newStart: departure, newEnd: returning,
+        now: DateTime(2027, 5, 17));
+    expect(issue(DateTime(2027, 5, 10), DateTime(2027, 5, 15)), isNull);
+    expect(issue(DateTime(2027, 5, 11), DateTime(2027, 5, 16)),
+      'Past trips cannot be rescheduled.');
+  });
+
   test('time of departure does not unlock the first calendar day', () {
     expect(TripEditPlan.canChangeDestination(DateTime(2027, 5, 10, 18),
         now: DateTime(2027, 5, 10, 8)), isFalse);
