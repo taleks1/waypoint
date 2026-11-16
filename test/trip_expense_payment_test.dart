@@ -54,6 +54,40 @@ void main() {
     expect(needsPaymentAttention(settled, members, 'owner'), isFalse);
   });
 
+  test('dependent and partner shares are collected under their responsible member', () {
+    final withChild = <String, dynamic>{
+      'amount': 40.0, 'currency': 'EUR', 'paidByMemberId': 'owner',
+      'splitMemberIds': ['owner', 'friend', 'manual'],
+      'splitExtraPeople': {'friend': ['Child']},
+    };
+    final payment = expensePayment(withChild, members)!;
+    expect(payment.peopleCount, 4);
+    expect(payment.coveredPeople['friend'], ['Child']);
+    expect(payment.shares, {'owner': 10.0, 'friend': 20.0, 'manual': 10.0});
+    expect(payment.dueFor('friend'), 20.0);
+    expect(unpaidExpenseTotals([withChild], members, 'friend'), {'EUR': 20.0});
+    expect(personalExpenseBalances([withChild], members, 'owner')['friend'], {'EUR': 20.0});
+    expect(payment.shares.values.reduce((a, b) => a + b), 40);
+    final settled = {...withChild, 'settledMemberIds': ['friend']};
+    expect(expensePayment(settled, members)!.dueFor('friend'), 0);
+    expect(retainedSettlements(settled, {...withChild, 'title': 'Train'}, members),
+      ['friend']);
+    expect(retainedSettlements(settled, {...withChild, 'splitExtraPeople': {}}, members),
+      isEmpty);
+  });
+
+  test('weighted split handles cents and old records still split equally', () {
+    final weighted = {...expense, 'amount': 10.0,
+      'splitExtraPeople': {'friend': ['Partner']}};
+    final payment = expensePayment(weighted, members)!;
+    expect(payment.peopleCount, 4);
+    expect(payment.shares.values.reduce((a, b) => a + b), closeTo(10, 0.0001));
+    expect(payment.shares['owner'], 2.5);
+    expect(payment.shares['friend'], 5);
+    expect(payment.shares['manual'], 2.5);
+    expect(expensePayment({...expense, 'amount': 10.0}, members)!.peopleCount, 3);
+  });
+
   test('unknown legacy allocation is not silently redistributed', () {
     expect(expensePayment({...expense, 'splitMemberIds': ['owner', 'missing']}, members), isNull);
   });
