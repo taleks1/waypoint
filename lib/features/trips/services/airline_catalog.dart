@@ -98,7 +98,7 @@ class AirlineCatalog {
   /// Never claim this number actually operates on the selected date.
   static String numberFor(AirlineEntry entry, String input) {
     final value = input.trim();
-    if (entry.code.isEmpty || !RegExp(r'^\\d{1,5}[A-Za-z]?$').hasMatch(value)) return value;
+    if (entry.code.isEmpty || !RegExp(r'^\d{1,5}[A-Za-z]?$').hasMatch(value)) return value;
     return '${entry.code} $value';
   }
 }
