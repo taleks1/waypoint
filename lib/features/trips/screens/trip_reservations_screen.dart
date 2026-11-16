@@ -15,6 +15,9 @@ import '../services/trip_budget_settings_service.dart';
 import '../services/ai_trip_planner_service.dart';
 import '../services/reservation_import_service.dart';
 import '../services/airport_catalog.dart';
+import '../services/airline_catalog.dart';
+import '../widgets/airline_picker.dart';
+import '../widgets/accommodation_picker.dart';
 
 const _teal = Color(0xFF087E8B);
 const _dark = Color(0xFF16425B);
@@ -600,6 +603,7 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
   final _url = TextEditingController();
   final _notes = TextEditingController();
   final _flightNumber = TextEditingController();
+  String? _selectedAirlineCode;
   final _departureAirport = TextEditingController();
   final _arrivalAirport = TextEditingController();
   final _departureTerminal = TextEditingController();
@@ -821,6 +825,30 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
     });
   }
 
+  Future<void> _findAccommodation() async {
+    if (_saving || _importing) return;
+    FocusScope.of(context).unfocus();
+    final selected = await showAccommodationPicker(context,
+      trip: widget.trip, checkIn: _date, initialQuery: _title.text);
+    if (!mounted || selected == null) return;
+    setState(() {
+      _title.text = selected.name;
+      _address.text = selected.address;
+    });
+  }
+
+  Future<void> _pickAirline() async {
+    if (_saving || _importing) return;
+    FocusScope.of(context).unfocus();
+    final selected = await showAirlinePicker(context, initialQuery: _provider.text);
+    if (!mounted || selected == null) return;
+    setState(() {
+      _provider.text = selected.name;
+      _selectedAirlineCode = selected.code.isEmpty ? null : selected.code;
+      _flightNumber.text = AirlineCatalog.numberFor(selected, _flightNumber.text);
+    });
+  }
+
   Future<void> _pickAirport(bool arrival) async {
     FocusScope.of(context).unfocus();
     final controller = arrival ? _arrivalAirport : _departureAirport;
@@ -864,7 +892,10 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
       address: _address.text.trim(), url: _url.text.trim(), notes: _notes.text.trim(),
       addToItinerary: !widget.optionMode && _linked && _withinTrip,
       intercity: !widget.optionMode && _transport && _intercity,
-      flightNumber: _type == ReservationType.flight ? _flightNumber.text.trim() : '',
+      flightNumber: _type == ReservationType.flight
+        ? (_selectedAirlineCode == null ? _flightNumber.text.trim()
+            : AirlineCatalog.numberFor(
+                AirlineEntry(_selectedAirlineCode!, _provider.text), _flightNumber.text)) : '',
       departureAirport: _type == ReservationType.flight ? _departureAirport.text.trim() : '',
       arrivalAirport: _type == ReservationType.flight ? _arrivalAirport.text.trim() : '',
       departureTerminal: _type == ReservationType.flight ? _departureTerminal.text.trim() : '',
@@ -910,10 +941,12 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
 
   Widget _field(TextEditingController controller, String label, {
     String? hint, bool isRequired = false, int max = 300, int lines = 1, bool url = false,
+    ValueChanged<String>? onChanged,
   }) => Padding(
     padding: const EdgeInsets.only(bottom: 13),
     child: TextFormField(
       controller: controller, enabled: !_saving && !_importing, maxLines: lines,
+      onChanged: onChanged,
       keyboardType: url ? TextInputType.url : TextInputType.text,
       textCapitalization: url ? TextCapitalization.none : TextCapitalization.sentences,
       decoration: _decoration(label, hint: hint),
@@ -1023,7 +1056,7 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
     subtitle: _provider.text.trim().isEmpty ? null : Text(_provider.text.trim(),
       style: const TextStyle(color: _muted, fontSize: 12)),
     children: [
-      _field(_provider, _type == ReservationType.flight ? 'Airline' : 'Provider'),
+      if (_type != ReservationType.flight) _field(_provider, 'Provider'),
       if (_type == ReservationType.flight) ...[
         _pickerField('Departure terminal', _departureTerminal.text, 'Select terminal',
           Icons.door_front_door_outlined, () => _pickTerminal(false),
@@ -1189,12 +1222,38 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
                 ),
                 const SizedBox(height: 12),
               ],
-              if (!_quick || _type != ReservationType.flight || _intercity)
-                _field(_title, _type == ReservationType.accommodation ? 'Hotel or accommodation name' : 'Name',
-                  isRequired: true, max: 160),
+              if (_type == ReservationType.accommodation) ...[
+                _field(_title, 'Hotel or accommodation name', isRequired: true, max: 160,
+                  onChanged: (_) {
+                    if (_address.text.isNotEmpty) setState(_address.clear);
+                  }),
+                Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(
+                  onPressed: _saving || _importing ? null : _findAccommodation,
+                  icon: const Icon(Icons.search_rounded),
+                  label: const Text('Find a real hotel or guesthouse'),
+                )),
+                const SizedBox(height: 10),
+                _field(_address, 'Hotel address (optional)',
+                  hint: 'Choose a hotel above or enter the address manually', max: 300),
+                const Padding(padding: EdgeInsets.only(bottom: 8),
+                  child: Text('Mapped locations only. Room prices and availability are not verified.',
+                    style: TextStyle(color: _muted, fontSize: 11))),
+              ] else if (!_quick || _type != ReservationType.flight || _intercity)
+                _field(_title, 'Name', isRequired: true, max: 160),
               if (_type == ReservationType.flight) ...[
                 _flightRoute(),
-                _field(_flightNumber, 'Flight number', hint: 'e.g. W6 1234', max: 40),
+                _pickerField('Airline', _provider.text, 'Choose airline (optional)',
+                  Icons.flight_outlined, _pickAirline,
+                  clear: _provider.text.isEmpty ? null : () => setState(() {
+                    _provider.clear();
+                    _selectedAirlineCode = null;
+                  })),
+                _field(_flightNumber, 'Flight number (optional)',
+                  hint: _selectedAirlineCode == null
+                    ? 'e.g. W6 1234' : 'e.g. ${_selectedAirlineCode!} 1234', max: 40),
+                const Padding(padding: EdgeInsets.only(bottom: 8),
+                  child: Text('Airline list is offline. Enter the departure and arrival times from your ticket; no live flight lookup is performed.',
+                    style: TextStyle(color: _muted, fontSize: 11))),
               ],
               _scheduleCard(false),
               const SizedBox(height: 6),
