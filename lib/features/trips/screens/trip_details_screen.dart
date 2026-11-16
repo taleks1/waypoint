@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../explore/screens/explore_screen.dart';
 import '../models/trip.dart';
@@ -25,7 +24,7 @@ import '../widgets/trip_payment_reminder.dart';
 import '../widgets/leave_trip_dialog.dart';
 import 'edit_trip_screen.dart';
 import 'trip_reservations_screen.dart';
-import 'trip_travel_search_screen.dart';
+import 'trip_travel_tools_screen.dart';
 
 class TripDetailsScreen extends StatefulWidget {
   const TripDetailsScreen({super.key, required this.trip, this.initialTab = 0});
@@ -127,26 +126,6 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
       'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
     ];
     return '${date.day} ${months[date.month - 1]} ${date.year}';
-  }
-
-  Future<void> _openExternal(String url) async {
-    final uri = Uri.parse(url);
-    try {
-      final opened = await launchUrl(
-        uri,
-        mode: LaunchMode.externalApplication,
-      );
-      if (!opened && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not open the website.')),
-        );
-      }
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open the website.')),
-      );
-    }
   }
 
   Future<void> _editTrip() async {
@@ -570,78 +549,6 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     );
   }
 
-  Widget _actionCard({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-  }) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Container(
-                width: 49,
-                height: 49,
-                decoration: BoxDecoration(
-                  color: teal.withValues(alpha: 0.09),
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                child: Icon(icon, color: teal, size: 24),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        color: darkTeal,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 15,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      subtitle,
-                      style: const TextStyle(color: muted, fontSize: 12),
-                    ),
-                  ],
-                ),
-              ),
-              const Icon(Icons.chevron_right_rounded, color: teal),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  String _localTransportUrl() {
-    final city = (trip.city ?? trip.destination.split(',').first)
-        .trim()
-        .toLowerCase();
-    switch (city) {
-      case 'rome':
-      case 'roma':
-        return 'https://www.atac.roma.it/en/tickets-and-passes/';
-      case 'paris':
-        return 'https://www.iledefrance-mobilites.fr/en/comment-et-ou-acheter-mon-titre-de-transport';
-      case 'london':
-        return 'https://tfl.gov.uk/fares/ways-to-pay/pay-as-you-go';
-      default:
-        return Uri.https('www.google.com', '/search', {
-          'q': '${trip.destination} official public transport metro tickets',
-        }).toString();
-    }
-  }
-
   Widget _dashboard(List<ItineraryActivity>? activities,
       List<TripReservation>? bookings, {bool activitiesError = false,
       bool bookingsError = false}) {
@@ -683,60 +590,22 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
   }
 
   Widget _travelTools() => Card(
+    margin: EdgeInsets.zero,
     elevation: 0,
     color: Colors.white,
-    margin: EdgeInsets.zero,
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-    child: ExpansionTile(
+    child: ListTile(
       key: const ValueKey('overview-travel-tools'),
-      shape: const Border(),
-      collapsedShape: const Border(),
-      leading: const Icon(Icons.travel_explore_outlined, color: teal),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+      leading: const Icon(Icons.travel_explore_outlined, color: teal, size: 24),
       title: const Text('Travel tools', style: TextStyle(
         color: darkTeal, fontSize: 15, fontWeight: FontWeight.w800)),
-      subtitle: const Text('Find flights, hotels, transport and tickets',
+      subtitle: const Text('Flights, hotels, transport and tickets',
         style: TextStyle(color: muted, fontSize: 12)),
-      childrenPadding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-      children: [
-        _actionCard(
-          icon: Icons.flight_outlined,
-          title: 'Find flights',
-          subtitle: 'Search available flights on Skyscanner',
-          onTap: () => Navigator.push(context, MaterialPageRoute(
-            builder: (_) => TripTravelSearchScreen(trip: trip, flights: true))),
-        ),
-        _actionCard(
-          icon: Icons.hotel_outlined,
-          title: 'Find hotels',
-          subtitle: 'Search available stays on Booking.com',
-          onTap: () => Navigator.push(context, MaterialPageRoute(
-            builder: (_) => TripTravelSearchScreen(trip: trip, flights: false))),
-        ),
-        _actionCard(
-          icon: Icons.directions_car_outlined,
-          title: 'Rent a car',
-          subtitle: 'Compare rentals on Skyscanner',
-          onTap: () => _openExternal('https://www.skyscanner.net/carhire'),
-        ),
-        _actionCard(
-          icon: Icons.train_outlined,
-          title: 'Trains & buses',
-          subtitle: 'Search connections on Omio',
-          onTap: () => _openExternal('https://www.omio.com/'),
-        ),
-        _actionCard(
-          icon: Icons.directions_railway_outlined,
-          title: 'Train tickets',
-          subtitle: 'Find train routes on Trainline',
-          onTap: () => _openExternal('https://www.thetrainline.com/'),
-        ),
-        _actionCard(
-          icon: Icons.directions_transit_outlined,
-          title: 'Metro & local transport',
-          subtitle: 'Local tickets and transit information',
-          onTap: () => _openExternal(_localTransportUrl()),
-        ),
-      ],
+      trailing: const Icon(Icons.chevron_right_rounded, color: teal),
+      onTap: () => Navigator.push(context, MaterialPageRoute(
+        builder: (_) => TripTravelToolsScreen(trip: trip),
+      )),
     ),
   );
 
