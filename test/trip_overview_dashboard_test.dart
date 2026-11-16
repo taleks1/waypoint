@@ -57,7 +57,8 @@ void main() {
         onTripmates: () {},
       ),
     ))));
-    expect(find.text('Loading your itinerary…'), findsOneWidget);
+    expect(find.text('Your itinerary'), findsNothing);
+    expect(find.text('…'), findsNWidgets(2));
     expect(find.text('Loading reservations…'), findsOneWidget);
     expect(find.text('Shared expenses are restricted'), findsOneWidget);
     expect(tester.takeException(), isNull);

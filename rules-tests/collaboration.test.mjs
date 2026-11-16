@@ -218,6 +218,9 @@ test('shared budget targets follow individual view and edit roles', async () => 
   await assertSucceeds(accept(friendDb(), 'edit'));
   await assertSucceeds(getDoc(settings(friendDb())));
   await assertSucceeds(updateDoc(settings(friendDb()), { budgetTargets: { EUR: 300 } }));
+  await assertFails(updateDoc(settings(friendDb()), {
+    memberBudgetTargets: { owner: { EUR: 999 } },
+  }));
   await assertSucceeds(updateDoc(trip(ownerDb()), { expenseAccess: 'owner' }));
   await assertSucceeds(getDoc(settings(friendDb())));
   await assertSucceeds(getDoc(settings(ownerDb())));

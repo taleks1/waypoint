@@ -16,14 +16,13 @@ Future<void> showTripPreferences(BuildContext context, Trip trip, {bool expenses
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
-    builder: (_) => _TripPreferences(trip: trip, expensesOnly: expensesOnly),
+    builder: (_) => _TripPreferences(trip: trip),
   );
 }
 
 class _TripPreferences extends StatelessWidget {
-  const _TripPreferences({required this.trip, required this.expensesOnly});
+  const _TripPreferences({required this.trip});
   final Trip trip;
-  final bool expensesOnly;
 
   @override
   Widget build(BuildContext context) => SafeArea(

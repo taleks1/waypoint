@@ -151,7 +151,7 @@ class TripCityOverview extends StatelessWidget {
             onTap: () => onDaySelected(leg.arrivalDate),
             child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               child: Row(children: [
-                const Icon(Icons.route_outlined, color: _teal, size: 20),
+                const Icon(Icons.alt_route_rounded, color: _teal, size: 20),
                 const SizedBox(width: 9),
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(leg.label, maxLines: 2, overflow: TextOverflow.ellipsis,

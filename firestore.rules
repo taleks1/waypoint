@@ -509,10 +509,23 @@ service cloud.firestore {
           && request.resource.data.createdAt == resource.data.createdAt;
         allow delete: if owner(tripData(tripId)) || editor(tripData(tripId));
       }
-      // Shared trip budgets follow individual roles. Private personal limits do not.
+      // Editors can edit shared targets and currency, never legacy personal targets.
+      // Private per-user limits live under /users/{uid}/personalTripBudgets.
       match /budget/{settingsId} {
         allow read: if settingsId == 'settings' && expenseRead(tripData(tripId));
-        allow create, update, delete: if settingsId == 'settings' && expenseWrite(tripData(tripId));
+        allow create: if settingsId == 'settings' && (
+          owner(tripData(tripId)) ||
+          (editor(tripData(tripId)) &&
+            request.resource.data.keys().hasOnly([
+              'budgetCurrency', 'budgetTargets', 'budgetTargetEUR'
+            ])));
+        allow update: if settingsId == 'settings' && (
+          owner(tripData(tripId)) ||
+          (editor(tripData(tripId)) &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'budgetCurrency', 'budgetTargets', 'budgetTargetEUR'
+            ])));
+        allow delete: if settingsId == 'settings' && owner(tripData(tripId));
       }
       match /expenses/{expenseId} {
         allow read: if expenseRead(tripData(tripId));

@@ -100,7 +100,8 @@ class TripOverviewDashboard extends StatelessWidget {
       Row(children: [
         _metric(Icons.date_range_outlined, '${trip.durationInDays}', 'Days'),
         _metric(Icons.place_outlined,
-          activities == null ? '…' : '${summary.plannedStops}', 'Planned places'),
+          activitiesError ? '—' : activities == null ? '…' : '${summary.plannedStops}',
+          'Planned places'),
         _metric(Icons.confirmation_number_outlined,
           bookings == null ? '…' : '${summary.reservationCount}', 'Reservations'),
       ]),
