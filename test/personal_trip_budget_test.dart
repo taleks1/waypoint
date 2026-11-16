@@ -45,6 +45,25 @@ void main() {
     expect(result.entries.single.share.currency, 'USD');
   });
 
+  test('Everyone total headcount leaves unlisted shares out of personal budgets', () {
+    final shared = <String, dynamic>{
+      'amount': 40.0,
+      'currency': 'EUR',
+      'paidByMemberId': 'me',
+      'splitMode': 'everyone',
+      'splitMemberIds': ['me', 'a'],
+      'splitCount': 4,
+    };
+    final mine = personalBudgetSpending([shared],
+        dataFor: (entry) => entry, members: members, memberId: 'me');
+    final another = personalBudgetSpending([shared],
+        dataFor: (entry) => entry, members: members, memberId: 'a');
+    expect(mine.entries.single.share.amount, 10);
+    expect(another.entries.single.share.amount, 10);
+    expect(mine.unresolvedCount, 0);
+    expect(another.unresolvedCount, 0);
+  });
+
   test('dependent counted in responsible adult personal budget', () {
     final withChild = {
       'amount': 40.0, 'currency': 'EUR', 'paidByMemberId': 'me',
