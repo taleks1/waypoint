@@ -42,6 +42,7 @@ void main() {
     expect(find.text('Colosseum'), findsNothing);
     expect(find.textContaining('EUR 150.00'), findsOneWidget);
     expect(find.textContaining('MKD 2000.00'), findsOneWidget);
+    expect(find.byKey(const ValueKey('overview-reservations-warning')), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.ensureVisible(find.text('View all'));
     await tester.tap(find.text('View all'));
