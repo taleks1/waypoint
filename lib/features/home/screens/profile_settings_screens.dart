@@ -340,6 +340,8 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   final _form = GlobalKey<FormState>();
   String _current = '', _next = '';
   bool _busy = false;
+  String? _currentPasswordError;
+  String? _newPasswordError;
   bool _showCurrent = false, _showNext = false, _showConfirm = false;
 
   Future<void> _save() async {
@@ -350,7 +352,20 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       await widget.onSave(_current, _next);
       if (mounted && ModalRoute.of(context)?.isCurrent == true) Navigator.pop(context, true);
     } catch (error) {
-      if (mounted) _message(context, _errorMessage(error));
+      if (mounted) {
+        final message = _errorMessage(error);
+        if (error is FirebaseAuthException) {
+          setState(() {
+            if (error.code == 'wrong-password' ||
+                error.code == 'invalid-credential') {
+              _currentPasswordError = message;
+            } else if (error.code == 'weak-password') {
+              _newPasswordError = message;
+            }
+          });
+        }
+        _message(context, message);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -360,6 +375,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     required String label, required String keyName, required bool visible,
     required VoidCallback toggle, required ValueChanged<String> onChanged,
     required String? Function(String?) validator, required String autofillHint,
+    String? serverError,
   }) => TextFormField(
     key: Key(keyName), enabled: !_busy, obscureText: !visible,
     autocorrect: false, enableSuggestions: false,
@@ -369,7 +385,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       icon: Icon(visible ? Icons.visibility_off_outlined : Icons.visibility_outlined,
         color: profileMuted),
       onPressed: _busy ? null : toggle,
-    )),
+    )).copyWith(errorText: serverError),
     onChanged: onChanged, validator: validator,
   );
 
@@ -387,13 +403,27 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
           if (widget.hasPassword) ...[
             _passwordField(label: 'Current password', keyName: 'current-password',
               visible: _showCurrent, toggle: () => setState(() => _showCurrent = !_showCurrent),
-              onChanged: (v) => _current = v, autofillHint: AutofillHints.password,
+              onChanged: (v) {
+                _current = v;
+                if (_currentPasswordError != null) {
+                  setState(() => _currentPasswordError = null);
+                }
+              },
+              autofillHint: AutofillHints.password,
+              serverError: _currentPasswordError,
               validator: (v) => v == null || v.isEmpty ? 'Enter your current password.' : null),
             const SizedBox(height: 20),
           ],
           _passwordField(label: 'New password', keyName: 'new-password',
             visible: _showNext, toggle: () => setState(() => _showNext = !_showNext),
-            onChanged: (v) => _next = v, autofillHint: AutofillHints.newPassword,
+            onChanged: (v) {
+              _next = v;
+              if (_newPasswordError != null) {
+                setState(() => _newPasswordError = null);
+              }
+            },
+            autofillHint: AutofillHints.newPassword,
+            serverError: _newPasswordError,
             validator: (v) {
               if ((v ?? '').length < 6) return 'Use at least 6 characters.';
               if (widget.hasPassword && v == _current) return 'Choose a different password.';
