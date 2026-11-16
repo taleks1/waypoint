@@ -16,7 +16,7 @@ import '../services/ai_trip_planner_service.dart';
 import '../services/reservation_import_service.dart';
 import '../services/airport_catalog.dart';
 import '../services/airline_catalog.dart';
-import '../widgets/airline_picker.dart';
+import '../widgets/airline_autocomplete_field.dart';
 import '../services/reservation_place_lookup.dart';
 import '../widgets/reservation_place_autocomplete_field.dart';
 
@@ -843,24 +843,13 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
       key: ValueKey('reservation-place-${_type.name}'),
       controller: _title, trip: widget.trip, date: _date, kind: kind,
       label: label, enabled: !_saving && !_importing,
+      onQueryChanged: (_) => _address.clear(),
       onSelected: (place) => setState(() {
         _title.text = place.name;
         _address.text = place.address;
       }),
     ),
   );
-
-  Future<void> _pickAirline() async {
-    if (_saving || _importing) return;
-    FocusScope.of(context).unfocus();
-    final selected = await showAirlinePicker(context, initialQuery: _provider.text);
-    if (!mounted || selected == null) return;
-    setState(() {
-      _provider.text = selected.name;
-      _selectedAirlineCode = selected.code.isEmpty ? null : selected.code;
-      _flightNumber.text = AirlineCatalog.numberFor(selected, _flightNumber.text);
-    });
-  }
 
   Future<void> _pickAirport(bool arrival) async {
     FocusScope.of(context).unfocus();
@@ -1251,12 +1240,15 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
               ],
               if (_type == ReservationType.flight) ...[
                 _flightRoute(),
-                _pickerField('Airline', _provider.text, 'Choose airline (optional)',
-                  Icons.flight_outlined, _pickAirline,
-                  clear: _provider.text.isEmpty ? null : () => setState(() {
-                    _provider.clear();
-                    _selectedAirlineCode = null;
-                  })),
+                AirlineAutocompleteField(
+                  controller: _provider,
+                  enabled: !_saving && !_importing,
+                  onEdited: () => _selectedAirlineCode = null,
+                  onSelected: (airline) => setState(() {
+                    _selectedAirlineCode = airline.code;
+                    _flightNumber.text = AirlineCatalog.numberFor(airline, _flightNumber.text);
+                  }),
+                ),
                 _field(_flightNumber, 'Flight number (optional)',
                   hint: _selectedAirlineCode == null
                     ? 'e.g. W6 1234' : 'e.g. ${_selectedAirlineCode!} 1234', max: 40),
