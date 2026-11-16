@@ -22,7 +22,7 @@ class TripExpensePayment {
   /// Named dependents/partners whose portions are paid by an existing member.
   final Map<String, List<String>> coveredPeople;
   int get peopleCount => shares.length + coveredPeople.values
-      .fold<int>(0, (count, names) => count + names.length);
+      .fold<int>(0, (total, names) => total + names.length);
   final Set<String> reportedUids;
 
   bool isReported(TripMember member) => !isPaid(member.id) &&
@@ -68,7 +68,7 @@ TripExpensePayment? expensePayment(
     if (names.isNotEmpty) covered.putIfAbsent(id, () => []).addAll(names);
   }
   final peopleCount = resolved.fold<int>(
-    0, (count, person) => count + 1 + person.names.length);
+    0, (total, person) => total + 1 + person.names.length);
   if (peopleCount < 1 || peopleCount > 100) return null;
   // Distribute cents per actual person, then collect dependents' shares
   // under the responsible member. This keeps the original total exact.
