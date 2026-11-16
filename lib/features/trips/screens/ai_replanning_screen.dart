@@ -93,14 +93,6 @@ class _AiReplanningScreenState extends State<AiReplanningScreen> {
     ReplanAction.custom => Icons.edit_note_rounded,
   };
 
-  String _hint(ReplanAction action) => switch (action) {
-    ReplanAction.replace => 'e.g. a museum or a seaside café',
-    ReplanAction.add => 'e.g. a local seafood restaurant',
-    ReplanAction.optimize => 'e.g. less walking',
-    ReplanAction.relax => 'e.g. keep the museum',
-    ReplanAction.custom => 'What would you like to change?',
-  };
-
   void _selectAction(ReplanAction action) {
     setState(() {
       _action = action;
