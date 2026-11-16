@@ -1224,8 +1224,8 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
                 ),
                 const SizedBox(height: 12),
               ],
-              if (_placeKind case final kind?)
-                _placeNameField(kind,
+              if (_placeKind != null)
+                _placeNameField(_placeKind!,
                   _type == ReservationType.accommodation ? 'Hotel or accommodation name' :
                   _type == ReservationType.restaurant ? 'Restaurant or cafe name' :
                   _type == ReservationType.activity ? 'Activity or attraction name' :

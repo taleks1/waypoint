@@ -13,6 +13,8 @@ void main() {
     expect(ReservationPlaceKind.restaurant.categories, contains('catering.restaurant'));
     expect(ReservationPlaceKind.activity.categories, contains('tourism.sights'));
     expect(ReservationPlaceKind.transportStop.categories, contains('public_transport'));
+    expect(ReservationPlaceKind.carRental.categories, contains('rental.car'));
+    expect(ReservationPlaceKind.taxi.categories, contains('service.taxi'));
   });
 
   test('matching places are de-duplicated and filtered by typed name', () {
