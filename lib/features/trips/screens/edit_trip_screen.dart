@@ -122,15 +122,16 @@ class _EditTripScreenState extends State<EditTripScreen> {
         !today.isAfter(DateUtils.dateOnly(widget.trip.endDate));
   }
 
-  bool get _canEditDeparture => !_isSaving &&
-      (_canChangeDestination || (!_usesAllocation && !_isHappening));
+  bool get _canEditDeparture => !_isSaving && _canChangeDestination;
 
   bool get _canEditReturn => !_isSaving &&
-      (_canChangeDestination || (_isHappening && (!_usesAllocation || widget.trip.citySchedule != null)) || !_usesAllocation);
+      (_canChangeDestination || _isHappening);
 
   Future<void> _pickDate({required bool isStart}) async {
     if (isStart ? !_canEditDeparture : !_canEditReturn) return;
-    final firstDate = isStart ? DateTime(2020)
+    final today = DateUtils.dateOnly(DateTime.now());
+    final firstDate = isStart
+        ? DateTime(today.year, today.month, today.day + 1)
         : _isHappening ? DateUtils.dateOnly(widget.trip.endDate) : _startDate;
     final initial = isStart ? _startDate : _endDate;
     final picked = await showDatePicker(
@@ -365,6 +366,19 @@ class _EditTripScreenState extends State<EditTripScreen> {
         const SnackBar(
           content: Text('Return date cannot be before departure date.'),
         ),
+      );
+      return;
+    }
+
+    final dateError = TripEditPlan.dateEditError(
+      oldStart: widget.trip.startDate,
+      oldEnd: widget.trip.endDate,
+      newStart: _startDate,
+      newEnd: _endDate,
+    );
+    if (dateError != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(dateError)),
       );
       return;
     }
