@@ -1004,7 +1004,7 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
               : IconButton(tooltip: 'Clear $label', onPressed: _saving || _importing ? null : clear,
                   icon: const Icon(Icons.close_rounded, size: 18, color: _muted)),
         ),
-        child: Text(value.isEmpty ? hint : value, maxLines: 2,
+        child: Text(value, maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(color: value.isEmpty ? _muted : _dark,
               fontSize: 14, fontWeight: FontWeight.w600)),
@@ -1454,7 +1454,7 @@ class _ReservationImportDialogState extends State<_ReservationImportDialog> {
       const SizedBox(height: 12),
       TextField(controller: _text, minLines: 4, maxLines: 8, maxLength: 4000,
         onChanged: (_) => setState(() {}),
-        decoration: const InputDecoration(hintText: 'Paste flight or hotel details…', border: OutlineInputBorder())),
+        decoration: const InputDecoration(labelText: 'Booking details *', border: OutlineInputBorder())),
     ]),
     actions: [
       TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),

@@ -260,7 +260,7 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                     textInputAction: TextInputAction.search,
                     onSubmitted: (_) => _load(),
                     decoration: InputDecoration(
-                      hintText: 'Search places in $_city',
+                      labelText: 'Search places in $_city',
                       prefixIcon: const Icon(Icons.search_rounded, color: _teal),
                       suffixIcon: IconButton(
                         tooltip: 'Clear search',

@@ -73,7 +73,7 @@ class _AirportPickerScreenState extends State<AirportPickerScreen> {
             controller: _search,
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
-              hintText: 'Airport, city, country or IATA code',
+              labelText: 'Search airport or city',
               prefixIcon: const Icon(Icons.search, color: _teal),
               suffixIcon: _search.text.isEmpty ? null : IconButton(
                 tooltip: 'Clear search', icon: const Icon(Icons.close),

@@ -90,7 +90,7 @@ Future<String?> showTripCurrencyPicker(BuildContext context, String current) {
                       onChanged: (value) => setSheetState(() => query = value),
                       decoration: const InputDecoration(
                         prefixIcon: Icon(Icons.search),
-                        hintText: 'Search currency code or name',
+                        labelText: 'Search currency',
                       ),
                     ),
                   ),

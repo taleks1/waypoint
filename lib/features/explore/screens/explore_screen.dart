@@ -823,7 +823,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
             focusNode: _searchFocus,
             onChanged: _searchDestinations,
             decoration: InputDecoration(
-              hintText: 'Search city or destination...',
+              labelText: 'Search city or destination',
               prefixIcon: const Icon(Icons.search_rounded, color: teal),
               suffixIcon: _isSearching
                   ? const Padding(
@@ -1071,7 +1071,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       onChanged: (value) =>
                           setSheetState(() => query = value),
                       decoration: const InputDecoration(
-                        hintText: 'Search pizza, museums, bridges...',
+                        labelText: 'Search categories',
                         prefixIcon: Icon(Icons.search, color: teal),
                       ),
                     ),
@@ -1338,7 +1338,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         textInputAction: TextInputAction.search,
         onSubmitted: (_) => _reloadSelectedPlaces(),
         decoration: InputDecoration(
-          hintText: 'Search places by name...',
+          labelText: 'Search places by name',
           prefixIcon: const Icon(Icons.search_rounded, color: teal),
           suffixIcon: _placeQuery.isEmpty
               ? null

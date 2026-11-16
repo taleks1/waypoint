@@ -323,7 +323,7 @@ class _AiReplanningScreenState extends State<AiReplanningScreen> {
               maxLines: 3,
               onChanged: (_) => setState(() => _error = null),
               decoration: InputDecoration(
-                hintText: _hint(action), filled: true, fillColor: Colors.white,
+                labelText: action == ReplanAction.custom ? 'Your request *' : 'Preferences (optional)', filled: true, fillColor: Colors.white,
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
                 counterText: '',
               ),

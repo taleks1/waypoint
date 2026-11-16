@@ -701,9 +701,8 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
   static const _canvas = Color(0xFFF0F7FA);
   static const _line = Color(0xFFE0EBEF);
 
-  InputDecoration _fieldDecoration(String hint) => InputDecoration(
-    hintText: hint,
-    hintStyle: const TextStyle(color: _muted, fontSize: 14),
+  InputDecoration _fieldDecoration(String label) => InputDecoration(
+    labelText: label,
     filled: true,
     fillColor: const Color(0xFFF7FAFB),
     contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
@@ -982,8 +981,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
             },
             textCapitalization: TextCapitalization.sentences,
             textInputAction: TextInputAction.next,
-            decoration: _fieldDecoration(widget.additionalReservationExpense
-                ? 'e.g. Extra luggage or room upgrade' : 'e.g. Dinner in Paris')
+            decoration: _fieldDecoration('Description *')
               .copyWith(errorText: _descriptionInvalid ? 'Description is required.' : null),
             style: const TextStyle(color: darkTeal, fontSize: 15),
           ),
@@ -1085,7 +1083,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
             textCapitalization: TextCapitalization.sentences,
             minLines: 3,
             maxLines: 5,
-            decoration: _fieldDecoration('Add a note or link...'),
+            decoration: _fieldDecoration('Notes (optional)'),
             style: const TextStyle(color: darkTeal, fontSize: 14),
           ),
         ]),

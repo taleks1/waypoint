@@ -230,7 +230,7 @@ class _WholeTripReplanningScreenState extends State<WholeTripReplanningScreen> {
         TextField(
           controller: _controller, enabled: !_busy, maxLength: 1000, maxLines: 4,
           onChanged: (_) => setState(() => _error = null),
-          decoration: InputDecoration(hintText: _hint, filled: true,
+          decoration: InputDecoration(labelText: 'Preferences (optional)', filled: true,
             fillColor: Colors.white, counterText: '',
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(16))),
         ),

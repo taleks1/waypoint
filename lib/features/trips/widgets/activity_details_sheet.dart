@@ -63,9 +63,8 @@ class _ActivityDetailsSheetState extends State<_ActivityDetailsSheet> {
     Navigator.pop(context, (title: _title.trim(), description: _description.trim()));
   }
 
-  InputDecoration _decoration(String hint) => InputDecoration(
-    hintText: hint,
-    hintStyle: const TextStyle(color: _muted, fontSize: 14),
+  InputDecoration _decoration(String label) => InputDecoration(
+    labelText: label,
     filled: true,
     fillColor: _field,
     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -145,7 +144,7 @@ class _ActivityDetailsSheetState extends State<_ActivityDetailsSheet> {
                   maxLines: notesOnly ? 7 : 5,
                   keyboardType: TextInputType.multiline,
                   textCapitalization: TextCapitalization.sentences,
-                  decoration: _decoration('Add a reminder, link or something to remember…'),
+                  decoration: _decoration('Notes (optional)'),
                   onChanged: (value) => _description = value,
                 ),
                 const SizedBox(height: 22),

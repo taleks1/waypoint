@@ -47,7 +47,7 @@ class _AirlinePickerState extends State<_AirlinePicker> {
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
                 prefixIcon: const Icon(Icons.search, color: _teal),
-                hintText: 'Airline name or code',
+                labelText: 'Search airline name or code',
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(13)),
               ),
             )),

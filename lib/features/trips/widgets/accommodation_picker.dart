@@ -103,7 +103,7 @@ class _AccommodationPickerState extends State<_AccommodationPicker> {
             controller: _query, autofocus: true, textInputAction: TextInputAction.search,
             onChanged: _changed, onSubmitted: (_) => _search(),
             decoration: InputDecoration(
-              hintText: 'Hotel, guesthouse, apartment…',
+              labelText: 'Search accommodations',
               prefixIcon: const Icon(Icons.search, color: _teal),
               suffixIcon: IconButton(tooltip: 'Search', icon: const Icon(Icons.arrow_forward_rounded),
                 onPressed: _search),
