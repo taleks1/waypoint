@@ -54,6 +54,54 @@ void main() {
     expect(needsPaymentAttention(settled, members, 'owner'), isFalse);
   });
 
+  test('Everyone: 40 EUR split four ways with only two listed members', () {
+    final shared = <String, dynamic>{
+      'amount': 40.0,
+      'currency': 'EUR',
+      'splitMode': 'everyone',
+      'paidByMemberId': 'owner',
+      'splitMemberIds': ['owner', 'friend'],
+      'splitCount': 4,
+      'splitExtraPeople': <String, dynamic>{},
+    };
+    final payment = expensePayment(shared, members)!;
+    expect(payment.peopleCount, 4);
+    expect(payment.shares, {'owner': 10.0, 'friend': 10.0});
+    expect(payment.unassignedCount, 2);
+    expect(payment.unassignedAmount, 20.0);
+    expect(payment.unpaidCount, 1);
+    expect(payment.dueFor('friend'), 10);
+    expect(unpaidExpenseTotals([shared], members, 'friend'), {'EUR': 10.0});
+    expect(personalExpenseBalances([shared], members, 'owner')['friend'],
+      {'EUR': 10.0});
+    expect(payment.shares.values.reduce((a, b) => a + b) +
+      payment.unassignedAmount, 40.0);
+    final settled = {...shared, 'settledMemberIds': ['friend']};
+    expect(expensePayment(settled, members)!.unpaidCount, 0);
+    expect(expensePayment(settled, members)!.unassignedAmount, 20.0);
+    expect(retainedSettlements(settled, {...shared, 'title': 'Train'}, members),
+      ['friend']);
+    expect(retainedSettlements(settled, {...shared, 'splitCount': 2}, members),
+      isEmpty);
+  });
+
+  test('Everyone supports rounding without charging unlisted shares', () {
+    final shared = <String, dynamic>{
+      'amount': 10.01,
+      'currency': 'EUR',
+      'paidByMemberId': 'owner',
+      'splitMemberIds': ['owner', 'friend'],
+      'splitCount': 4,
+    };
+    final payment = expensePayment(shared, members)!;
+    expect(payment.shares, {'owner': 2.51, 'friend': 2.50});
+    expect(payment.unassignedCount, 2);
+    expect(payment.unassignedAmount, 5);
+    expect(payment.shares.values.reduce((a, b) => a + b) +
+      payment.unassignedAmount, closeTo(10.01, 0.0001));
+    expect(expensePayment({...shared, 'splitCount': 1}, members), isNull);
+  });
+
   test('dependent and partner shares are collected under their responsible member', () {
     final withChild = <String, dynamic>{
       'amount': 40.0, 'currency': 'EUR', 'paidByMemberId': 'owner',
