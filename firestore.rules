@@ -7,7 +7,7 @@ service cloud.firestore {
       return signedIn() && request.auth.uid in data.get('collaboratorIds', []);
     }
     function editor(data) {
-      return member(data) && data.get('tripmateAccess', 'edit') == 'edit'
+      return member(data)
         && data.get('collaborators', {}).get(request.auth.uid, {}).get('role', 'view') == 'edit';
     }
     // Departure is stored as a local calendar midnight timestamp.
@@ -121,11 +121,13 @@ service cloud.firestore {
     function invitePath(id) {
       return /databases/$(database)/documents/tripInvitations/$(id);
     }
+    // Shared expenses are visible to accepted tripmates; only editors write.
+    // Private purchases remain isolated under the owner's /users/{uid} path.
     function expenseRead(data) {
-      return owner(data) || (member(data) && data.get('expenseAccess', 'view') != 'owner');
+      return owner(data) || member(data);
     }
     function expenseWrite(data) {
-      return owner(data) || (editor(data) && data.get('expenseAccess', 'view') == 'edit');
+      return owner(data) || editor(data);
     }
     // Owner may change/remove existing collaborators, not grant membership
     // directly. Adding oneself requires the paired invitation acceptance.
@@ -507,18 +509,14 @@ service cloud.firestore {
           && request.resource.data.createdAt == resource.data.createdAt;
         allow delete: if owner(tripData(tripId)) || editor(tripData(tripId));
       }
-      // Budget targets and currency are private when expense access is owner-only.
+      // Shared trip budgets follow individual roles. Private personal limits do not.
       match /budget/{settingsId} {
         allow read: if settingsId == 'settings' && expenseRead(tripData(tripId));
-        allow create, update, delete: if settingsId == 'settings' && owner(tripData(tripId));
+        allow create, update, delete: if settingsId == 'settings' && expenseWrite(tripData(tripId));
       }
       match /expenses/{expenseId} {
         allow read: if expenseRead(tripData(tripId));
-        allow create, delete: if expenseWrite(tripData(tripId));
-        allow update: if expenseWrite(tripData(tripId))
-          || (expenseRead(tripData(tripId)) &&
-            (reportOwnPayment(resource.data, request.resource.data)
-              || confirmOwnExpense(resource.data, request.resource.data)));
+        allow create, update, delete: if expenseWrite(tripData(tripId));
       }
     }
     match /tripInvitations/{invitationId} {

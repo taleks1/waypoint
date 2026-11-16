@@ -89,23 +89,24 @@ test('cannot upgrade invited role, change trip data during acceptance, or join a
   await assertFails(accept(dbFor('other', 'other@example.test'), 'view', 'other'));
   await assertSucceeds(accept(dbFor(uid, email, false)));
 });
-test('editor respects global preferences, expense permissions, and revocation', async () => {
+test('can edit manages shared itinerary, expenses and budget despite old global flags', async () => {
   await invite('edit');
   await assertSucceeds(accept(friendDb(), 'edit'));
   const activity = doc(friendDb(), 'trips', tripId, 'activities', 'a1');
   const expense = doc(friendDb(), 'trips', tripId, 'expenses', 'e1');
+  const settings = doc(friendDb(), 'trips', tripId, 'budget', 'settings');
   await assertSucceeds(updateDoc(activity, { title: 'New stop' }));
-  await assertFails(updateDoc(expense, { amount: 20 }));
-  await assertSucceeds(updateDoc(trip(ownerDb()), { expenseAccess: 'edit' }));
-  await assertSucceeds(updateDoc(expense, { amount: 20 }));
-  await assertSucceeds(updateDoc(trip(ownerDb()), { tripmateAccess: 'view' }));
-  await assertFails(updateDoc(activity, { title: 'Denied' }));
-  await assertFails(updateDoc(expense, { amount: 30 }));
-  await assertSucceeds(updateDoc(trip(ownerDb()), { expenseAccess: 'owner' }));
-  await assertFails(getDoc(expense));
+  await assertSucceeds(setDoc(expense, { amount: 20 }));
+  await assertSucceeds(updateDoc(expense, { amount: 30 }));
+  await assertSucceeds(setDoc(settings, { budgetTargets: { EUR: 300 } }));
+  await assertSucceeds(updateDoc(trip(ownerDb()), { tripmateAccess: 'view', expenseAccess: 'owner' }));
+  await assertSucceeds(updateDoc(activity, { title: 'Updated stop' }));
+  await assertSucceeds(updateDoc(expense, { amount: 40 }));
+  await assertSucceeds(updateDoc(settings, { budgetTargets: { EUR: 350 } }));
   await assertSucceeds(updateDoc(trip(ownerDb()), { collaboratorIds: [], collaborators: {} }));
   await assertFails(getDoc(trip(friendDb())));
   await assertFails(getDoc(activity));
+  await assertFails(getDoc(expense));
 });
 test('cancelled invitation cannot be accepted; owner cannot bypass acceptance', async () => {
   await invite();
@@ -206,7 +207,7 @@ test('owner can replace email fallback with full name, not another email', async
   await assertSucceeds(accept(friendDb()));
 });
 
-test('budget targets follow expense read permissions and are owner-managed', async () => {
+test('shared budget targets follow individual view and edit roles', async () => {
   const settings = (db) => doc(db, 'trips', tripId, 'budget', 'settings');
   await assertSucceeds(setDoc(settings(ownerDb()), {
     budgetTargets: { EUR: 200 }, memberBudgetTargets: { owner: { EUR: 100 } },
@@ -215,16 +216,16 @@ test('budget targets follow expense read permissions and are owner-managed', asy
   await invite('edit');
   await assertSucceeds(accept(friendDb(), 'edit'));
   await assertSucceeds(getDoc(settings(friendDb())));
-  await assertFails(updateDoc(settings(friendDb()), { budgetTargets: { EUR: 300 } }));
+  await assertSucceeds(updateDoc(settings(friendDb()), { budgetTargets: { EUR: 300 } }));
   await assertSucceeds(updateDoc(trip(ownerDb()), { expenseAccess: 'owner' }));
-  await assertFails(getDoc(settings(friendDb())));
+  await assertSucceeds(getDoc(settings(friendDb())));
   await assertSucceeds(getDoc(settings(ownerDb())));
   await assertFails(updateDoc(trip(ownerDb()), { budgetTargetEUR: 123 }));
   await assertSucceeds(updateDoc(trip(ownerDb()), { expenseAccess: 'edit' }));
   await assertSucceeds(getDoc(settings(friendDb())));
 });
 
-test('viewer can report their own payment but cannot settle or edit an expense', async () => {
+test('can view sees shared costs but cannot report, settle or edit them', async () => {
   await invite('view');
   await assertSucceeds(accept(friendDb(), 'view'));
   const expense = (db) => doc(db, 'trips', tripId, 'expenses', 'payment');
@@ -232,7 +233,8 @@ test('viewer can report their own payment but cannot settle or edit an expense',
     amount: 90, paidByMemberId: ownerUid, paidByUid: ownerUid,
     splitMemberIds: [ownerUid, uid], settledMemberIds: [], paymentReports: {},
   }));
-  await assertSucceeds(updateDoc(expense(friendDb()), { ['paymentReports.' + uid]: true }));
+  await assertSucceeds(getDoc(expense(friendDb())));
+  await assertFails(updateDoc(expense(friendDb()), { ['paymentReports.' + uid]: true }));
   await assertFails(updateDoc(expense(friendDb()), { 'paymentReports.owner': true }));
   await assertFails(updateDoc(expense(friendDb()), { settledMemberIds: [uid] }));
   await assertFails(updateDoc(expense(friendDb()), { amount: 1, ['paymentReports.' + uid]: true }));
@@ -241,7 +243,7 @@ test('viewer can report their own payment but cannot settle or edit an expense',
   await assertFails(updateDoc(expense(friendDb()), { ['paymentReports.' + uid]: true }));
 });
 
-test('view-only original payer can confirm shares, not change the expense', async () => {
+test('view-only original payer still cannot change payment status', async () => {
   await invite('view');
   await assertSucceeds(accept(friendDb(), 'view'));
   const expense = (db) => doc(db, 'trips', tripId, 'expenses', 'payer');
@@ -249,7 +251,7 @@ test('view-only original payer can confirm shares, not change the expense', asyn
     amount: 90, paidByMemberId: uid, paidByUid: uid,
     splitMemberIds: [ownerUid, uid], settledMemberIds: [], paymentReports: { owner: true },
   }));
-  await assertSucceeds(updateDoc(expense(friendDb()), {
+  await assertFails(updateDoc(expense(friendDb()), {
     settledMemberIds: [ownerUid], paymentReports: {}, updatedAt: serverTimestamp(),
   }));
   await assertFails(updateDoc(expense(friendDb()), {
@@ -402,11 +404,11 @@ test('reservation access follows trip roles and keeps expense access separate', 
   await assertSucceeds(updateDoc(trip(ownerDb()), { ['collaborators.' + uid + '.role']: 'edit' }));
   await assertSucceeds(updateDoc(reservationRef(friendDb()), { title: 'Updated flight', updatedAt: serverTimestamp() }));
   await assertSucceeds(setDoc(reservationRef(friendDb(), 'booking2'), reservationData()));
-  await assertFails(setDoc(doc(friendDb(), 'trips', tripId, 'expenses', 'private'), { amount: 5 }));
+  await assertSucceeds(setDoc(doc(friendDb(), 'trips', tripId, 'expenses', 'shared'), { amount: 5 }));
   await assertSucceeds(deleteDoc(reservationRef(friendDb(), 'booking2')));
   await assertSucceeds(updateDoc(trip(ownerDb()), { tripmateAccess: 'view' }));
-  await assertFails(deleteDoc(reservationRef(friendDb())));
-  await assertSucceeds(deleteDoc(reservationRef(ownerDb())));
+  await assertSucceeds(deleteDoc(reservationRef(friendDb())));
+  await assertFails(getDoc(reservationRef(friendDb())));
 });
 
 test('reservation validation rejects unknown types, invalid times and injected fields', async () => {

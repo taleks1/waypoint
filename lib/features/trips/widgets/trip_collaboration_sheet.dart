@@ -31,111 +31,45 @@ class _TripPreferences extends StatefulWidget {
 }
 
 class _TripPreferencesState extends State<_TripPreferences> {
-  bool _busy = false;
-
-  Future<void> _save(String field, String value) async {
-    if (_busy) return;
-    setState(() => _busy = true);
-    try {
-      if (field == 'expenseAccess' && value == 'owner') {
-        await TripBudgetSettingsService().migrate(widget.trip.id);
-      }
-      await FirebaseFirestore.instance.collection('trips')
-          .doc(widget.trip.id).update({field: value});
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not save preferences: $error')),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
   @override
-  Widget build(BuildContext context) {
-    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance.collection('trips').doc(widget.trip.id).snapshots(),
-      builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          return const Padding(padding: EdgeInsets.all(24),
-            child: Text('Could not load trip preferences.'));
-        }
-        if (!snapshot.hasData) {
-          return const SizedBox(height: 150, child: Center(child: CircularProgressIndicator()));
-        }
-        final data = snapshot.data!.data() ?? {};
-        final access = data['tripmateAccess'] == 'view' ? 'view' : 'edit';
-        final expenses = data['expenseAccess'] as String? ?? 'view';
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(widget.expensesOnly ? 'Expense settings' : 'Trip preferences',
-                  style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 18),
-              if (!widget.expensesOnly) ...[
-              const Text('Tripmate permissions', style: TextStyle(fontWeight: FontWeight.w700)),
-              const SizedBox(height: 6),
-              DropdownButtonFormField<String>(
-                isExpanded: true,
-                key: ValueKey(access),
-                initialValue: access,
-                items: const [
-                  DropdownMenuItem(value: 'view', child: Text('View only for all tripmates')),
-                  DropdownMenuItem(value: 'edit', child: Text('Allow individual Edit roles')),
-                ],
-                onChanged: _busy ? null : (value) {
-                  if (value != null) _save('tripmateAccess', value);
-                },
-              ),
-              const SizedBox(height: 8),
-              const Text('Individual View roles stay read-only. View only overrides every Edit role.'),
-              const SizedBox(height: 20),
-              ],
-              if (!widget.expensesOnly)
-              const Text('Expense settings', style: TextStyle(fontWeight: FontWeight.w700)),
-              const SizedBox(height: 6),
-              DropdownButtonFormField<String>(
-                isExpanded: true,
-                key: ValueKey(expenses),
-                initialValue: ['owner', 'view', 'edit'].contains(expenses) ? expenses : 'view',
-                items: const [
-                  DropdownMenuItem(value: 'owner', child: Text('Only owner sees expenses')),
-                  DropdownMenuItem(value: 'view', child: Text('Tripmates can view expenses')),
-                  DropdownMenuItem(value: 'edit', child: Text('Editors can manage expenses')),
-                ],
-                onChanged: _busy ? null : (value) {
-                  if (value != null) _save('expenseAccess', value);
-                },
-              ),
-              const SizedBox(height: 12),
-              const Text('These settings control expenses and budget targets. Tripmate names and basic trip information are shared.'),
-              const SizedBox(height: 15),
-              SizedBox(width: double.infinity,
-                child: FilledButton(onPressed: _busy ? null : () => Navigator.pop(context),
-                    child: const Text('Done'))),
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
-
-Future<void> showTripCollaborators(BuildContext context, Trip trip) {
-  if (!trip.isOwner) return Future<void>.value();
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: true,
-    backgroundColor: const Color(0xFFF0F7FA),
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
-    builder: (_) => _TripCollaborators(trip: trip),
+  Widget build(BuildContext context) => SafeArea(
+    top: false,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 25),
+      child: Column(mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Trip permissions', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 16),
+        const ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(Icons.edit_calendar_outlined, color: Color(0xFF087E8B)),
+          title: Text('Can edit'),
+          subtitle: Text('Plan the trip and manage shared activities, reservations, expenses and group budget.'),
+        ),
+        const ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(Icons.visibility_outlined, color: Color(0xFF087E8B)),
+          title: Text('Can view'),
+          subtitle: Text('Read the trip, itinerary, reservations and shared costs, without changing them.'),
+        ),
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 10),
+          child: Text('Private personal expenses and budgets stay visible only to their owner. '
+            'Invitations, member roles and trip deletion remain owner controls.',
+            style: TextStyle(color: Color(0xFF527487), fontSize: 12, height: 1.4)),
+        ),
+        SizedBox(width: double.infinity, child: FilledButton.icon(
+          onPressed: () async {
+            Navigator.pop(context);
+            if (widget.trip.isOwner) {
+              await showTripCollaborators(context, widget.trip);
+            }
+          },
+          icon: const Icon(Icons.people_outline_rounded),
+          label: Text(widget.trip.isOwner ? 'Manage tripmates' : 'Done'),
+        )),
+      ]),
+    ),
   );
 }
 
