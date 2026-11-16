@@ -48,6 +48,41 @@ void main() {
     expect(reservationOpens, 1);
   });
 
+  testWidgets('overview warns when a hotel is outside edited trip dates', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 850));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    var opened = 0;
+    final oldHotel = TripReservation(
+      id: 'old-hotel',
+      type: ReservationType.accommodation,
+      title: 'Old Rome hotel',
+      date: DateTime(2026, 11, 30),
+      endDate: DateTime(2026, 12, 3),
+    );
+    await tester.pumpWidget(MaterialApp(home: Scaffold(
+      body: SingleChildScrollView(child: TripOverviewDashboard(
+        trip: trip,
+        now: DateTime(2026, 12, 2),
+        activities: const [],
+        bookings: [oldHotel],
+        onOpenDay: (_) {},
+        onItinerary: () {},
+        onExplore: () {},
+        onMap: () {},
+        onBudget: () {},
+        onReservations: () => opened++,
+        onTripmates: () {},
+      )),
+    )));
+    expect(find.byKey(const ValueKey('overview-reservations-warning')), findsOneWidget);
+    expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
+    expect(find.text('1 reservation needs review'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('overview-reservations-warning')));
+    await tester.tap(find.byKey(const ValueKey('overview-reservations-warning')));
+    expect(opened, 1);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('dashboard shows safe loading and expense restrictions', (tester) async {
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(
       child: TripOverviewDashboard(
