@@ -38,7 +38,9 @@ class _AirlineAutocompleteFieldState extends State<AirlineAutocompleteField> {
   }
 
   void _onFocusChanged() {
-    if (mounted) setState(() => _show = _focus.hasFocus);
+    if (!mounted) return;
+    if (_focus.hasFocus) _selected = false;
+    setState(() => _show = _focus.hasFocus);
   }
 
   @override

@@ -89,8 +89,9 @@ class _ReservationPlaceAutocompleteFieldState extends State<ReservationPlaceAuto
       _cancel();
       if (mounted) setState(() => _show = false);
     } else {
+      _selected = false;
       setState(() => _show = true);
-      if (!_selected && widget.controller.text.trim().length >= 3) {
+      if (widget.controller.text.trim().length >= 3) {
         _schedule(widget.controller.text);
       }
     }
