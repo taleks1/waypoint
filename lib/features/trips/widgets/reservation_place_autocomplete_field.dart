@@ -120,8 +120,12 @@ class _ReservationPlaceAutocompleteFieldState extends State<ReservationPlaceAuto
     final token = ++_generation;
     final scope = ReservationPlaceSearchScope.fromTrip(widget.trip, widget.date);
     if (!scope.hasCoordinates) {
-      if (mounted) setState(() { _loading = false;
-        _error = 'No coordinates for this destination. Enter manually.'; });
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = 'No coordinates for this destination. Enter manually.';
+        });
+      }
       return;
     }
     setState(() => _loading = true);
