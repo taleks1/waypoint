@@ -134,7 +134,6 @@ class _LoginScreenState extends State<LoginScreen> {
     if (email.isEmpty ||
         !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
       setState(() => _emailError = 'Enter a valid email address.');
-      _formKey.currentState?.validate();
       _showMessage('Enter your valid email address first.');
       return;
     }
