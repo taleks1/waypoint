@@ -1272,7 +1272,9 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
       TextField(
         controller: _budgetController,
         onChanged: (_) {
-          if (_budgetInvalid) setState(() => _budgetInvalid = false);
+          if (_budgetInvalid) {
+            setState(() => _budgetInvalid = false);
+          }
         },
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         decoration: InputDecoration(

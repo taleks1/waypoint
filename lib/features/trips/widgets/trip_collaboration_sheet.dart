@@ -265,7 +265,9 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
                   TextField(controller: _email, enabled: !_busy,
                     keyboardType: TextInputType.emailAddress,
                     onChanged: (_) {
-                      if (_emailInvalid) setState(() => _emailInvalid = false);
+                      if (_emailInvalid) {
+                        setState(() => _emailInvalid = false);
+                      }
                     },
                     decoration: InputDecoration(
                       labelText: 'Email address *',

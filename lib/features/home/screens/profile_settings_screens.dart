@@ -316,7 +316,9 @@ class _AccountValueScreenState extends State<_AccountValueScreen> {
           .copyWith(errorText: _serverError),
         onChanged: (v) {
           _value = v;
-          if (_serverError != null) setState(() => _serverError = null);
+          if (_serverError != null) {
+            setState(() => _serverError = null);
+          }
         },
         validator: (v) => widget.validator(v ?? ''),
       ))),

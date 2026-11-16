@@ -27,7 +27,9 @@ class _SavedPlacesScreenState extends State<SavedPlacesScreen> {
     if (place.imageUrl.startsWith('https://')) {
       return Future.value(place.imageUrl);
     }
-    if (place.id.isEmpty) return Future.value(null);
+    if (place.id.isEmpty) {
+      return Future.value(null);
+    }
     return _images.putIfAbsent(place.id, () => _placeService.getPlaceImage(place.id));
   }
 

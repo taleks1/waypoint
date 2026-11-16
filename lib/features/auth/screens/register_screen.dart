@@ -289,7 +289,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     TextFormField(
                       controller: _emailController,
                       onChanged: (_) {
-                        if (_emailError != null) setState(() => _emailError = null);
+                        if (_emailError != null) {
+                          setState(() => _emailError = null);
+                        }
                       },
                       keyboardType: TextInputType.emailAddress,
                       textInputAction: TextInputAction.next,
@@ -319,7 +321,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     TextFormField(
                       controller: _passwordController,
                       onChanged: (_) {
-                        if (_passwordError != null) setState(() => _passwordError = null);
+                        if (_passwordError != null) {
+                          setState(() => _passwordError = null);
+                        }
                       },
                       obscureText: _obscurePassword,
                       textInputAction: TextInputAction.next,
