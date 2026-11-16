@@ -13,11 +13,13 @@ class AirlineAutocompleteField extends StatefulWidget {
     super.key,
     required this.controller,
     required this.onSelected,
+    this.onEdited,
     this.enabled = true,
   });
 
   final TextEditingController controller;
   final ValueChanged<AirlineEntry> onSelected;
+  final VoidCallback? onEdited;
   final bool enabled;
 
   @override
@@ -66,7 +68,10 @@ class _AirlineAutocompleteFieldState extends State<AirlineAutocompleteField> {
           controller: widget.controller, focusNode: _focus, enabled: widget.enabled,
           textCapitalization: TextCapitalization.words,
           textInputAction: TextInputAction.next,
-          onChanged: (_) => setState(() => _selected = false),
+          onChanged: (_) {
+            widget.onEdited?.call();
+            setState(() => _selected = false);
+          },
           decoration: InputDecoration(
             labelText: 'Airline (optional)',
             hintText: 'Start typing airline name or code',
