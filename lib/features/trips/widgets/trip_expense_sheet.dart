@@ -990,7 +990,9 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
       return '$count ${count == 1 ? 'person' : 'people'} selected';
     }
     final perPerson = amount / count;
-    return '$count people · ${formatTripMoney(perPerson, _currency)} per person (approx.)';
+    final unassigned = count - ids.length;
+    return '$count people · ${formatTripMoney(perPerson, _currency)} each'
+        '${unassigned > 0 ? ' · $unassigned unassigned' : ''}';
   }
 
   Widget _buildEditor(List<TripMember> members) {
