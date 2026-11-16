@@ -180,7 +180,10 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
       isReservationExpense(expense.data(), booking.id)).toList();
     final totals = reservationExpenseTotals(linked.map((expense) => expense.data()), booking.id);
     final route = [booking.from, booking.to].where((v) => v.isNotEmpty).join(' → ');
-    final needsReview = booking.intercity && !IntercityLeg.forSchedule(trip.citySchedule, trip.startDate).any((leg) => leg.matches(booking));
+    final needsReview = booking.outsideTripDates(trip.startDate, trip.endDate) ||
+        (booking.intercity &&
+        !IntercityLeg.forSchedule(trip.citySchedule, trip.startDate)
+            .any((leg) => leg.matches(booking)));
     return Card(
       key: ValueKey(booking.id),
       elevation: 0,
@@ -340,6 +343,15 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
                               ? 'Shortlist flights and stays. These are not confirmed bookings and prices may change.'
                               : 'Keep all your travel confirmations together.', style: const TextStyle(color: _muted)),
                           const SizedBox(height: 16),
+                          if (!widget.options && bookings.any((booking) =>
+                              booking.outsideTripDates(trip.startDate, trip.endDate)))
+                            const Padding(
+                              padding: EdgeInsets.only(bottom: 12),
+                              child: Text('Some reservations are outside your current trip dates. '
+                                  'Their original booking dates have been preserved. '
+                                  'Review or update them with the provider before editing the saved details.',
+                                style: TextStyle(color: Color(0xFF9A5B12), height: 1.4)),
+                            ),
                           if (!widget.options && IntercityLeg.needingReview(IntercityLeg.forSchedule(trip.citySchedule, trip.startDate), bookings).isNotEmpty)
                             const Padding(padding: EdgeInsets.only(bottom: 12), child: Text('Some intercity reservations no longer match your city schedule. Check their original dates and route below. They have not been changed.',
                               style: TextStyle(color: Color(0xFF9A5B12), height: 1.4))),
