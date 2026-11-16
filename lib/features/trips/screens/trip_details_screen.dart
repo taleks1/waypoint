@@ -8,7 +8,7 @@ import '../models/trip.dart';
 import '../models/itinerary_activity.dart';
 import '../models/trip_reservation.dart';
 import '../services/trip_reservation_service.dart';
-import '../widgets/trip_city_overview.dart';
+import '../widgets/trip_overview_dashboard.dart';
 import '../services/trip_service.dart';
 import '../services/trip_budget_settings_service.dart';
 import '../services/trip_collaboration_service.dart';
@@ -49,6 +49,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
   DateTime? _selectedItineraryDay;
   late final Stream<List<ItineraryActivity>> _cityActivities;
   late final Stream<List<TripReservation>> _cityBookings;
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _overviewExpenses;
 
   DateTime get _workspaceDay {
     final day = DateUtils.dateOnly(_selectedItineraryDay ?? trip.startDate);
@@ -86,6 +87,8 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     _tripStream = FirebaseFirestore.instance.collection('trips').doc(widget.trip.id).snapshots();
     _cityActivities = ItineraryService().getActivities(widget.trip.id);
     _cityBookings = TripReservationService().watch(widget.trip.id);
+    _overviewExpenses = FirebaseFirestore.instance.collection('trips')
+      .doc(widget.trip.id).collection('expenses').snapshots();
 
     _syncMemberProfile();
     if (widget.trip.isOwner) {
@@ -445,7 +448,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
           top: 0,
           left: 0,
           right: 0,
-          height: 215,
+          height: 177,
           child: ColoredBox(
             color: darkTeal,
             child: photo == null
@@ -459,14 +462,14 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(18, 143, 18, 10),
+          padding: const EdgeInsets.fromLTRB(18, 108, 18, 10),
           child: Material(
             color: Colors.white,
             elevation: 3,
             shadowColor: Colors.black26,
             borderRadius: BorderRadius.circular(20),
             child: Padding(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -478,7 +481,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                   Row(
                     children: [
                       Expanded(child: Text(_tripTitle, style: const TextStyle(
-                        color: darkTeal, fontSize: 27, fontWeight: FontWeight.w800,
+                        color: darkTeal, fontSize: 23, fontWeight: FontWeight.w800,
                       ))),
                       if (trip.canEdit)
                         IconButton(
@@ -492,7 +495,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                     Text(trip.destination, style: const TextStyle(color: muted))
                   else if (trip.country?.isNotEmpty == true)
                     Text(trip.country!, style: const TextStyle(color: muted)),
-                  const SizedBox(height: 17),
+                  const SizedBox(height: 12),
                   Row(
                     children: [
                       const Icon(Icons.calendar_month_outlined, size: 19, color: muted),
@@ -575,15 +578,6 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     );
   }
 
-  Widget _sectionHeading(String title) => Text(
-        title,
-        style: const TextStyle(
-          color: darkTeal,
-          fontSize: 20,
-          fontWeight: FontWeight.w800,
-        ),
-      );
-
   Widget _actionCard({
     required IconData icon,
     required String title,
@@ -656,6 +650,140 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     }
   }
 
+  Widget _dashboard(List<ItineraryActivity>? activities,
+      List<TripReservation>? bookings, {bool activitiesError = false,
+      bool bookingsError = false}) {
+    Widget content(List<Map<String, dynamic>>? groupExpenses,
+        {bool expensesError = false}) => TripOverviewDashboard(
+      trip: trip,
+      activities: activities,
+      bookings: bookings,
+      groupExpenses: groupExpenses,
+      activitiesError: activitiesError,
+      bookingsError: bookingsError,
+      expensesError: expensesError,
+      canSeeGroupExpenses: trip.canReadExpenses,
+      onOpenDay: _openCityDay,
+      onItinerary: () => _selectTab(1),
+      onExplore: () => _selectTab(2),
+      onMap: _openMap,
+      onBudget: () => _selectTab(3),
+      onReservations: _openReservations,
+      onTripmates: () => showTripCollaborators(context, trip),
+    );
+    // Do not subscribe to protected expenses for users without permission.
+    if (!trip.canReadExpenses) return content(null);
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: _overviewExpenses,
+      builder: (context, snapshot) => content(
+        snapshot.data?.docs.map((doc) => doc.data()).toList(),
+        expensesError: snapshot.hasError,
+      ),
+    );
+  }
+
+  void _openReservations() {
+    Navigator.push(context, MaterialPageRoute(
+      builder: (_) => TripReservationsScreen(trip: trip),
+    ));
+  }
+
+  Widget _travelTools() => Card(
+    elevation: 0,
+    color: Colors.white,
+    margin: EdgeInsets.zero,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    child: ExpansionTile(
+      key: const ValueKey('overview-travel-tools'),
+      shape: const Border(),
+      collapsedShape: const Border(),
+      leading: const Icon(Icons.travel_explore_outlined, color: teal),
+      title: const Text('Travel tools', style: TextStyle(
+        color: darkTeal, fontSize: 15, fontWeight: FontWeight.w800)),
+      subtitle: const Text('Find flights, hotels, transport and tickets',
+        style: TextStyle(color: muted, fontSize: 12)),
+      childrenPadding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+      children: [
+        _actionCard(
+          icon: Icons.flight_outlined,
+          title: 'Find flights',
+          subtitle: 'Search available flights on Skyscanner',
+          onTap: () => Navigator.push(context, MaterialPageRoute(
+            builder: (_) => TripTravelSearchScreen(trip: trip, flights: true))),
+        ),
+        _actionCard(
+          icon: Icons.hotel_outlined,
+          title: 'Find hotels',
+          subtitle: 'Search available stays on Booking.com',
+          onTap: () => Navigator.push(context, MaterialPageRoute(
+            builder: (_) => TripTravelSearchScreen(trip: trip, flights: false))),
+        ),
+        _actionCard(
+          icon: Icons.directions_car_outlined,
+          title: 'Rent a car',
+          subtitle: 'Compare rentals on Skyscanner',
+          onTap: () => _openExternal('https://www.skyscanner.net/carhire'),
+        ),
+        _actionCard(
+          icon: Icons.train_outlined,
+          title: 'Trains & buses',
+          subtitle: 'Search connections on Omio',
+          onTap: () => _openExternal('https://www.omio.com/'),
+        ),
+        _actionCard(
+          icon: Icons.directions_railway_outlined,
+          title: 'Train tickets',
+          subtitle: 'Find train routes on Trainline',
+          onTap: () => _openExternal('https://www.thetrainline.com/'),
+        ),
+        _actionCard(
+          icon: Icons.directions_transit_outlined,
+          title: 'Metro & local transport',
+          subtitle: 'Local tickets and transit information',
+          onTap: () => _openExternal(_localTransportUrl()),
+        ),
+      ],
+    ),
+  );
+
+  Widget _tripFacts() => Card(
+    margin: EdgeInsets.zero,
+    elevation: 0,
+    color: Colors.white,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    child: ExpansionTile(
+      key: const ValueKey('overview-trip-facts'),
+      shape: const Border(),
+      collapsedShape: const Border(),
+      leading: const Icon(Icons.info_outline_rounded, color: teal),
+      title: const Text('Trip details', style: TextStyle(
+        color: darkTeal, fontSize: 15, fontWeight: FontWeight.w800)),
+      subtitle: Text(trip.destinationSummary, maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(color: muted, fontSize: 12)),
+      childrenPadding: const EdgeInsets.fromLTRB(18, 4, 18, 15),
+      children: [
+        _informationRow('Destination', trip.destinationSummary),
+        if (trip.citySchedule == null && trip.destinations.length > 1) ...[
+          const SizedBox(height: 12),
+          _informationRow('Additional destinations', trip.destinations
+            .where((item) => item.displayName.toLowerCase() !=
+              trip.destination.trim().toLowerCase())
+            .map((item) => item.displayName).join(' · ')),
+        ],
+        const SizedBox(height: 12),
+        _informationRow('Travel dates',
+          '${_dateText(trip.startDate)} – ${_dateText(trip.endDate)}'),
+        const SizedBox(height: 12),
+        _informationRow('Duration', '${trip.durationInDays} days'),
+        if (trip.interests.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          _informationRow('Interests', trip.interests.join(', ')),
+        ],
+      ],
+    ),
+  );
+
   Widget _overview() {
     return ListView(
       padding: const EdgeInsets.only(bottom: 30),
@@ -663,168 +791,24 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
         _tripHeader(),
         _tabs(),
         Padding(
-          padding: const EdgeInsets.fromLTRB(19, 15, 19, 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-        if (trip.citySchedule != null && trip.citySchedule!.destinations.length > 1) ...[
-          _sectionHeading('Your city route'),
-          const SizedBox(height: 5),
-          Text('${trip.citySchedule!.destinations.length} cities · ${trip.durationInDays} days',
-            style: const TextStyle(color: muted, fontSize: 12)),
-          const SizedBox(height: 12),
-          StreamBuilder<List<ItineraryActivity>>(
-            stream: _cityActivities,
-            builder: (context, activities) => StreamBuilder<List<TripReservation>>(
-              stream: _cityBookings,
-              builder: (context, bookings) => TripCityOverview(
-                trip: trip,
-                activities: activities.hasError ? null : activities.data,
-                bookings: bookings.hasError ? null : bookings.data,
-                onDaySelected: _openCityDay,
+          padding: const EdgeInsets.fromLTRB(18, 14, 18, 25),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            StreamBuilder<List<ItineraryActivity>>(
+              stream: _cityActivities,
+              builder: (context, activities) => StreamBuilder<List<TripReservation>>(
+                stream: _cityBookings,
+                builder: (context, bookings) => _dashboard(
+                  activities.data, bookings.data,
+                  activitiesError: activities.hasError,
+                  bookingsError: bookings.hasError,
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 20),
-        ],
-        _sectionHeading('Plan your adventure'),
-        const SizedBox(height: 5),
-        const Text(
-          'Your trip details and travel plans, all in one place.',
-          style: TextStyle(color: muted, fontSize: 12),
-        ),
-        const SizedBox(height: 18),
-        _actionCard(
-          icon: Icons.calendar_month_outlined,
-          title: 'Itinerary',
-          subtitle: 'Plan your days, activities and routes',
-          onTap: () => _selectTab(1),
-        ),
-        _actionCard(
-          icon: Icons.map_outlined,
-          title: 'Trip map',
-          subtitle: 'View stops and optimize the travel route',
-          onTap: _openMap,
-        ),
-        _actionCard(
-          icon: Icons.explore_outlined,
-          title: 'Explore places',
-          subtitle: 'Discover attractions, restaurants and cafes',
-          onTap: () => _selectTab(2),
-        ),
-        _actionCard(
-          icon: Icons.account_balance_wallet_outlined,
-          title: 'Budget & expenses',
-          subtitle: 'Track how much your trip costs',
-          onTap: () => _selectTab(3),
-        ),
-        const SizedBox(height: 17),
-        _sectionHeading('Bookings & reservations'),
-        const SizedBox(height: 11),
-        _actionCard(
-          icon: Icons.confirmation_number_outlined,
-          title: 'My reservations',
-          subtitle: 'Keep your confirmed flights, stays and tickets together',
-          onTap: () => Navigator.push(context, MaterialPageRoute(
-            builder: (_) => TripReservationsScreen(trip: trip),
-          )),
-        ),
-        _actionCard(
-          icon: Icons.flight_outlined,
-          title: 'Find flights',
-          subtitle: 'Search real flights with your trip dates on Skyscanner',
-          onTap: () => Navigator.push(context, MaterialPageRoute(
-            builder: (_) => TripTravelSearchScreen(trip: trip, flights: true),
-          )),
-        ),
-        _actionCard(
-          icon: Icons.hotel_outlined,
-          title: 'Find hotels',
-          subtitle: 'Search available stays on Booking.com',
-          onTap: () => Navigator.push(context, MaterialPageRoute(
-            builder: (_) => TripTravelSearchScreen(trip: trip, flights: false),
-          )),
-        ),
-        _actionCard(
-          icon: Icons.directions_car_outlined,
-          title: 'Rent a car',
-          subtitle: 'Compare car rentals on Skyscanner',
-          onTap: () => _openExternal('https://www.skyscanner.net/carhire'),
-        ),
-        _actionCard(
-          icon: Icons.train_outlined,
-          title: 'Trains & buses',
-          subtitle: 'Search and book tickets on Omio',
-          onTap: () => _openExternal('https://www.omio.com/'),
-        ),
-        _actionCard(
-          icon: Icons.directions_railway_outlined,
-          title: 'Train tickets',
-          subtitle: 'Search rail connections on Trainline',
-          onTap: () => _openExternal('https://www.thetrainline.com/'),
-        ),
-        _actionCard(
-          icon: Icons.directions_transit_outlined,
-          title: 'Metro & local transport',
-          subtitle: 'Find local transit and ticket information',
-          onTap: () => _openExternal(_localTransportUrl()),
-        ),
-        const SizedBox(height: 14),
-        _sectionHeading('Trip information'),
-        const SizedBox(height: 11),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(17),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _informationRow('Destination', trip.destinationSummary),
-                if (trip.citySchedule == null && trip.destinations.length > 1) ...[
-                  const SizedBox(height: 11),
-                  _informationRow('Additional destinations', trip.destinations.where((item) => item.displayName.toLowerCase() != trip.destination.trim().toLowerCase()).map((item) => item.displayName).join(' · ')),
-                ],
-                const SizedBox(height: 11),
-                _informationRow(
-                  'Travel dates',
-                  '${_dateText(trip.startDate)} – '
-                  '${_dateText(trip.endDate)}',
-                ),
-                const SizedBox(height: 11),
-                _informationRow(
-                  'Duration',
-                  '${trip.durationInDays} days',
-                ),
-                if (trip.interests.isNotEmpty) ...[
-                  const SizedBox(height: 11),
-                  _informationRow(
-                    'Interests',
-                    trip.interests.join(', '),
-                  ),
-                ],
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    if (trip.isOwner)
-                    TextButton.icon(
-                      onPressed: _deleteTrip,
-                      icon: const Icon(Icons.delete_outline, size: 17),
-                      label: const Text('Delete trip'),
-                    )
-                    else
-                      TextButton.icon(
-                        onPressed: _leaveTrip,
-                        icon: const Icon(Icons.logout, size: 17),
-                        label: const Text('Leave trip'),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-            ],
-          ),
+            const SizedBox(height: 22),
+            _travelTools(),
+            const SizedBox(height: 10),
+            _tripFacts(),
+          ]),
         ),
       ],
     );
