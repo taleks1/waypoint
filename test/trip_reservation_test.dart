@@ -65,6 +65,20 @@ void main() {
     expect(result.time, '09:30');
   });
 
+  test('edited trip dates flag old bookings without changing them', () {
+    final hotel = TripReservation(id: 'hotel', type: ReservationType.accommodation,
+      title: 'Hotel Roma', date: DateTime(2026, 12, 4),
+      endDate: DateTime(2026, 12, 7));
+    expect(hotel.outsideTripDates(DateTime(2026, 12, 4),
+      DateTime(2026, 12, 7)), isFalse);
+    expect(hotel.outsideTripDates(DateTime(2026, 12, 5),
+      DateTime(2026, 12, 8)), isTrue);
+    expect(hotel.outsideTripDates(DateTime(2026, 12, 4),
+      DateTime(2026, 12, 6)), isTrue);
+    expect(hotel.date, DateTime(2026, 12, 4));
+    expect(hotel.endDate, DateTime(2026, 12, 7));
+  });
+
   test('booking types map to existing budget categories', () {
     expect(ReservationType.accommodation.expenseCategory, 'Stay');
     expect(ReservationType.restaurant.expenseCategory, 'Food');
