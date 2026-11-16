@@ -17,7 +17,8 @@ import '../services/reservation_import_service.dart';
 import '../services/airport_catalog.dart';
 import '../services/airline_catalog.dart';
 import '../widgets/airline_picker.dart';
-import '../widgets/accommodation_picker.dart';
+import '../services/reservation_place_lookup.dart';
+import '../widgets/reservation_place_autocomplete_field.dart';
 
 const _teal = Color(0xFF087E8B);
 const _dark = Color(0xFF16425B);
@@ -825,17 +826,29 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
     });
   }
 
-  Future<void> _findAccommodation() async {
-    if (_saving || _importing) return;
-    FocusScope.of(context).unfocus();
-    final selected = await showAccommodationPicker(context,
-      trip: widget.trip, checkIn: _date, initialQuery: _title.text);
-    if (!mounted || selected == null) return;
-    setState(() {
-      _title.text = selected.name;
-      _address.text = selected.address;
-    });
-  }
+  ReservationPlaceKind? get _placeKind => switch (_type) {
+    ReservationType.accommodation => ReservationPlaceKind.accommodation,
+    ReservationType.restaurant => ReservationPlaceKind.restaurant,
+    ReservationType.activity => ReservationPlaceKind.activity,
+    ReservationType.trainBus => ReservationPlaceKind.transportStop,
+    ReservationType.carRental => ReservationPlaceKind.carRental,
+    ReservationType.taxi => ReservationPlaceKind.taxi,
+    ReservationType.otherTransport => ReservationPlaceKind.transportStop,
+    _ => null,
+  };
+
+  Widget _placeNameField(ReservationPlaceKind kind, String label) => Padding(
+    padding: const EdgeInsets.only(bottom: 13),
+    child: ReservationPlaceAutocompleteField(
+      key: ValueKey('reservation-place-${_type.name}'),
+      controller: _title, trip: widget.trip, date: _date, kind: kind,
+      label: label, enabled: !_saving && !_importing,
+      onSelected: (place) => setState(() {
+        _title.text = place.name;
+        _address.text = place.address;
+      }),
+    ),
+  );
 
   Future<void> _pickAirline() async {
     if (_saving || _importing) return;
@@ -1222,24 +1235,20 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
                 ),
                 const SizedBox(height: 12),
               ],
-              if (_type == ReservationType.accommodation) ...[
-                _field(_title, 'Hotel or accommodation name', isRequired: true, max: 160,
-                  onChanged: (_) {
-                    if (_address.text.isNotEmpty) setState(_address.clear);
-                  }),
-                Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(
-                  onPressed: _saving || _importing ? null : _findAccommodation,
-                  icon: const Icon(Icons.search_rounded),
-                  label: const Text('Find a real hotel or guesthouse'),
-                )),
-                const SizedBox(height: 10),
-                _field(_address, 'Hotel address (optional)',
-                  hint: 'Choose a hotel above or enter the address manually', max: 300),
-                const Padding(padding: EdgeInsets.only(bottom: 8),
-                  child: Text('Mapped locations only. Room prices and availability are not verified.',
-                    style: TextStyle(color: _muted, fontSize: 11))),
-              ] else if (!_quick || _type != ReservationType.flight || _intercity)
+              if (_placeKind case final kind?)
+                _placeNameField(kind,
+                  _type == ReservationType.accommodation ? 'Hotel or accommodation name' :
+                  _type == ReservationType.restaurant ? 'Restaurant or cafe name' :
+                  _type == ReservationType.activity ? 'Activity or attraction name' :
+                  _type == ReservationType.carRental ? 'Car rental office' :
+                  _type == ReservationType.taxi ? 'Taxi company' :
+                  'Station or transport place')
+              else if (!_quick || _type != ReservationType.flight || _intercity)
                 _field(_title, 'Name', isRequired: true, max: 160),
+              if (_placeKind != null) ...[
+                _field(_address, 'Address (optional)', max: 300,
+                  hint: 'Filled from suggestions or enter manually'),
+              ],
               if (_type == ReservationType.flight) ...[
                 _flightRoute(),
                 _pickerField('Airline', _provider.text, 'Choose airline (optional)',
