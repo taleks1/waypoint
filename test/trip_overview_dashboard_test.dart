@@ -17,7 +17,7 @@ void main() {
     date: DateTime(2026, 12, day),
   );
   final booking = TripReservation(id: 'stay', type: ReservationType.accommodation,
-    title: 'Hotel Roma', date: DateTime(2099, 12, 5));
+    title: 'Hotel Roma', date: DateTime(2026, 12, 5));
 
   testWidgets('dashboard shows real counts and expense currencies separately', (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 850));
@@ -25,7 +25,7 @@ void main() {
     DateTime? openedDay;
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(
       child: TripOverviewDashboard(
-        trip: trip, activities: [stop('a', 4)],
+        trip: trip, now: DateTime(2026, 12, 2), activities: [stop('a', 4)],
         bookings: [booking], canSeeGroupExpenses: true,
         groupExpenses: const [
           {'amount': 150.0, 'currency': 'EUR'},
@@ -43,13 +43,13 @@ void main() {
     expect(find.textContaining('MKD 2000.00'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.tap(find.byKey(const ValueKey('overview-day-preview')));
-    expect(openedDay, DateTime(2026, 12, 7));
+    expect(openedDay, DateTime(2026, 12, 4));
   });
 
   testWidgets('dashboard shows safe loading and expense restrictions', (tester) async {
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(
       child: TripOverviewDashboard(
-        trip: trip, canSeeGroupExpenses: false,
+        trip: trip, now: DateTime(2026, 12, 2), canSeeGroupExpenses: false,
         onOpenDay: (_) {}, onItinerary: () {}, onExplore: () {},
         onMap: () {}, onBudget: () {}, onReservations: () {},
         onTripmates: () {},

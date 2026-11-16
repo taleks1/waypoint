@@ -18,6 +18,7 @@ class TripOverviewDashboard extends StatelessWidget {
     required this.onBudget,
     required this.onReservations,
     required this.onTripmates,
+    this.now,
     this.activities,
     this.bookings,
     this.groupExpenses,
@@ -28,6 +29,7 @@ class TripOverviewDashboard extends StatelessWidget {
   });
 
   final Trip trip;
+  final DateTime? now;
   final List<ItineraryActivity>? activities;
   final List<TripReservation>? bookings;
   final List<Map<String, dynamic>>? groupExpenses;
@@ -254,7 +256,7 @@ class TripOverviewDashboard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final summary = TripOverviewSnapshot.build(
-      trip: trip, now: DateTime.now(),
+      trip: trip, now: now ?? DateTime.now(),
       activities: activities ?? const [], reservations: bookings ?? const [],
       groupExpenses: groupExpenses ?? const [],
     );
