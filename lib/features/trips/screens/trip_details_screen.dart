@@ -419,7 +419,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
           top: 0,
           left: 0,
           right: 0,
-          height: 177,
+          height: 148,
           child: ColoredBox(
             color: darkTeal,
             child: photo == null
@@ -433,14 +433,16 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(18, 108, 18, 10),
+          padding: const EdgeInsets.fromLTRB(16, 88, 16, 8),
           child: Material(
             color: Colors.white,
-            elevation: 3,
-            shadowColor: Colors.black26,
-            borderRadius: BorderRadius.circular(20),
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+              side: const BorderSide(color: Color(0xFFE0EBEF)),
+            ),
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -451,8 +453,10 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      Expanded(child: Text(_tripTitle, style: const TextStyle(
-                        color: darkTeal, fontSize: 23, fontWeight: FontWeight.w800,
+                      Expanded(child: Text(_tripTitle, maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                        color: darkTeal, fontSize: 20, fontWeight: FontWeight.w800,
                       ))),
                       if (trip.canEdit)
                         IconButton(
@@ -463,10 +467,12 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                     ],
                   ),
                   if (trip.hasCustomTitle)
-                    Text(trip.destination, style: const TextStyle(color: muted))
+                    Text(trip.destination, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: muted, fontSize: 12))
                   else if (trip.country?.isNotEmpty == true)
-                    Text(trip.country!, style: const TextStyle(color: muted)),
-                  const SizedBox(height: 12),
+                    Text(trip.country!, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: muted, fontSize: 12)),
+                  const SizedBox(height: 8),
                   Row(
                     children: [
                       const Icon(Icons.calendar_month_outlined, size: 19, color: muted),
@@ -478,7 +484,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                       )),
                     ],
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 4),
                   Row(
                     children: [
                       Expanded(child: Text(
@@ -593,10 +599,13 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     margin: EdgeInsets.zero,
     elevation: 0,
     color: Colors.white,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(16),
+      side: const BorderSide(color: Color(0xFFE0EBEF)),
+    ),
     child: ListTile(
       key: const ValueKey('overview-travel-tools'),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
       leading: const Icon(Icons.travel_explore_outlined, color: teal, size: 24),
       title: const Text('Travel tools', style: TextStyle(
         color: darkTeal, fontSize: 15, fontWeight: FontWeight.w800)),
@@ -613,7 +622,10 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     margin: EdgeInsets.zero,
     elevation: 0,
     color: Colors.white,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(16),
+      side: const BorderSide(color: Color(0xFFE0EBEF)),
+    ),
     child: ExpansionTile(
       key: const ValueKey('overview-trip-facts'),
       shape: const Border(),
@@ -654,7 +666,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
         _tripHeader(),
         _tabs(),
         Padding(
-          padding: const EdgeInsets.fromLTRB(18, 14, 18, 25),
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             StreamBuilder<List<ItineraryActivity>>(
               stream: _cityActivities,
@@ -667,9 +679,9 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 22),
+            const SizedBox(height: 12),
             _travelTools(),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             _tripFacts(),
           ]),
         ),
