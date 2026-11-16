@@ -258,6 +258,8 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
     final members = _membersService.fromTripData(tripData);
     final net = {for (final member in members) member.id: 0.0};
     var legacyCount = 0;
+    var unassignedTotal = 0.0;
+    var unassignedPortions = 0;
 
     for (final expense in expenses) {
       final data = expense.data();
@@ -267,6 +269,8 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
         legacyCount++;
         continue;
       }
+      unassignedTotal += payment.unassignedAmount;
+      unassignedPortions += payment.unassignedCount;
       for (final entry in payment.shares.entries) {
         if (payment.isPaid(entry.key)) continue;
         net[payment.payerId] = net[payment.payerId]! + entry.value;
@@ -340,6 +344,16 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                               : teal,
                           fontWeight: FontWeight.w800,
                         ),
+                      ),
+                    ),
+                  if (unassignedPortions > 0)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 12, 18, 4),
+                      child: Text(
+                        '$unassignedPortions unassigned portions · '
+                        '${formatTripMoney(unassignedTotal, _currency)} '
+                        'not included in member balances.',
+                        style: const TextStyle(color: muted, fontSize: 12),
                       ),
                     ),
                   if (legacyCount > 0)
@@ -1258,8 +1272,9 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
     final category = data['category'] as String? ?? 'Other';
     final converted = tripExpenseCurrency(data) == _currency ? null : _converted(data);
     final payment = expensePayment(data, members);
-    final status = payment == null ? '' : payment.unpaidCount == 0
-        ? ' · Settled' : ' · ${payment.unpaidCount} unpaid';
+    final status = payment == null ? '' : payment.unpaidCount > 0
+        ? ' · ${payment.unpaidCount} unpaid'
+        : payment.unassignedCount > 0 ? ' · Listed shares settled' : ' · Settled';
     final unassigned = payment == null || payment.unassignedCount == 0
         ? '' : ' · ${payment.unassignedCount} unassigned';
     final personCount = payment == null ? '' : ' · ${payment.peopleCount} people';
