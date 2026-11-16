@@ -763,23 +763,21 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
     clipBehavior: Clip.none,
     children: [
       Container(
-    margin: const EdgeInsets.only(top: 8),
-    padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      border: Border.all(
-        color: _amountInvalid ? const Color(0xFFD83232) : _line,
-        width: _amountInvalid ? 1.8 : 1,
-      ),
-      borderRadius: BorderRadius.circular(20),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
+        margin: const EdgeInsets.only(top: 8),
+        padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          border: Border.all(
+            color: _amountInvalid ? const Color(0xFFD83232) : _line,
+            width: _amountInvalid ? 1.8 : 1,
+          ),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: Semantics(
+            Row(children: [
+              Expanded(child: Semantics(
                 label: 'Amount',
                 child: TextField(
                   key: const Key('expense-amount'),
@@ -800,37 +798,35 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
                     focusedBorder: InputBorder.none,
                   ),
                 ),
+              )),
+              const SizedBox(width: 12),
+              OutlinedButton(
+                onPressed: _saving ? null : _pickCurrency,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: teal,
+                  backgroundColor: _canvas,
+                  side: const BorderSide(color: _line),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Text(_currency, style: const TextStyle(fontWeight: FontWeight.w800)),
+                  const SizedBox(width: 4),
+                  const Icon(Icons.keyboard_arrow_down_rounded, size: 20),
+                ]),
               ),
-            ),
-            const SizedBox(width: 12),
-            OutlinedButton(
-              onPressed: _saving ? null : _pickCurrency,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: teal,
-                backgroundColor: _canvas,
-                side: const BorderSide(color: _line),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Text(_currency, style: const TextStyle(fontWeight: FontWeight.w800)),
-                const SizedBox(width: 4),
-                const Icon(Icons.keyboard_arrow_down_rounded, size: 20),
-              ]),
-            ),
+            ]),
+            if (_amountInvalid) ...[
+              const SizedBox(height: 7),
+              const Text('Enter a valid positive amount.',
+                style: TextStyle(color: Color(0xFFB3261E), fontSize: 12)),
+            ],
+            const SizedBox(height: 4),
+            const Text('Enter the full cost before splitting.',
+              style: TextStyle(color: _muted, fontSize: 12)),
           ],
         ),
-        if (_amountInvalid) ...[
-          const SizedBox(height: 7),
-          const Text('Enter a valid positive amount.',
-            style: TextStyle(color: Color(0xFFB3261E), fontSize: 12)),
-        ],
-        const SizedBox(height: 4),
-        const Text('Enter the full cost before splitting.', style: TextStyle(
-          color: _muted, fontSize: 12,
-        )),
-      ],
-    ),
+      ),
       Positioned(
         top: 0,
         left: 16,
