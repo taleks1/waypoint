@@ -56,21 +56,58 @@ class TripTravelToolsScreen extends StatelessWidget {
     required String subtitle,
     required VoidCallback onTap,
     required String keyName,
-  }) => ListTile(
-    key: ValueKey(keyName),
-    minTileHeight: 68,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-    visualDensity: VisualDensity.compact,
-    leading: Icon(icon, color: profileTeal, size: 23),
-    title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
-      style: const TextStyle(
-      color: profileDark, fontSize: 15, fontWeight: FontWeight.w600)),
-    subtitle: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis,
-      style: const TextStyle(
-      color: profileMuted, fontSize: 12)),
-    trailing: const Icon(Icons.chevron_right_rounded,
-      color: profileMuted, size: 21),
-    onTap: onTap,
+  }) => Material(
+    color: Colors.transparent,
+    child: InkWell(
+      key: ValueKey(keyName),
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 68),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              Icon(icon, color: profileTeal, size: 23),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: profileDark,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: profileMuted,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Icon(
+                Icons.chevron_right_rounded,
+                color: profileMuted,
+                size: 21,
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
   );
 
   @override
