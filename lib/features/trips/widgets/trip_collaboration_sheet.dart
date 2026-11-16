@@ -68,6 +68,18 @@ class _TripPreferences extends StatelessWidget {
   );
 }
 
+/// Open the shared tripmate management sheet from trip details, avatars, and budget.
+Future<void> showTripCollaborators(BuildContext context, Trip trip) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    backgroundColor: Colors.white,
+    builder: (_) => _TripCollaborators(trip: trip),
+  );
+}
+
 class _TripCollaborators extends StatefulWidget {
   const _TripCollaborators({required this.trip});
   final Trip trip;

@@ -166,7 +166,7 @@ class TripCityOverview extends StatelessWidget {
             ),
           ),
         ),
-      )),
+      ),
     ]);
   }
 }
