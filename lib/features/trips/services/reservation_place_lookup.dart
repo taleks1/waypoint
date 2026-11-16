@@ -8,6 +8,7 @@ enum ReservationPlaceKind {
   restaurant,
   activity,
   transportStop,
+  carRental,
   taxi,
 }
 
@@ -18,6 +19,7 @@ extension ReservationPlaceKindConfig on ReservationPlaceKind {
     ReservationPlaceKind.activity => const ['tourism.attraction', 'tourism.sights',
       'entertainment', 'activity', 'leisure.park'],
     ReservationPlaceKind.transportStop => const ['public_transport'],
+    ReservationPlaceKind.carRental => const ['rental.car'],
     ReservationPlaceKind.taxi => const ['service.taxi'],
   };
 
@@ -26,6 +28,7 @@ extension ReservationPlaceKindConfig on ReservationPlaceKind {
     ReservationPlaceKind.restaurant => 'restaurants and cafes',
     ReservationPlaceKind.activity => 'attractions and activities',
     ReservationPlaceKind.transportStop => 'stations and stops',
+    ReservationPlaceKind.carRental => 'car rental offices',
     ReservationPlaceKind.taxi => 'taxi services',
   };
 }
