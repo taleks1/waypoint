@@ -469,3 +469,19 @@ test('saved travel options are separate from bookings and respect trip roles', a
   if (snapshot.exists()) throw new Error('Converted option was not removed');
   await assertSucceeds(getDoc(reservationRef(friendDb(), 'confirmed')));
 });
+
+
+test('personal trip budget is private and independent of shared trip permissions', async () => {
+  const own = doc(ownerDb(), 'users', 'owner', 'personalTripBudgets', tripId);
+  const friend = doc(friendDb(), 'users', uid, 'personalTripBudgets', tripId);
+  const record = { currency: 'EUR', targets: { EUR: 500 } };
+  await assertSucceeds(setDoc(own, record));
+  await assertSucceeds(setDoc(friend, { currency: 'EUR', targets: { EUR: 700 } }));
+  await assertSucceeds(getDoc(own));
+  await assertSucceeds(getDoc(friend));
+  await assertFails(getDoc(doc(friendDb(), 'users', 'owner', 'personalTripBudgets', tripId)));
+  await assertFails(setDoc(doc(ownerDb(), 'users', uid, 'personalTripBudgets', tripId), record));
+  await assertFails(setDoc(own, { currency: 'EUR', targets: { EUR: -1 } }));
+  await assertFails(setDoc(own, { currency: 'EUR', targets: { EUR: 500 }, extra: true }));
+  await assertSucceeds(setDoc(own, { currency: 'EUR', targets: { EUR: 0 } }));
+});

@@ -44,6 +44,8 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
   final _budgetSettings = TripBudgetSettingsService();
   late final Stream<DocumentSnapshot<Map<String, dynamic>>> _settingsStream;
   late final Stream<DocumentSnapshot<Map<String, dynamic>>> _profileStream;
+  late final Stream<DocumentSnapshot<Map<String, dynamic>>> _personalTargetStream;
+  bool _savingPersonalTarget = false;
   late final Stream<DocumentSnapshot<Map<String, dynamic>>> _tripStream;
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _expenseStream;
   late final Stream<List<TripReservation>> _reservations;
@@ -110,6 +112,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
     _profileStream = FirebaseFirestore.instance.collection('users')
         .doc(FirebaseAuth.instance.currentUser!.uid).snapshots();
     _settingsStream = _budgetSettings.watch(widget.trip.id);
+    _personalTargetStream = _personalBudgetService.watch(widget.trip.id);
     _loadRates();
     _reservations = TripReservationService().watch(widget.trip.id);
     _activities = ItineraryService().getActivities(widget.trip.id);
@@ -761,7 +764,8 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
     ),
   );
 
-  Future<void> _editPersonalTarget(double current, String currency) async {
+  Future<void> _editPersonalTarget(double current, String currency, PersonalTripBudget legacy) async {
+    if (_savingPersonalTarget) return;
     final key = GlobalKey<FormState>();
     var input = current > 0 ? current.toStringAsFixed(2) : '';
     double? amount() => double.tryParse(input.trim().replaceAll(',', '.'));
@@ -797,11 +801,22 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
       ),
     );
     if (!mounted || result == null) return;
+    setState(() => _savingPersonalTarget = true);
     try {
-      await _personalBudgetService.save(widget.trip.id, amount: result, currency: currency);
+      await _personalBudgetService.save(widget.trip.id, amount: result, currency: currency,
+        legacy: legacy);
+      if (!mounted) return;
+      setState(() => _personalCurrency = currency);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Personal budget saved.')));
+    } on FirebaseException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
+        'Could not save your personal budget (${error.code}).')));
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not save your personal budget.')));
+    } finally {
+      if (mounted) setState(() => _savingPersonalTarget = false);
     }
   }
 
@@ -814,8 +829,12 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
     final balances = personalExpenseBalances(expenses.map((expense) => expense.data()), members, uid);
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
       stream: _profileStream,
-      builder: (context, snapshot) {
-        final settings = PersonalTripBudget.fromProfile(snapshot.data?.data(), widget.trip.id);
+      builder: (context, profileSnapshot) => StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+        stream: _personalTargetStream,
+        builder: (context, snapshot) {
+        final legacy = PersonalTripBudget.fromProfile(profileSnapshot.data?.data(), widget.trip.id);
+        final settings = snapshot.data?.exists == true
+          ? PersonalTripBudget.fromRecord(snapshot.data?.data()) : legacy;
         final currency = _personalCurrency ?? settings.currency ?? _currency;
         final target = settings.target(currency);
         var privateSpent = 0.0;
@@ -839,7 +858,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
         final over = target > 0 && spent > target;
         final rows = personal.entries.toList()
           ..sort((a, b) => _expenseDate(b.item.data()).compareTo(_expenseDate(a.item.data())));
-        final canEditTarget = snapshot.hasData && !snapshot.hasError && uid != null;
+        final canEditTarget = uid != null && !_savingPersonalTarget;
         return Stack(children: [
           ListView(
             key: const PageStorageKey('personal-budget'),
@@ -870,20 +889,27 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                   LinearProgressIndicator(value: target > 0 ? (spent / target).clamp(0.0, 1.0) : 0,
                     minHeight: 7, borderRadius: BorderRadius.circular(8), backgroundColor: Colors.white24,
                     color: over ? const Color(0xFFFFB4A9) : const Color(0xFF9FE1E8)),
-                  Row(children: [
-                    Expanded(child: Text(snapshot.hasError ? 'Personal budget unavailable' :
-                      !snapshot.hasData ? 'Loading your budget…' : target > 0 ?
-                        'My budget: ${formatTripMoney(target, currency)}' : 'Set your personal budget',
-                      style: const TextStyle(color: Colors.white, fontSize: 13))),
-                    IconButton(tooltip: 'Edit my budget', onPressed: canEditTarget ?
-                      () => _editPersonalTarget(target, currency) : null,
-                      icon: const Icon(Icons.edit_outlined, color: Colors.white, size: 19)),
-                  ]),
-                  if (target > 0)
-                    Text(over ? 'Over budget by ${formatTripMoney(spent - target, currency)}' :
-                      'Remaining: ${formatTripMoney(target - spent, currency)}',
-                      style: TextStyle(color: over ? const Color(0xFFFFB4A9) : Colors.white,
-                        fontSize: 14, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 4),
+                  Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+                    onPressed: canEditTarget ? () => _editPersonalTarget(target, currency, legacy) : null,
+                    style: TextButton.styleFrom(foregroundColor: Colors.white,
+                      disabledForegroundColor: Colors.white54,
+                      padding: const EdgeInsets.symmetric(horizontal: 6)),
+                    icon: _savingPersonalTarget
+                      ? const SizedBox(width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      : const Icon(Icons.edit_outlined, size: 18),
+                    label: Text(target > 0 ? 'My budget: ${formatTripMoney(target, currency)}' : 'Set my budget'),
+                  )),
+                  if (snapshot.hasError)
+                    const Text('Personal budget could not be loaded. Check your connection or try saving again.',
+                      style: TextStyle(color: Colors.white70, fontSize: 11)),
+                  if (over)
+                    Row(children: [
+                      const Icon(Icons.warning_amber_rounded, color: Color(0xFFFFB4A9), size: 18),
+                      const SizedBox(width: 6),
+                      Expanded(child: Text('Over budget by ${formatTripMoney(spent - target, currency)}',
+                        style: const TextStyle(color: Color(0xFFFFB4A9), fontSize: 14, fontWeight: FontWeight.w800))),
+                    ]),
                   const SizedBox(height: 8),
                   const Text('Your budget is private. Shared expense amounts remain visible according to trip permissions.',
                     style: TextStyle(color: Colors.white70, fontSize: 11, height: 1.4)),
@@ -934,7 +960,8 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
               ),
             )),
         ]);
-      },
+        },
+      ),
     );
   }
 
@@ -1392,24 +1419,20 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                               ),
                             ],
                           ),
-                          if (budget > 0)
+                          if (overBudget)
                             Padding(
                               padding: const EdgeInsets.only(bottom: 8),
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  if (overBudget) ...[
-                                    const Icon(Icons.warning_amber_rounded, color: overBudgetColor, size: 18),
-                                    const SizedBox(width: 6),
-                                  ],
+                                  const Icon(Icons.warning_amber_rounded, color: overBudgetColor, size: 18),
+                                  const SizedBox(width: 6),
                                   Flexible(
                                     child: Text(
-                                      overBudget
-                                        ? 'Over budget by ${formatTripMoney(spent - budget, _currency)}'
-                                        : 'Remaining: ${formatTripMoney(budget - spent, _currency)}',
+                                      'Over budget by ${formatTripMoney(spent - budget, _currency)}',
                                       textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        color: overBudget ? overBudgetColor : Colors.white,
+                                      style: const TextStyle(
+                                        color: overBudgetColor,
                                         fontSize: 14,
                                         fontWeight: FontWeight.w800,
                                       ),

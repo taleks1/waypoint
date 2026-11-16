@@ -376,6 +376,20 @@ service cloud.firestore {
       match /savedPlaces/{placeId} {
         allow read, write: if signedIn() && request.auth.uid == userId;
       }
+      match /personalTripBudgets/{tripId} {
+        allow read, delete: if signedIn() && request.auth.uid == userId;
+        allow create, update: if signedIn() && request.auth.uid == userId
+          && request.resource.data.keys().hasOnly(['currency', 'targets'])
+          && request.resource.data.keys().hasAll(['currency', 'targets'])
+          && request.resource.data.currency is string
+          && request.resource.data.currency.matches('^[A-Z]{3}$')
+          && request.resource.data.targets is map
+          && request.resource.data.targets.size() <= 200
+          && request.resource.data.targets.keys().hasAll([request.resource.data.currency])
+          && request.resource.data.targets[request.resource.data.currency] is number
+          && request.resource.data.targets[request.resource.data.currency] >= 0
+          && request.resource.data.targets[request.resource.data.currency] <= 1000000000;
+      }
     }
     match /usernames/{username} {
       allow get: if signedIn();

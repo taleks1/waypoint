@@ -12,7 +12,11 @@ class PersonalTripBudget {
   factory PersonalTripBudget.fromProfile(Map<String, dynamic>? profile, String tripId) {
     final all = profile?['personalTripBudgets'];
     final record = all is Map ? all[tripId] : null;
-    if (record is! Map) return const PersonalTripBudget();
+    return record is Map ? PersonalTripBudget.fromRecord(record) : const PersonalTripBudget();
+  }
+
+  factory PersonalTripBudget.fromRecord(Map? record) {
+    if (record == null) return const PersonalTripBudget();
     final currency = record['currency'];
     final raw = record['targets'];
     final targets = <String, double>{};
