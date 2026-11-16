@@ -18,6 +18,7 @@ class ReservationPlaceAutocompleteField extends StatefulWidget {
     required this.date,
     required this.kind,
     required this.onSelected,
+    this.onQueryChanged,
     this.enabled = true,
     this.maxLength = 160,
     this.label = 'Place name',
@@ -28,6 +29,7 @@ class ReservationPlaceAutocompleteField extends StatefulWidget {
   final DateTime date;
   final ReservationPlaceKind kind;
   final ValueChanged<ReservationPlaceMatch> onSelected;
+  final ValueChanged<String>? onQueryChanged;
   final bool enabled;
   final int maxLength;
   final String label;
@@ -96,6 +98,7 @@ class _ReservationPlaceAutocompleteFieldState extends State<ReservationPlaceAuto
 
   void _changed(String query) {
     _selected = false;
+    widget.onQueryChanged?.call(query);
     _schedule(query);
   }
 
@@ -106,7 +109,7 @@ class _ReservationPlaceAutocompleteFieldState extends State<ReservationPlaceAuto
       setState(() { _matches = []; _error = null; _loading = false; });
       return;
     }
-    setState(() { _matches = []; _error = null; _loading = false; _show = true; });
+    setState(() { _matches = []; _error = null; _loading = true; _show = true; });
     // Debounce to protect Geoapify's free quota while users type.
     _debounce = Timer(const Duration(milliseconds: 650), () => _search(term));
   }
@@ -116,7 +119,8 @@ class _ReservationPlaceAutocompleteFieldState extends State<ReservationPlaceAuto
     final token = ++_generation;
     final scope = ReservationPlaceSearchScope.fromTrip(widget.trip, widget.date);
     if (!scope.hasCoordinates) {
-      if (mounted) setState(() => _error = 'No coordinates for this destination. Enter manually.');
+      if (mounted) setState(() { _loading = false;
+        _error = 'No coordinates for this destination. Enter manually.'; });
       return;
     }
     setState(() => _loading = true);
