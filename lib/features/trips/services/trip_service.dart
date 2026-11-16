@@ -826,7 +826,9 @@ class TripService {
       for (final activity in replacementPlan) {
         transaction.set(ref.collection('activities').doc(), activity.toMap());
       }
-      if (replacementPlan.isNotEmpty) {
+      // Shared editors may update the itinerary, but only owners can add
+      // planning metadata to the parent trip under the current rules.
+      if (replacementPlan.isNotEmpty && latest.isOwner) {
         patch['planningMethod'] = 'automatic';
         patch['lastGeneratedPlanAt'] = FieldValue.serverTimestamp();
       }
