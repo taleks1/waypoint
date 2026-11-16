@@ -12,6 +12,8 @@ class TripExpensePayment {
     required this.paidIds,
     required this.currency,
     this.coveredPeople = const {},
+    this.unassignedCount = 0,
+    this.unassignedAmount = 0,
     this.reportedUids = const {},
   });
 
@@ -21,7 +23,11 @@ class TripExpensePayment {
   final String currency;
   /// Named dependents/partners whose portions are paid by an existing member.
   final Map<String, List<String>> coveredPeople;
-  int get peopleCount => shares.length + coveredPeople.values
+  /// People included in the divisor but not represented by a trip member.
+  final int unassignedCount;
+  /// Their share is deliberately not charged to any listed member.
+  final double unassignedAmount;
+  int get peopleCount => shares.length + unassignedCount + coveredPeople.values
       .fold<int>(0, (total, names) => total + names.length);
   final Set<String> reportedUids;
 
@@ -67,24 +73,36 @@ TripExpensePayment? expensePayment(
     resolved.add((id: id, names: names));
     if (names.isNotEmpty) covered.putIfAbsent(id, () => []).addAll(names);
   }
-  final peopleCount = resolved.fold<int>(
+  // Historical expenses may have a named dependent whose share belongs
+  // to an adult. New expenses instead only specify a total person count.
+  final assignedCount = resolved.fold<int>(
     0, (total, person) => total + 1 + person.names.length);
+  final storedCount = data['splitCount'];
+  if (storedCount != null &&
+      (storedCount is! int || storedCount < assignedCount || storedCount > 100)) {
+    return null;
+  }
+  final peopleCount = storedCount is int ? storedCount : assignedCount;
   if (peopleCount < 1 || peopleCount > 100) return null;
-  // Distribute cents per actual person, then collect dependents' shares
-  // under the responsible member. This keeps the original total exact.
+  // Divide by the total headcount, not the number of app users. Allocate
+  // one share to each listed participant and leave any extra shares unassigned.
   final cents = (amount * 100).round();
   final base = cents ~/ peopleCount;
   final remainder = cents % peopleCount;
   var personIndex = 0;
+  var allocatedCents = 0;
   for (final person in resolved) {
     var memberCents = 0;
     for (var i = 0; i < 1 + person.names.length; i++) {
       memberCents += base + (personIndex < remainder ? 1 : 0);
       personIndex++;
     }
+    allocatedCents += memberCents;
     shares.update(person.id, (value) => value + memberCents / 100,
       ifAbsent: () => memberCents / 100);
   }
+  final unassignedCount = peopleCount - assignedCount;
+  final unassignedAmount = (cents - allocatedCents) / 100;
   final stored = data['settledMemberIds'];
   final paid = <String>{};
   if (stored is List) {
@@ -95,6 +113,8 @@ TripExpensePayment? expensePayment(
   }
   return TripExpensePayment(payerId: payer, shares: shares, paidIds: paid,
       coveredPeople: covered,
+      unassignedCount: unassignedCount,
+      unassignedAmount: unassignedAmount,
       currency: data['currency'] as String? ?? 'EUR',
       reportedUids: (data['paymentReports'] as Map? ?? {}).entries
           .where((entry) => entry.value == true)
