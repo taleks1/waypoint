@@ -9,7 +9,6 @@ import '../models/trip.dart';
 import 'invitation_sender_details.dart';
 import '../../home/services/profile_push_service.dart';
 import '../services/trip_collaboration_service.dart';
-import '../services/trip_budget_settings_service.dart';
 
 Future<void> showTripPreferences(BuildContext context, Trip trip, {bool expensesOnly = false}) {
   return showModalBottomSheet<void>(
@@ -21,16 +20,11 @@ Future<void> showTripPreferences(BuildContext context, Trip trip, {bool expenses
   );
 }
 
-class _TripPreferences extends StatefulWidget {
+class _TripPreferences extends StatelessWidget {
   const _TripPreferences({required this.trip, required this.expensesOnly});
   final Trip trip;
   final bool expensesOnly;
 
-  @override
-  State<_TripPreferences> createState() => _TripPreferencesState();
-}
-
-class _TripPreferencesState extends State<_TripPreferences> {
   @override
   Widget build(BuildContext context) => SafeArea(
     top: false,
@@ -61,12 +55,12 @@ class _TripPreferencesState extends State<_TripPreferences> {
         SizedBox(width: double.infinity, child: FilledButton.icon(
           onPressed: () async {
             Navigator.pop(context);
-            if (widget.trip.isOwner) {
-              await showTripCollaborators(context, widget.trip);
+            if (trip.isOwner) {
+              await showTripCollaborators(context, trip);
             }
           },
           icon: const Icon(Icons.people_outline_rounded),
-          label: Text(widget.trip.isOwner ? 'Manage tripmates' : 'Done'),
+          label: Text(trip.isOwner ? 'Manage tripmates' : 'Done'),
         )),
       ]),
     ),

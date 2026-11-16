@@ -1111,6 +1111,9 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
           return const Center(child: Text('Trip unavailable.'));
         }
         final liveTrip = Trip.fromMap(widget.trip.id, tripData);
+        if (!liveTrip.canEdit) {
+          return const Center(child: Text('Can view access is read-only.'));
+        }
         _canEditShared = liveTrip.canEditExpenses;
         final members = _members(tripData);
         _solo = usesSingleBudget(travelers: liveTrip.effectiveTravelers,

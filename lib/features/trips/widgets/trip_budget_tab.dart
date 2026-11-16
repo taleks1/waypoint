@@ -54,6 +54,8 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
   late final Stream<List<ItineraryActivity>> _activities;
   String? _cityFilter;
   bool _showMyBudget = true;
+  Trip? _liveTrip;
+  Trip get _currentTrip => _liveTrip ?? widget.trip;
   String? _personalCurrency;
   final _personalBudgetService = PersonalTripBudgetService();
   String? _categoryFilter;
@@ -141,7 +143,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
       _currency = currency;
       _currencyChosenLocally = true;
     });
-    if (!widget.trip.isOwner) return;
+    if (!_currentTrip.canEditExpenses) return;
     try {
       await _budgetSettings.update(widget.trip.id, {'budgetCurrency': currency});
     } catch (_) {
@@ -153,7 +155,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
   }
 
   Future<void> _editBudget(double current) async {
-    if (!widget.trip.isOwner) return;
+    if (!_currentTrip.canEditExpenses) return;
     final currency = _currency;
     final formKey = GlobalKey<FormState>();
     final initialValue = current > 0 ? current.toStringAsFixed(2) : '';
@@ -373,7 +375,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
   ) async {
     await showTripExpenseSheet(
       context,
-      trip: widget.trip,
+      trip: _currentTrip,
       expense: expense,
     );
   }
@@ -381,7 +383,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
   Future<void> _addExpense({String? currency, bool personal = false}) async {
     await showTripExpenseSheet(
       context,
-      trip: widget.trip,
+      trip: _currentTrip,
       preferredCurrency: currency ?? _currency,
       personalByDefault: personal,
       fixedExpenseType: true,
@@ -412,7 +414,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                 children: [
                   for (final expense in expenses)
                     if (needsPaymentAttention(expense.data(), members, uid,
-                        canConfirm: widget.trip.canEditExpenses))
+                        canConfirm: _currentTrip.canEditExpenses))
                       ListTile(
                         leading: const Icon(Icons.receipt_long_outlined, color: teal),
                         title: Text(expense.data()['title']?.toString() ?? 'Expense'),
@@ -465,8 +467,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
             }
             final payer = members.firstWhere((member) => member.id == payment.payerId);
             final uid = FirebaseAuth.instance.currentUser?.uid;
-            final canConfirm = widget.trip.canEditExpenses ||
-                payer.isCurrentUser(uid);
+            final canConfirm = _currentTrip.canEditExpenses;
             Future<void> updateStatus(Future<void> Function() action) async {
               try {
                 await action();
@@ -488,8 +489,10 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                       const SizedBox(height: 6),
                       Text('Paid by: ${payer.name} · ${formatTripMoney(tripExpenseAmount(data), payment.currency)}'),
                       const SizedBox(height: 8),
-                      const Text('Report your own payment after paying. The original payer or an authorized editor can confirm receipt.',
-                          style: TextStyle(color: muted, fontSize: 12)),
+                      Text(canConfirm
+                          ? 'Editors can report payments and confirm settlement.'
+                          : 'Payment status is view-only for this trip.',
+                          style: const TextStyle(color: muted, fontSize: 12)),
                     ],
                   ),
                 ),
@@ -512,7 +515,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                             ),
                             trailing: member.id == payment.payerId
                                 ? const Icon(Icons.check_circle_rounded, color: teal)
-                                : member.isCurrentUser(uid) && !payment.isPaid(member.id)
+                                : canConfirm && member.isCurrentUser(uid) && !payment.isPaid(member.id)
                                     ? TextButton(
                                         onPressed: () => updateStatus(() =>
                                             reportTripExpensePayment(expense.reference,
@@ -545,7 +548,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                 if (!canConfirm)
                   const Padding(
                     padding: EdgeInsets.all(16),
-                    child: Text('The original payer or an authorized editor can confirm payments.',
+                    child: Text('Only trip editors can update payment status.',
                         style: TextStyle(color: muted, fontSize: 12)),
                   ),
               ],
@@ -925,7 +928,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
         final rows = entries.where((entry) => filter == null ||
           citySpending!.bucketFor(allocatedData(entry)) == filter).toList()
           ..sort((a, b) => _expenseDate(b.item.data()).compareTo(_expenseDate(a.item.data())));
-        final canEditTarget = uid != null && !_savingPersonalTarget;
+        final canEditTarget = uid != null && _currentTrip.canEdit && !_savingPersonalTarget;
         return Stack(children: [
           ListView(
             key: const PageStorageKey('personal-budget'),
@@ -1030,15 +1033,31 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                 ])),
             ],
           ),
-          if (uid != null)
+          if (uid != null && _currentTrip.canEdit)
             Align(alignment: Alignment.bottomCenter, child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 19),
-              child: FilledButton.icon(
+              child: Row(children: [
+                if (!solo && sharedAvailable && _currentTrip.canEditExpenses) ...[
+                  Expanded(child: OutlinedButton.icon(
+                    onPressed: () => _addExpense(currency: currency, personal: false),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 53),
+                      foregroundColor: teal,
+                      backgroundColor: Colors.white,
+                      side: const BorderSide(color: teal),
+                    ),
+                    icon: const Icon(Icons.group_add_outlined, size: 20),
+                    label: const Text('Shared cost'),
+                  )),
+                  const SizedBox(width: 8),
+                ],
+                Expanded(child: FilledButton.icon(
                 onPressed: () => _addExpense(currency: currency, personal: true),
                 style: FilledButton.styleFrom(backgroundColor: teal, minimumSize: const Size(0, 53),
                   padding: const EdgeInsets.symmetric(horizontal: 23)),
-                icon: const Icon(Icons.add), label: Text(solo ? 'Add expense' : 'Add personal expense'),
-              ),
+                icon: const Icon(Icons.add), label: Text(solo ? 'Add expense' : 'Personal cost'),
+              )),
+              ]),
             )),
         ]);
           },
@@ -1057,7 +1076,8 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
     return Card(
       margin: const EdgeInsets.only(bottom: 7),
       child: ListTile(
-        onTap: () => isPrivate || solo ? _openExpense(entry.item) : _showPayments(entry.item, members),
+        onTap: () => (isPrivate || solo) && _currentTrip.canEdit
+            ? _openExpense(entry.item) : _showPayments(entry.item, members),
         leading: Icon(solo ? Icons.receipt_long_outlined : isPrivate ? Icons.lock_outline : Icons.groups_outlined, color: teal),
         title: Text(data['title'] as String? ?? 'Expense',
           style: const TextStyle(color: darkTeal, fontWeight: FontWeight.w800)),
@@ -1067,7 +1087,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
           style: const TextStyle(color: muted, fontSize: 12)),
         trailing: Row(mainAxisSize: MainAxisSize.min, children: [
           Text(amountText, style: const TextStyle(color: darkTeal, fontWeight: FontWeight.w800, fontSize: 12)),
-          if (isPrivate || widget.trip.canEditExpenses)
+          if (_currentTrip.canEdit && (isPrivate || _currentTrip.canEditExpenses))
             PopupMenuButton<String>(
               tooltip: 'Expense options',
               onSelected: (value) {
@@ -1293,7 +1313,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                 fontSize: 12,
               ),
             ),
-            if (widget.trip.canEditExpenses)
+            if (_currentTrip.canEditExpenses)
             PopupMenuButton<String>(
               tooltip: 'Expense options',
               onSelected: (value) {
@@ -1334,6 +1354,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
         final visibleTrip = tripSnapshot.data?.data();
         if (visibleTrip == null) return const Center(child: Text('Trip unavailable.'));
         final liveTrip = Trip.fromMap(widget.trip.id, visibleTrip);
+        _liveTrip = liveTrip;
         if (!liveTrip.canReadExpenses) {
           return _myBudget([], _membersService.fromTripData(visibleTrip),
             sharedAvailable: false);
@@ -1408,7 +1429,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
               roster, FirebaseAuth.instance.currentUser?.uid);
             final attention = expenses.where((expense) => needsPaymentAttention(
                 expense.data(), roster, FirebaseAuth.instance.currentUser?.uid,
-                canConfirm: widget.trip.canEditExpenses)).toList();
+                canConfirm: _currentTrip.canEditExpenses)).toList();
             final due = unpaidExpenseTotals(expenses.map((expense) => expense.data()),
                 roster, FirebaseAuth.instance.currentUser?.uid);
             var spent = 0.0;
@@ -1508,7 +1529,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                                   fontSize: 13,
                                 ),
                               ),
-                              if (widget.trip.isOwner)
+                              if (_currentTrip.canEditExpenses)
                               IconButton(
                                 tooltip: 'Edit budget',
                                 onPressed: () => _editBudget(budget),
@@ -1692,7 +1713,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                       ),
                   ],
                 ),
-                if (widget.trip.canEditExpenses)
+                if (_currentTrip.canEditExpenses)
                 Align(
                   alignment: Alignment.bottomCenter,
                   child: Padding(

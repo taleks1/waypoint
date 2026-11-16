@@ -392,15 +392,9 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                 ),
                 ListTile(
                   leading: const Icon(Icons.tune_rounded, color: teal),
-                  title: const Text('Trip preferences'),
+                  title: const Text('Trip permissions'),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => Navigator.pop(sheetContext, 'preferences'),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.receipt_long_outlined, color: teal),
-                  title: const Text('Expense settings'),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => Navigator.pop(sheetContext, 'expenses'),
                 ),
                 ListTile(
                   leading: const Icon(Icons.person_add_alt_1_outlined, color: teal),
@@ -433,8 +427,6 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
       await _editTravelerCount();
     } else if (action == 'preferences' && trip.isOwner) {
       await showTripPreferences(context, trip);
-    } else if (action == 'expenses' && trip.isOwner) {
-      await showTripPreferences(context, trip, expensesOnly: true);
     } else if (action == 'invite' && trip.isOwner) {
       await showTripCollaborators(context, trip);
     }
