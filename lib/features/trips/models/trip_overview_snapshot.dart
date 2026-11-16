@@ -57,7 +57,9 @@ class TripOverviewSnapshot {
       !day(booking.date).isBefore(today)).toList()
       ..sort((a, b) {
         final order = day(a.date).compareTo(day(b.date));
-        if (order != 0) return order;
+        if (order != 0) {
+          return order;
+        }
         return a.startTime.compareTo(b.startTime);
       });
     final totals = <String, double>{};
@@ -67,7 +69,9 @@ class TripOverviewSnapshot {
       final rawCurrency = expense['currency'];
       final currency = rawCurrency is String && RegExp(r'^[A-Z]{3}$').hasMatch(rawCurrency)
           ? rawCurrency : 'EUR';
-      if (amount == null || !amount.isFinite || amount <= 0) continue;
+      if (amount == null || !amount.isFinite || amount <= 0) {
+        continue;
+      }
       totals.update(currency, (value) => value + amount, ifAbsent: () => amount);
     }
     return TripOverviewSnapshot(

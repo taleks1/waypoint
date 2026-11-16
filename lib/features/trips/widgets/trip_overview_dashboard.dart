@@ -168,7 +168,9 @@ class TripOverviewDashboard extends StatelessWidget {
     if (bookingsError) {
       return _notice('Could not load reservations. Open Reservations to try again.');
     }
-    if (bookings == null) return _notice('Loading reservations…');
+    if (bookings == null) {
+      return _notice('Loading reservations…');
+    }
     final next = summary.nextReservation;
     if (next == null) {
       return _notice(bookings!.isEmpty

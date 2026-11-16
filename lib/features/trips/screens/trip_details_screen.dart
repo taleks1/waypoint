@@ -672,7 +672,9 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
       onTripmates: () => showTripCollaborators(context, trip),
     );
     // Do not subscribe to protected expenses for users without permission.
-    if (!trip.canReadExpenses) return content(null);
+    if (!trip.canReadExpenses) {
+      return content(null);
+    }
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: _overviewExpenses,
       builder: (context, snapshot) => content(
