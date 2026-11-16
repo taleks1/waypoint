@@ -103,6 +103,12 @@ class TripReservation {
       '${value.month.toString().padLeft(2, '0')}-'
       '${value.day.toString().padLeft(2, '0')}';
 
+  /// Reservation dates are fixed independently of trip edits.
+  /// Warn when a saved booking no longer falls inside the trip date range.
+  bool outsideTripDates(DateTime start, DateTime end) =>
+      dayKey(date).compareTo(dayKey(start)) < 0 ||
+      dayKey(endDate ?? date).compareTo(dayKey(end)) > 0;
+
   static DateTime parseDay(String value) {
     final parsed = DateTime.parse(value);
     final day = DateTime(parsed.year, parsed.month, parsed.day);
