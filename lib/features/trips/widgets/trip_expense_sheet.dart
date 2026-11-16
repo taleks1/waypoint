@@ -720,13 +720,6 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
     ),
   );
 
-  Widget _fieldLabel(String title) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
-    child: Text(title, style: const TextStyle(
-      color: darkTeal, fontSize: 13, fontWeight: FontWeight.w700,
-    )),
-  );
-
   Widget _section(String title, List<Widget> children) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
