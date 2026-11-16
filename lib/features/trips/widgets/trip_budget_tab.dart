@@ -999,7 +999,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                     style: TextStyle(color: muted, fontSize: 12))),
               if (privateSnapshot.hasError)
                 const Padding(padding: EdgeInsets.all(16), child: Text('Personal expenses could not be loaded.',
-                  style: TextStyle(color: muted))),
+                  style: TextStyle(color: muted)))
               else if (!privateSnapshot.hasData)
                 const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())),
               if (unavailable > 0 || shared.unresolvedCount > 0 || conversions)
