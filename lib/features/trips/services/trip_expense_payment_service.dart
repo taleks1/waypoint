@@ -11,6 +11,7 @@ class TripExpensePayment {
     required this.shares,
     required this.paidIds,
     required this.currency,
+    this.coveredPeople = const {},
     this.reportedUids = const {},
   });
 
@@ -18,6 +19,10 @@ class TripExpensePayment {
   final Map<String, double> shares;
   final Set<String> paidIds;
   final String currency;
+  /// Named dependents/partners whose portions are paid by an existing member.
+  final Map<String, List<String>> coveredPeople;
+  int get peopleCount => shares.length + coveredPeople.values
+      .fold<int>(0, (count, names) => count + names.length);
   final Set<String> reportedUids;
 
   bool isReported(TripMember member) => !isPaid(member.id) &&
@@ -46,15 +51,39 @@ TripExpensePayment? expensePayment(
   final ids = raw.whereType<String>().toSet().toList();
   if (ids.isEmpty) return null;
   final shares = <String, double>{};
-  // Allocate minor units so displayed amounts sum exactly to the expense.
-  final cents = (amount * 100).round();
-  final base = cents ~/ ids.length;
-  final remainder = cents % ids.length;
-  for (var index = 0; index < ids.length; index++) {
-    final id = canonicalTripMemberId(members, ids[index]);
+  final extraRaw = data['splitExtraPeople'];
+  final covered = <String, List<String>>{};
+  final resolved = <({String id, List<String> names})>[];
+  for (final rawId in ids) {
+    final id = canonicalTripMemberId(members, rawId);
     if (id == null) return null;
-    final share = (base + (index < remainder ? 1 : 0)) / 100.0;
-    shares.update(id, (value) => value + share, ifAbsent: () => share);
+    final rawNames = extraRaw is Map ? extraRaw[rawId] : null;
+    if (rawNames != null && rawNames is! List) return null;
+    final names = rawNames is List
+        ? rawNames.whereType<String>().map((name) => name.trim())
+            .where((name) => name.isNotEmpty && name.length <= 60).toList()
+        : <String>[];
+    if (rawNames is List && names.length != rawNames.length) return null;
+    resolved.add((id: id, names: names));
+    if (names.isNotEmpty) covered.putIfAbsent(id, () => []).addAll(names);
+  }
+  final peopleCount = resolved.fold<int>(
+    0, (count, person) => count + 1 + person.names.length);
+  if (peopleCount < 1 || peopleCount > 100) return null;
+  // Distribute cents per actual person, then collect dependents' shares
+  // under the responsible member. This keeps the original total exact.
+  final cents = (amount * 100).round();
+  final base = cents ~/ peopleCount;
+  final remainder = cents % peopleCount;
+  var personIndex = 0;
+  for (final person in resolved) {
+    var memberCents = 0;
+    for (var i = 0; i < 1 + person.names.length; i++) {
+      memberCents += base + (personIndex < remainder ? 1 : 0);
+      personIndex++;
+    }
+    shares.update(person.id, (value) => value + memberCents / 100,
+      ifAbsent: () => memberCents / 100);
   }
   final stored = data['settledMemberIds'];
   final paid = <String>{};
@@ -65,6 +94,7 @@ TripExpensePayment? expensePayment(
     }
   }
   return TripExpensePayment(payerId: payer, shares: shares, paidIds: paid,
+      coveredPeople: covered,
       currency: data['currency'] as String? ?? 'EUR',
       reportedUids: (data['paymentReports'] as Map? ?? {}).entries
           .where((entry) => entry.value == true)
