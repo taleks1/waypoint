@@ -488,6 +488,9 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                           style: const TextStyle(color: darkTeal, fontSize: 21, fontWeight: FontWeight.w800)),
                       const SizedBox(height: 6),
                       Text('Paid by: ${payer.name} · ${formatTripMoney(tripExpenseAmount(data), payment.currency)}'),
+                      const SizedBox(height: 4),
+                      Text('${payment.peopleCount} people sharing this expense',
+                        style: const TextStyle(color: muted, fontSize: 12)),
                       const SizedBox(height: 8),
                       Text(canConfirm
                           ? 'Editors can report payments and confirm settlement.'
@@ -510,7 +513,9 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                             title: Text(member.labelFor(FirebaseAuth.instance.currentUser?.uid)),
                             subtitle: Text(
                               '${formatTripMoney(payment.shares[member.id]!, payment.currency)} · '
-                              '${member.id == payment.payerId ? 'Original payer' : payment.isPaid(member.id) ? 'Paid' : payment.isReported(member) ? 'Awaiting confirmation' : 'Unpaid'}',
+                              '${member.id == payment.payerId ? 'Original payer' : payment.isPaid(member.id) ? 'Paid' : payment.isReported(member) ? 'Awaiting confirmation' : 'Unpaid'}'
+                              '${payment.coveredPeople[member.id]?.isNotEmpty == true ? '\nAlso covers: ${payment.coveredPeople[member.id]!.join(', ')}' : ''}',
+                              maxLines: 3,
                               style: TextStyle(color: payment.isPaid(member.id) ? teal : Colors.deepOrange),
                             ),
                             trailing: member.id == payment.payerId
@@ -1244,6 +1249,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
     final payment = expensePayment(data, members);
     final status = payment == null ? '' : payment.unpaidCount == 0
         ? ' · Settled' : ' · ${payment.unpaidCount} unpaid';
+    final personCount = payment == null ? '' : ' · ${payment.peopleCount} people';
 
     return Container(
       margin: const EdgeInsets.only(bottom: 7),
@@ -1299,7 +1305,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
           ],
         ),
         subtitle: Text(
-          '$dateText · $category${payer == null || payer.isEmpty ? '' : ' · Paid by $payer'}$status${converted == null ? '' : '\n≈ ${formatTripMoney(converted, _currency)}'}',
+          '$dateText · $category${payer == null || payer.isEmpty ? '' : ' · Paid by $payer'}$personCount$status${converted == null ? '' : '\n≈ ${formatTripMoney(converted, _currency)}'}',
           maxLines: 3,
           style: const TextStyle(fontSize: 11, color: muted),
         ),
