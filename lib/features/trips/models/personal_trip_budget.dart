@@ -109,3 +109,8 @@ List<PersonalBudgetEntry<T>> privateBudgetEntries<T>(Iterable<T> items, {
   }
   return result;
 }
+
+/// Keep the group view when the trip plans multiple travelers or has historical
+/// budget participants. A truly solo trip needs only one budget screen.
+bool usesSingleBudget({required int travelers, required int rosterSize}) =>
+    travelers <= 1 && rosterSize <= 1;

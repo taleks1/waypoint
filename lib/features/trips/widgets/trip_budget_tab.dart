@@ -53,7 +53,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
   late final Stream<List<TripReservation>> _reservations;
   late final Stream<List<ItineraryActivity>> _activities;
   String? _cityFilter;
-  bool _showMyBudget = false;
+  bool _showMyBudget = true;
   String? _personalCurrency;
   final _personalBudgetService = PersonalTripBudgetService();
   String? _categoryFilter;
@@ -124,12 +124,13 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
         .snapshots();
   }
 
-  double _budget(Map<String, dynamic> data) {
+  double _budget(Map<String, dynamic> data, {String? currency}) {
+    final code = currency ?? _currency;
     final budgets = data['budgetTargets'];
-    if (budgets is Map && budgets[_currency] is num) {
-      return (budgets[_currency] as num).toDouble();
+    if (budgets is Map && budgets[code] is num) {
+      return (budgets[code] as num).toDouble();
     }
-    if (_currency == 'EUR') {
+    if (code == 'EUR') {
       return (data['budgetTargetEUR'] as num?)?.toDouble() ?? 0;
     }
     return 0;
@@ -383,6 +384,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
       trip: widget.trip,
       preferredCurrency: currency ?? _currency,
       personalByDefault: personal,
+      fixedExpenseType: true,
     );
   }
 
@@ -759,13 +761,55 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
     padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
     child: SegmentedButton<bool>(
       segments: [
-        ButtonSegment(value: false, label: const Text('Trip budget'), icon: const Icon(Icons.groups_outlined), enabled: sharedAvailable),
         const ButtonSegment(value: true, label: Text('My budget'), icon: Icon(Icons.person_outline)),
+        ButtonSegment(value: false, label: const Text('Trip budget'),
+          icon: const Icon(Icons.groups_outlined), enabled: sharedAvailable),
       ],
       selected: {_showMyBudget || !sharedAvailable},
       showSelectedIcon: false,
-      onSelectionChanged: (selected) => setState(() => _showMyBudget = selected.single),
+      onSelectionChanged: (selected) => setState(() {
+        _showMyBudget = selected.single;
+        _showBreakdown = false;
+        _cityFilter = null;
+      }),
     ),
+  );
+
+  Widget _breakdownToggle() => Card(
+    margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+    child: ListTile(
+      leading: const Icon(Icons.bar_chart_rounded, color: teal),
+      title: const Text('Spending breakdown', style: TextStyle(color: darkTeal, fontWeight: FontWeight.w700)),
+      trailing: Icon(_showBreakdown ? Icons.expand_less : Icons.expand_more, color: teal),
+      onTap: () => setState(() {
+        _showBreakdown = !_showBreakdown;
+        if (!_showBreakdown) _cityFilter = null;
+      }),
+    ),
+  );
+
+  Widget _categoryBreakdown(Map<String, double> categories, double spent, String currency) => Container(
+    padding: const EdgeInsets.all(16),
+    margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('Spending by category', style: TextStyle(color: darkTeal, fontSize: 17, fontWeight: FontWeight.w800)),
+      const SizedBox(height: 12),
+      if (spent > 0 && categories.isNotEmpty)
+        Center(child: SizedBox(width: 140, height: 140, child: CustomPaint(painter: _BudgetCategoryChart(categories)))),
+      const SizedBox(height: 14),
+      for (final entry in categories.entries)
+        Padding(padding: const EdgeInsets.only(bottom: 12), child: Column(children: [
+          Row(children: [
+            Expanded(child: Text(entry.key)),
+            Text(formatTripMoney(entry.value, currency)),
+          ]),
+          const SizedBox(height: 6),
+          LinearProgressIndicator(value: spent > 0 ? (entry.value / spent).clamp(0.0, 1.0) : 0,
+            color: _categoryColor(entry.key), minHeight: 5, backgroundColor: const Color(0xFFE6EFF3)),
+        ])),
+      if (categories.isEmpty) const Text('No convertible expenses yet.', style: TextStyle(color: muted)),
+    ]),
   );
 
   Future<void> _editPersonalTarget(double current, String currency, PersonalTripBudget legacy) async {
@@ -825,12 +869,17 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
   }
 
   Widget _myBudget(List<QueryDocumentSnapshot<Map<String, dynamic>>> expenses,
-      List<TripMember> members, Map<String, dynamic> tripData, {bool sharedAvailable = true}) {
+      List<TripMember> members, Map<String, dynamic> tripData, {
+      bool sharedAvailable = true, bool solo = false,
+      Map<String, dynamic> groupSettings = const {},
+      Map<String, TripReservation> reservations = const {},
+      Map<String, ItineraryActivity> activities = const {},
+      bool cityAvailable = false, bool cityLinksFailed = false,
+    }) {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     final memberId = canonicalTripMemberId(members, uid);
     final shared = personalBudgetSpending(expenses, dataFor: (expense) => expense.data(),
       members: members, memberId: memberId);
-    final balances = personalExpenseBalances(expenses.map((expense) => expense.data()), members, uid);
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
       stream: _profileStream,
       builder: (context, profileSnapshot) => StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
@@ -845,9 +894,10 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
         final settings = snapshot.data?.exists == true
           ? PersonalTripBudget.fromRecord(snapshot.data?.data()) : legacy;
         final currency = _personalCurrency ?? settings.currency ?? _currency;
-        final target = settings.target(currency);
-        var privateSpent = 0.0;
-        var sharedSpent = 0.0;
+        final target = settings.targets.containsKey(currency) || !solo
+          ? settings.target(currency) : _budget(groupSettings, currency: currency);
+        var spent = 0.0;
+        final categories = <String, double>{};
         var unavailable = 0;
         var conversions = false;
         for (final entry in entries) {
@@ -857,15 +907,23 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
             continue;
           }
           if (entry.share.currency != currency) conversions = true;
-          if (PersonalExpenseService.isPrivateReference(entry.item.reference)) {
-            privateSpent += value;
-          } else {
-            sharedSpent += value;
-          }
+          spent += value;
+          final category = entry.item.data()['category'] as String? ?? 'Other';
+          categories.update(category, (previous) => previous + value, ifAbsent: () => value);
         }
-        final spent = privateSpent + sharedSpent;
         final over = target > 0 && spent > target;
-        final rows = entries.toList()
+        final schedule = widget.trip.citySchedule;
+        Map<String, dynamic> allocatedData(PersonalBudgetEntry<QueryDocumentSnapshot<Map<String, dynamic>>> entry) => {
+          ...entry.item.data(), 'amount': entry.share.amount, 'currency': entry.share.currency,
+        };
+        final citySpending = !solo || schedule == null || schedule.destinations.length < 2
+          ? null : BudgetCitySpending.calculate(schedule: schedule, start: widget.trip.startDate,
+              expenses: entries.map(allocatedData), reservations: reservations, activities: activities,
+              convert: (data) => _rates.convert(tripExpenseAmount(data), tripExpenseCurrency(data), currency));
+        final filter = solo && _showBreakdown && cityAvailable && citySpending != null &&
+          citySpending.rows.any((row) => row.key == _cityFilter) ? _cityFilter : null;
+        final rows = entries.where((entry) => filter == null ||
+          citySpending!.bucketFor(allocatedData(entry)) == filter).toList()
           ..sort((a, b) => _expenseDate(b.item.data()).compareTo(_expenseDate(a.item.data())));
         final canEditTarget = uid != null && !_savingPersonalTarget;
         return Stack(children: [
@@ -873,14 +931,15 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
             key: const PageStorageKey('personal-budget'),
             padding: const EdgeInsets.only(bottom: 115),
             children: [
-              _budgetViewPicker(sharedAvailable: sharedAvailable),
+              if (!solo) _budgetViewPicker(sharedAvailable: sharedAvailable)
+              else const SizedBox(height: 12),
               Container(
                 margin: const EdgeInsets.symmetric(horizontal: 16),
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(color: darkTeal, borderRadius: BorderRadius.circular(18)),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Row(children: [
-                    const Expanded(child: Text('My total spending', style: TextStyle(color: Colors.white70, fontSize: 13))),
+                    Expanded(child: Text(solo ? 'Total spent' : 'My spending', style: const TextStyle(color: Colors.white70, fontSize: 13))),
                     TextButton.icon(
                       onPressed: () async {
                         final chosen = await showTripCurrencyPicker(context, currency);
@@ -907,7 +966,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                     icon: _savingPersonalTarget
                       ? const SizedBox(width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                       : const Icon(Icons.edit_outlined, size: 18),
-                    label: Text(target > 0 ? 'My budget: ${formatTripMoney(target, currency)}' : 'Set my budget'),
+                    label: Text(target > 0 ? 'Budget: ${formatTripMoney(target, currency)}' : 'Set budget'),
                   )),
                   if (snapshot.hasError)
                     const Text('Personal budget could not be loaded. Check your connection or try saving again.',
@@ -919,18 +978,21 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                       Expanded(child: Text('Over budget by ${formatTripMoney(spent - target, currency)}',
                         style: const TextStyle(color: Color(0xFFFFB4A9), fontSize: 14, fontWeight: FontWeight.w800))),
                     ]),
-                  const SizedBox(height: 8),
-                  const Text('Your budget and personal expenses are private. Shared expenses follow trip permissions.',
-                    style: TextStyle(color: Colors.white70, fontSize: 11, height: 1.4)),
+                  if (!solo) ...[
+                    const SizedBox(height: 4),
+                    const Text('Your personal expenses and limit are private.',
+                      style: TextStyle(color: Colors.white70, fontSize: 11)),
+                  ],
                 ]),
               ),
-              Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 0), child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Expanded(child: _personalStat('Personal expenses', privateSpent, currency)),
-                  const SizedBox(width: 8),
-                  Expanded(child: _personalStat('My shared expenses', sharedSpent, currency)),
+              if (solo) ...[
+                _breakdownToggle(),
+                if (_showBreakdown) ...[
+                  _categoryBreakdown(categories, spent, currency),
+                  if (citySpending != null)
+                    _citySpending(citySpending, cityAvailable, cityLinksFailed, currency: currency),
                 ],
-              )),
+              ],
               if (!sharedAvailable)
                 const Padding(padding: EdgeInsets.fromLTRB(20, 10, 20, 0),
                   child: Text('Shared expenses are not available to you. Only your private purchases are included.',
@@ -951,19 +1013,20 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
               if (unavailable > 0 && !_loadingRates)
                 TextButton(onPressed: () { setState(() => _loadingRates = true); _loadRates(); },
                   child: const Text('Retry exchange rates')),
-              if (sharedAvailable && members.length > 1)
-                _personalBalances(balances, members, tripData, expenses),
-              const Padding(padding: EdgeInsets.fromLTRB(20, 23, 20, 12), child: Text('My expenses',
-                style: TextStyle(color: darkTeal, fontWeight: FontWeight.w800, fontSize: 22))),
-              const Padding(padding: EdgeInsets.fromLTRB(20, 0, 20, 12),
-                child: Text('Your private purchases plus your allocated share of group expenses. Reimbursements are not counted again.',
-                  style: TextStyle(color: muted, fontSize: 12))),
+              Padding(padding: const EdgeInsets.fromLTRB(20, 23, 20, 12), child: Text(solo ? 'Expenses' : 'My expenses',
+                style: const TextStyle(color: darkTeal, fontWeight: FontWeight.w800, fontSize: 22))),
+              if (filter != null)
+                Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: Row(children: [
+                  Expanded(child: Text('${rows.length} matching expenses', style: const TextStyle(color: muted, fontSize: 12))),
+                  TextButton(onPressed: () => setState(() => _cityFilter = null), child: const Text('Clear')),
+                ])),
               if (rows.isEmpty)
-                const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No expenses allocated to you yet.')))
+                Padding(padding: const EdgeInsets.all(24), child: Center(child: Text(filter != null
+                  ? 'No expenses match this city.' : 'No expenses yet.')))
               else
                 Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Column(children: [
                   for (final entry in rows)
-                    _myExpenseRow(entry, members, currency),
+                    _myExpenseRow(entry, members, currency, solo: solo),
                 ])),
             ],
           ),
@@ -974,7 +1037,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                 onPressed: () => _addExpense(currency: currency, personal: true),
                 style: FilledButton.styleFrom(backgroundColor: teal, minimumSize: const Size(0, 53),
                   padding: const EdgeInsets.symmetric(horizontal: 23)),
-                icon: const Icon(Icons.add), label: const Text('Add expense'),
+                icon: const Icon(Icons.add), label: Text(solo ? 'Add expense' : 'Add personal expense'),
               ),
             )),
         ]);
@@ -984,19 +1047,8 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
     );
   }
 
-  Widget _personalStat(String label, double amount, String currency) => Container(
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(13)),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(label, style: const TextStyle(color: muted, fontSize: 12)),
-      const SizedBox(height: 7),
-      Text(formatTripMoney(amount, currency), style: const TextStyle(color: darkTeal,
-        fontSize: 18, fontWeight: FontWeight.w800)),
-    ]),
-  );
-
   Widget _myExpenseRow(PersonalBudgetEntry<QueryDocumentSnapshot<Map<String, dynamic>>> entry,
-      List<TripMember> members, String currency) {
+      List<TripMember> members, String currency, {bool solo = false}) {
     final data = entry.item.data();
     final share = entry.share;
     final isPrivate = PersonalExpenseService.isPrivateReference(entry.item.reference);
@@ -1005,12 +1057,12 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
     return Card(
       margin: const EdgeInsets.only(bottom: 7),
       child: ListTile(
-        onTap: () => isPrivate ? _openExpense(entry.item) : _showPayments(entry.item, members),
-        leading: Icon(isPrivate ? Icons.lock_outline : Icons.groups_outlined, color: teal),
+        onTap: () => isPrivate || solo ? _openExpense(entry.item) : _showPayments(entry.item, members),
+        leading: Icon(solo ? Icons.receipt_long_outlined : isPrivate ? Icons.lock_outline : Icons.groups_outlined, color: teal),
         title: Text(data['title'] as String? ?? 'Expense',
           style: const TextStyle(color: darkTeal, fontWeight: FontWeight.w800)),
         subtitle: Text(
-          '${isPrivate ? 'Personal expense' : 'My share · Total ${formatTripMoney(tripExpenseAmount(data), tripExpenseCurrency(data))}'}'
+          '${solo ? data['category'] ?? 'Expense' : isPrivate ? 'Personal' : 'My share · Total ${formatTripMoney(tripExpenseAmount(data), tripExpenseCurrency(data))}'}'
           '${share.currency != currency && converted != null ? '\n≈ ${formatTripMoney(converted, currency)}' : ''}',
           style: const TextStyle(color: muted, fontSize: 12)),
         trailing: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -1025,7 +1077,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
               },
               itemBuilder: (_) => [
                 const PopupMenuItem(value: 'edit', child: Text('Edit expense')),
-                if (!isPrivate) const PopupMenuItem(value: 'payments', child: Text('Payment status')),
+                if (!isPrivate && !solo) const PopupMenuItem(value: 'payments', child: Text('Payment status')),
                 const PopupMenuItem(value: 'delete', child: Text('Delete expense')),
               ],
             ),
@@ -1034,7 +1086,8 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
     );
   }
 
-  Widget _citySpending(BudgetCitySpending breakdown, bool available, bool linksFailed) {
+  Widget _citySpending(BudgetCitySpending breakdown, bool available, bool linksFailed, {String? currency}) {
+    final code = currency ?? _currency;
     final rows = breakdown.rows;
     final total = rows.fold<double>(0, (subtotal, row) => subtotal + row.amount);
     return Container(
@@ -1075,10 +1128,10 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                           style: const TextStyle(color: muted, fontSize: 11)),
                       ])),
                       Flexible(child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                        Text(formatTripMoney(row.amount, _currency), textAlign: TextAlign.end,
+                        Text(formatTripMoney(row.amount, code), textAlign: TextAlign.end,
                           style: const TextStyle(color: darkTeal, fontWeight: FontWeight.w800)),
                         if (row.dayCount != null)
-                          Text('${formatTripMoney(row.amount / row.dayCount!, _currency)}/day',
+                          Text('${formatTripMoney(row.amount / row.dayCount!, code)}/day',
                             textAlign: TextAlign.end, style: const TextStyle(color: muted, fontSize: 11)),
                         if (row.missingRates > 0)
                           Text('${row.missingRates} unconverted', style: const TextStyle(color: muted, fontSize: 11)),
@@ -1095,7 +1148,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
           const Divider(),
           Row(children: [
             const Expanded(child: Text('Total spent', style: TextStyle(color: darkTeal, fontWeight: FontWeight.w800))),
-            Text(formatTripMoney(total, _currency), style: const TextStyle(color: teal, fontWeight: FontWeight.w800)),
+            Text(formatTripMoney(total, code), style: const TextStyle(color: teal, fontWeight: FontWeight.w800)),
           ]),
           const SizedBox(height: 6),
           const Text('Linked bookings and activities use their scheduled dates; other expenses use their recorded dates. Transfers are separate.',
@@ -1107,16 +1160,22 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
 
   Widget _personalBalances(Map<String, Map<String, double>> balances, List<TripMember> members,
       Map<String, dynamic> tripData, List<QueryDocumentSnapshot<Map<String, dynamic>>> expenses) {
-    return Container(
+    final summary = <String>[
+      for (final member in members)
+        for (final entry in (balances[member.id] ?? <String, double>{}).entries)
+          entry.value > 0 ? '${member.name} owes you ${formatTripMoney(entry.value, entry.key)}'
+            : 'You owe ${member.name} ${formatTripMoney(entry.value.abs(), entry.key)}',
+    ];
+    return Card(
       margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          const Expanded(child: Text('Your balances', style: TextStyle(color: darkTeal,
-            fontSize: 17, fontWeight: FontWeight.w800))),
-          TextButton(onPressed: () => _groupBalances(tripData, expenses), child: const Text('View all')),
-        ]),
+      child: ExpansionTile(
+        leading: const Icon(Icons.account_balance_wallet_outlined, color: teal),
+        title: const Text('Your balances', style: TextStyle(color: darkTeal, fontWeight: FontWeight.w700)),
+        subtitle: Text(summary.isEmpty ? 'All settled' : summary.length == 1
+          ? summary.first : '${summary.first} · +${summary.length - 1} more',
+          maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: muted, fontSize: 12)),
+        childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+        children: [
         if (balances.isEmpty)
           const Text('No outstanding balances with tripmates.', style: TextStyle(color: muted, fontSize: 12)),
         for (final member in members)
@@ -1136,6 +1195,8 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
         if (balances.isNotEmpty)
           const Text('Net outstanding amounts in original currencies.',
             style: TextStyle(color: muted, fontSize: 11)),
+        Align(alignment: Alignment.centerRight,
+          child: TextButton(onPressed: () => _groupBalances(tripData, expenses), child: const Text('View all group balances'))),
       ]),
     );
   }
@@ -1325,10 +1386,17 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
             final reservations = {for (final booking in reservationSnapshot.data ?? <TripReservation>[]) booking.id: booking};
             final activities = {for (final activity in activitySnapshot.data ?? <ItineraryActivity>[]) activity.id: activity};
             final expenses = expenseSnapshot.data!.docs;
-            if (_showMyBudget) return _myBudget(expenses, roster, tripData);
-            final schedule = widget.trip.citySchedule;
+            final solo = usesSingleBudget(
+              travelers: Trip.fromMap(widget.trip.id, tripData).effectiveTravelers,
+              rosterSize: roster.length);
             final cityAvailable = reservationSnapshot.hasData && !reservationSnapshot.hasError &&
                 activitySnapshot.hasData && !activitySnapshot.hasError;
+            if (_showMyBudget || solo) {
+              return _myBudget(expenses, roster, tripData, solo: solo, groupSettings: settings,
+                reservations: reservations, activities: activities, cityAvailable: cityAvailable,
+                cityLinksFailed: reservationSnapshot.hasError || activitySnapshot.hasError);
+            }
+            final schedule = widget.trip.citySchedule;
             final citySpending = schedule == null || schedule.destinations.length < 2 ? null :
               BudgetCitySpending.calculate(schedule: schedule, start: widget.trip.startDate,
                 expenses: expenses.map((e) => e.data()), reservations: reservations,
@@ -1413,7 +1481,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                             ],
                           ),
                           const Align(alignment: Alignment.centerLeft,
-                            child: Text('Total spent', style: TextStyle(color: Colors.white70, fontSize: 12))),
+                            child: Text('Group spending', style: TextStyle(color: Colors.white70, fontSize: 12))),
                           const SizedBox(height: 6),
                           SizedBox(
                             width: 260,
@@ -1472,57 +1540,12 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                               ),
                             ),
                           const SizedBox(height: 2),
-                          Wrap(
-                            alignment: WrapAlignment.center,
-                            spacing: 6,
-                            runSpacing: 2,
-                            children: [
-                              OutlinedButton.icon(
-                                onPressed: () =>
-                                    showTripMembersSheet(context, widget.trip),
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: Colors.white,
-                                  visualDensity: VisualDensity.compact,
-                                  padding: const EdgeInsets.symmetric(horizontal: 9),
-                                  side: const BorderSide(color: Colors.white60),
-                                ),
-                                icon: const Icon(Icons.person_add_alt_1_rounded,
-                                    size: 17),
-                                label: Text('Tripmates (${activeMembers.length})'),
-                              ),
-                              OutlinedButton.icon(
-                                onPressed: () =>
-                                    _groupBalances(tripData, expenses),
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: Colors.white,
-                                  visualDensity: VisualDensity.compact,
-                                  padding: const EdgeInsets.symmetric(horizontal: 9),
-                                  side: const BorderSide(color: Colors.white60),
-                                ),
-                                icon: const Icon(Icons.groups_rounded,
-                                    size: 18),
-                                label: const Text('Group balances'),
-                              ),
-                              OutlinedButton.icon(
-                                onPressed: () => setState(
-                                  () => _showBreakdown = !_showBreakdown,
-                                ),
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: Colors.white,
-                                  visualDensity: VisualDensity.compact,
-                                  padding: const EdgeInsets.symmetric(horizontal: 9),
-                                  side: const BorderSide(color: Colors.white60),
-                                ),
-                                icon: const Icon(Icons.bar_chart_rounded,
-                                    size: 18),
-                                label: Text(
-                                  _showBreakdown
-                                      ? 'Hide breakdown'
-                                      : 'Breakdown',
-                                ),
-                              ),
-                            ],
-                          ),
+                          Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+                            onPressed: () => showTripMembersSheet(context, widget.trip),
+                            style: TextButton.styleFrom(foregroundColor: Colors.white),
+                            icon: const Icon(Icons.person_add_alt_1_rounded, size: 17),
+                            label: Text('Tripmates (${activeMembers.length})'),
+                          )),
                         ],
                       ),
                     ),
@@ -1569,80 +1592,22 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                       );
                         },
                       ),
-                    if (_showBreakdown)
-                      Container(
-                        padding: const EdgeInsets.all(20),
-                        margin: const EdgeInsets.all(17),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(17),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Spending by category',
-                              style: TextStyle(
-                                color: darkTeal,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 17,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            if (spent > 0 && byCategory.isNotEmpty)
-                              Center(child: SizedBox(width: 140, height: 140,
-                                child: CustomPaint(painter: _BudgetCategoryChart(byCategory)))),
-                            const SizedBox(height: 14),
-                            for (final entry in byCategory.entries)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 12),
-                                child: Column(
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Expanded(child: Text(entry.key)),
-                                        Text(
-                                          formatTripMoney(
-                                            entry.value,
-                                            _currency,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 6),
-                                    LinearProgressIndicator(
-                                      value: spent > 0
-                                          ? (entry.value / spent)
-                                              .clamp(0.0, 1.0)
-                                          : 0,
-                                      color: _categoryColor(entry.key),
-                                      minHeight: 5,
-                                      backgroundColor:
-                                          const Color(0xFFE6EFF3),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            if (byCategory.isEmpty)
-                              const Text(
-                                'No convertible expenses yet.',
-                                style: TextStyle(color: muted),
-                              ),
-                          ],
-                        ),
-                      ),
-                    if (citySpending != null)
-                      _citySpending(citySpending, cityAvailable,
-                        reservationSnapshot.hasError || activitySnapshot.hasError),
                     if (roster.length > 1)
                       _personalBalances(personalBalances, roster, tripData, expenses),
+                    _breakdownToggle(),
+                    if (_showBreakdown) ...[
+                      _categoryBreakdown(byCategory, spent, _currency),
+                      if (citySpending != null)
+                        _citySpending(citySpending, cityAvailable,
+                          reservationSnapshot.hasError || activitySnapshot.hasError),
+                    ],
                     Padding(
                       padding: const EdgeInsets.fromLTRB(20, 23, 20, 17),
                       child: Row(
                         children: [
                           const Expanded(
                             child: Text(
-                              'Expenses',
+                              'Shared expenses',
                               style: TextStyle(
                                 color: darkTeal,
                                 fontSize: 23,
@@ -1740,7 +1705,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                         backgroundColor: teal,
                       ),
                       icon: const Icon(Icons.add),
-                      label: const Text('Add expense'),
+                      label: const Text('Add shared expense'),
                     ),
                   ),
                 ),

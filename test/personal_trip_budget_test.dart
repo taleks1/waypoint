@@ -3,6 +3,12 @@ import 'package:waypoint/features/trips/models/personal_trip_budget.dart';
 import 'package:waypoint/features/trips/services/trip_members_service.dart';
 
 void main() {
+  test('single budget only for genuinely solo trips', () {
+    expect(usesSingleBudget(travelers: 1, rosterSize: 1), isTrue);
+    expect(usesSingleBudget(travelers: 3, rosterSize: 1), isFalse);
+    expect(usesSingleBudget(travelers: 1, rosterSize: 2), isFalse);
+  });
+
   const members = [
     TripMember(id: 'me', name: 'Me', accountUid: 'me'),
     TripMember(id: 'a', name: 'A', accountUid: 'a'),

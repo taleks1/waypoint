@@ -59,6 +59,7 @@ Future<bool> showTripExpenseSheet(
   String? preferredCurrency,
   bool additionalReservationExpense = false,
   bool personalByDefault = false,
+  bool fixedExpenseType = false,
   DocumentSnapshot<Map<String, dynamic>>? expense,
 }) async {
   return await showModalBottomSheet<bool>(
@@ -74,6 +75,7 @@ Future<bool> showTripExpenseSheet(
           preferredCurrency: preferredCurrency,
           additionalReservationExpense: additionalReservationExpense,
           personalByDefault: personalByDefault,
+          fixedExpenseType: fixedExpenseType,
           expense: expense,
         ),
       ) ??
@@ -89,6 +91,7 @@ class TripExpenseSheet extends StatefulWidget {
     this.preferredCurrency,
     this.additionalReservationExpense = false,
     this.personalByDefault = false,
+    this.fixedExpenseType = false,
     this.expense,
   });
 
@@ -98,6 +101,7 @@ class TripExpenseSheet extends StatefulWidget {
   final String? preferredCurrency;
   final bool additionalReservationExpense;
   final bool personalByDefault;
+  final bool fixedExpenseType;
   final DocumentSnapshot<Map<String, dynamic>>? expense;
 
   @override
@@ -139,6 +143,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
   bool _saving = false;
   bool _personal = false;
   bool _canEditShared = false;
+  bool _solo = false;
   final _personalExpenses = PersonalExpenseService();
   bool get _linkedBooking => widget.reservation != null || widget.activity?.reservationId != null;
 
@@ -907,8 +912,11 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
     final editing = widget.expense != null;
 
     return ExpenseEditorFrame(
-      title: editing ? 'Edit expense' : 'Add expense',
-      subtitle: editing ? 'Update your trip expense' : 'Keep track of your trip spending',
+      title: _solo ? (editing ? 'Edit expense' : 'Add expense') :
+        _personal ? (editing ? 'Edit personal expense' : 'Add personal expense') :
+        (editing ? 'Edit shared expense' : 'Add shared expense'),
+      subtitle: _personal ? 'Only you can see this expense' : _solo
+        ? 'Keep track of your spending' : 'Keep track of group spending',
       saveLabel: editing ? 'Save changes' : 'Save expense',
       saving: _saving,
       onSave: () {
@@ -917,8 +925,8 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
       },
       onClose: () => Navigator.pop(context),
       children: [
-        _section('Expense type', [
-          if (!editing && !_linkedBooking && _canEditShared)
+        if (!editing && !_linkedBooking && _canEditShared && !widget.fixedExpenseType && !_solo) ...[
+          _section('Expense type', [
             SegmentedButton<bool>(
               segments: const [
                 ButtonSegment(value: true, label: Text('Personal'), icon: Icon(Icons.lock_outline)),
@@ -935,20 +943,14 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
                   }
                 });
               },
-            )
-          else
-            Row(children: [
-              Icon(_personal ? Icons.lock_outline : Icons.groups_outlined, color: teal),
-              const SizedBox(width: 8),
-              Expanded(child: Text(_personal ? 'Personal expense' : 'Shared expense',
-                style: const TextStyle(color: darkTeal, fontWeight: FontWeight.w700))),
-            ]),
-          const SizedBox(height: 8),
-          _notice(_personal
-            ? 'Only you can see this expense. It appears only in My budget.'
-            : 'This expense appears in Trip budget. Choose how to divide the cost below.'),
-        ]),
-        const SizedBox(height: 16),
+            ),
+            const SizedBox(height: 8),
+            _notice(_personal
+              ? 'Only you can see this expense. It appears only in My budget.'
+              : 'This expense appears in Trip budget. Choose how to divide the cost below.'),
+          ]),
+          const SizedBox(height: 16),
+        ],
         _amountCard(),
         const SizedBox(height: 22),
         _section('Expense details', [
@@ -1004,7 +1006,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
           ),
         ]),
         const SizedBox(height: 22),
-        if (!_personal && payer != null) _section('Payment & split', [
+        if (!_personal && payer != null && !_solo) _section('Payment & split', [
           _settingRow(
             label: 'Paid by',
             value: payer.labelFor(_currentUid),
@@ -1066,12 +1068,12 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
         ]),
         if (editing) ...[
           const SizedBox(height: 16),
-          if (!_personal && _hasLegacySplit) ...[
+          if (!_personal && !_solo && _hasLegacySplit) ...[
             _notice('This older expense has no saved individual allocation. '
               'Review Paid by and Split between before saving.', warning: true),
             const SizedBox(height: 10),
           ],
-          if (!_personal) _notice('Changing the payer, currency, amount or split may reset '
+          if (!_personal && !_solo) _notice('Changing the payer, currency, amount or split may reset '
             'confirmed payments. Review payment status after saving.'),
           const SizedBox(height: 20),
           OutlinedButton.icon(
@@ -1106,14 +1108,23 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
         if (tripData == null) {
           return const Center(child: Text('Trip unavailable.'));
         }
-        _canEditShared = Trip.fromMap(widget.trip.id, tripData).canEditExpenses;
+        final liveTrip = Trip.fromMap(widget.trip.id, tripData);
+        _canEditShared = liveTrip.canEditExpenses;
+        final members = _members(tripData);
+        _solo = liveTrip.effectiveTravelers <= 1 && _membersService.fromTripData(tripData).length <= 1;
+        if (_solo && widget.expense == null && !_linkedBooking) {
+          _personal = true;
+        }
+        if (_solo && !_personal && members.length == 1) {
+          _splitMode = 'dont_split';
+          _paidByMemberId = members.single.id;
+        }
         if (!_canEditShared && !_personal) {
           if (widget.expense != null || _linkedBooking) {
             return const Center(child: Text('You do not have permission to edit expenses.'));
           }
           _personal = true;
         }
-        final members = _members(tripData);
         if (!_personal && members.isEmpty) {
           return const Center(child: Text('No trip members available.'));
         }
