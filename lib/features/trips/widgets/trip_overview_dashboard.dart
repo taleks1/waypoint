@@ -160,25 +160,6 @@ class TripOverviewDashboard extends StatelessWidget {
     child: Text(text, style: const TextStyle(color: _muted, fontSize: 12)),
   );
 
-  Widget _shortcut(IconData icon, String label, VoidCallback onTap) => Expanded(
-    child: Material(color: Colors.white,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(onTap: onTap, borderRadius: BorderRadius.circular(14),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 7),
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: _border)),
-          child: Column(children: [
-            Icon(icon, color: _teal, size: 22),
-            const SizedBox(height: 7),
-            Text(label, textAlign: TextAlign.center, maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: _dark, fontSize: 12, fontWeight: FontWeight.w700)),
-          ]),
-        ),
-      )),
-  );
-
   Widget _informationTile({
     required IconData icon, required String title, required String detail,
     required VoidCallback onTap,
@@ -227,15 +208,7 @@ class TripOverviewDashboard extends StatelessWidget {
       ],
       _heading('Reservations', action: 'View all', onAction: onReservations),
       _reservationPreview(context, summary),
-      _heading('Quick access'),
-      Row(children: [
-        _shortcut(Icons.calendar_month_outlined, 'Itinerary', onItinerary),
-        const SizedBox(width: 9),
-        _shortcut(Icons.explore_outlined, 'Explore', onExplore),
-        const SizedBox(width: 9),
-        _shortcut(Icons.map_outlined, 'Trip map', onMap),
-      ]),
-      _heading('Trip essentials'),
+      _heading('Budget & travelers'),
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         _informationTile(icon: Icons.account_balance_wallet_outlined, title: 'Budget',
           detail: expenseDetail, onTap: onBudget),

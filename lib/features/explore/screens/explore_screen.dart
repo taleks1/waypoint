@@ -703,7 +703,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   _selectedAttractionFilter != AttractionFilter.all ? _selectedAttractionFilter.label : _selectedCategory.label),
                 compact: true,
                 loadPhoto: () => _googlePhoto(place),
-                onAdd: widget.trip!.canEdit ? () => _addGooglePlace(place) : null,
+                onAdd: widget.trip == null || widget.trip!.canEdit
+                  ? () => _addGooglePlace(place) : null,
               ));
             }
             return SizedBox(width: width, child: _tripBackupCard(_places[index]));
@@ -738,7 +739,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         )),
         Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Row(children: [
           Expanded(child: TextButton(onPressed: details, child: const Text('View details'))),
-          if (widget.trip!.canEdit)
+          if (widget.trip == null || widget.trip!.canEdit)
             AddPlaceToTripButton(place: place, trip: widget.trip, sourceCity: _selectedDestination),
           StreamBuilder<List<SavedPlace>>(
             stream: _savedService.getSavedPlaces(),
@@ -1382,6 +1383,19 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
     if (_error != null) {
       return _buildMessage(Icons.cloud_off_rounded, _error!, showRetry: true);
+    }
+
+    // Top places use the same swipeable photo cards as the trip Explore view.
+    // Explicit searches and filtered categories retain their existing list layout.
+    if (_popularSelected && _placeQuery.trim().isEmpty && !_compactTripExplore) {
+      if (_googlePlaces.isEmpty && _places.isEmpty) {
+        return _buildMessage(Icons.travel_explore_rounded,
+          'Search for a city to discover popular places.');
+      }
+      return ListView(
+        padding: const EdgeInsets.only(bottom: 24),
+        children: [_tripPlaceCarousel()],
+      );
     }
 
     if (_googlePlaces.isNotEmpty) {
