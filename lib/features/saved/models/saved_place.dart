@@ -22,22 +22,27 @@ class SavedPlace {
   });
 
   String get locationLabel {
-    final parts = <String>[
-      if (city.trim().isNotEmpty) city.trim(),
-      if (country.trim().isNotEmpty &&
-          country.trim().toLowerCase() != city.trim().toLowerCase())
-        country.trim(),
-    ];
-    if (parts.isNotEmpty) return parts.join(', ');
-    // Legacy saved places only stored the country and a descriptive address.
-    final legacyAddress = address.isNotEmpty ? address :
-        description.split(' • ').skip(1).firstOrNull ?? '';
-    final addressParts = legacyAddress.split(',')
-        .map((part) => part.trim()).where((part) => part.isNotEmpty).toList();
-    if (addressParts.length >= 2) {
+    // Existing saved documents may have an address only inside description.
+    final rawAddress = address.isNotEmpty ? address
+      : description.split(' • ').skip(1).firstOrNull ?? '';
+    final addressParts = rawAddress.split(',')
+      .map((value) => value.trim()).where((value) => value.isNotEmpty).toList();
+    final countryName = country.trim().isNotEmpty
+      ? country.trim() : addressParts.isNotEmpty ? addressParts.last : '';
+    var cityName = city.trim();
+    if (cityName.isEmpty && addressParts.length >= 2 &&
+        addressParts.last.toLowerCase() == countryName.toLowerCase()) {
+      cityName = addressParts[addressParts.length - 2];
+    }
+    if (cityName.isEmpty && countryName.isEmpty && addressParts.length >= 2) {
       return addressParts.sublist(addressParts.length - 2).join(', ');
     }
-    return addressParts.isNotEmpty ? addressParts.last : 'Location not available';
+    final parts = [
+      if (cityName.isNotEmpty) cityName,
+      if (countryName.isNotEmpty && cityName.toLowerCase() != countryName.toLowerCase())
+        countryName,
+    ];
+    return parts.isNotEmpty ? parts.join(', ') : 'Location not available';
   }
 
   Map<String, dynamic> toMap() => {

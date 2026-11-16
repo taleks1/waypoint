@@ -22,7 +22,7 @@ void main() {
   testWidgets('dashboard shows real counts and expense currencies separately', (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 850));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    var itineraryOpens = 0;
+    var reservationOpens = 0;
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(
       child: TripOverviewDashboard(
         trip: trip, now: DateTime(2026, 12, 2), activities: [stop('a', 4)],
@@ -32,20 +32,20 @@ void main() {
           {'amount': 2000.0, 'currency': 'MKD'},
         ],
         onOpenDay: (_) {},
-        onItinerary: () => itineraryOpens++, onExplore: () {}, onMap: () {},
-        onBudget: () {}, onReservations: () {}, onTripmates: () {},
+        onItinerary: () {}, onExplore: () {}, onMap: () {},
+        onBudget: () {}, onReservations: () => reservationOpens++, onTripmates: () {},
       ),
     ))));
     await tester.pump();
     expect(find.text('Your itinerary'), findsNothing);
-    expect(find.text('Itinerary'), findsOneWidget);
+    expect(find.text('Itinerary'), findsNothing);
     expect(find.text('Colosseum'), findsNothing);
     expect(find.textContaining('EUR 150.00'), findsOneWidget);
     expect(find.textContaining('MKD 2000.00'), findsOneWidget);
     expect(tester.takeException(), isNull);
-    await tester.ensureVisible(find.text('Itinerary'));
-    await tester.tap(find.text('Itinerary'));
-    expect(itineraryOpens, 1);
+    await tester.ensureVisible(find.text('View all'));
+    await tester.tap(find.text('View all'));
+    expect(reservationOpens, 1);
   });
 
   testWidgets('dashboard shows safe loading and expense restrictions', (tester) async {

@@ -8,18 +8,32 @@ const profileBackground = Color(0xFFF0F7FA);
 String profileDate(DateTime? date) => date == null ? '' :
     '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
 
-InputDecoration profileFieldDecoration(String label, {String? hint, Widget? suffix, String? helper}) =>
-    InputDecoration(
-      labelText: label, hintText: hint, helperText: helper,
+InputDecoration profileFieldDecoration(String label, {
+  String? hint, Widget? suffix, String? helper, bool required = false,
+}) => InputDecoration(
+      labelText: required ? '$label *' : label,
+      hintText: hint, helperText: helper,
       helperMaxLines: 3, suffixIcon: suffix,
       floatingLabelBehavior: FloatingLabelBehavior.always,
       labelStyle: const TextStyle(color: profileMuted, fontSize: 14, fontWeight: FontWeight.w500),
       hintStyle: const TextStyle(color: profileMuted, fontSize: 15),
-      contentPadding: const EdgeInsets.fromLTRB(0, 14, 0, 13),
-      enabledBorder: const UnderlineInputBorder(borderSide: BorderSide(color: Color(0xFFDCE8ED))),
-      focusedBorder: const UnderlineInputBorder(borderSide: BorderSide(color: profileTeal, width: 1.5)),
-      errorBorder: const UnderlineInputBorder(borderSide: BorderSide(color: Colors.redAccent)),
-      focusedErrorBorder: const UnderlineInputBorder(borderSide: BorderSide(color: Colors.redAccent, width: 1.5)),
+      contentPadding: const EdgeInsets.fromLTRB(13, 14, 13, 13),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Color(0xFFDCE8ED)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: profileTeal, width: 1.5),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Color(0xFFD83232), width: 1.6),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Color(0xFFD83232), width: 2),
+      ),
     );
 
 const profileInputStyle = TextStyle(color: profileDark, fontSize: 16, fontWeight: FontWeight.w500);

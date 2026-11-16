@@ -274,6 +274,7 @@ class _AccountValueScreenState extends State<_AccountValueScreen> {
   final _form = GlobalKey<FormState>();
   late String _value;
   bool _busy = false;
+  String? _serverError;
   @override
   void initState() {
     super.initState();
@@ -293,7 +294,11 @@ class _AccountValueScreenState extends State<_AccountValueScreen> {
       await widget.onSave(value);
       if (mounted && ModalRoute.of(context)?.isCurrent == true) Navigator.pop(context, true);
     } catch (error) {
-      if (mounted) _message(context, _errorMessage(error));
+      if (mounted) {
+        final message = _errorMessage(error);
+        setState(() => _serverError = message);
+        _message(context, message);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -307,8 +312,12 @@ class _AccountValueScreenState extends State<_AccountValueScreen> {
       ProfileCard(child: Form(key: _form, child: TextFormField(
         initialValue: _value, enabled: !_busy, keyboardType: widget.keyboard,
         style: profileInputStyle,
-        decoration: profileFieldDecoration(widget.label),
-        onChanged: (v) => _value = v,
+        decoration: profileFieldDecoration(widget.label, required: true)
+          .copyWith(errorText: _serverError),
+        onChanged: (v) {
+          _value = v;
+          if (_serverError != null) setState(() => _serverError = null);
+        },
         validator: (v) => widget.validator(v ?? ''),
       ))),
     ],
@@ -353,7 +362,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     key: Key(keyName), enabled: !_busy, obscureText: !visible,
     autocorrect: false, enableSuggestions: false,
     autofillHints: [autofillHint], style: profileInputStyle,
-    decoration: profileFieldDecoration(label, suffix: IconButton(
+    decoration: profileFieldDecoration(label, required: true, suffix: IconButton(
       tooltip: visible ? 'Hide password' : 'Show password',
       icon: Icon(visible ? Icons.visibility_off_outlined : Icons.visibility_outlined,
         color: profileMuted),
@@ -482,7 +491,8 @@ class _DeleteDialogFrame extends StatelessWidget {
   }
 }
 
-InputDecoration _deleteInputDecoration({Widget? suffix}) => InputDecoration(
+InputDecoration _deleteInputDecoration({Widget? suffix, String? errorText}) => InputDecoration(
+  errorText: errorText,
   filled: true,
   fillColor: const Color(0xFFF6F9FA),
   contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -498,6 +508,14 @@ InputDecoration _deleteInputDecoration({Widget? suffix}) => InputDecoration(
   focusedBorder: OutlineInputBorder(
     borderRadius: BorderRadius.circular(13),
     borderSide: const BorderSide(color: profileTeal, width: 1.5),
+  ),
+  errorBorder: OutlineInputBorder(
+    borderRadius: BorderRadius.circular(13),
+    borderSide: const BorderSide(color: Color(0xFFD83232), width: 1.6),
+  ),
+  focusedErrorBorder: OutlineInputBorder(
+    borderRadius: BorderRadius.circular(13),
+    borderSide: const BorderSide(color: Color(0xFFD83232), width: 2),
   ),
 );
 
@@ -558,6 +576,8 @@ class _DeleteUsernameConfirmationState extends State<DeleteUsernameConfirmation>
             textInputAction: TextInputAction.done,
             style: profileInputStyle,
             decoration: _deleteInputDecoration(
+              errorText: _typed.trim().isNotEmpty && !matches
+                ? 'Username does not match' : null,
               suffix: matches ? const Icon(Icons.check_circle_outline,
                 color: profileTeal, size: 21) : null),
             onChanged: (value) => setState(() => _typed = value),

@@ -14,7 +14,7 @@ void main() {
   test('old saved places still render a useful location', () {
     final previous = SavedPlace.fromMap('legacy',
       {'name': 'Colosseum', 'country': 'Italy', 'description': 'Tourism • Rome, Italy'});
-    expect(previous.locationLabel, 'Italy');
+    expect(previous.locationLabel, 'Rome, Italy');
     final unknown = SavedPlace.fromMap('unknown', {'name': 'Unknown'});
     expect(unknown.locationLabel, 'Location not available');
   });
