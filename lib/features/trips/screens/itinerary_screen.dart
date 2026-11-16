@@ -175,7 +175,7 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
           children: [
             TextFormField(
               autofocus: true,
-              decoration: const InputDecoration(labelText: 'Activity name'),
+              decoration: const InputDecoration(labelText: 'Activity name *'),
               onChanged: (value) => title = value,
               validator: (value) => value == null || value.trim().isEmpty
                   ? 'Enter an activity name' : null,

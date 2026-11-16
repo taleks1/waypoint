@@ -120,7 +120,7 @@ class _ActivityDetailsSheetState extends State<_ActivityDetailsSheet> {
                   const SizedBox(height: 18),
                 ] else ...[
                   const SizedBox(height: 14),
-                  const Text('Place name', style: TextStyle(color: _dark,
+                  const Text('Place name *', style: TextStyle(color: _dark,
                     fontWeight: FontWeight.w600)),
                   const SizedBox(height: 8),
                   TextFormField(
@@ -128,7 +128,7 @@ class _ActivityDetailsSheetState extends State<_ActivityDetailsSheet> {
                     initialValue: _title,
                     textCapitalization: TextCapitalization.sentences,
                     textInputAction: TextInputAction.next,
-                    decoration: _decoration('Name of your activity'),
+                    decoration: _decoration('Name of your activity *'),
                     onChanged: (value) => _title = value,
                     validator: (value) => value == null || value.trim().isEmpty
                       ? 'Enter a place name' : null,

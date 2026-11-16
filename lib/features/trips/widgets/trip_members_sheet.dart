@@ -269,7 +269,7 @@ class _BudgetParticipantDialogState extends State<BudgetParticipantDialog> {
                   key: const Key('budget-participant-name'),
                   textCapitalization: TextCapitalization.words,
                   textInputAction: TextInputAction.next,
-                  decoration: _decoration('Full name', Icons.person_outline),
+                  decoration: _decoration('Full name *', Icons.person_outline),
                   onChanged: (value) => setState(() => _name = value),
                   validator: (value) => value == null || value.trim().isEmpty
                       ? 'Enter a name.' : null,
@@ -281,7 +281,7 @@ class _BudgetParticipantDialogState extends State<BudgetParticipantDialog> {
                   textInputAction: TextInputAction.done,
                   autocorrect: false,
                   enableSuggestions: false,
-                  decoration: _decoration('Email address', Icons.alternate_email),
+                  decoration: _decoration('Email address *', Icons.alternate_email),
                   onChanged: (value) => setState(() => _email = value),
                   validator: (value) => !isValidBudgetParticipantEmail(value ?? '')
                       ? 'Enter a valid email address.' : null,

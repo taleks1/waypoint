@@ -232,7 +232,7 @@ class _TripTravelSearchScreenState extends State<TripTravelSearchScreen> {
         controller: controller,
         readOnly: true,
         onTap: () => _chooseAirport(controller, label),
-        decoration: _decoration(label, hint: 'Choose an airport or city', icon: icon).copyWith(
+        decoration: _decoration('$label *', hint: 'Choose an airport or city', icon: icon).copyWith(
           suffixIcon: const Icon(Icons.keyboard_arrow_down_rounded, color: _teal),
         ),
         validator: (value) {
@@ -324,7 +324,7 @@ class _TripTravelSearchScreenState extends State<TripTravelSearchScreen> {
             else _section('Destination', [
               DestinationSearchField(
                 controller: _hotelCity,
-                decoration: _decoration('City or destination', icon: Icons.location_on_outlined),
+                decoration: _decoration('City or destination *', icon: Icons.location_on_outlined),
                 onDestinationSelected: (value) => _selectedHotelCity = value,
                 onDestinationCleared: () => _selectedHotelCity = null,
                 validator: (value) {

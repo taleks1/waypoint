@@ -1270,7 +1270,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
         controller: _budgetController,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         decoration: InputDecoration(
-          labelText: 'Total budget',
+          labelText: 'Total budget (optional)',
           hintText: '800',
           filled: true,
           fillColor: Colors.white,
