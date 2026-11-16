@@ -611,7 +611,9 @@ class _DeleteUsernameConfirmationState extends State<DeleteUsernameConfirmation>
               errorText: _typed.trim().isNotEmpty && !matches
                 ? 'Username does not match' : null,
               suffix: matches ? const Icon(Icons.check_circle_outline,
-                color: profileTeal, size: 21) : null),
+                color: profileTeal, size: 21) : null)
+              .copyWith(labelText: 'Confirm username *',
+                floatingLabelBehavior: FloatingLabelBehavior.always),
             onChanged: (value) => setState(() => _typed = value),
             onFieldSubmitted: (_) {
               if (matches) Navigator.pop(context, true);
@@ -664,7 +666,8 @@ class _DeletePasswordConfirmationState extends State<DeletePasswordConfirmation>
               icon: Icon(_visible ? Icons.visibility_off_outlined : Icons.visibility_outlined,
                 color: profileMuted),
             ),
-          ),
+          ).copyWith(labelText: 'Current password *',
+            floatingLabelBehavior: FloatingLabelBehavior.always),
           onChanged: (value) => setState(() => _password = value),
           onFieldSubmitted: (_) {
             if (_password.isNotEmpty) Navigator.pop(context, _password);

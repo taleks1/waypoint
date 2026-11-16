@@ -759,8 +759,12 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
     }
   }
 
-  Widget _amountCard() => Container(
-    padding: const EdgeInsets.all(18),
+  Widget _amountCard() => Stack(
+    clipBehavior: Clip.none,
+    children: [
+      Container(
+    margin: const EdgeInsets.only(top: 8),
+    padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
     decoration: BoxDecoration(
       color: Colors.white,
       border: Border.all(
@@ -772,10 +776,6 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('Total amount *', style: TextStyle(
-          color: _muted, fontSize: 13, fontWeight: FontWeight.w600,
-        )),
-        const SizedBox(height: 10),
         Row(
           children: [
             Expanded(
@@ -831,6 +831,21 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
         )),
       ],
     ),
+      Positioned(
+        top: 0,
+        left: 16,
+        child: ColoredBox(
+          color: _canvas,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Text('Total amount *', style: TextStyle(
+              color: _amountInvalid ? const Color(0xFFD83232) : _muted,
+              fontSize: 13, fontWeight: FontWeight.w600,
+            )),
+          ),
+        ),
+      ),
+    ],
   );
 
   Widget _settingRow({
@@ -967,7 +982,6 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
         _amountCard(),
         const SizedBox(height: 22),
         _section('Expense details', [
-          _fieldLabel('Description *'),
           TextField(
             key: const Key('expense-description'),
             controller: _title,
@@ -983,7 +997,6 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
             style: const TextStyle(color: darkTeal, fontSize: 15),
           ),
           const SizedBox(height: 16),
-          _fieldLabel('Category *'),
           DropdownButtonFormField<String>(
             key: const Key('expense-category'),
             initialValue: _category,
@@ -991,7 +1004,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
             dropdownColor: Colors.white,
             style: const TextStyle(color: darkTeal, fontSize: 14, fontWeight: FontWeight.w600),
             icon: const Icon(Icons.keyboard_arrow_down_rounded, color: _muted),
-            decoration: _fieldDecoration('Select a category'),
+            decoration: _fieldDecoration('Category *'),
             items: [
               if (!categories.containsKey(_category))
                 DropdownMenuItem(value: _category, child: Text(_category)),

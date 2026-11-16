@@ -8,6 +8,7 @@ void main() {
     expect(decoration.labelText, 'Email address *');
     expect(decoration.hintText, isNull);
     expect(decoration.floatingLabelBehavior, FloatingLabelBehavior.always);
+    expect(profileFieldDecoration('Phone number', hint: 'e.g. 071123456').hintText, isNull);
     expect(decoration.errorBorder, isA<OutlineInputBorder>());
     final border = decoration.errorBorder! as OutlineInputBorder;
     expect(border.borderSide.color, const Color(0xFFD83232));
