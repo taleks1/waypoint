@@ -267,8 +267,8 @@ class TripOverviewDashboard extends StatelessWidget {
       : expensesError ? 'Could not load expenses'
       : groupExpenses == null ? 'Loading group spending…'
       : currencyTotals.isEmpty ? 'Open your budget and expenses'
-      : currencyTotals.take(2).map((entry) =>
-        '${entry.key} ${entry.value.toStringAsFixed(2)}').join(' · ') +
+      : 'Group: ${currencyTotals.take(2).map((entry) =>
+        '${entry.key} ${entry.value.toStringAsFixed(2)}').join(' · ')}' +
         (currencyTotals.length > 2 ? ' · +${currencyTotals.length - 2} currencies' : '');
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _overviewCard(summary),
@@ -291,8 +291,6 @@ class TripOverviewDashboard extends StatelessWidget {
         _shortcut(Icons.explore_outlined, 'Explore', onExplore),
         const SizedBox(width: 9),
         _shortcut(Icons.map_outlined, 'Trip map', onMap),
-        const SizedBox(width: 9),
-        _shortcut(Icons.account_balance_wallet_outlined, 'Budget', onBudget),
       ]),
       _heading('Trip essentials'),
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -300,7 +298,7 @@ class TripOverviewDashboard extends StatelessWidget {
           detail: expenseDetail, onTap: onBudget),
         const SizedBox(width: 10),
         _informationTile(icon: Icons.people_outline_rounded, title: 'Tripmates',
-          detail: '${trip.effectiveTravelers} planned travelers', onTap: onTripmates),
+          detail: '${trip.effectiveTravelers} travelers', onTap: onTripmates),
       ]),
     ]);
   }
