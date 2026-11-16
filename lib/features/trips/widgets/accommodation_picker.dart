@@ -90,7 +90,7 @@ class _AccommodationPickerState extends State<_AccommodationPicker> {
   Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
     child: SizedBox(
-      height: MediaQuery.sizeOf(context).height * 0.72,
+      height: (MediaQuery.sizeOf(context).height - MediaQuery.viewInsetsOf(context).bottom) * 0.76,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const Padding(padding: EdgeInsets.fromLTRB(18, 4, 18, 3), child:
           Text('Find your accommodation', style: TextStyle(color: _dark,

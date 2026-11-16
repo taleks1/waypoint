@@ -37,7 +37,7 @@ class _AirlinePickerState extends State<_AirlinePicker> {
     final input = _search.text.trim();
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: SizedBox(height: MediaQuery.sizeOf(context).height * 0.7,
+      child: SizedBox(height: (MediaQuery.sizeOf(context).height - MediaQuery.viewInsetsOf(context).bottom) * 0.76,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const Padding(padding: EdgeInsets.fromLTRB(18, 4, 18, 12),
             child: Text('Choose airline', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),

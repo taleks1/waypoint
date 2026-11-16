@@ -7,6 +7,15 @@ void main() {
     id: id, name: name, category: 'Accommodation',
     latitude: 41.90, longitude: 12.48, address: address,
   );
+  test('search scope is unusable without valid coordinates', () {
+    const missing = AccommodationSearchScope(city: 'Rome', latitude: null,
+      longitude: null, countryCode: 'IT');
+    const valid = AccommodationSearchScope(city: 'Rome', latitude: 41.9,
+      longitude: 12.5, countryCode: 'IT');
+    expect(missing.hasCoordinates, isFalse);
+    expect(valid.hasCoordinates, isTrue);
+  });
+
   test('hotel suggestions require names and are deduplicated', () {
     final matches = AccommodationMatch.fromPlaces([
       hotel('1', 'Gemini Guest House', 'Rome, Italy'),
