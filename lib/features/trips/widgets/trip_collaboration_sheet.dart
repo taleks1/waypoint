@@ -54,9 +54,11 @@ class _TripPreferences extends StatelessWidget {
         ),
         SizedBox(width: double.infinity, child: FilledButton.icon(
           onPressed: () async {
-            Navigator.pop(context);
             if (trip.isOwner) {
               await showTripCollaborators(context, trip);
+            }
+            if (context.mounted) {
+              Navigator.pop(context);
             }
           },
           icon: const Icon(Icons.people_outline_rounded),

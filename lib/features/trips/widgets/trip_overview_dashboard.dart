@@ -107,63 +107,6 @@ class TripOverviewDashboard extends StatelessWidget {
     ]),
   );
 
-  Widget _stopRow(ItineraryActivity activity) => Padding(
-    padding: const EdgeInsets.only(bottom: 11),
-    child: Row(children: [
-      Container(width: 32, height: 32,
-        decoration: BoxDecoration(color: _pale, borderRadius: BorderRadius.circular(10)),
-        child: const Icon(Icons.place_outlined, color: _teal, size: 18)),
-      const SizedBox(width: 10),
-      Expanded(child: Text(activity.title, maxLines: 1, overflow: TextOverflow.ellipsis,
-        style: const TextStyle(color: _dark, fontSize: 13, fontWeight: FontWeight.w700))),
-      if (activity.time.isNotEmpty)
-        Text(activity.time, style: const TextStyle(color: _muted, fontSize: 12)),
-    ]),
-  );
-
-  Widget _dayPreview(BuildContext context, TripOverviewSnapshot summary) {
-    final labels = MaterialLocalizations.of(context);
-    final date = summary.featuredDay;
-    final dayNumber = TripOverviewSnapshot.day(date)
-      .difference(TripOverviewSnapshot.day(trip.startDate)).inDays + 1;
-    return InkWell(
-      key: const ValueKey('overview-day-preview'),
-      onTap: () => onOpenDay(date),
-      borderRadius: BorderRadius.circular(17),
-      child: Container(
-        padding: const EdgeInsets.all(15),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(17),
-          border: Border.all(color: _border)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-              decoration: BoxDecoration(color: _pale, borderRadius: BorderRadius.circular(9)),
-              child: Text('Day $dayNumber',
-                style: const TextStyle(color: _teal, fontSize: 12, fontWeight: FontWeight.w800))),
-            const SizedBox(width: 9),
-            Expanded(child: Text(labels.formatMediumDate(date),
-              style: const TextStyle(color: _dark, fontWeight: FontWeight.w700, fontSize: 13))),
-            const Icon(Icons.chevron_right_rounded, color: _teal),
-          ]),
-          const SizedBox(height: 12),
-          if (activitiesError)
-            const Text('Could not load your itinerary.', style: TextStyle(color: _muted))
-          else if (activities == null)
-            const Text('Loading your itinerary…', style: TextStyle(color: _muted))
-          else if (summary.featuredStops.isEmpty)
-            const Text('No activities planned for this day yet.',
-              style: TextStyle(color: _muted, fontSize: 12))
-          else ...[
-            for (final stop in summary.featuredStops.take(3)) _stopRow(stop),
-            if (summary.featuredStops.length > 3)
-              Text('+${summary.featuredStops.length - 3} more places',
-                style: const TextStyle(color: _teal, fontSize: 12, fontWeight: FontWeight.w700)),
-          ],
-        ]),
-      ),
-    );
-  }
-
   Widget _reservationPreview(BuildContext context, TripOverviewSnapshot summary) {
     if (bookingsError) {
       return _notice('Could not load reservations. Open Reservations to try again.');
@@ -281,8 +224,6 @@ class TripOverviewDashboard extends StatelessWidget {
         TripCityOverview(trip: trip, activities: activities, bookings: bookings,
           onDaySelected: onOpenDay),
       ],
-      _heading('Your itinerary', action: 'View all', onAction: onItinerary),
-      _dayPreview(context, summary),
       _heading('Reservations', action: 'View all', onAction: onReservations),
       _reservationPreview(context, summary),
       _heading('Quick access'),
