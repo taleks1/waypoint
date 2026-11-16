@@ -97,6 +97,7 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
   List<Map<String, dynamic>> _invitations = [];
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _sentSubscription;
   String? _error;
+  bool _emailInvalid = false;
 
   @override
   void initState() {
@@ -193,13 +194,17 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
     if (_busy) return;
     final email = _email.text.trim();
     if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
-      setState(() => _error = 'Enter a valid email address.');
+      setState(() {
+        _error = 'Enter a valid email address.';
+        _emailInvalid = true;
+      });
       return;
     }
     FocusScope.of(context).unfocus();
     setState(() {
       _busy = true;
       _error = null;
+      _emailInvalid = false;
     });
     try {
       await _service.request('invite', tripId: widget.trip.id,
@@ -259,8 +264,13 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
                   const SizedBox(height: 16),
                   TextField(controller: _email, enabled: !_busy,
                     keyboardType: TextInputType.emailAddress,
+                    onChanged: (_) {
+                      if (_emailInvalid) setState(() => _emailInvalid = false);
+                    },
                     decoration: InputDecoration(
-                      labelText: 'Email address', hintText: 'friend@example.com',
+                      labelText: 'Email address *',
+                      errorText: _emailInvalid ? 'Enter a valid email address.' : null,
+                      hintText: 'friend@example.com',
                       prefixIcon: const Icon(Icons.alternate_email_rounded, color: Color(0xFF087E8B)),
                       filled: true, fillColor: const Color(0xFFF6F9FA),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),

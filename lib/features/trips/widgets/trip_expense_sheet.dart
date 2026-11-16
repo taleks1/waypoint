@@ -142,6 +142,8 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
   final Set<String> _individualIds = {};
   late DateTime _date;
   bool _saving = false;
+  bool _amountInvalid = false;
+  bool _descriptionInvalid = false;
   bool _personal = false;
   bool _canEditShared = false;
   bool _solo = false;
@@ -542,7 +544,12 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
     );
     final title = _title.text.trim();
 
-    if (title.isEmpty || amount == null || amount <= 0 || !amount.isFinite) {
+    final amountInvalid = amount == null || amount <= 0 || !amount.isFinite;
+    if (title.isEmpty || amountInvalid) {
+      setState(() {
+        _amountInvalid = amountInvalid;
+        _descriptionInvalid = title.isEmpty;
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Enter an expense and a valid amount.')),
       );
@@ -757,13 +764,16 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
     padding: const EdgeInsets.all(18),
     decoration: BoxDecoration(
       color: Colors.white,
-      border: Border.all(color: _line),
+      border: Border.all(
+        color: _amountInvalid ? const Color(0xFFD83232) : _line,
+        width: _amountInvalid ? 1.8 : 1,
+      ),
       borderRadius: BorderRadius.circular(20),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('Total amount', style: TextStyle(
+        const Text('Total amount *', style: TextStyle(
           color: _muted, fontSize: 13, fontWeight: FontWeight.w600,
         )),
         const SizedBox(height: 10),
@@ -775,7 +785,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
                 child: TextField(
                   key: const Key('expense-amount'),
                   controller: _amount,
-                  onChanged: (_) => setState(() {}),
+                  onChanged: (_) => setState(() => _amountInvalid = false),
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   textInputAction: TextInputAction.done,
                   style: const TextStyle(
@@ -814,6 +824,11 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
             ),
           ],
         ),
+        if (_amountInvalid) ...[
+          const SizedBox(height: 7),
+          const Text('Enter a valid positive amount.',
+            style: TextStyle(color: Color(0xFFB3261E), fontSize: 12)),
+        ],
         const SizedBox(height: 4),
         const Text('Enter the full cost before splitting.', style: TextStyle(
           color: _muted, fontSize: 12,
@@ -956,18 +971,24 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
         _amountCard(),
         const SizedBox(height: 22),
         _section('Expense details', [
-          _fieldLabel('Description'),
+          _fieldLabel('Description *'),
           TextField(
             key: const Key('expense-description'),
             controller: _title,
+            onChanged: (_) {
+              if (_descriptionInvalid) {
+                setState(() => _descriptionInvalid = false);
+              }
+            },
             textCapitalization: TextCapitalization.sentences,
             textInputAction: TextInputAction.next,
             decoration: _fieldDecoration(widget.additionalReservationExpense
-                ? 'e.g. Extra luggage or room upgrade' : 'e.g. Dinner in Paris'),
+                ? 'e.g. Extra luggage or room upgrade' : 'e.g. Dinner in Paris')
+              .copyWith(errorText: _descriptionInvalid ? 'Description is required.' : null),
             style: const TextStyle(color: darkTeal, fontSize: 15),
           ),
           const SizedBox(height: 16),
-          _fieldLabel('Category'),
+          _fieldLabel('Category *'),
           DropdownButtonFormField<String>(
             key: const Key('expense-category'),
             initialValue: _category,

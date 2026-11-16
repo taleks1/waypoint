@@ -708,7 +708,7 @@ class _EditTripScreenState extends State<EditTripScreen> {
             ),
             const SizedBox(height: 26),
 
-            _sectionTitle('Trip name'),
+            _sectionTitle('Trip name *'),
             TextFormField(
               controller: _titleController,
               enabled: !_isSaving,
@@ -716,6 +716,7 @@ class _EditTripScreenState extends State<EditTripScreen> {
               textCapitalization: TextCapitalization.sentences,
               textInputAction: TextInputAction.done,
               decoration: InputDecoration(
+                labelText: 'Trip name *',
                 hintText: _automaticTitle,
                 prefixIcon: const Icon(Icons.edit_outlined, color: teal),
                 filled: true,
@@ -724,6 +725,14 @@ class _EditTripScreenState extends State<EditTripScreen> {
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(15),
                   borderSide: BorderSide.none,
+                ),
+                errorBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(15),
+                  borderSide: const BorderSide(color: Color(0xFFD83232), width: 1.6),
+                ),
+                focusedErrorBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(15),
+                  borderSide: const BorderSide(color: Color(0xFFD83232), width: 2),
                 ),
               ),
               validator: (value) => (value?.trim().isEmpty ?? true)

@@ -167,7 +167,7 @@ class _ReservationPlaceAutocompleteFieldState extends State<ReservationPlaceAuto
         onChanged: _changed,
         onFieldSubmitted: (_) => _focus.unfocus(),
         decoration: InputDecoration(
-          labelText: widget.label,
+          labelText: '${widget.label} *',
           hintText: 'Start typing to see real ${widget.kind.label}',
           suffixIcon: _loading
             ? const Padding(padding: EdgeInsets.all(15), child: SizedBox(

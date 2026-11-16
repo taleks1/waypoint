@@ -956,7 +956,7 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
       onChanged: onChanged,
       keyboardType: url ? TextInputType.url : TextInputType.text,
       textCapitalization: url ? TextCapitalization.none : TextCapitalization.sentences,
-      decoration: _decoration(label, hint: hint),
+      decoration: _decoration(isRequired ? '$label *' : label, hint: hint),
       validator: (value) {
         final text = value?.trim() ?? '';
         if (isRequired && text.isEmpty) return 'Required';
@@ -1086,6 +1086,13 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
       },
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       decoration: _decoration('Total cost (optional)', hint: '0.00'),
+      validator: (value) {
+        final text = (value ?? '').trim();
+        if (text.isEmpty) return null;
+        final amount = double.tryParse(text.replaceAll(',', '.'));
+        return amount == null || !amount.isFinite || amount <= 0
+          ? 'Enter a valid positive amount' : null;
+      },
     )),
     const SizedBox(width: 8),
     OutlinedButton(onPressed: _saving || _importing ? null : _chooseCurrency,
