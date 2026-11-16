@@ -1226,7 +1226,7 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
                     icon: _importing
                       ? const SizedBox(width: 15, height: 15,
                           child: CircularProgressIndicator(strokeWidth: 1.8, color: _teal))
-                      : const Icon(Icons.auto_awesome_outlined, size: 16),
+                      : const Icon(Icons.auto_awesome, size: 16),
                     label: Text(_importing ? 'Reading booking…' : 'Auto-fill with AI'),
                   ),
                 ),
