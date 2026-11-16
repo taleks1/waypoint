@@ -9,9 +9,9 @@ String profileDate(DateTime? date) => date == null ? '' :
     '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
 
 InputDecoration profileFieldDecoration(String label, {
-  String? hint, Widget? suffix, String? helper, bool required = false,
+  String? hint, Widget? suffix, String? helper, bool isRequired = false,
 }) => InputDecoration(
-      labelText: required ? '$label *' : label,
+      labelText: isRequired ? '$label *' : label,
       hintText: hint, helperText: helper,
       helperMaxLines: 3, suffixIcon: suffix,
       floatingLabelBehavior: FloatingLabelBehavior.always,

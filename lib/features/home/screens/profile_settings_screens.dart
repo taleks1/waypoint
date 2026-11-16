@@ -312,7 +312,7 @@ class _AccountValueScreenState extends State<_AccountValueScreen> {
       ProfileCard(child: Form(key: _form, child: TextFormField(
         initialValue: _value, enabled: !_busy, keyboardType: widget.keyboard,
         style: profileInputStyle,
-        decoration: profileFieldDecoration(widget.label, required: true)
+        decoration: profileFieldDecoration(widget.label, isRequired: true)
           .copyWith(errorText: _serverError),
         onChanged: (v) {
           _value = v;
@@ -364,7 +364,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     key: Key(keyName), enabled: !_busy, obscureText: !visible,
     autocorrect: false, enableSuggestions: false,
     autofillHints: [autofillHint], style: profileInputStyle,
-    decoration: profileFieldDecoration(label, required: true, suffix: IconButton(
+    decoration: profileFieldDecoration(label, isRequired: true, suffix: IconButton(
       tooltip: visible ? 'Hide password' : 'Show password',
       icon: Icon(visible ? Icons.visibility_off_outlined : Icons.visibility_outlined,
         color: profileMuted),
