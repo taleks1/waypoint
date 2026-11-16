@@ -405,13 +405,13 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
           );
 
           Future<void> addCoveredPerson(String memberId) async {
-            final controller = TextEditingController();
+            var enteredName = '';
             final name = await showDialog<String>(
               context: sheetContext,
               builder: (dialogContext) => AlertDialog(
                 title: const Text('Add child or partner'),
                 content: TextField(
-                  controller: controller,
+                  onChanged: (value) => enteredName = value,
                   autofocus: true,
                   maxLength: 60,
                   textCapitalization: TextCapitalization.words,
@@ -426,7 +426,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
                     child: const Text('Cancel')),
                   FilledButton(
                     onPressed: () {
-                      final value = controller.text.trim();
+                      final value = enteredName.trim();
                       if (value.isNotEmpty) Navigator.pop(dialogContext, value);
                     },
                     child: const Text('Add'),
@@ -434,7 +434,6 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
                 ],
               ),
             );
-            controller.dispose();
             if (name == null || !sheetContext.mounted) return;
             setSheetState(() => extra.putIfAbsent(memberId, () => []).add(name));
           }
