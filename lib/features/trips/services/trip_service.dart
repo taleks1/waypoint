@@ -634,6 +634,10 @@ class TripService {
       throw StateError('Trip not found or access denied.');
     }
     final existing = Trip.fromMap(tripId, data);
+    final dateError = TripEditPlan.dateEditError(
+      oldStart: existing.startDate, oldEnd: existing.endDate,
+      newStart: first, newEnd: last);
+    if (dateError != null) throw StateError(dateError);
     if (travelers != null && (travelers < existing.acceptedTravelerCount || travelers > 100)) {
       throw StateError('Choose between ${existing.acceptedTravelerCount} and 100 travelers.');
     }
@@ -735,6 +739,10 @@ class TripService {
           !TripEditPlan.sameDay(latest.endDate, existing.endDate)) {
         throw StateError('The trip changed while you were editing. Reopen Edit trip and try again.');
       }
+      final latestDateError = TripEditPlan.dateEditError(
+        oldStart: latest.startDate, oldEnd: latest.endDate,
+        newStart: first, newEnd: last);
+      if (latestDateError != null) throw StateError(latestDateError);
       if (changesDestinations && !TripEditPlan.canChangeDestination(latest.startDate)) {
         throw StateError('The destination is locked once the trip starts.');
       }
