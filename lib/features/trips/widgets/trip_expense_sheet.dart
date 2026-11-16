@@ -140,6 +140,8 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
   bool _hasLegacySplit = false;
   bool _preserveSavedEveryone = false;
   final Set<String> _individualIds = {};
+  // A member can cover named children or partners who have no Waypoint account.
+  final Map<String, List<String>> _extraPeople = {};
   late DateTime _date;
   bool _saving = false;
   bool _amountInvalid = false;
@@ -215,6 +217,16 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
       _paidByMemberId = existing['paidByMemberId'] as String?;
       _legacyPayerName = existing['paidByName'] as String?;
       _legacyPayerUid = existing['paidByUid'] as String?;
+
+      final savedExtra = existing['splitExtraPeople'];
+      if (savedExtra is Map) {
+        for (final entry in savedExtra.entries) {
+          if (entry.key is String && entry.value is List) {
+            _extraPeople[entry.key as String] = (entry.value as List)
+                .whereType<String>().where((name) => name.trim().isNotEmpty).toList();
+          }
+        }
+      }
 
       final savedIds = existing['splitMemberIds'];
       if (savedIds is List) {
@@ -293,6 +305,11 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
     }
   }
 
+  int _peopleCount(Iterable<String> ids, {Map<String, List<String>>? extra}) {
+    final names = extra ?? _extraPeople;
+    return ids.fold<int>(0, (count, id) => count + 1 + (names[id]?.length ?? 0));
+  }
+
   Future<void> _choosePayer(List<TripMember> members) async {
     final chosen = await showModalBottomSheet<String>(
       context: context,
@@ -361,10 +378,15 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
   Future<void> _chooseSplit(List<TripMember> members) async {
     String mode = _splitMode;
     final selectedIds = _splitIds(members).toSet();
-    if (mode == 'dont_split') selectedIds.clear();
     var preserveEveryone = _preserveSavedEveryone;
+    final extra = <String, List<String>>{
+      for (final entry in _extraPeople.entries)
+        entry.key: List<String>.of(entry.value),
+    };
+
     final result = await showModalBottomSheet<
-        ({String mode, Set<String> selected, bool preserveEveryone})>(
+        ({String mode, Set<String> selected, bool preserveEveryone,
+          Map<String, List<String>> extra})>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
@@ -373,31 +395,66 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
         builder: (sheetContext, setSheetState) {
           final activeIds = mode == 'everyone'
               ? (preserveEveryone ? selectedIds :
-                  members.where((member) => member.isActive).map((member) => member.id).toSet())
-              : mode == 'dont_split'
-                  ? {_payerId(members)}
-                  : selectedIds;
-          final count = activeIds.length;
+                  members.where((member) => member.isActive)
+                      .map((member) => member.id).toSet())
+              : mode == 'dont_split' ? {_payerId(members)} : selectedIds;
+          final count = mode == 'dont_split' ? 1
+              : _peopleCount(activeIds, extra: extra);
           final amount = double.tryParse(
             _amount.text.trim().replaceAll(',', '.'),
           );
 
+          Future<void> addCoveredPerson(String memberId) async {
+            final controller = TextEditingController();
+            final name = await showDialog<String>(
+              context: sheetContext,
+              builder: (dialogContext) => AlertDialog(
+                title: const Text('Add child or partner'),
+                content: TextField(
+                  controller: controller,
+                  autofocus: true,
+                  maxLength: 60,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(
+                    labelText: 'Person name *',
+                    floatingLabelBehavior: FloatingLabelBehavior.always,
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                actions: [
+                  TextButton(onPressed: () => Navigator.pop(dialogContext),
+                    child: const Text('Cancel')),
+                  FilledButton(
+                    onPressed: () {
+                      final value = controller.text.trim();
+                      if (value.isNotEmpty) Navigator.pop(dialogContext, value);
+                    },
+                    child: const Text('Add'),
+                  ),
+                ],
+              ),
+            );
+            controller.dispose();
+            if (name == null || !sheetContext.mounted) return;
+            setSheetState(() => extra.putIfAbsent(memberId, () => []).add(name));
+          }
+
           return SafeArea(
             top: false,
             child: SizedBox(
-              height: MediaQuery.sizeOf(sheetContext).height * 0.72,
+              height: MediaQuery.sizeOf(sheetContext).height * 0.78,
               child: Column(
                 children: [
                   const Padding(
-                    padding: EdgeInsets.fromLTRB(18, 10, 18, 18),
-                    child: Text(
-                      'Split between',
-                      style: TextStyle(
-                        color: darkTeal,
-                        fontSize: 21,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
+                    padding: EdgeInsets.fromLTRB(18, 10, 18, 8),
+                    child: Text('Split between', style: TextStyle(
+                      color: darkTeal, fontSize: 21, fontWeight: FontWeight.w800)),
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
+                    child: Text('Assign children or partners to the person who '
+                      'will pay for them. They do not need an account.',
+                      style: TextStyle(color: _muted, fontSize: 12)),
                   ),
                   for (final option in const [
                     ('individuals', 'Individuals'),
@@ -405,97 +462,123 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
                     ('dont_split', "Don't split"),
                   ])
                     ListTile(
+                      dense: true,
                       title: Text(option.$2),
                       trailing: mode == option.$1
-                          ? const Icon(Icons.check_rounded, color: teal)
-                          : null,
-                      onTap: () {
-                        setSheetState(() {
-                          mode = option.$1;
-                          preserveEveryone = false;
-                          if (mode == 'individuals' && selectedIds.isEmpty) {
-                            selectedIds.add(_payerId(members));
-                          }
-                        });
-                      },
+                          ? const Icon(Icons.check_rounded, color: teal) : null,
+                      onTap: () => setSheetState(() {
+                        mode = option.$1;
+                        preserveEveryone = false;
+                        if (mode == 'individuals' && selectedIds.isEmpty) {
+                          selectedIds.add(_payerId(members));
+                        }
+                      }),
                     ),
                   const Divider(height: 1),
-                  Expanded(
-                    child: ListView(
-                      children: [
-                        for (final member in members)
-                          CheckboxListTile(
-                            value: activeIds.contains(member.id),
-                            controlAffinity: ListTileControlAffinity.trailing,
-                            title: Text(
-                              member.labelFor(_currentUid),
-                            ),
-                            secondary: CircleAvatar(
-                              backgroundColor: teal.withValues(alpha: 0.10),
-                              child: Text(
-                                member.initial,
-                                style: const TextStyle(color: teal),
+                  Expanded(child: ListView(children: [
+                    for (final member in members) ...[
+                      CheckboxListTile(
+                        key: ValueKey('split-member-${member.id}'),
+                        dense: true,
+                        value: activeIds.contains(member.id),
+                        controlAffinity: ListTileControlAffinity.trailing,
+                        title: Text(member.labelFor(_currentUid)),
+                        secondary: CircleAvatar(
+                          backgroundColor: teal.withValues(alpha: 0.10),
+                          child: Text(member.initial, style: const TextStyle(color: teal)),
+                        ),
+                        activeColor: teal,
+                        onChanged: mode != 'individuals' ? null : (value) {
+                          setSheetState(() {
+                            if (value == true) {
+                              selectedIds.add(member.id);
+                            } else {
+                              selectedIds.remove(member.id);
+                            }
+                          });
+                        },
+                      ),
+                      if (mode != 'dont_split' && activeIds.contains(member.id))
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(72, 0, 14, 8),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${1 + (extra[member.id]?.length ?? 0)} '
+                                '${1 + (extra[member.id]?.length ?? 0) == 1 ? 'share' : 'shares'}',
+                                style: const TextStyle(color: _muted, fontSize: 12),
                               ),
-                            ),
-                            activeColor: teal,
-                            onChanged: mode != 'individuals'
-                                ? null
-                                : (value) {
-                                    setSheetState(() {
-                                      if (value == true) {
-                                        selectedIds.add(member.id);
-                                      } else {
-                                        selectedIds.remove(member.id);
-                                      }
-                                    });
-                                  },
+                              for (final name in extra[member.id] ?? const <String>[])
+                                Row(children: [
+                                  const Icon(Icons.person_outline_rounded,
+                                    size: 16, color: teal),
+                                  const SizedBox(width: 5),
+                                  Expanded(child: Text(name, maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 12))),
+                                  IconButton(
+                                    tooltip: 'Remove $name',
+                                    visualDensity: VisualDensity.compact,
+                                    icon: const Icon(Icons.close_rounded, size: 17),
+                                    onPressed: () => setSheetState(() =>
+                                        extra[member.id]!.remove(name)),
+                                  ),
+                                ]),
+                              TextButton.icon(
+                                onPressed: count >= 100 ? null
+                                    : () => addCoveredPerson(member.id),
+                                icon: const Icon(Icons.person_add_alt_rounded, size: 17),
+                                label: const Text('Add child / partner'),
+                              ),
+                            ],
                           ),
-                        if (widget.trip.isOwner)
-                        TextButton.icon(
-                          onPressed: () async {
-                            Navigator.pop(sheetContext);
-                            await showTripMembersSheet(context, widget.trip);
-                          },
-                          icon: const Icon(Icons.person_add_alt_1_rounded),
-                          label: const Text('Add tripmate'),
                         ),
-                      ],
-                    ),
-                  ),
+                    ],
+                    if (widget.trip.isOwner)
+                      TextButton.icon(
+                        onPressed: () async {
+                          Navigator.pop(sheetContext);
+                          await showTripMembersSheet(context, widget.trip);
+                        },
+                        icon: const Icon(Icons.person_add_alt_1_rounded),
+                        label: const Text('Manage tripmates'),
+                      ),
+                  ])),
                   const Divider(height: 1),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 15, 20, 9),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            count == 0
-                                ? 'Choose at least one person'
-                                : amount == null || amount <= 0
-                                    ? '$count person(s)'
-                                    : '${formatTripMoney(amount / count, _currency)} /person',
-                            style: const TextStyle(
-                              color: darkTeal,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                        Text('$count person(s)'),
-                      ],
-                    ),
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 9),
+                    child: Row(children: [
+                      Expanded(child: Text(
+                        count == 0 ? 'Choose at least one person'
+                            : amount == null || amount <= 0
+                                ? '$count people'
+                                : '${formatTripMoney(amount / count, _currency)} per person',
+                        style: const TextStyle(
+                          color: darkTeal, fontWeight: FontWeight.w700),
+                      )),
+                      Text('$count people'),
+                    ]),
                   ),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 18),
+                    padding: const EdgeInsets.fromLTRB(20, 6, 20, 16),
                     child: SizedBox(
                       width: double.infinity,
                       child: FilledButton(
-                        onPressed: count == 0
-                            ? null
-                            : () => Navigator.pop(
-                                  sheetContext,
-                                  (mode: mode, selected: mode == 'everyone' ? activeIds : selectedIds,
-                                    preserveEveryone: preserveEveryone),
-                                ),
+                        onPressed: count == 0 || count > 100 ? null : () {
+                          final chosen = Set<String>.of(activeIds);
+                          Navigator.pop(sheetContext, (
+                            mode: mode,
+                            selected: chosen,
+                            preserveEveryone: mode == 'everyone',
+                            extra: <String, List<String>>{
+                              if (mode != 'dont_split')
+                                for (final id in chosen)
+                                  if (extra[id]?.isNotEmpty == true)
+                                    id: List<String>.of(extra[id]!),
+                            },
+                          ));
+                        },
                         child: const Text('Done'),
                       ),
                     ),
@@ -512,9 +595,8 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
       setState(() {
         _splitMode = result.mode;
         _preserveSavedEveryone = result.preserveEveryone;
-        _individualIds
-          ..clear()
-          ..addAll(result.selected);
+        _individualIds..clear()..addAll(result.selected);
+        _extraPeople..clear()..addAll(result.extra);
       });
     }
   }
@@ -587,6 +669,13 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
 
     final payerId = _payerId(members);
     final payer = members.firstWhere((member) => member.id == payerId);
+    final peopleCount = _splitMode == 'dont_split'
+        ? 1 : _peopleCount(selectedIds);
+    if (peopleCount > 100) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('An expense can include at most 100 people.')));
+      return;
+    }
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
 
@@ -607,7 +696,12 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
           for (final member in members)
             if (selectedIds.contains(member.id)) member.id: member.name,
         },
-        'splitCount': selectedIds.length,
+        'splitCount': peopleCount,
+        'splitExtraPeople': {
+          if (_splitMode != 'dont_split')
+            for (final id in selectedIds)
+              if (_extraPeople[id]?.isNotEmpty == true) id: _extraPeople[id]!,
+        },
         'date': Timestamp.fromDate(_date),
       };
 
@@ -908,13 +1002,13 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
 
   String _sharePreview(double? amount, List<String> ids) {
     if (ids.isEmpty) return 'Choose at least one participant';
-    final count = ids.length;
     if (_splitMode == 'dont_split') return 'The payer covers this group expense. No shared debt.';
+    final count = _peopleCount(ids);
     if (amount == null || !amount.isFinite || amount <= 0) {
       return '$count ${count == 1 ? 'person' : 'people'} selected';
     }
     final perPerson = amount / count;
-    return '${formatTripMoney(perPerson, _currency)} per person (approx.)';
+    return '$count people · ${formatTripMoney(perPerson, _currency)} per person (approx.)';
   }
 
   Widget _buildEditor(List<TripMember> members) {
@@ -922,8 +1016,8 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
     final payer = _personal ? null : members.firstWhere((member) => member.id == _payerId(members));
     final splitIds = _personal ? <String>[] : _splitIds(members);
     final splitSummary = switch (_splitMode) {
-      'everyone' => '${_preserveSavedEveryone ? 'Saved group' : 'Everyone'} (${splitIds.length})',
-      'individuals' => 'Selected people (${splitIds.length})',
+      'everyone' => '${_preserveSavedEveryone ? 'Saved group' : 'Everyone'} (${_peopleCount(splitIds)} people)',
+      'individuals' => 'Selected people (${_peopleCount(splitIds)})',
       _ => "Don't split",
     };
     final editing = widget.expense != null;
