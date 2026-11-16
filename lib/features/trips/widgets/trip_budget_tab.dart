@@ -491,6 +491,17 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                       const SizedBox(height: 4),
                       Text('${payment.peopleCount} people sharing this expense',
                         style: const TextStyle(color: muted, fontSize: 12)),
+                      if (payment.unassignedCount > 0)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            '${payment.unassignedCount} unassigned '
+                            '${payment.unassignedCount == 1 ? 'person' : 'people'} · '
+                            '${formatTripMoney(payment.unassignedAmount, payment.currency)} '
+                            'not charged to listed members',
+                            style: const TextStyle(color: muted, fontSize: 12),
+                          ),
+                        ),
                       const SizedBox(height: 8),
                       Text(canConfirm
                           ? 'Editors can report payments and confirm settlement.'
@@ -1249,6 +1260,8 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
     final payment = expensePayment(data, members);
     final status = payment == null ? '' : payment.unpaidCount == 0
         ? ' · Settled' : ' · ${payment.unpaidCount} unpaid';
+    final unassigned = payment == null || payment.unassignedCount == 0
+        ? '' : ' · ${payment.unassignedCount} unassigned';
     final personCount = payment == null ? '' : ' · ${payment.peopleCount} people';
 
     return Container(
@@ -1305,7 +1318,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
           ],
         ),
         subtitle: Text(
-          '$dateText · $category${payer == null || payer.isEmpty ? '' : ' · Paid by $payer'}$personCount$status${converted == null ? '' : '\n≈ ${formatTripMoney(converted, _currency)}'}',
+          '$dateText · $category${payer == null || payer.isEmpty ? '' : ' · Paid by $payer'}$personCount$status$unassigned${converted == null ? '' : '\n≈ ${formatTripMoney(converted, _currency)}'}',
           maxLines: 3,
           style: const TextStyle(fontSize: 11, color: muted),
         ),
