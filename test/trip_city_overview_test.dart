@@ -44,6 +44,8 @@ void main() {
         onDaySelected: (date) => selected = date),
     ))));
     expect(find.text('Check-in: Hotel Florence'), findsOneWidget);
+    expect(find.text('Days 1–2'), findsOneWidget);
+    expect(find.text('Days 3–4'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('city-overview-1')));
     expect(selected, DateTime(2026, 12, 6));
     await tester.tap(find.byKey(const ValueKey('city-overview-0')));

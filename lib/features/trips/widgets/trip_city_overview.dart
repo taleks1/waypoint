@@ -131,7 +131,7 @@ class TripCityOverview extends StatelessWidget {
   Widget _transfer(BuildContext context, IntercityLeg leg) {
     final count = bookings?.where(leg.matches).length;
     final label = [
-      'Day ${leg.arrivalDay}',
+      'Day ${leg.arrivalDay} · ${MaterialLocalizations.of(context).formatMediumDate(leg.arrivalDate)}',
       if (count != null) count == 0 ? 'No transfer booked'
         : '$count ${count == 1 ? 'booking' : 'bookings'}',
     ].join(' · ');
