@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../models/itinerary_activity.dart';
 import '../models/trip.dart';
+import '../models/personal_trip_budget.dart';
 import '../models/trip_reservation.dart';
 import '../services/trip_members_service.dart';
 import '../services/trip_expense_payment_service.dart';
@@ -152,7 +153,8 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
     super.initState();
     _personal = widget.expense != null
       ? PersonalExpenseService.isPrivateReference(widget.expense!.reference)
-      : !_linkedBooking && (widget.personalByDefault || !widget.trip.canEditExpenses);
+      : !_linkedBooking && (widget.personalByDefault ||
+          (!widget.fixedExpenseType && !widget.trip.canEditExpenses));
     if (!_personal && widget.expense == null && !_linkedBooking) {
       _splitMode = 'everyone';
     }
@@ -1111,7 +1113,8 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
         final liveTrip = Trip.fromMap(widget.trip.id, tripData);
         _canEditShared = liveTrip.canEditExpenses;
         final members = _members(tripData);
-        _solo = liveTrip.effectiveTravelers <= 1 && _membersService.fromTripData(tripData).length <= 1;
+        _solo = usesSingleBudget(travelers: liveTrip.effectiveTravelers,
+          rosterSize: _membersService.fromTripData(tripData).length);
         if (_solo && widget.expense == null && !_linkedBooking) {
           _personal = true;
         }
@@ -1120,7 +1123,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
           _paidByMemberId = members.single.id;
         }
         if (!_canEditShared && !_personal) {
-          if (widget.expense != null || _linkedBooking) {
+          if (widget.expense != null || _linkedBooking || widget.fixedExpenseType) {
             return const Center(child: Text('You do not have permission to edit expenses.'));
           }
           _personal = true;

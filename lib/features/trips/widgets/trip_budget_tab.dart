@@ -869,7 +869,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
   }
 
   Widget _myBudget(List<QueryDocumentSnapshot<Map<String, dynamic>>> expenses,
-      List<TripMember> members, Map<String, dynamic> tripData, {
+      List<TripMember> members, {
       bool sharedAvailable = true, bool solo = false,
       Map<String, dynamic> groupSettings = const {},
       Map<String, TripReservation> reservations = const {},
@@ -1335,7 +1335,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
         if (visibleTrip == null) return const Center(child: Text('Trip unavailable.'));
         final liveTrip = Trip.fromMap(widget.trip.id, visibleTrip);
         if (!liveTrip.canReadExpenses) {
-          return _myBudget([], _membersService.fromTripData(visibleTrip), visibleTrip,
+          return _myBudget([], _membersService.fromTripData(visibleTrip),
             sharedAvailable: false);
         }
         return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
@@ -1392,7 +1392,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
             final cityAvailable = reservationSnapshot.hasData && !reservationSnapshot.hasError &&
                 activitySnapshot.hasData && !activitySnapshot.hasError;
             if (_showMyBudget || solo) {
-              return _myBudget(expenses, roster, tripData, solo: solo, groupSettings: settings,
+              return _myBudget(expenses, roster, solo: solo, groupSettings: settings,
                 reservations: reservations, activities: activities, cityAvailable: cityAvailable,
                 cityLinksFailed: reservationSnapshot.hasError || activitySnapshot.hasError);
             }
