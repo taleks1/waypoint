@@ -263,13 +263,14 @@ class TripOverviewDashboard extends StatelessWidget {
       groupExpenses: groupExpenses ?? const [],
     );
     final currencyTotals = summary.groupSpending.entries.toList()..sort((a, b) => a.key.compareTo(b.key));
+    final extraCurrencies = currencyTotals.length > 2
+      ? ' · +${currencyTotals.length - 2} currencies' : '';
     final expenseDetail = !canSeeGroupExpenses ? 'Shared expenses are restricted'
       : expensesError ? 'Could not load expenses'
       : groupExpenses == null ? 'Loading group spending…'
       : currencyTotals.isEmpty ? 'Open your budget and expenses'
       : 'Group: ${currencyTotals.take(2).map((entry) =>
-        '${entry.key} ${entry.value.toStringAsFixed(2)}').join(' · ')}' +
-        (currencyTotals.length > 2 ? ' · +${currencyTotals.length - 2} currencies' : '');
+        '${entry.key} ${entry.value.toStringAsFixed(2)}').join(' · ')}$extraCurrencies';
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _overviewCard(summary),
       if (trip.citySchedule != null && trip.citySchedule!.destinations.length > 1) ...[
