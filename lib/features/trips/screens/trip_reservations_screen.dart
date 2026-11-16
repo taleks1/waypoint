@@ -588,6 +588,7 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
   bool _saving = false;
   bool _confirmed = false;
   bool _importing = false;
+  ImportedCostScope _importedCostScope = ImportedCostScope.unspecified;
   String _currency = 'EUR';
   bool _currencyChosen = false;
   final _cost = TextEditingController();
@@ -769,11 +770,15 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
           _cost.text = result.amount!.toString();
           _currency = result.currency;
           _currencyChosen = true;
+          _importedCostScope = _type == ReservationType.flight
+            ? result.costScope : ImportedCostScope.unspecified;
         }
         if (!_withinTrip) _linked = false;
       });
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Check the extracted details before saving. Missing fields use your current values.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(_type == ReservationType.flight && result.amount == null
+          ? 'Flight details filled. No unambiguous ticket price was found; enter the cost manually.'
+          : 'Check the extracted details before saving. Missing fields use your current values.')));
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -1074,6 +1079,11 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
   Widget _costField() => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
     Expanded(child: TextFormField(
       controller: _cost, enabled: !_saving && !_importing,
+      onChanged: (_) {
+        if (_importedCostScope != ImportedCostScope.unspecified) {
+          setState(() => _importedCostScope = ImportedCostScope.unspecified);
+        }
+      },
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       decoration: _decoration('Total cost (optional)', hint: '0.00'),
     )),
@@ -1201,13 +1211,26 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
               const Padding(padding: EdgeInsets.only(bottom: 16), child: Text('Review the actual booking confirmation. Correct dates, times and provider details before saving. A round trip may need two flight reservations.', style: TextStyle(color: _muted, height: 1.4))),
             if (_quick && !_intercity && AiTripPlannerService.isConfigured &&
                 (_type == ReservationType.flight || _type == ReservationType.accommodation))
-              Padding(padding: const EdgeInsets.only(bottom: 14),
-                child: OutlinedButton.icon(
-                  onPressed: _saving || _importing ? null : _importBooking,
-                  icon: _importing ? const SizedBox(width: 18, height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.auto_awesome),
-                  label: Text(_importing ? 'Extracting details…' : 'Import booking with AI'),
-                )),
+              Align(
+                alignment: Alignment.centerRight,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 9),
+                  child: TextButton.icon(
+                    onPressed: _saving || _importing ? null : _importBooking,
+                    style: TextButton.styleFrom(
+                      foregroundColor: _teal,
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                      textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                    ),
+                    icon: _importing
+                      ? const SizedBox(width: 15, height: 15,
+                          child: CircularProgressIndicator(strokeWidth: 1.8, color: _teal))
+                      : const Icon(Icons.auto_awesome_outlined, size: 16),
+                    label: Text(_importing ? 'Reading booking…' : 'Auto-fill with AI'),
+                  ),
+                ),
+              ),
             _section(_type == ReservationType.flight ? 'Flight details' : _type.label, [
               if (!_quick) ...[
                 DropdownButtonFormField<ReservationType>(
@@ -1262,6 +1285,20 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
               if (_canRecordCost) ...[
                 const SizedBox(height: 10),
                 _costField(),
+                if (_type == ReservationType.flight &&
+                    _importedCostScope == ImportedCostScope.bookingTotal)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(0, 5, 0, 8),
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const Icon(Icons.info_outline_rounded, size: 17, color: Color(0xFF9A5B12)),
+                      const SizedBox(width: 7),
+                      const Expanded(child: Text(
+                        'This is the total ticket price, which may include a return flight. '
+                        'Record it only once, not again for the return leg.',
+                        style: TextStyle(color: Color(0xFF9A5B12), fontSize: 12, height: 1.35),
+                      )),
+                    ]),
+                  ),
                 const SizedBox(height: 5),
                 const Text('Added to Budget as paid by you, without splitting. Edit the split in Budget.',
                   style: TextStyle(color: _muted, fontSize: 12)),

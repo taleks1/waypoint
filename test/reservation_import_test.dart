@@ -19,6 +19,27 @@ void main() {
     expect(result.currency, 'EUR');
     expect(result.title, isEmpty);
   });
+  test('recognizes explicit return-ticket totals without calling them one-way fares', () {
+    final total = ReservationImportResult.fromJson({
+      'amount': 185.90, 'currency': 'EUR', 'costScope': 'booking_total',
+      'flightNumber': 'W6 1234',
+    });
+    expect(total.amount, 185.90);
+    expect(total.currency, 'EUR');
+    expect(total.costScope, ImportedCostScope.bookingTotal);
+
+    final leg = ReservationImportResult.fromJson({
+      'amount': '39,99', 'currency': 'MKD', 'costScope': 'single_leg',
+    });
+    expect(leg.amount, 39.99);
+    expect(leg.costScope, ImportedCostScope.singleLeg);
+    final missing = ReservationImportResult.fromJson({
+      'amount': null, 'currency': 'EUR', 'costScope': 'booking_total',
+    });
+    expect(missing.amount, isNull);
+    expect(missing.costScope, ImportedCostScope.unspecified);
+  });
+
   test('rejects invalid and oversized data', () {
     final result = ReservationImportResult.fromJson({
       'startDate': '2026-02-30', 'departureAirport': 'Rome',
