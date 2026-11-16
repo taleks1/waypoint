@@ -6,6 +6,8 @@ void main() {
   test('required fields are visibly marked and validation uses red outlines', () {
     final decoration = profileFieldDecoration('Email address', isRequired: true);
     expect(decoration.labelText, 'Email address *');
+    expect(decoration.hintText, isNull);
+    expect(decoration.floatingLabelBehavior, FloatingLabelBehavior.always);
     expect(decoration.errorBorder, isA<OutlineInputBorder>());
     final border = decoration.errorBorder! as OutlineInputBorder;
     expect(border.borderSide.color, const Color(0xFFD83232));

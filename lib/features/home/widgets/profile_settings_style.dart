@@ -137,8 +137,7 @@ class ProfileFieldPicker extends StatelessWidget {
             child: Icon(icon, color: profileTeal, size: 20)),
         ],
       )),
-      child: Text(value.isEmpty ? placeholder : value,
-        style: profileInputStyle.copyWith(color: value.isEmpty ? profileMuted : profileDark)),
+      child: Text(value, style: profileInputStyle),
     ),
   );
 }

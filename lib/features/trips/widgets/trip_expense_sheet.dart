@@ -792,9 +792,6 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
                     letterSpacing: -1.4,
                   ),
                   decoration: const InputDecoration(
-                    hintText: '0.00',
-                    hintStyle: TextStyle(color: Color(0xFF9EB5C1),
-                      fontSize: 36, fontWeight: FontWeight.w700, letterSpacing: -1.4),
                     filled: false,
                     isDense: true,
                     contentPadding: EdgeInsets.symmetric(vertical: 6),
