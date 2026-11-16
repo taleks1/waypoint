@@ -918,9 +918,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                   })),
                 _KeepTripPage(child: ExploreScreen(key: ValueKey('explore-${trip.id}-${trip.planRevision}-${selectedCity?.displayName ?? ''}'), trip: trip, active: _tab == 2,
                   initialDestination: selectedCity)),
-                _KeepTripPage(child: trip.canReadExpenses
-                    ? TripBudgetTab(trip: trip)
-                    : const Center(child: Text('Expenses are private to the trip owner.'))),
+                _KeepTripPage(child: TripBudgetTab(trip: trip)),
               ],
             ),
           ),

@@ -93,3 +93,19 @@ PersonalBudgetSpending<T> personalBudgetSpending<T>(Iterable<T> items, {
   }
   return PersonalBudgetSpending(entries, unresolved);
 }
+
+/// Private purchases never participate in payment allocations or shared totals.
+List<PersonalBudgetEntry<T>> privateBudgetEntries<T>(Iterable<T> items, {
+  required Map<String, dynamic> Function(T) dataFor,
+}) {
+  final result = <PersonalBudgetEntry<T>>[];
+  for (final item in items) {
+    final data = dataFor(item);
+    final amount = data['amount'];
+    final currency = data['currency'];
+    if (amount is! num || !amount.isFinite || amount <= 0 || currency is! String) continue;
+    result.add(PersonalBudgetEntry(item, PersonalExpenseShare(
+      amount: amount.toDouble(), currency: currency, personal: true)));
+  }
+  return result;
+}

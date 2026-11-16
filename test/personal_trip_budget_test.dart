@@ -49,6 +49,19 @@ void main() {
     expect(result.unresolvedCount, 1);
   });
 
+  test('private purchases are separate from group allocations', () {
+    final private = privateBudgetEntries([
+      {'amount': 18, 'currency': 'EUR'},
+      {'amount': 50, 'currency': 'EUR'},
+    ], dataFor: (item) => item);
+    final group = personalBudgetSpending([
+      expense(300, 'a', ['me', 'a', 'b']),
+    ], dataFor: (item) => item, members: members, memberId: 'me');
+    expect(private.map((entry) => entry.share.amount), [18, 50]);
+    expect(group.entries.single.share.amount, 100);
+    expect(private.every((entry) => entry.share.personal), isTrue);
+  });
+
   test('reads only the requested trip target and currency', () {
     final profile = <String, dynamic>{'personalTripBudgets': {
       'trip': {'currency': 'EUR', 'targets': {'EUR': 500, 'USD': 600, 'MKD': -1}},

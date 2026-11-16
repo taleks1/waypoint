@@ -14,6 +14,7 @@ import '../models/budget_expense_group.dart';
 import '../models/budget_city_spending.dart';
 import '../models/personal_trip_budget.dart';
 import '../services/personal_trip_budget_service.dart';
+import '../services/personal_expense_service.dart';
 import '../models/itinerary_activity.dart';
 import '../services/itinerary_service.dart';
 import '../../home/services/profile_push_service.dart';
@@ -45,6 +46,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
   late final Stream<DocumentSnapshot<Map<String, dynamic>>> _settingsStream;
   late final Stream<DocumentSnapshot<Map<String, dynamic>>> _profileStream;
   late final Stream<DocumentSnapshot<Map<String, dynamic>>> _personalTargetStream;
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _privateExpenses;
   bool _savingPersonalTarget = false;
   late final Stream<DocumentSnapshot<Map<String, dynamic>>> _tripStream;
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _expenseStream;
@@ -113,6 +115,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
         .doc(FirebaseAuth.instance.currentUser!.uid).snapshots();
     _settingsStream = _budgetSettings.watch(widget.trip.id);
     _personalTargetStream = _personalBudgetService.watch(widget.trip.id);
+    _privateExpenses = PersonalExpenseService().watch(widget.trip.id);
     _loadRates();
     _reservations = TripReservationService().watch(widget.trip.id);
     _activities = ItineraryService().getActivities(widget.trip.id);
@@ -374,11 +377,12 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
     );
   }
 
-  Future<void> _addExpense({String? currency}) async {
+  Future<void> _addExpense({String? currency, bool personal = false}) async {
     await showTripExpenseSheet(
       context,
       trip: widget.trip,
       preferredCurrency: currency ?? _currency,
+      personalByDefault: personal,
     );
   }
 
@@ -751,14 +755,14 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
     );
   }
 
-  Widget _budgetViewPicker() => Padding(
+  Widget _budgetViewPicker({bool sharedAvailable = true}) => Padding(
     padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
     child: SegmentedButton<bool>(
-      segments: const [
-        ButtonSegment(value: false, label: Text('Trip budget'), icon: Icon(Icons.groups_outlined)),
-        ButtonSegment(value: true, label: Text('My budget'), icon: Icon(Icons.person_outline)),
+      segments: [
+        ButtonSegment(value: false, label: const Text('Trip budget'), icon: const Icon(Icons.groups_outlined), enabled: sharedAvailable),
+        const ButtonSegment(value: true, label: Text('My budget'), icon: Icon(Icons.person_outline)),
       ],
-      selected: {_showMyBudget},
+      selected: {_showMyBudget || !sharedAvailable},
       showSelectedIcon: false,
       onSelectionChanged: (selected) => setState(() => _showMyBudget = selected.single),
     ),
@@ -821,17 +825,22 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
   }
 
   Widget _myBudget(List<QueryDocumentSnapshot<Map<String, dynamic>>> expenses,
-      List<TripMember> members, Map<String, dynamic> tripData) {
+      List<TripMember> members, Map<String, dynamic> tripData, {bool sharedAvailable = true}) {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     final memberId = canonicalTripMemberId(members, uid);
-    final personal = personalBudgetSpending(expenses, dataFor: (expense) => expense.data(),
+    final shared = personalBudgetSpending(expenses, dataFor: (expense) => expense.data(),
       members: members, memberId: memberId);
     final balances = personalExpenseBalances(expenses.map((expense) => expense.data()), members, uid);
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
       stream: _profileStream,
       builder: (context, profileSnapshot) => StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
         stream: _personalTargetStream,
-        builder: (context, snapshot) {
+        builder: (context, snapshot) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: _privateExpenses,
+          builder: (context, privateSnapshot) {
+        final privateRows = privateBudgetEntries(privateSnapshot.data?.docs ??
+          <QueryDocumentSnapshot<Map<String, dynamic>>>[], dataFor: (expense) => expense.data());
+        final entries = [...privateRows, ...shared.entries];
         final legacy = PersonalTripBudget.fromProfile(profileSnapshot.data?.data(), widget.trip.id);
         final settings = snapshot.data?.exists == true
           ? PersonalTripBudget.fromRecord(snapshot.data?.data()) : legacy;
@@ -841,14 +850,14 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
         var sharedSpent = 0.0;
         var unavailable = 0;
         var conversions = false;
-        for (final entry in personal.entries) {
+        for (final entry in entries) {
           final value = _rates.convert(entry.share.amount, entry.share.currency, currency);
           if (value == null) {
             unavailable++;
             continue;
           }
           if (entry.share.currency != currency) conversions = true;
-          if (entry.share.personal) {
+          if (PersonalExpenseService.isPrivateReference(entry.item.reference)) {
             privateSpent += value;
           } else {
             sharedSpent += value;
@@ -856,7 +865,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
         }
         final spent = privateSpent + sharedSpent;
         final over = target > 0 && spent > target;
-        final rows = personal.entries.toList()
+        final rows = entries.toList()
           ..sort((a, b) => _expenseDate(b.item.data()).compareTo(_expenseDate(a.item.data())));
         final canEditTarget = uid != null && !_savingPersonalTarget;
         return Stack(children: [
@@ -864,7 +873,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
             key: const PageStorageKey('personal-budget'),
             padding: const EdgeInsets.only(bottom: 115),
             children: [
-              _budgetViewPicker(),
+              _budgetViewPicker(sharedAvailable: sharedAvailable),
               Container(
                 margin: const EdgeInsets.symmetric(horizontal: 16),
                 padding: const EdgeInsets.all(16),
@@ -911,7 +920,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                         style: const TextStyle(color: Color(0xFFFFB4A9), fontSize: 14, fontWeight: FontWeight.w800))),
                     ]),
                   const SizedBox(height: 8),
-                  const Text('Your budget is private. Shared expense amounts remain visible according to trip permissions.',
+                  const Text('Your budget and personal expenses are private. Shared expenses follow trip permissions.',
                     style: TextStyle(color: Colors.white70, fontSize: 11, height: 1.4)),
                 ]),
               ),
@@ -922,23 +931,32 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                   Expanded(child: _personalStat('My shared expenses', sharedSpent, currency)),
                 ],
               )),
-              if (unavailable > 0 || personal.unresolvedCount > 0 || conversions)
+              if (!sharedAvailable)
+                const Padding(padding: EdgeInsets.fromLTRB(20, 10, 20, 0),
+                  child: Text('Shared expenses are not available to you. Only your private purchases are included.',
+                    style: TextStyle(color: muted, fontSize: 12))),
+              if (privateSnapshot.hasError)
+                const Padding(padding: EdgeInsets.all(16), child: Text('Personal expenses could not be loaded.',
+                  style: TextStyle(color: muted))),
+              else if (!privateSnapshot.hasData)
+                const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())),
+              if (unavailable > 0 || shared.unresolvedCount > 0 || conversions)
                 Padding(padding: const EdgeInsets.fromLTRB(20, 12, 20, 0), child: Text(
                   [
                     if (conversions) 'Converted amounts are estimates.',
                     if (unavailable > 0) '$unavailable of your expenses have no exchange rate and are excluded from the total.',
-                    if (personal.unresolvedCount > 0) '${personal.unresolvedCount} trip expenses have incomplete split details and cannot be allocated.',
+                    if (shared.unresolvedCount > 0) '${shared.unresolvedCount} trip expenses have incomplete split details and cannot be allocated.',
                   ].join(' '),
                   style: const TextStyle(color: muted, fontSize: 11, height: 1.4))),
               if (unavailable > 0 && !_loadingRates)
                 TextButton(onPressed: () { setState(() => _loadingRates = true); _loadRates(); },
                   child: const Text('Retry exchange rates')),
-              if (members.length > 1)
+              if (sharedAvailable && members.length > 1)
                 _personalBalances(balances, members, tripData, expenses),
               const Padding(padding: EdgeInsets.fromLTRB(20, 23, 20, 12), child: Text('My expenses',
                 style: TextStyle(color: darkTeal, fontWeight: FontWeight.w800, fontSize: 22))),
               const Padding(padding: EdgeInsets.fromLTRB(20, 0, 20, 12),
-                child: Text('Only your allocated share is included, regardless of who paid or whether it has been reimbursed.',
+                child: Text('Your private purchases plus your allocated share of group expenses. Reimbursements are not counted again.',
                   style: TextStyle(color: muted, fontSize: 12))),
               if (rows.isEmpty)
                 const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No expenses allocated to you yet.')))
@@ -949,18 +967,19 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                 ])),
             ],
           ),
-          if (widget.trip.canEditExpenses)
+          if (uid != null)
             Align(alignment: Alignment.bottomCenter, child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 19),
               child: FilledButton.icon(
-                onPressed: () => _addExpense(currency: currency),
+                onPressed: () => _addExpense(currency: currency, personal: true),
                 style: FilledButton.styleFrom(backgroundColor: teal, minimumSize: const Size(0, 53),
                   padding: const EdgeInsets.symmetric(horizontal: 23)),
                 icon: const Icon(Icons.add), label: const Text('Add expense'),
               ),
             )),
         ]);
-        },
+          },
+        ),
       ),
     );
   }
@@ -980,22 +999,23 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
       List<TripMember> members, String currency) {
     final data = entry.item.data();
     final share = entry.share;
+    final isPrivate = PersonalExpenseService.isPrivateReference(entry.item.reference);
     final converted = _rates.convert(share.amount, share.currency, currency);
     final amountText = formatTripMoney(share.amount, share.currency);
     return Card(
       margin: const EdgeInsets.only(bottom: 7),
       child: ListTile(
-        onTap: () => _showPayments(entry.item, members),
-        leading: Icon(share.personal ? Icons.person_outline : Icons.groups_outlined, color: teal),
+        onTap: () => isPrivate ? _openExpense(entry.item) : _showPayments(entry.item, members),
+        leading: Icon(isPrivate ? Icons.lock_outline : Icons.groups_outlined, color: teal),
         title: Text(data['title'] as String? ?? 'Expense',
           style: const TextStyle(color: darkTeal, fontWeight: FontWeight.w800)),
         subtitle: Text(
-          '${share.personal ? 'Personal expense' : 'My share · Total ${formatTripMoney(tripExpenseAmount(data), tripExpenseCurrency(data))}'}'
+          '${isPrivate ? 'Personal expense' : 'My share · Total ${formatTripMoney(tripExpenseAmount(data), tripExpenseCurrency(data))}'}'
           '${share.currency != currency && converted != null ? '\n≈ ${formatTripMoney(converted, currency)}' : ''}',
           style: const TextStyle(color: muted, fontSize: 12)),
         trailing: Row(mainAxisSize: MainAxisSize.min, children: [
           Text(amountText, style: const TextStyle(color: darkTeal, fontWeight: FontWeight.w800, fontSize: 12)),
-          if (widget.trip.canEditExpenses)
+          if (isPrivate || widget.trip.canEditExpenses)
             PopupMenuButton<String>(
               tooltip: 'Expense options',
               onSelected: (value) {
@@ -1003,10 +1023,10 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                 if (value == 'delete') _deleteExpense(entry.item);
                 if (value == 'payments') _showPayments(entry.item, members);
               },
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'edit', child: Text('Edit expense')),
-                PopupMenuItem(value: 'payments', child: Text('Payment status')),
-                PopupMenuItem(value: 'delete', child: Text('Delete expense')),
+              itemBuilder: (_) => [
+                const PopupMenuItem(value: 'edit', child: Text('Edit expense')),
+                if (!isPrivate) const PopupMenuItem(value: 'payments', child: Text('Payment status')),
+                const PopupMenuItem(value: 'delete', child: Text('Delete expense')),
               ],
             ),
         ]),
@@ -1247,6 +1267,16 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
           return const Center(child: Text('Could not load trip budget.'));
         }
 
+        if (!tripSnapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final visibleTrip = tripSnapshot.data?.data();
+        if (visibleTrip == null) return const Center(child: Text('Trip unavailable.'));
+        final liveTrip = Trip.fromMap(widget.trip.id, visibleTrip);
+        if (!liveTrip.canReadExpenses) {
+          return _myBudget([], _membersService.fromTripData(visibleTrip), visibleTrip,
+            sharedAvailable: false);
+        }
         return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
           stream: _expenseStream,
           builder: (context, expenseSnapshot) {

@@ -8,6 +8,7 @@ import '../models/trip_reservation.dart';
 import '../services/trip_members_service.dart';
 import '../services/trip_expense_payment_service.dart';
 import '../services/trip_budget_settings_service.dart';
+import '../services/personal_expense_service.dart';
 import 'trip_members_sheet.dart';
 import 'trip_currency_picker.dart';
 import 'expense_editor_frame.dart';
@@ -57,6 +58,7 @@ Future<bool> showTripExpenseSheet(
   TripReservation? reservation,
   String? preferredCurrency,
   bool additionalReservationExpense = false,
+  bool personalByDefault = false,
   DocumentSnapshot<Map<String, dynamic>>? expense,
 }) async {
   return await showModalBottomSheet<bool>(
@@ -71,6 +73,7 @@ Future<bool> showTripExpenseSheet(
           reservation: reservation,
           preferredCurrency: preferredCurrency,
           additionalReservationExpense: additionalReservationExpense,
+          personalByDefault: personalByDefault,
           expense: expense,
         ),
       ) ??
@@ -85,6 +88,7 @@ class TripExpenseSheet extends StatefulWidget {
     this.reservation,
     this.preferredCurrency,
     this.additionalReservationExpense = false,
+    this.personalByDefault = false,
     this.expense,
   });
 
@@ -93,6 +97,7 @@ class TripExpenseSheet extends StatefulWidget {
   final TripReservation? reservation;
   final String? preferredCurrency;
   final bool additionalReservationExpense;
+  final bool personalByDefault;
   final DocumentSnapshot<Map<String, dynamic>>? expense;
 
   @override
@@ -132,10 +137,20 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
   final Set<String> _individualIds = {};
   late DateTime _date;
   bool _saving = false;
+  bool _personal = false;
+  bool _canEditShared = false;
+  final _personalExpenses = PersonalExpenseService();
+  bool get _linkedBooking => widget.reservation != null || widget.activity?.reservationId != null;
 
   @override
   void initState() {
     super.initState();
+    _personal = widget.expense != null
+      ? PersonalExpenseService.isPrivateReference(widget.expense!.reference)
+      : !_linkedBooking && (widget.personalByDefault || !widget.trip.canEditExpenses);
+    if (!_personal && widget.expense == null && !_linkedBooking) {
+      _splitMode = 'everyone';
+    }
     _title.text = widget.activity?.title ?? '';
     _date = DateUtils.dateOnly(widget.activity?.date ?? widget.trip.startDate);
     final category = widget.activity?.category?.toLowerCase() ?? '';
@@ -378,7 +393,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
                   for (final option in const [
                     ('individuals', 'Individuals'),
                     ('everyone', 'Everyone'),
-                    ('dont_split', 'Personal expense'),
+                    ('dont_split', "Don't split"),
                   ])
                     ListTile(
                       title: Text(option.$2),
@@ -527,6 +542,25 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
       return;
     }
 
+    if (_personal) {
+      setState(() => _saving = true);
+      try {
+        await _personalExpenses.save(
+          tripId: widget.trip.id, title: title, amount: amount, currency: _currency,
+          category: _category, note: _note.text.trim(), date: _date,
+          existing: widget.expense,
+          activityId: widget.activity?.id,
+        );
+        if (mounted) Navigator.pop(context, true);
+      } catch (error) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not save personal expense: $error')));
+      } finally {
+        if (mounted) setState(() => _saving = false);
+      }
+      return;
+    }
+    if (!_canEditShared) return;
     final selectedIds = _splitIds(members);
     if (selectedIds.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -851,7 +885,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
   String _sharePreview(double? amount, List<String> ids) {
     if (ids.isEmpty) return 'Choose at least one participant';
     final count = ids.length;
-    if (_splitMode == 'dont_split') return 'Only the payer covers this cost. No shared debt.';
+    if (_splitMode == 'dont_split') return 'The payer covers this group expense. No shared debt.';
     if (amount == null || !amount.isFinite || amount <= 0) {
       return '$count ${count == 1 ? 'person' : 'people'} selected';
     }
@@ -861,12 +895,12 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
 
   Widget _buildEditor(List<TripMember> members) {
     final amount = double.tryParse(_amount.text.trim().replaceAll(',', '.'));
-    final payer = members.firstWhere((member) => member.id == _payerId(members));
-    final splitIds = _splitIds(members);
+    final payer = _personal ? null : members.firstWhere((member) => member.id == _payerId(members));
+    final splitIds = _personal ? <String>[] : _splitIds(members);
     final splitSummary = switch (_splitMode) {
       'everyone' => '${_preserveSavedEveryone ? 'Saved group' : 'Everyone'} (${splitIds.length})',
       'individuals' => 'Selected people (${splitIds.length})',
-      _ => 'Personal expense',
+      _ => "Don't split",
     };
     final editing = widget.expense != null;
 
@@ -881,6 +915,38 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
       },
       onClose: () => Navigator.pop(context),
       children: [
+        _section('Expense type', [
+          if (!editing && !_linkedBooking && _canEditShared)
+            SegmentedButton<bool>(
+              segments: const [
+                ButtonSegment(value: true, label: Text('Personal'), icon: Icon(Icons.lock_outline)),
+                ButtonSegment(value: false, label: Text('Shared'), icon: Icon(Icons.groups_outlined)),
+              ],
+              selected: {_personal},
+              showSelectedIcon: false,
+              onSelectionChanged: _saving ? null : (selected) {
+                setState(() {
+                  _personal = selected.single;
+                  if (!_personal) {
+                    _splitMode = 'everyone';
+                    _preserveSavedEveryone = false;
+                  }
+                });
+              },
+            )
+          else
+            Row(children: [
+              Icon(_personal ? Icons.lock_outline : Icons.groups_outlined, color: teal),
+              const SizedBox(width: 8),
+              Expanded(child: Text(_personal ? 'Personal expense' : 'Shared expense',
+                style: const TextStyle(color: darkTeal, fontWeight: FontWeight.w700))),
+            ]),
+          const SizedBox(height: 8),
+          _notice(_personal
+            ? 'Only you can see this expense. It appears only in My budget.'
+            : 'This expense appears in Trip budget. Choose how to divide the cost below.'),
+        ]),
+        const SizedBox(height: 16),
         _amountCard(),
         const SizedBox(height: 22),
         _section('Expense details', [
@@ -936,7 +1002,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
           ),
         ]),
         const SizedBox(height: 22),
-        _section('Payment & split', [
+        if (!_personal && payer != null) _section('Payment & split', [
           _settingRow(
             label: 'Paid by',
             value: payer.labelFor(_currentUid),
@@ -998,12 +1064,12 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
         ]),
         if (editing) ...[
           const SizedBox(height: 16),
-          if (_hasLegacySplit) ...[
+          if (!_personal && _hasLegacySplit) ...[
             _notice('This older expense has no saved individual allocation. '
               'Review Paid by and Split between before saving.', warning: true),
             const SizedBox(height: 10),
           ],
-          _notice('Changing the payer, currency, amount or split may reset '
+          if (!_personal) _notice('Changing the payer, currency, amount or split may reset '
             'confirmed payments. Review payment status after saving.'),
           const SizedBox(height: 20),
           OutlinedButton.icon(
@@ -1035,12 +1101,22 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
           return const Center(child: CircularProgressIndicator());
         }
         final tripData = snapshot.data?.data();
-        if (tripData == null || !Trip.fromMap(widget.trip.id, tripData).canEditExpenses) {
-          return const Center(child: Text('You do not have permission to edit expenses.'));
+        if (tripData == null) {
+          return const Center(child: Text('Trip unavailable.'));
+        }
+        _canEditShared = Trip.fromMap(widget.trip.id, tripData).canEditExpenses;
+        if (!_canEditShared && !_personal) {
+          if (widget.expense != null || _linkedBooking) {
+            return const Center(child: Text('You do not have permission to edit expenses.'));
+          }
+          _personal = true;
         }
         final members = _members(tripData);
-        if (members.isEmpty) {
+        if (!_personal && members.isEmpty) {
           return const Center(child: Text('No trip members available.'));
+        }
+        if (_personal && !_canEditShared) {
+          return _buildEditor(members);
         }
         return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
           stream: _settingsStream,

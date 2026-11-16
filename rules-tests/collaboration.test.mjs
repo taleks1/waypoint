@@ -485,3 +485,21 @@ test('personal trip budget is private and independent of shared trip permissions
   await assertFails(setDoc(own, { currency: 'EUR', targets: { EUR: 500 }, extra: true }));
   await assertSucceeds(setDoc(own, { currency: 'EUR', targets: { EUR: 0 } }));
 });
+
+
+test('private purchases cannot be read or written by other tripmates', async () => {
+  const own = doc(ownerDb(), 'users', ownerUid, 'personalExpenses', 'ticket');
+  const friendView = doc(friendDb(), 'users', ownerUid, 'personalExpenses', 'ticket');
+  const data = { tripId, title: 'Ticket', amount: 18, currency: 'EUR', category: 'Activities',
+    note: '', date: new Date(), createdAt: serverTimestamp(), updatedAt: serverTimestamp() };
+  await assertSucceeds(setDoc(own, data));
+  await assertSucceeds(getDoc(own));
+  await assertFails(getDoc(friendView));
+  await assertFails(getDocs(collection(friendDb(), 'users', ownerUid, 'personalExpenses')));
+  await assertFails(setDoc(friendView, data));
+  await assertFails(deleteDoc(friendView));
+  await assertSucceeds(updateDoc(own, { amount: 20, updatedAt: serverTimestamp() }));
+  await assertFails(updateDoc(own, { amount: -5 }));
+  await assertFails(updateDoc(own, { tripId: 'other' }));
+  await assertSucceeds(deleteDoc(own));
+});
