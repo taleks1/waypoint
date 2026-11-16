@@ -168,7 +168,8 @@ test('trip title can be changed by owner or editor but not viewer, without chang
     throw new Error('Rename must preserve the destination');
   }
   await assertSucceeds(updateDoc(trip(ownerDb()), { tripmateAccess: 'view' }));
-  await assertFails(updateDoc(trip(friendDb()), { title: 'Forbidden rename' }));
+  // Legacy global toggles must no longer override an accepted editor role.
+  await assertSucceeds(updateDoc(trip(friendDb()), { title: 'Rename still allowed' }));
 });
 
 test('owner can backfill missing sender email on legacy pending invite only', async () => {
@@ -408,7 +409,8 @@ test('reservation access follows trip roles and keeps expense access separate', 
   await assertSucceeds(deleteDoc(reservationRef(friendDb(), 'booking2')));
   await assertSucceeds(updateDoc(trip(ownerDb()), { tripmateAccess: 'view' }));
   await assertSucceeds(deleteDoc(reservationRef(friendDb())));
-  await assertFails(getDoc(reservationRef(friendDb())));
+  const deleted = await assertSucceeds(getDoc(reservationRef(friendDb())));
+  if (deleted.exists()) throw new Error('Deleted reservation is still present');
 });
 
 test('reservation validation rejects unknown types, invalid times and injected fields', async () => {
