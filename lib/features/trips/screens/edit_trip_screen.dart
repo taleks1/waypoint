@@ -423,7 +423,7 @@ class _EditTripScreenState extends State<EditTripScreen> {
           title: Text(destinationChanged ? 'Change trip destination?' : 'Change trip dates?'),
           content: Text(
             destinationChanged
-                ? 'Your existing non-booking activities will move to Archived activities. You can restore them later or build a new itinerary for the new city. Your reservations, saved offers and recorded expenses will keep their original details.'
+                ? 'Your old non-booking activities will move to Archived activities. A new itinerary will be generated automatically using places from the new city. If verified places cannot be loaded, the trip will stay unchanged. Reservations and recorded expenses keep their original details.'
                 : 'Unvisited planned activities will move to the same day number in the new date range. Activities outside the new dates will be archived. Visited activities keep their original dates. Confirmed bookings, saved offers and expenses will not be rescheduled.',
           ),
           actions: [
@@ -465,7 +465,9 @@ class _EditTripScreenState extends State<EditTripScreen> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Trip updated successfully!')),
+        SnackBar(content: Text(destinationChanged
+          ? 'Trip updated. A new itinerary was generated for ${location?.city ?? _destinationController.text.trim()}.'
+          : 'Trip updated successfully!')),
       );
 
       Navigator.pop(context, true);
