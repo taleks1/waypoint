@@ -712,7 +712,43 @@ class TripService {
       patch['placesToVisit'] = <Map<String, dynamic>>[];
     }
 
+    // Prepare the replacement before changing anything in Firestore. The
+    // existing on-device planner uses the app's established Explore data source;
+    // no additional AI service or provider is required.
+    final replacementPlan = <ItineraryActivity>[];
+    if (destinationChanged) {
+      final target = selectedLocation!;
+      List<ExplorePlace> places;
+      try {
+        places = await _newCityPlaces(target, interests, <String>{});
+      } catch (_) {
+        throw StateError('Could not load places in ${target.city}. '
+          'Check your connection. Your existing trip was not changed.');
+      }
+      if (places.isEmpty) {
+        throw StateError('No verified places found in ${target.city}. '
+          'Your existing trip was not changed. Try again when places are available.');
+      }
+      try {
+        replacementPlan.addAll(SmartItineraryService().buildPlan(
+          startDate: first, endDate: last,
+          latitude: target.latitude, longitude: target.longitude,
+          selectedPlaces: const [], recommendations: places,
+          addRecommendedPlaces: true,
+          pace: TripPace.fromName(data['travelStyle'] as String?),
+        ));
+      } catch (_) {
+        throw StateError('Could not build an itinerary for ${target.city}. '
+          'Your existing trip was not changed.');
+      }
+      if (replacementPlan.isEmpty) {
+        throw StateError('No activities could be planned in ${target.city}. '
+          'Your existing trip was not changed.');
+      }
+    }
+
     final candidates = <DocumentReference<Map<String, dynamic>>>[];
+    final reviewedActivities = <String, Map<String, dynamic>>{};
     if (planChanged) {
       final snapshot = await ref.collection('activities').get(const GetOptions(source: Source.server))
           .timeout(const Duration(seconds: 15));
@@ -720,10 +756,13 @@ class TripService {
         final activity = doc.data();
         if (activity['archived'] != true && activity['reservationId'] == null) {
           candidates.add(doc.reference);
+          reviewedActivities[doc.id] = activity;
         }
       }
-      if (candidates.length > 400) {
-        throw StateError('This itinerary is too large to update at once. Archive some activities first.');
+      if (candidates.length > 400 ||
+          candidates.length + replacementPlan.length > 450) {
+        throw StateError('This itinerary is too large to update at once. '
+          'Archive some activities first.');
       }
     }
     final historyRef = ref.collection('planHistory').doc();
@@ -752,7 +791,10 @@ class TripService {
       final edits = <DocumentReference<Map<String, dynamic>>, Map<String, dynamic>>{};
       for (final candidate in candidates) {
         final current = (await transaction.get(candidate)).data();
-        if (current == null) continue;
+        if (current == null || !_sameValue(current, reviewedActivities[candidate.id])) {
+          throw StateError('The itinerary changed during editing. '
+              'Reopen Edit trip and review your changes.');
+        }
         final activity = ItineraryActivity.fromMap(candidate.id, current);
         final edit = TripEditPlan.activity(
           date: activity.date, oldStart: existing.startDate, oldEnd: existing.endDate,
@@ -780,6 +822,13 @@ class TripService {
       }
       for (final entry in edits.entries) {
         transaction.update(entry.key, entry.value);
+      }
+      for (final activity in replacementPlan) {
+        transaction.set(ref.collection('activities').doc(), activity.toMap());
+      }
+      if (replacementPlan.isNotEmpty) {
+        patch['planningMethod'] = 'automatic';
+        patch['lastGeneratedPlanAt'] = FieldValue.serverTimestamp();
       }
       transaction.update(ref, patch);
     }, timeout: const Duration(seconds: 30), maxAttempts: 3);
