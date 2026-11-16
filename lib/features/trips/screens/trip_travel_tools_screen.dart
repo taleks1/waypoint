@@ -59,11 +59,14 @@ class TripTravelToolsScreen extends StatelessWidget {
   }) => ListTile(
     key: ValueKey(keyName),
     minTileHeight: 68,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+    visualDensity: VisualDensity.compact,
     leading: Icon(icon, color: profileTeal, size: 23),
-    title: Text(title, style: const TextStyle(
+    title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+      style: const TextStyle(
       color: profileDark, fontSize: 15, fontWeight: FontWeight.w600)),
-    subtitle: Text(subtitle, style: const TextStyle(
+    subtitle: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis,
+      style: const TextStyle(
       color: profileMuted, fontSize: 12)),
     trailing: const Icon(Icons.chevron_right_rounded,
       color: profileMuted, size: 21),
