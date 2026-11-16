@@ -942,7 +942,7 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
 
   InputDecoration _decoration(String label, {String? hint}) => InputDecoration(
     labelText: label,
-    hintText: hint,
+    floatingLabelBehavior: FloatingLabelBehavior.always,
     filled: true, fillColor: const Color(0xFFF7FAFB),
     border: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: _border)),
     enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: _border)),

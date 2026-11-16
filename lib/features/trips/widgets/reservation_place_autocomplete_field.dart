@@ -168,7 +168,7 @@ class _ReservationPlaceAutocompleteFieldState extends State<ReservationPlaceAuto
         onFieldSubmitted: (_) => _focus.unfocus(),
         decoration: InputDecoration(
           labelText: '${widget.label} *',
-          hintText: 'Start typing to see real ${widget.kind.label}',
+          floatingLabelBehavior: FloatingLabelBehavior.always,
           suffixIcon: _loading
             ? const Padding(padding: EdgeInsets.all(15), child: SizedBox(
                 width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2, color: _teal)))

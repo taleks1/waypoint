@@ -89,6 +89,7 @@ class WaypointApp extends StatelessWidget {
           ),
         ),
         inputDecorationTheme: InputDecorationTheme(
+          floatingLabelBehavior: FloatingLabelBehavior.always,
           filled: true,
           fillColor: Colors.white,
           border: OutlineInputBorder(

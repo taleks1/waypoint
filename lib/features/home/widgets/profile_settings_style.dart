@@ -12,7 +12,7 @@ InputDecoration profileFieldDecoration(String label, {
   String? hint, Widget? suffix, String? helper, bool isRequired = false,
 }) => InputDecoration(
       labelText: isRequired ? '$label *' : label,
-      hintText: hint, helperText: helper,
+      helperText: helper,
       helperMaxLines: 3, suffixIcon: suffix,
       floatingLabelBehavior: FloatingLabelBehavior.always,
       labelStyle: const TextStyle(color: profileMuted, fontSize: 14, fontWeight: FontWeight.w500),

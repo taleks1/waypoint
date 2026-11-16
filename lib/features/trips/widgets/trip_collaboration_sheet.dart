@@ -271,8 +271,8 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
                     },
                     decoration: InputDecoration(
                       labelText: 'Email address *',
+                      floatingLabelBehavior: FloatingLabelBehavior.always,
                       errorText: _emailInvalid ? 'Enter a valid email address.' : null,
-                      hintText: 'friend@example.com',
                       prefixIcon: const Icon(Icons.alternate_email_rounded, color: Color(0xFF087E8B)),
                       filled: true, fillColor: const Color(0xFFF6F9FA),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),

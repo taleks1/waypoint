@@ -76,7 +76,7 @@ class _AirlineAutocompleteFieldState extends State<AirlineAutocompleteField> {
           },
           decoration: InputDecoration(
             labelText: 'Airline (optional)',
-            hintText: 'Start typing airline name or code',
+            floatingLabelBehavior: FloatingLabelBehavior.always,
             suffixIcon: const Icon(Icons.flight_outlined, color: _teal),
             filled: true, fillColor: const Color(0xFFF7FAFB),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(13),

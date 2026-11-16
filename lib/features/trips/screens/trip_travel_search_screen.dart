@@ -202,7 +202,8 @@ class _TripTravelSearchScreenState extends State<TripTravelSearchScreen> {
 
   InputDecoration _decoration(String label, {String? hint, IconData? icon}) =>
       InputDecoration(
-        labelText: label, hintText: hint,
+        labelText: label,
+        floatingLabelBehavior: FloatingLabelBehavior.always,
         prefixIcon: icon == null ? null : Icon(icon, color: _teal),
         filled: true, fillColor: const Color(0xFFF7FAFB),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: _border)),

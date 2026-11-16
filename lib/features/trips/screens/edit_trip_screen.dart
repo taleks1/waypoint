@@ -717,7 +717,7 @@ class _EditTripScreenState extends State<EditTripScreen> {
               textInputAction: TextInputAction.done,
               decoration: InputDecoration(
                 labelText: 'Trip name *',
-                hintText: _automaticTitle,
+                floatingLabelBehavior: FloatingLabelBehavior.always,
                 prefixIcon: const Icon(Icons.edit_outlined, color: teal),
                 filled: true,
                 fillColor: Colors.white,
@@ -994,7 +994,7 @@ class _DestinationPickerScreenState extends State<_DestinationPickerScreen> {
             controller: _controller,
             autofocus: true,
             decoration: InputDecoration(
-              hintText: 'Search city or country',
+              labelText: 'Search city or country',
               prefixIcon: const Icon(Icons.search),
               filled: true,
               fillColor: Colors.white,

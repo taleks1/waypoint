@@ -962,7 +962,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
           DestinationSearchField(
             controller: _destinationController,
             decoration: InputDecoration(
-              hintText: 'e.g. Paris, Tokyo, Rome',
+              labelText: 'Destination *',
               hintStyle: const TextStyle(color: Color(0xFF91A8B3)),
               prefixIcon: const Icon(Icons.search_rounded, color: teal),
               filled: true,
@@ -1280,7 +1280,6 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
         decoration: InputDecoration(
           labelText: 'Total budget (optional)',
           errorText: _budgetInvalid ? 'Enter a positive amount or leave blank.' : null,
-          hintText: '800',
           filled: true,
           fillColor: Colors.white,
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
