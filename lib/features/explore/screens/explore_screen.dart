@@ -496,7 +496,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
       final savedPlace = SavedPlace(
         id: place.id,
         name: place.name,
+        city: _selectedDestination?.city ?? widget.trip?.city ?? '',
         country: _selectedDestination?.country ?? widget.trip?.country ?? '',
+        address: place.address,
+        latitude: place.latitude,
+        longitude: place.longitude,
         imageUrl: imageUrl ?? '',
         description: [
           place.category,
