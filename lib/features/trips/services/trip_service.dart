@@ -720,7 +720,8 @@ class TripService {
       final target = selectedLocation!;
       List<ExplorePlace> places;
       try {
-        places = await _newCityPlaces(target, interests, <String>{});
+        places = await _newCityPlaces(target, interests, <String>{})
+            .timeout(const Duration(seconds: 30));
       } catch (_) {
         throw StateError('Could not load places in ${target.city}. '
           'Check your connection. Your existing trip was not changed.');
