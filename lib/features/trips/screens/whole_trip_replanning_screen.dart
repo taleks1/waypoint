@@ -50,13 +50,6 @@ class _WholeTripReplanningScreenState extends State<WholeTripReplanningScreen> {
     super.dispose();
   }
 
-  String get _hint => switch (_action) {
-    WholeTripAction.move => '',
-    WholeTripAction.reorganize => 'e.g. Group nearby activities and balance the days.',
-    WholeTripAction.relax => 'e.g. Keep mornings free and make afternoons less busy.',
-    WholeTripAction.add => 'e.g. More beaches or nightlife.',
-  };
-
   IconData _icon(WholeTripAction action) => switch (action) {
     WholeTripAction.move => Icons.swap_horiz_rounded,
     WholeTripAction.reorganize => Icons.route_outlined,
