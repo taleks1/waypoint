@@ -251,6 +251,9 @@ class _AiTripPlannerScreenState extends State<AiTripPlannerScreen> {
           textCapitalization: TextCapitalization.sentences,
           onChanged: (_) => setState(() => _error = null),
           decoration: InputDecoration(
+            labelText: 'Trip description *',
+            errorText: _prompt.text.isNotEmpty && _prompt.text.trim().length < 10
+              ? 'Enter at least 10 characters to generate a trip.' : null,
             hintText: 'I want to visit Rome for 5 days with my friends...',
             filled: true, fillColor: Colors.white,
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: BorderSide.none),

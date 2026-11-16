@@ -71,6 +71,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
   int _travelers = 1;
   TripPace _pace = TripPace.balanced;
   bool _addingDestination = true;
+  bool _budgetInvalid = false;
   bool _findingPopular = false;
   bool _loadingPlaces = false;
   bool _includeMorePlaces = true;
@@ -303,6 +304,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
 
   void _nextStep() {
     if (_step == 8 && !_validBudget) {
+      setState(() => _budgetInvalid = true);
       _showMessage('Enter a valid budget or leave the amount empty.');
       return;
     }
@@ -587,6 +589,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
       return;
     }
     if (!_validBudget) {
+      setState(() => _budgetInvalid = true);
       _showMessage('Enter a valid budget or leave the amount empty.');
       return;
     }
@@ -1268,9 +1271,13 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
         description: 'Optional. Set a total budget for everyone traveling, or leave it empty.'),
       TextField(
         controller: _budgetController,
+        onChanged: (_) {
+          if (_budgetInvalid) setState(() => _budgetInvalid = false);
+        },
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         decoration: InputDecoration(
           labelText: 'Total budget (optional)',
+          errorText: _budgetInvalid ? 'Enter a positive amount or leave blank.' : null,
           hintText: '800',
           filled: true,
           fillColor: Colors.white,

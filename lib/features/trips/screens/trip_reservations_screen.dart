@@ -608,6 +608,7 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
   String? _selectedAirlineCode;
   final _departureAirport = TextEditingController();
   final _arrivalAirport = TextEditingController();
+  bool _airportsInvalid = false;
   final _departureTerminal = TextEditingController();
   final _arrivalTerminal = TextEditingController();
 
@@ -864,6 +865,7 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
       selectedCode: controller.text, airportsOnly: true);
     if (!mounted || selected == null) return;
     setState(() {
+      _airportsInvalid = false;
       if (controller.text != selected.code) {
         (arrival ? _arrivalTerminal : _departureTerminal).clear();
       }
@@ -881,6 +883,7 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
     if (_quick && _type == ReservationType.flight && !_intercity &&
         (_departureAirport.text.isEmpty || _arrivalAirport.text.isEmpty ||
          _departureAirport.text == _arrivalAirport.text)) {
+      setState(() => _airportsInvalid = true);
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Choose different departure and arrival airports.')));
       return;
     }
@@ -983,13 +986,15 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
   );
 
   Widget _pickerField(String label, String value, String hint, IconData icon,
-      VoidCallback onTap, {VoidCallback? clear, bool compact = false}) => Padding(
+      VoidCallback onTap, {VoidCallback? clear, bool compact = false,
+      String? error}) => Padding(
     padding: const EdgeInsets.only(bottom: 10),
     child: InkWell(
       borderRadius: BorderRadius.circular(13),
       onTap: _saving || _importing ? null : onTap,
       child: InputDecorator(
         decoration: _decoration(label).copyWith(
+          errorText: error,
           prefixIcon: compact ? null : Icon(icon, color: _teal, size: 18),
           prefixIconConstraints: const BoxConstraints(minWidth: 32),
           suffixIconConstraints: const BoxConstraints(minWidth: 32),
@@ -1009,6 +1014,7 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
 
   void _clearAirport(bool arrival) {
     setState(() {
+      _airportsInvalid = false;
       final airport = arrival ? _arrivalAirport : _departureAirport;
       final terminal = arrival ? _arrivalTerminal : _departureTerminal;
       airport.clear();
@@ -1040,9 +1046,12 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
     final value = airport.text.isEmpty ? '' : [
       airport.text, if (city.isNotEmpty && city.toUpperCase() != airport.text) city,
     ].join(' · ');
-    return _pickerField(arrival ? 'To' : 'From', value, 'Airport',
+    return _pickerField(arrival ? 'To *' : 'From *', value, 'Airport',
       arrival ? Icons.flight_land_outlined : Icons.flight_takeoff_outlined,
       () => _pickAirport(arrival), compact: true,
+      error: _airportsInvalid && (value.isEmpty ||
+        _departureAirport.text == _arrivalAirport.text)
+        ? 'Choose different airports' : null,
       clear: airport.text.isEmpty ? null : () => _clearAirport(arrival));
   }
 
