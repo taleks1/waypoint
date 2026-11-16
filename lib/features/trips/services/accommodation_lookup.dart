@@ -39,6 +39,11 @@ class AccommodationSearchScope {
     latitude!.isFinite && longitude!.isFinite &&
     latitude!.abs() <= 90 && longitude!.abs() <= 180;
 
+  static String _validCountryCode(String raw) {
+    final code = raw.trim().toUpperCase();
+    return RegExp(r'^[A-Z]{2}$').hasMatch(code) ? code : '';
+  }
+
   factory AccommodationSearchScope.fromTrip(Trip trip, DateTime checkIn) {
     final selected = trip.destinationForDate(checkIn) ??
       (trip.destinations.isEmpty ? null : trip.destinations.first);
@@ -46,7 +51,7 @@ class AccommodationSearchScope {
       city: selected?.displayName ?? trip.destination,
       latitude: selected?.latitude ?? trip.latitude,
       longitude: selected?.longitude ?? trip.longitude,
-      countryCode: selected?.countryCode ?? trip.countryCode ?? '',
+      countryCode: _validCountryCode(selected?.countryCode ?? trip.countryCode ?? ''),
     );
   }
 }
