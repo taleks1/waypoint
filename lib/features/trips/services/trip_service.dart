@@ -659,9 +659,14 @@ class TripService {
             city != existing.city || country != existing.country ||
             countryCode != existing.countryCode || geocodingId != existing.geocodingId));
     final changesDestinations = destinationChanged || additionalDestinations != null;
-    if (existing.citySchedule != null && (changesDestinations ||
-        TripCitySchedule.dayNumber(first, last) != existing.durationInDays)) {
-      throw StateError('Changing cities or trip duration requires a new city allocation. Use the city schedule editor to redistribute or extend your trip.');
+    final datesChanged = !TripEditPlan.sameDay(first, existing.startDate) ||
+        !TripEditPlan.sameDay(last, existing.endDate);
+    // Every change affecting a multi-city timeline needs a preview and an
+    // atomic migration of its per-city activities, even if duration is equal.
+    if ((existing.citySchedule != null || existing.destinations.length > 1) &&
+        (changesDestinations || datesChanged)) {
+      throw StateError('Changing a multi-city destination or travel date requires '
+          'the city schedule editor. Review the itinerary migration first.');
     }
     if (changesDestinations && !TripEditPlan.canChangeDestination(existing.startDate)) {
       throw StateError('The destination is locked once the trip starts.');
@@ -669,8 +674,6 @@ class TripService {
     if (destinationChanged && !hasSelectedLocation) {
       throw ArgumentError('Select a destination from the search results.');
     }
-    final datesChanged = !TripEditPlan.sameDay(first, existing.startDate) ||
-        !TripEditPlan.sameDay(last, existing.endDate);
     final planChanged = destinationChanged || datesChanged;
 
     final patch = <String, dynamic>{
