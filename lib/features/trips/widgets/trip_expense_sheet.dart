@@ -307,7 +307,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
 
   int _peopleCount(Iterable<String> ids, {Map<String, List<String>>? extra}) {
     final names = extra ?? _extraPeople;
-    return ids.fold<int>(0, (count, id) => count + 1 + (names[id]?.length ?? 0));
+    return ids.fold<int>(0, (total, id) => total + 1 + (names[id]?.length ?? 0));
   }
 
   String _coveredAmountPreview(double? amount, int units, int total) {
