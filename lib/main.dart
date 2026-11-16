@@ -103,6 +103,15 @@ class WaypointApp extends StatelessWidget {
             borderRadius: BorderRadius.circular(16),
             borderSide: const BorderSide(color: teal, width: 1.5),
           ),
+          errorBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: const BorderSide(color: Color(0xFFD83232), width: 1.5),
+          ),
+          focusedErrorBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: const BorderSide(color: Color(0xFFD83232), width: 2),
+          ),
+          errorStyle: const TextStyle(color: Color(0xFFB3261E), fontSize: 12),
         ),
         navigationBarTheme: NavigationBarThemeData(
           backgroundColor: Colors.white,

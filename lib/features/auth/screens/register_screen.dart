@@ -31,6 +31,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
   bool _isLoading = false;
+  String? _emailError;
+  String? _passwordError;
 
   @override
   void dispose() {
@@ -61,7 +63,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Future<void> _register() async {
     if (!_formKey.currentState!.validate()) return;
 
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _emailError = null;
+      _passwordError = null;
+    });
 
     try {
       await _authService.register(
@@ -99,6 +105,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
           break;
       }
 
+      if (mounted) {
+        setState(() {
+          if (e.code == 'email-already-in-use' || e.code == 'invalid-email') {
+            _emailError = message;
+          } else if (e.code == 'weak-password') {
+            _passwordError = message;
+          }
+        });
+      }
       _showMessage(message);
     } catch (e) {
       _showMessage('Something went wrong. Please try again.');
@@ -114,9 +129,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
     required String label,
     required IconData icon,
     Widget? suffix,
+    String? error,
   }) {
     return InputDecoration(
-      labelText: label,
+      labelText: '$label *',
+      errorText: error,
       labelStyle: const TextStyle(color: muted),
       prefixIcon: Icon(icon, color: teal),
       suffixIcon: suffix,
@@ -271,12 +288,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     // Email
                     TextFormField(
                       controller: _emailController,
+                      onChanged: (_) {
+                        if (_emailError != null) setState(() => _emailError = null);
+                      },
                       keyboardType: TextInputType.emailAddress,
                       textInputAction: TextInputAction.next,
                       autofillHints: const [AutofillHints.email],
                       decoration: _inputDecoration(
                         label: 'Email',
                         icon: Icons.email_outlined,
+                        error: _emailError,
                       ),
                       validator: (value) {
                         if (value == null || value.trim().isEmpty) {
@@ -297,12 +318,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     // Password
                     TextFormField(
                       controller: _passwordController,
+                      onChanged: (_) {
+                        if (_passwordError != null) setState(() => _passwordError = null);
+                      },
                       obscureText: _obscurePassword,
                       textInputAction: TextInputAction.next,
                       autofillHints: const [AutofillHints.newPassword],
                       decoration: _inputDecoration(
                         label: 'Password',
                         icon: Icons.lock_outline_rounded,
+                        error: _passwordError,
                         suffix: IconButton(
                           tooltip: _obscurePassword
                               ? 'Show password'

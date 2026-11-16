@@ -29,6 +29,8 @@ class _LoginScreenState extends State<LoginScreen> {
 
   bool _isLoading = false;
   bool _obscurePassword = true;
+  String? _emailError;
+  String? _passwordError;
 
   @override
   void dispose() {
@@ -66,7 +68,11 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _login() async {
     if (!_formKey.currentState!.validate()) return;
 
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _emailError = null;
+      _passwordError = null;
+    });
 
     try {
       await _authService.login(
@@ -76,6 +82,19 @@ class _LoginScreenState extends State<LoginScreen> {
 
       await _openHome();
     } on FirebaseAuthException catch (e) {
+      if (mounted) {
+        setState(() {
+          final message = _firebaseErrorMessage(e);
+          if (e.code == 'invalid-email' || e.code == 'user-not-found') {
+            _emailError = message;
+          } else if (e.code == 'wrong-password') {
+            _passwordError = message;
+          } else if (e.code == 'invalid-credential') {
+            _emailError = message;
+            _passwordError = message;
+          }
+        });
+      }
       _showMessage(_firebaseErrorMessage(e));
     } catch (_) {
       _showMessage('Something went wrong. Please try again.');
@@ -114,6 +133,8 @@ class _LoginScreenState extends State<LoginScreen> {
 
     if (email.isEmpty ||
         !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+      setState(() => _emailError = 'Enter a valid email address.');
+      _formKey.currentState?.validate();
       _showMessage('Enter your valid email address first.');
       return;
     }
@@ -176,9 +197,11 @@ class _LoginScreenState extends State<LoginScreen> {
     required String label,
     required IconData icon,
     Widget? suffix,
+    String? error,
   }) {
     return InputDecoration(
-      labelText: label,
+      labelText: '$label *',
+      errorText: error,
       labelStyle: const TextStyle(color: muted),
       prefixIcon: Icon(icon, color: teal),
       suffixIcon: suffix,
@@ -296,6 +319,11 @@ class _LoginScreenState extends State<LoginScreen> {
                     // Email
                     TextFormField(
                       controller: _emailController,
+                      onChanged: (_) {
+                        if (_emailError != null || _passwordError != null) {
+                          setState(() { _emailError = null; _passwordError = null; });
+                        }
+                      },
                       keyboardType: TextInputType.emailAddress,
                       textInputAction: TextInputAction.next,
                       autofillHints: const [
@@ -305,6 +333,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       decoration: _inputDecoration(
                         label: 'Email',
                         icon: Icons.email_outlined,
+                        error: _emailError,
                       ),
                       validator: (value) {
                         if (value == null || value.trim().isEmpty) {
@@ -325,6 +354,11 @@ class _LoginScreenState extends State<LoginScreen> {
                     // Password
                     TextFormField(
                       controller: _passwordController,
+                      onChanged: (_) {
+                        if (_emailError != null || _passwordError != null) {
+                          setState(() { _emailError = null; _passwordError = null; });
+                        }
+                      },
                       obscureText: _obscurePassword,
                       textInputAction: TextInputAction.done,
                       autofillHints: const [AutofillHints.password],
@@ -332,6 +366,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       decoration: _inputDecoration(
                         label: 'Password',
                         icon: Icons.lock_outline_rounded,
+                        error: _passwordError,
                         suffix: IconButton(
                           tooltip: _obscurePassword
                               ? 'Show password'
