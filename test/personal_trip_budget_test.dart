@@ -45,6 +45,18 @@ void main() {
     expect(result.entries.single.share.currency, 'USD');
   });
 
+  test('dependent counted in responsible adult personal budget', () {
+    final withChild = {
+      'amount': 40.0, 'currency': 'EUR', 'paidByMemberId': 'me',
+      'splitMemberIds': ['me', 'a', 'b'],
+      'splitExtraPeople': {'a': ['Child']},
+    };
+    final result = personalBudgetSpending([withChild],
+      dataFor: (item) => item, members: members, memberId: 'a');
+    expect(result.entries.single.share.amount, 20.0);
+    expect(result.unresolvedCount, 0);
+  });
+
   test('legacy personal expense is allocated only to its payer; unknown splits are flagged', () {
     final rows = <Map<String, dynamic>>[
       {'amountEUR': 18, 'paidByUid': 'me', 'splitMode': 'dont_split'},
