@@ -602,68 +602,131 @@ class _EditTripScreenState extends State<EditTripScreen> {
     final cities = _routeCities;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (cities.length > 1) ...[
-        Text('Time in each city · $_allocated / $_totalDays days',
-          style: const TextStyle(color: teal, fontWeight: FontWeight.w700)),
-        const SizedBox(height: 6),
-        Text(_canChangeDestination ? 'Select a city to edit it above.' : _canEditRemaining
-          ? 'Keep today and completed days. Redistribute future days, or extend the return date below to add more.'
-          : 'Completed stays are locked.',
-          style: const TextStyle(color: Color(0xFF527487), fontSize: 12)),
-        const SizedBox(height: 8),
+        Text('City stays · $_allocated of $_totalDays days',
+          style: const TextStyle(color: darkTeal, fontSize: 13,
+            fontWeight: FontWeight.w700)),
+        const SizedBox(height: 5),
+        Text(_canChangeDestination
+          ? 'Select a city to change it or adjust its days.'
+          : _canEditRemaining
+            ? 'Completed days stay fixed. Adjust upcoming stays below.'
+            : 'Completed stays are locked.',
+          style: const TextStyle(color: TripUiStyle.muted, fontSize: 12)),
+        const SizedBox(height: 10),
         for (var i = 0; i < cities.length; i++)
-          Card(color: _focusedCity == i ? const Color(0xFFE0F0F3) : Colors.white,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16),
-              side: BorderSide(color: _focusedCity == i ? teal : Colors.transparent)),
-            child: InkWell(borderRadius: BorderRadius.circular(16),
-              onTap: _isSaving ? null : () => setState(() => _focusedCity = i),
-              child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Expanded(child: Text(cities[i].displayName,
-                  style: const TextStyle(color: darkTeal, fontWeight: FontWeight.w700))),
-                if (!_canReplaceCity(i)) Icon(_canChangeDays(i) ? Icons.today_outlined : Icons.lock_outline, size: 18, color: Colors.grey),
-
-                IconButton(tooltip: 'Move earlier', onPressed: _isSaving || i == 0 || !_canMoveCity(i, i - 1) ? null : () => _moveCity(i, -1),
-                  icon: const Icon(Icons.arrow_upward_rounded, size: 20)),
-                IconButton(tooltip: 'Move later', onPressed: _isSaving || i == cities.length - 1 || !_canMoveCity(i, i + 1) ? null : () => _moveCity(i, 1),
-                  icon: const Icon(Icons.arrow_downward_rounded, size: 20)),
-                IconButton(tooltip: 'Remove city', onPressed: _isSaving || !_canReplaceCity(i) ? null : () {
-                  final next = _routeCities..removeAt(i);
-                  _setRoute(next, balance: _canChangeDestination);
-                }, icon: const Icon(Icons.close_rounded, size: 20)),
-              ]),
-              Row(children: [
-                Expanded(child: Text('Day ${cities.take(i).fold<int>(1, (total, city) => total + _daysFor(city))}–'
-                  '${cities.take(i + 1).fold<int>(0, (total, city) => total + _daysFor(city))}',
-                  style: const TextStyle(color: Color(0xFF527487), fontSize: 13))),
-                IconButton.outlined(tooltip: i == _currentCityIndex
-                    ? 'Minimum ${_minimumDays(i)} days including today' : 'Remove one day',
-                  onPressed: _isSaving || !_canChangeDays(i) || _daysFor(cities[i]) <= _minimumDays(i) ? null : () =>
-                  setState(() => _cityDays[TripCitySchedule.key(cities[i])] = _daysFor(cities[i]) - 1), icon: const Icon(Icons.remove)),
-                Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: Text('${_daysFor(cities[i])}')),
-                IconButton.outlined(onPressed: _isSaving || !_canChangeDays(i) || _allocated >= _totalDays ? null : () =>
-                  setState(() => _cityDays[TripCitySchedule.key(cities[i])] = _daysFor(cities[i]) + 1), icon: const Icon(Icons.add)),
-              ]),
-              if (i == _currentCityIndex)
-                Padding(padding: const EdgeInsets.only(top: 6), child: Text(
-                  'Current stay · minimum ${_minimumDays(i)} days including today. You can extend it with available days.',
-                  style: const TextStyle(color: teal, fontSize: 12, height: 1.4))),
-            ]),
-          ))),
+          Container(
+            margin: const EdgeInsets.only(bottom: 8),
+            decoration: BoxDecoration(
+              color: _focusedCity == i ? TripUiStyle.soft : Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: _focusedCity == i
+                  ? teal : TripUiStyle.border),
+            ),
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: _isSaving ? null : () =>
+                  setState(() => _focusedCity = i),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 8, 9),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      Expanded(child: Text(cities[i].displayName,
+                        maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: darkTeal,
+                          fontWeight: FontWeight.w700, fontSize: 14))),
+                      if (!_canReplaceCity(i))
+                        Icon(_canChangeDays(i) ? Icons.today_outlined
+                            : Icons.lock_outline,
+                          color: TripUiStyle.muted, size: 16),
+                      IconButton(
+                        tooltip: 'Move earlier',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: _isSaving || i == 0 || !_canMoveCity(i, i - 1)
+                          ? null : () => _moveCity(i, -1),
+                        icon: const Icon(Icons.arrow_upward_rounded, size: 18)),
+                      IconButton(
+                        tooltip: 'Move later',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: _isSaving || i == cities.length - 1 ||
+                            !_canMoveCity(i, i + 1)
+                          ? null : () => _moveCity(i, 1),
+                        icon: const Icon(Icons.arrow_downward_rounded, size: 18)),
+                      IconButton(
+                        tooltip: 'Remove city',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: _isSaving || !_canReplaceCity(i) ? null : () {
+                          final next = _routeCities..removeAt(i);
+                          _setRoute(next, balance: _canChangeDestination);
+                        },
+                        icon: const Icon(Icons.close_rounded, size: 18)),
+                    ]),
+                    const SizedBox(height: 4),
+                    Row(children: [
+                      Expanded(child: Text(
+                        'Days ${cities.take(i).fold<int>(1,
+                          (total, city) => total + _daysFor(city))}–'
+                        '${cities.take(i + 1).fold<int>(0,
+                          (total, city) => total + _daysFor(city))}',
+                        style: const TextStyle(color: TripUiStyle.muted,
+                          fontSize: 12))),
+                      IconButton.outlined(
+                        tooltip: i == _currentCityIndex
+                          ? 'Minimum ${_minimumDays(i)} days including today'
+                          : 'Remove one day',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: _isSaving || !_canChangeDays(i) ||
+                            _daysFor(cities[i]) <= _minimumDays(i)
+                          ? null : () => setState(() =>
+                            _cityDays[TripCitySchedule.key(cities[i])] =
+                                _daysFor(cities[i]) - 1),
+                        icon: const Icon(Icons.remove, size: 18)),
+                      SizedBox(width: 38, child: Text('${_daysFor(cities[i])}',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: darkTeal,
+                          fontSize: 15, fontWeight: FontWeight.w800))),
+                      IconButton.outlined(
+                        tooltip: 'Add one day',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: _isSaving || !_canChangeDays(i) ||
+                            _allocated >= _totalDays
+                          ? null : () => setState(() =>
+                            _cityDays[TripCitySchedule.key(cities[i])] =
+                                _daysFor(cities[i]) + 1),
+                        icon: const Icon(Icons.add, size: 18)),
+                    ]),
+                    if (i == _currentCityIndex) ...[
+                      const SizedBox(height: 4),
+                      Text('Current stay · minimum ${_minimumDays(i)} days',
+                        style: const TextStyle(color: TripUiStyle.muted, fontSize: 11)),
+                    ],
+                  ]),
+                ),
+              ),
+            ),
+          ),
         if (_canChangeDestination)
-          TextButton(onPressed: _isSaving || _totalDays < cities.length ? null : () => setState(_balanceDays),
-            child: const Text('Distribute evenly')),
+          Align(alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: _isSaving || _totalDays < cities.length
+                ? null : () => setState(_balanceDays),
+              child: const Text('Distribute evenly'),
+            )),
         if (_allocated != _totalDays)
           Text(_allocated < _totalDays
-            ? '${_totalDays - _allocated} days available. Add them to any editable city or a new destination.'
-            : '${_allocated - _totalDays} too many days. Shorten a stay before saving.',
-            style: const TextStyle(color: Colors.redAccent)),
+            ? '${_totalDays - _allocated} days available to allocate.'
+            : '${_allocated - _totalDays} extra days. Reduce a stay before saving.',
+            style: const TextStyle(color: TripUiStyle.danger, fontSize: 12)),
       ],
       if (_canEditRemaining && cities.length < TripCitySchedule.maxCities)
-        TextButton.icon(onPressed: _isSaving ? null : _addCity,
-          icon: const Icon(Icons.add_location_alt_outlined),
-          label: Text(_canChangeDestination ? 'Add another destination' : 'Add next destination')),
+        Align(alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: _isSaving ? null : _addCity,
+            icon: const Icon(Icons.add_rounded, size: 18),
+            label: Text(_canChangeDestination
+              ? 'Add another destination' : 'Add next destination'),
+          )),
     ]);
   }
 
@@ -825,14 +888,12 @@ class _EditTripScreenState extends State<EditTripScreen> {
             _sectionTitle('Travel dates'),
             _sectionCard([
               _dateTile(
-                icon: Icons.calendar_month_outlined,
                 title: 'Departure',
                 date: _startDate,
                 onTap: _canEditDeparture ? () => _pickDate(isStart: true) : null,
               ),
               const Divider(height: 1, color: TripUiStyle.border),
               _dateTile(
-                icon: Icons.event_available_outlined,
                 title: 'Return',
                 date: _endDate,
                 onTap: _canEditReturn ? () => _pickDate(isStart: false) : null,
@@ -941,7 +1002,6 @@ class _EditTripScreenState extends State<EditTripScreen> {
   }
 
   Widget _dateTile({
-    required IconData icon,
     required String title,
     required DateTime date,
     required VoidCallback? onTap,
