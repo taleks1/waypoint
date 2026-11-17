@@ -136,8 +136,8 @@ class BudgetSummaryPanel extends StatelessWidget {
             InkWell(
               onTap: onEditTarget,
               borderRadius: BorderRadius.circular(8),
-              child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
                 child: Text(hasTarget ? 'Edit' : 'Set budget',
                   style: const TextStyle(
                     color: TripUiStyle.accent, fontWeight: FontWeight.w700,
