@@ -63,28 +63,31 @@ class TripOverviewDashboard extends StatelessWidget {
   );
 
   Widget _metric(String value, String label) => Expanded(
-    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(value, maxLines: 1, overflow: TextOverflow.ellipsis,
-        style: const TextStyle(color: _dark, fontSize: 20,
+    child: Column(mainAxisSize: MainAxisSize.min, children: [
+      Text(value, textAlign: TextAlign.center, maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(color: _dark, fontSize: 18,
           fontWeight: FontWeight.w800)),
-      const SizedBox(height: 3),
-      Text(label, style: const TextStyle(color: _muted, fontSize: 12)),
+      const SizedBox(height: 2),
+      Text(label, textAlign: TextAlign.center,
+        style: const TextStyle(color: _muted, fontSize: 11)),
     ]),
   );
 
   Widget _overviewCard(TripOverviewSnapshot summary) => Container(
-    padding: const EdgeInsets.fromLTRB(17, 16, 17, 18),
-    decoration: TripUiStyle.card(),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Text('Trip at a glance', style: TextStyle(
-        color: _dark, fontSize: 17, fontWeight: FontWeight.w800)),
-      const SizedBox(height: 6),
-      Text(summary.status, style: const TextStyle(
-        color: _muted, fontSize: 13)),
-      const SizedBox(height: 16),
-      const Divider(height: 1, color: _border),
-      const SizedBox(height: 14),
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+    decoration: TripUiStyle.card(radius: 14),
+    child: Column(mainAxisSize: MainAxisSize.min, children: [
       Row(children: [
+        const Expanded(child: Text('Trip at a glance', style: TextStyle(
+          color: _dark, fontSize: 14, fontWeight: FontWeight.w800))),
+        Flexible(child: Text(summary.status,
+          textAlign: TextAlign.end, maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: _muted, fontSize: 11))),
+      ]),
+      const SizedBox(height: 12),
+      Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
         _metric('${trip.durationInDays}', 'Days'),
         _metric(activitiesError ? '—' : activities == null ? '…'
           : '${summary.plannedStops}', 'Places'),
@@ -195,44 +198,34 @@ class TripOverviewDashboard extends StatelessWidget {
           onDaySelected: onOpenDay),
       ],
       _heading('Reservations', action: 'View all', onAction: onReservations),
-      if (reservationsToReview > 0) ...[
+      if (reservationsToReview > 0)
         InkWell(
           key: const ValueKey('overview-reservations-warning'),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(12),
           onTap: onReservations,
           child: Container(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
             margin: const EdgeInsets.only(bottom: 8),
             decoration: BoxDecoration(
               color: const Color(0xFFFFF6E9),
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(12),
               border: Border.all(color: const Color(0xFFF1CF97)),
             ),
             child: Row(children: [
               const Icon(Icons.warning_amber_rounded,
-                color: Color(0xFF9A5B12), size: 24),
-              const SizedBox(width: 10),
-              Expanded(child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '$reservationsToReview ${reservationsToReview == 1 ? 'reservation needs' : 'reservations need'} review',
-                    style: const TextStyle(
-                      color: Color(0xFF86500F), fontSize: 13,
-                      fontWeight: FontWeight.w800),
-                  ),
-                  const SizedBox(height: 3),
-                  const Text('Booking dates do not match the trip. '
-                      'Original reservations were not changed.',
-                    style: TextStyle(color: Color(0xFF86500F), fontSize: 11)),
-                ],
+                color: Color(0xFF9A5B12), size: 18),
+              const SizedBox(width: 8),
+              Expanded(child: Text(
+                '$reservationsToReview ${reservationsToReview == 1 ? 'reservation needs' : 'reservations need'} review',
+                maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Color(0xFF86500F),
+                  fontSize: 12, fontWeight: FontWeight.w700),
               )),
               const Icon(Icons.chevron_right_rounded,
-                color: Color(0xFF9A5B12), size: 21),
+                color: Color(0xFF9A5B12), size: 18),
             ]),
           ),
         ),
-      ],
       _reservationPreview(context, summary),
       _heading('Budget & travelers'),
       Container(
