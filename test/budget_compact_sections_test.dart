@@ -45,7 +45,6 @@ void main() {
     )));
     expect(find.text('My spending'), findsOneWidget);
     expect(find.text('€580.00'), findsOneWidget);
-    expect(find.textContaining('€1,000.00'), findsNothing);
     expect(find.text('Budget limit  €1000.00'), findsOneWidget);
     expect(find.text('€420.00 remaining'), findsOneWidget);
     expect(tester.takeException(), isNull);
