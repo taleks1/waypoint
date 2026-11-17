@@ -640,19 +640,14 @@ class _EditTripScreenState extends State<EditTripScreen> {
             fontWeight: FontWeight.w700)),
         const SizedBox(height: 5),
         Text(_canChangeDestination
-          ? 'Select a city to change it or adjust its days.'
+          ? 'Choose Move to change city order, or tap a city to edit it.'
           : _canEditRemaining
-            ? 'Completed days stay fixed. Adjust upcoming stays below.'
+            ? 'Move upcoming cities. Completed stays stay fixed.'
             : 'Completed stays are locked.',
           style: const TextStyle(color: TripUiStyle.muted, fontSize: 12)),
         const SizedBox(height: 10),
-        ReorderableListView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          buildDefaultDragHandles: false,
-          onReorderItem: _reorderCity,
-          itemCount: cities.length,
-          itemBuilder: (context, i) => Container(
+        for (var i = 0; i < cities.length; i++)
+          Container(
             key: ValueKey('edit-city-${TripCitySchedule.key(cities[i])}'),
             margin: const EdgeInsets.only(bottom: 7),
             decoration: BoxDecoration(
@@ -679,13 +674,33 @@ class _EditTripScreenState extends State<EditTripScreen> {
                         Icon(_canChangeDays(i) ? Icons.today_outlined
                             : Icons.lock_outline,
                           color: TripUiStyle.muted, size: 16),
-                      if (!_isSaving && _canReplaceCity(i))
-                        ReorderableDragStartListener(
-                          index: i,
+                      if (!_isSaving && _canReplaceCity(i) &&
+                          List.generate(cities.length, (position) => position)
+                              .any((position) => _canPlaceCityAt(i, position)))
+                        PopupMenuButton<int>(
+                          key: ValueKey('city-change-position-$i'),
+                          tooltip: 'Change city position',
+                          onSelected: (position) => _moveCityTo(i, position),
+                          itemBuilder: (context) => [
+                            for (var position = 0; position < cities.length; position++)
+                              if (_canPlaceCityAt(i, position))
+                                PopupMenuItem<int>(
+                                  value: position,
+                                  child: Text('Position ${position + 1}',
+                                    style: const TextStyle(color: darkTeal,
+                                      fontSize: 13)),
+                                ),
+                          ],
                           child: const Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 7, vertical: 9),
-                            child: Icon(Icons.drag_indicator_rounded,
-                              color: TripUiStyle.muted, size: 20),
+                            padding: EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 8),
+                            child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              Text('Move', style: TextStyle(
+                                color: teal, fontSize: 12,
+                                fontWeight: FontWeight.w700)),
+                              Icon(Icons.expand_more_rounded,
+                                color: teal, size: 17),
+                            ]),
                           ),
                         ),
                       IconButton(
@@ -741,7 +756,6 @@ class _EditTripScreenState extends State<EditTripScreen> {
               ),
             ),
           ),
-        ),
         if (_canChangeDestination)
           Align(alignment: Alignment.centerLeft,
             child: TextButton(
