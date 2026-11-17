@@ -14,12 +14,14 @@ class ReservationSummary extends StatelessWidget {
 
   Widget _endpoint(String value, String time, String label) => Expanded(
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(value.isEmpty ? label : value,
-        maxLines: 2, overflow: TextOverflow.ellipsis,
-        style: const TextStyle(color: _dark, fontWeight: FontWeight.w800, fontSize: 17)),
-      if (time.isNotEmpty)
-        Text(time, style: const TextStyle(color: _dark, fontWeight: FontWeight.w600)),
       Text(label, style: const TextStyle(color: _muted, fontSize: 11)),
+      const SizedBox(height: 2),
+      Text(value.isEmpty ? '—' : value,
+        maxLines: 2, overflow: TextOverflow.ellipsis,
+        style: const TextStyle(color: _dark, fontWeight: FontWeight.w700, fontSize: 13)),
+      if (time.isNotEmpty)
+        Text(time, style: const TextStyle(color: _dark,
+          fontSize: 12, fontWeight: FontWeight.w600)),
     ]),
   );
 
@@ -37,24 +39,19 @@ class ReservationSummary extends StatelessWidget {
     final detail = flight
         ? [booking.provider, booking.flightNumber].where((v) => v.isNotEmpty).join(' · ')
         : (nights == null ? '' : '$nights ${nights == 1 ? 'night' : 'nights'}');
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(color: const Color(0xFFF0F7FA),
-        borderRadius: BorderRadius.circular(12)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        if (detail.isNotEmpty) ...[
-          Text(detail, maxLines: 2, overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: _teal, fontSize: 12, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 8),
-        ],
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          _endpoint(from, booking.startTime, flight ? 'Departure' : 'Check-in'),
-          const Padding(padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-            child: Icon(Icons.arrow_forward_rounded, color: _teal, size: 20)),
-          _endpoint(to, booking.endTime, flight ? 'Arrival' : 'Check-out'),
-        ]),
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (detail.isNotEmpty) ...[
+        Text(detail, maxLines: 2, overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: _teal, fontSize: 11,
+            fontWeight: FontWeight.w700)),
+        const SizedBox(height: 8),
+      ],
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _endpoint(from, booking.startTime, flight ? 'Departure' : 'Check-in'),
+        const Padding(padding: EdgeInsets.symmetric(horizontal: 5, vertical: 8),
+          child: Icon(Icons.arrow_forward_rounded, color: _muted, size: 16)),
+        _endpoint(to, booking.endTime, flight ? 'Arrival' : 'Check-out'),
       ]),
-    );
+    ]);
   }
 }
