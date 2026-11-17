@@ -14,28 +14,6 @@ void main() {
     interests: const [],
   );
 
-  testWidgets('Travel tools opens as a separate profile-style list', (tester) async {
-    await tester.binding.setSurfaceSize(const Size(390, 820));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(MaterialApp(home: TripTravelToolsScreen(trip: trip)));
-    expect(find.byType(Scaffold), findsOneWidget);
-    expect(find.text('Travel tools'), findsOneWidget);
-    for (final title in [
-      'Find flights',
-      'Find hotels',
-      'Rent a car',
-      'Trains & buses',
-      'Train tickets',
-      'Metro & local transport',
-    ]) {
-      expect(find.text(title), findsOneWidget);
-    }
-    expect(find.byKey(const ValueKey('tool-find-flights')), findsOneWidget);
-    expect(find.byKey(const ValueKey('tool-find-hotels')), findsOneWidget);
-    expect(find.byType(ExpansionTile), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
-
   testWidgets('Travel tools expand inline without opening a page', (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 820));
     addTearDown(() => tester.binding.setSurfaceSize(null));
