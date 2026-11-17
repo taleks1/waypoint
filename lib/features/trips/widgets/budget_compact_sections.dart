@@ -188,3 +188,16 @@ int budgetCategoryRank(String category) => switch (category) {
   'Shopping' => 5,
   _ => 100,
 };
+
+/// Category headings follow their first appearance in the already-sorted
+/// expense list. Only the explicit Category sort alphabetizes headings.
+List<String> orderedBudgetCategories(Iterable<String> categories, {
+  required bool alphabetically,
+}) {
+  final result = categories.toList();
+  if (alphabetically) {
+    result.sort((a, b) => budgetCategoryDisplayName(a)
+      .toLowerCase().compareTo(budgetCategoryDisplayName(b).toLowerCase()));
+  }
+  return result;
+}
