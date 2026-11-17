@@ -5,6 +5,7 @@ import '../models/trip.dart';
 import '../models/trip_overview_snapshot.dart';
 import '../models/trip_reservation.dart';
 import 'trip_city_overview.dart';
+import 'trip_ui_style.dart';
 
 /// Compact, read-only trip landing dashboard backed by existing streams.
 class TripOverviewDashboard extends StatelessWidget {
@@ -37,73 +38,59 @@ class TripOverviewDashboard extends StatelessWidget {
   final ValueChanged<DateTime> onOpenDay;
   final VoidCallback onItinerary, onExplore, onMap, onBudget, onReservations, onTripmates;
 
-  static const _teal = Color(0xFF087E8B);
-  static const _dark = Color(0xFF16425B);
-  static const _muted = Color(0xFF527487);
-  static const _border = Color(0xFFE0EBEF);
-  static const _pale = Color(0xFFE9F5F6);
+  static const _teal = TripUiStyle.accent;
+  static const _dark = TripUiStyle.ink;
+  static const _muted = TripUiStyle.muted;
+  static const _border = TripUiStyle.border;
+  static const _pale = TripUiStyle.soft;
 
   Widget _heading(String title, {String? action, VoidCallback? onAction}) => Padding(
-    padding: const EdgeInsets.fromLTRB(0, 14, 0, 8),
+    padding: const EdgeInsets.fromLTRB(2, 20, 2, 9),
     child: Row(children: [
       Expanded(child: Text(title, style: const TextStyle(
         color: _dark, fontSize: 16, fontWeight: FontWeight.w800))),
       if (action != null)
         TextButton(
           onPressed: onAction,
-          style: TextButton.styleFrom(foregroundColor: _teal,
-            visualDensity: VisualDensity.compact),
-          child: Text(action, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+          style: TextButton.styleFrom(
+            foregroundColor: _teal,
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+          ),
+          child: Text(action, style: const TextStyle(
+            fontWeight: FontWeight.w700, fontSize: 12)),
         ),
     ]),
   );
 
-  Widget _metric(IconData icon, String value, String label) => Expanded(
+  Widget _metric(String value, String label) => Expanded(
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, color: _teal, size: 15),
-        const SizedBox(width: 5),
-        Flexible(child: Text(value, maxLines: 1, overflow: TextOverflow.ellipsis,
-          style: const TextStyle(color: _dark, fontSize: 17, fontWeight: FontWeight.w900))),
-      ]),
+      Text(value, maxLines: 1, overflow: TextOverflow.ellipsis,
+        style: const TextStyle(color: _dark, fontSize: 20,
+          fontWeight: FontWeight.w800)),
       const SizedBox(height: 3),
-      Text(label, style: const TextStyle(color: _muted, fontSize: 10)),
+      Text(label, style: const TextStyle(color: _muted, fontSize: 12)),
     ]),
   );
 
   Widget _overviewCard(TripOverviewSnapshot summary) => Container(
-    padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(17),
-      border: Border.all(color: _border),
-    ),
+    padding: const EdgeInsets.fromLTRB(17, 16, 17, 18),
+    decoration: TripUiStyle.card(),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        Container(width: 34, height: 34,
-          decoration: BoxDecoration(color: _pale, borderRadius: BorderRadius.circular(11)),
-          child: const Icon(Icons.travel_explore_rounded, color: _teal, size: 21)),
-        const SizedBox(width: 11),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('YOUR JOURNEY',
-            style: TextStyle(color: _muted, fontSize: 10, fontWeight: FontWeight.w800,
-              letterSpacing: 1.2)),
-          const SizedBox(height: 2),
-          Text(summary.status, style: const TextStyle(color: _dark,
-            fontWeight: FontWeight.w900, fontSize: 16)),
-        ])),
-        const Icon(Icons.auto_awesome_rounded, color: _teal, size: 18),
-      ]),
-      const SizedBox(height: 12),
+      const Text('Trip at a glance', style: TextStyle(
+        color: _dark, fontSize: 17, fontWeight: FontWeight.w800)),
+      const SizedBox(height: 6),
+      Text(summary.status, style: const TextStyle(
+        color: _muted, fontSize: 13)),
+      const SizedBox(height: 16),
       const Divider(height: 1, color: _border),
-      const SizedBox(height: 10),
+      const SizedBox(height: 14),
       Row(children: [
-        _metric(Icons.date_range_outlined, '${trip.durationInDays}', 'Days'),
-        _metric(Icons.place_outlined,
-          activitiesError ? '—' : activities == null ? '…' : '${summary.plannedStops}',
-          'Planned places'),
-        _metric(Icons.confirmation_number_outlined,
-          bookings == null ? '…' : '${summary.reservationCount}', 'Reservations'),
+        _metric('${trip.durationInDays}', 'Days'),
+        _metric(activitiesError ? '—' : activities == null ? '…'
+          : '${summary.plannedStops}', 'Places'),
+        _metric(bookings == null ? '…' : '${summary.reservationCount}',
+          'Reservations'),
       ]),
     ]),
   );
@@ -134,12 +121,7 @@ class TripOverviewDashboard extends StatelessWidget {
         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(17),
           border: Border.all(color: _border)),
         child: Row(children: [
-          Container(width: 40, height: 40,
-            decoration: BoxDecoration(color: _pale, borderRadius: BorderRadius.circular(12)),
-            child: Icon(next.type == ReservationType.flight ? Icons.flight_outlined :
-              next.type == ReservationType.accommodation ? Icons.hotel_outlined :
-              Icons.confirmation_number_outlined, color: _teal, size: 22)),
-          const SizedBox(width: 12),
+
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(next.title, maxLines: 1, overflow: TextOverflow.ellipsis,
               style: const TextStyle(color: _dark, fontWeight: FontWeight.w800, fontSize: 14)),
@@ -160,25 +142,34 @@ class TripOverviewDashboard extends StatelessWidget {
     child: Text(text, style: const TextStyle(color: _muted, fontSize: 12)),
   );
 
-  Widget _informationTile({
-    required IconData icon, required String title, required String detail,
+  Widget _overviewLink({
+    required String title,
+    required String detail,
     required VoidCallback onTap,
-  }) => Expanded(child: InkWell(
-    onTap: onTap, borderRadius: BorderRadius.circular(16),
-    child: Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: Colors.white, border: Border.all(color: _border),
-        borderRadius: BorderRadius.circular(16)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(icon, size: 22, color: _teal),
-        const SizedBox(height: 8),
-        Text(title, style: const TextStyle(color: _dark, fontSize: 13, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 5),
-        Text(detail, maxLines: 3, overflow: TextOverflow.ellipsis,
-          style: const TextStyle(color: _muted, fontSize: 11)),
-      ]),
+  }) => Material(
+    color: Colors.transparent,
+    child: InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Row(children: [
+          Expanded(child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: const TextStyle(
+                color: _dark, fontSize: 14, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 4),
+              Text(detail, maxLines: 2, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: _muted, fontSize: 12)),
+            ],
+          )),
+          const SizedBox(width: 10),
+          const Icon(Icons.chevron_right_rounded,
+            color: _muted, size: 20),
+        ]),
+      ),
     ),
-  ));
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -202,10 +193,7 @@ class TripOverviewDashboard extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _overviewCard(summary),
       if (trip.citySchedule != null && trip.citySchedule!.destinations.length > 1) ...[
-        _heading('Your city route'),
-        Text('${trip.citySchedule!.destinations.length} cities · ${trip.durationInDays} days',
-          style: const TextStyle(color: _muted, fontSize: 12)),
-        const SizedBox(height: 8),
+        _heading('City route'),
         TripCityOverview(trip: trip, activities: activities, bookings: bookings,
           onDaySelected: onOpenDay),
       ],
@@ -250,13 +238,19 @@ class TripOverviewDashboard extends StatelessWidget {
       ],
       _reservationPreview(context, summary),
       _heading('Budget & travelers'),
-      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _informationTile(icon: Icons.account_balance_wallet_outlined, title: 'Budget',
-          detail: expenseDetail, onTap: onBudget),
-        const SizedBox(width: 8),
-        _informationTile(icon: Icons.people_outline_rounded, title: 'Tripmates',
-          detail: '${trip.effectiveTravelers} travelers', onTap: onTripmates),
-      ]),
+      Container(
+        decoration: TripUiStyle.card(),
+        clipBehavior: Clip.antiAlias,
+        child: Column(children: [
+          _overviewLink(title: 'Budget',
+            detail: expenseDetail, onTap: onBudget),
+          const Divider(height: 1, indent: 16, endIndent: 16,
+            color: _border),
+          _overviewLink(title: 'Tripmates',
+            detail: '${trip.effectiveTravelers} travelers',
+            onTap: onTripmates),
+        ]),
+      ),
     ]);
   }
 }
