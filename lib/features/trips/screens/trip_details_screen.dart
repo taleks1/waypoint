@@ -287,16 +287,36 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
         content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
           Text('Increase or decrease your planned group size. Minimum $minimum because these travelers have joined.',
             style: const TextStyle(color: muted, fontSize: 14)),
-          const SizedBox(height: 20),
+          const SizedBox(height: 14),
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            IconButton.outlined(onPressed: planned > minimum ? () => setDialog(() => planned--) : null,
+            IconButton.outlined(
+              tooltip: 'Remove traveler',
+              constraints: const BoxConstraints.tightFor(width: 30, height: 30),
+              padding: EdgeInsets.zero,
+              iconSize: 15,
+              style: IconButton.styleFrom(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8))),
+              onPressed: planned > minimum
+                ? () => setDialog(() => planned--) : null,
               icon: const Icon(Icons.remove)),
-            Padding(padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Text('$planned', style: const TextStyle(color: darkTeal, fontSize: 30, fontWeight: FontWeight.w800))),
-            IconButton.outlined(onPressed: planned < 100 ? () => setDialog(() => planned++) : null,
+            SizedBox(width: 48, child: Text('$planned',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: darkTeal,
+                fontSize: 20, fontWeight: FontWeight.w800))),
+            IconButton.outlined(
+              tooltip: 'Add traveler',
+              constraints: const BoxConstraints.tightFor(width: 30, height: 30),
+              padding: EdgeInsets.zero,
+              iconSize: 15,
+              style: IconButton.styleFrom(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8))),
+              onPressed: planned < 100
+                ? () => setDialog(() => planned++) : null,
               icon: const Icon(Icons.add)),
           ]),
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
           Text('$minimum joined · $planned planned',
             textAlign: TextAlign.center, style: const TextStyle(color: muted, fontSize: 13)),
         ])),
