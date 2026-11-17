@@ -164,11 +164,14 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
   Widget _detail(String label, String value) => value.isEmpty
       ? const SizedBox.shrink()
       : Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(label, style: const TextStyle(color: _muted, fontSize: 12)),
-            const SizedBox(height: 3),
-            SelectableText(value, style: const TextStyle(color: _dark, fontWeight: FontWeight.w600)),
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SizedBox(width: 100, child: Text(label,
+              style: const TextStyle(color: _muted, fontSize: 12))),
+            const SizedBox(width: 10),
+            Expanded(child: SelectableText(value,
+              style: const TextStyle(color: _dark, fontSize: 12,
+                fontWeight: FontWeight.w600))),
           ]),
         );
 
@@ -188,38 +191,49 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
       key: ValueKey(booking.id),
       elevation: 0,
       color: Colors.white,
-      margin: const EdgeInsets.only(bottom: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: _border)),
+      margin: const EdgeInsets.only(bottom: 8),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: _border)),
       clipBehavior: Clip.antiAlias,
       child: ExpansionTile(
-        tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-        childrenPadding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+        tilePadding: const EdgeInsets.symmetric(horizontal: 13, vertical: 2),
+        childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
         shape: const Border(),
         collapsedShape: const Border(),
-        leading: Container(
-          width: 44, height: 44,
-          decoration: BoxDecoration(color: const Color(0xFFD7EDF1), borderRadius: BorderRadius.circular(13)),
-          child: Icon(reservationIcon(booking.type), color: _teal),
-        ),
-        title: Text(booking.title, style: const TextStyle(color: _dark, fontSize: 16, fontWeight: FontWeight.w800)),
+        leading: Icon(reservationIcon(booking.type),
+          color: _teal, size: 23),
+        title: Text(booking.title, maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: _dark, fontSize: 14,
+            fontWeight: FontWeight.w800)),
         subtitle: Padding(
-          padding: const EdgeInsets.only(top: 5),
+          padding: const EdgeInsets.only(top: 3),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(widget.options ? '${booking.type.label} · Not booked' : booking.type.label, style: const TextStyle(color: _teal, fontSize: 12, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 3),
-            Text(_when(context, booking), style: const TextStyle(color: _muted, fontSize: 12)),
-            if (route.isNotEmpty && booking.type != ReservationType.flight) Text(route, style: const TextStyle(color: _dark, fontSize: 12)),
-            if (booking.type == ReservationType.flight || booking.type == ReservationType.accommodation)
-              Padding(padding: const EdgeInsets.only(top: 9), child: ReservationSummary(booking: booking)),
+            Text('${widget.options ? 'Not booked · ' : ''}${booking.type.label} · ${_when(context, booking)}',
+              maxLines: 2, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: _muted, fontSize: 11)),
             if (!widget.options && needsReview)
-              const Text('Check route or dates', style: TextStyle(color: Color(0xFF9A5B12), fontWeight: FontWeight.w700, fontSize: 12)),
+              const Row(children: [
+                Icon(Icons.warning_amber_rounded, color: Color(0xFF9A5B12),
+                  size: 14),
+                SizedBox(width: 4),
+                Expanded(child: Text('Check route or dates', maxLines: 1,
+                  style: TextStyle(color: Color(0xFF9A5B12),
+                    fontWeight: FontWeight.w600, fontSize: 11))),
+              ]),
           ]),
         ),
         children: [
-          const Divider(color: _border),
-          Align(
-            alignment: Alignment.centerLeft,
+          const Divider(height: 1, color: _border),
+          if (booking.type == ReservationType.flight ||
+              booking.type == ReservationType.accommodation)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(0, 9, 0, 8),
+              child: ReservationSummary(booking: booking),
+            ),
+          SizedBox(width: double.infinity,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (route.isNotEmpty && booking.type != ReservationType.flight)
+                _detail('Route', route),
               _detail('Provider', booking.provider),
               if (booking.type == ReservationType.flight) ...[
                 _detail('Flight number', booking.flightNumber),
@@ -230,10 +244,14 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
               _detail('Notes', booking.notes),
               if (!widget.options && trip.canReadExpenses && expensesLoaded && linked.isEmpty)
                 const Padding(
-                  padding: EdgeInsets.only(bottom: 10),
-                  child: Text('No cost recorded', style: TextStyle(color: _muted, fontSize: 12)),
+                  padding: EdgeInsets.symmetric(vertical: 6),
+                  child: Text('No recorded cost',
+                    style: TextStyle(color: _muted, fontSize: 12)),
                 ),
               if (!widget.options && trip.canReadExpenses && linked.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                const Divider(height: 1, color: _border),
+                const SizedBox(height: 9),
                 Row(children: [
                   const Expanded(child: Text('Total cost',
                     style: TextStyle(color: _dark, fontWeight: FontWeight.w700))),
@@ -244,9 +262,14 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
                 ]),
                 for (final expense in linked)
                   ListTile(
+                    dense: true,
+                    visualDensity: VisualDensity.compact,
                     contentPadding: EdgeInsets.zero,
-                    title: Text(expense.data()['title'] as String? ?? 'Expense'),
-                    subtitle: Text(formatTripMoney(tripExpenseAmount(expense.data()), tripExpenseCurrency(expense.data()))),
+                    title: Text(expense.data()['title'] as String? ?? 'Expense',
+                      maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 13)),
+                    subtitle: Text(formatTripMoney(tripExpenseAmount(expense.data()), tripExpenseCurrency(expense.data())),
+                      style: const TextStyle(fontSize: 12)),
                     trailing: trip.canEditExpenses ? IconButton(
                       tooltip: 'Edit expense',
                       icon: const Icon(Icons.edit_outlined, color: _teal),
@@ -264,7 +287,7 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
                   padding: EdgeInsets.only(bottom: 12),
                   child: Text('Linked to itinerary · Start date', style: TextStyle(color: _teal, fontWeight: FontWeight.w600, fontSize: 12)),
                 ),
-              Wrap(spacing: 8, runSpacing: 6, children: [
+              Wrap(spacing: 5, runSpacing: 2, children: [
                 if (booking.url.isNotEmpty)
                   OutlinedButton.icon(
                     onPressed: () => _openLink(booking.url),
