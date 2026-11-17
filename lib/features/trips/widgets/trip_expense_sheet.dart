@@ -441,10 +441,10 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(18, 6, 18, 10),
                       child: Container(
-                        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                        padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
                         decoration: BoxDecoration(
                           color: const Color(0xFFF0F7FA),
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(11),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -456,21 +456,35 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
                               IconButton.outlined(
                                 key: const ValueKey('split-people-minus'),
                                 tooltip: 'Fewer people',
+                                constraints: const BoxConstraints.tightFor(
+                                  width: 30, height: 30),
+                                padding: EdgeInsets.zero,
+                                iconSize: 15,
+                                style: IconButton.styleFrom(
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8))),
                                 onPressed: count <= activeIds.length ? null : () {
                                   setSheetState(() => requestedPeople = count - 1);
                                 },
                                 icon: const Icon(Icons.remove),
                               ),
                               SizedBox(
-                                width: 46,
+                                width: 34,
                                 child: Text('$count',
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(color: darkTeal,
-                                    fontSize: 20, fontWeight: FontWeight.w800)),
+                                    fontSize: 16, fontWeight: FontWeight.w800)),
                               ),
                               IconButton.outlined(
                                 key: const ValueKey('split-people-plus'),
                                 tooltip: 'More people',
+                                constraints: const BoxConstraints.tightFor(
+                                  width: 30, height: 30),
+                                padding: EdgeInsets.zero,
+                                iconSize: 15,
+                                style: IconButton.styleFrom(
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8))),
                                 onPressed: count >= 100 ? null : () {
                                   setSheetState(() => requestedPeople = count + 1);
                                 },
@@ -1153,7 +1167,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
           ],
         ]),
         const SizedBox(height: 22),
-        _section('Notes (optional)', [
+        _section('Additional details', [
           TextField(
             key: const Key('expense-notes'),
             controller: _note,
