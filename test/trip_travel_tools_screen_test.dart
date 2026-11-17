@@ -35,4 +35,25 @@ void main() {
     expect(find.byType(ExpansionTile), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('Travel tools expand inline without opening a page', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 820));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(MaterialApp(home: Builder(builder: (context) =>
+      Scaffold(body: SingleChildScrollView(
+        child: ExpansionTile(
+          key: const ValueKey('overview-travel-tools'),
+          title: const Text('Travel tools'),
+          children: [TripTravelToolsScreen(trip: trip).buildToolList(context)],
+        ),
+      )),
+    )));
+    await tester.tap(find.text('Travel tools'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Scaffold), findsOneWidget);
+    expect(find.text('Find flights'), findsOneWidget);
+    expect(find.text('Find hotels'), findsOneWidget);
+    expect(find.byKey(const ValueKey('tool-find-flights')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }
