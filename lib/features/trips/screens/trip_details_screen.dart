@@ -595,66 +595,90 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     ));
   }
 
-  Widget _travelTools() => Card(
-    margin: EdgeInsets.zero,
-    elevation: 0,
-    color: Colors.white,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(16),
-      side: const BorderSide(color: Color(0xFFE0EBEF)),
+  Widget _travelTools() => Container(
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: const Color(0xFFE0EBEF)),
     ),
-    child: ListTile(
+    clipBehavior: Clip.antiAlias,
+    child: ExpansionTile(
       key: const ValueKey('overview-travel-tools'),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
-      leading: const Icon(Icons.travel_explore_outlined, color: teal, size: 24),
+      initiallyExpanded: false,
+      tilePadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 0),
+      childrenPadding: EdgeInsets.zero,
+      shape: const Border(),
+      collapsedShape: const Border(),
       title: const Text('Travel tools', style: TextStyle(
-        color: darkTeal, fontSize: 15, fontWeight: FontWeight.w800)),
+        color: darkTeal, fontSize: 14, fontWeight: FontWeight.w800)),
       subtitle: const Text('Flights, hotels, transport and tickets',
-        style: TextStyle(color: muted, fontSize: 12)),
-      trailing: const Icon(Icons.chevron_right_rounded, color: teal),
-      onTap: () => Navigator.push(context, MaterialPageRoute(
-        builder: (_) => TripTravelToolsScreen(trip: trip),
-      )),
+        maxLines: 1, overflow: TextOverflow.ellipsis,
+        style: TextStyle(color: muted, fontSize: 11)),
+      iconColor: teal,
+      collapsedIconColor: muted,
+      children: [
+        const Divider(height: 1, color: Color(0xFFE0EBEF)),
+        TripTravelToolsScreen(trip: trip).buildToolList(context),
+      ],
     ),
   );
 
-  Widget _tripFacts() => Card(
-    margin: EdgeInsets.zero,
-    elevation: 0,
-    color: Colors.white,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(16),
-      side: const BorderSide(color: Color(0xFFE0EBEF)),
+  Widget _tripFacts() => Container(
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: const Color(0xFFE0EBEF)),
     ),
+    clipBehavior: Clip.antiAlias,
     child: ExpansionTile(
       key: const ValueKey('overview-trip-facts'),
+      tilePadding: const EdgeInsets.symmetric(horizontal: 15),
+      childrenPadding: const EdgeInsets.fromLTRB(15, 0, 15, 12),
       shape: const Border(),
       collapsedShape: const Border(),
-      leading: const Icon(Icons.info_outline_rounded, color: teal),
       title: const Text('Trip details', style: TextStyle(
-        color: darkTeal, fontSize: 15, fontWeight: FontWeight.w800)),
+        color: darkTeal, fontSize: 14, fontWeight: FontWeight.w800)),
       subtitle: Text(trip.destinationSummary, maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: const TextStyle(color: muted, fontSize: 12)),
-      childrenPadding: const EdgeInsets.fromLTRB(18, 4, 18, 15),
+        style: const TextStyle(color: muted, fontSize: 11)),
+      iconColor: teal,
+      collapsedIconColor: muted,
       children: [
-        _informationRow('Destination', trip.destinationSummary),
-        if (trip.citySchedule == null && trip.destinations.length > 1) ...[
-          const SizedBox(height: 12),
-          _informationRow('Additional destinations', trip.destinations
-            .where((item) => item.displayName.toLowerCase() !=
-              trip.destination.trim().toLowerCase())
-            .map((item) => item.displayName).join(' · ')),
-        ],
-        const SizedBox(height: 12),
-        _informationRow('Travel dates',
-          '${_dateText(trip.startDate)} – ${_dateText(trip.endDate)}'),
-        const SizedBox(height: 12),
-        _informationRow('Duration', '${trip.durationInDays} days'),
-        if (trip.interests.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          _informationRow('Interests', trip.interests.join(', ')),
-        ],
+        const Divider(height: 1, color: Color(0xFFE0EBEF)),
+        const SizedBox(height: 10),
+        SizedBox(
+          width: double.infinity,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            _informationRow('Destination', trip.destinationSummary),
+            if (trip.citySchedule == null && trip.destinations.length > 1) ...[
+              const SizedBox(height: 11),
+              _informationRow('Additional destinations', trip.destinations
+                .where((item) => item.displayName.toLowerCase() !=
+                  trip.destination.trim().toLowerCase())
+                .map((item) => item.displayName).join(' · ')),
+            ],
+            const SizedBox(height: 11),
+            _informationRow('Travel dates',
+              '${_dateText(trip.startDate)} – ${_dateText(trip.endDate)}'),
+            const SizedBox(height: 11),
+            _informationRow('Duration', '${trip.durationInDays} days'),
+            if (trip.interests.isNotEmpty) ...[
+              const SizedBox(height: 11),
+              _informationRow('Interests', trip.interests.join(', ')),
+            ],
+            if (trip.canEdit) ...[
+              const SizedBox(height: 8),
+              TextButton.icon(
+                key: const ValueKey('overview-edit-trip-details'),
+                onPressed: _editTrip,
+                style: TextButton.styleFrom(
+                  padding: EdgeInsets.zero, foregroundColor: teal),
+                icon: const Icon(Icons.edit_outlined, size: 17),
+                label: const Text('Edit trip details'),
+              ),
+            ],
+          ]),
+        ),
       ],
     ),
   );
