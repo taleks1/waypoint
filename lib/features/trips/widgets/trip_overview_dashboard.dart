@@ -81,10 +81,22 @@ class TripOverviewDashboard extends StatelessWidget {
       Row(children: [
         const Expanded(child: Text('Trip at a glance', style: TextStyle(
           color: _dark, fontSize: 14, fontWeight: FontWeight.w800))),
-        Flexible(child: Text(summary.status,
-          textAlign: TextAlign.end, maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(color: _muted, fontSize: 11))),
+        const SizedBox(width: 8),
+        Flexible(child: Container(
+          key: const ValueKey('trip-status-badge'),
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+          decoration: BoxDecoration(
+            color: summary.status == 'Trip completed'
+              ? TripUiStyle.soft : const Color(0xFFE8F4F5),
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Text(summary.status,
+            textAlign: TextAlign.center, maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: summary.status == 'Trip completed' ? _muted : _teal,
+              fontWeight: FontWeight.w700, fontSize: 11)),
+        )),
       ]),
       const SizedBox(height: 12),
       Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
