@@ -1211,6 +1211,11 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
     final isPrivate = PersonalExpenseService.isPrivateReference(entry.item.reference);
     final converted = _rates.convert(share.amount, share.currency, currency);
     final amountText = formatTripMoney(share.amount, share.currency);
+    final payment = isPrivate ? null : expensePayment(data, members);
+    final memberId = canonicalTripMemberId(
+      members, FirebaseAuth.instance.currentUser?.uid);
+    final paymentStatus = payment == null || memberId == null
+      ? '' : payment.isPaid(memberId) ? 'Paid' : 'Unpaid';
     final date = data['date'];
     final dateLabel = date is Timestamp
       ? MaterialLocalizations.of(context).formatMediumDate(date.toDate()) : '';
@@ -1246,6 +1251,10 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
             data['category'] as String? ?? 'Other'),
           _expenseDetailLine('Type', isPrivate ? 'Personal' : 'Shared'),
           _expenseDetailLine('Date', dateLabel),
+          if (payment != null)
+            _expenseDetailLine('Split', '${payment.peopleCount} people'),
+          if (paymentStatus.isNotEmpty)
+            _expenseDetailLine('My payment', paymentStatus),
           if (!isPrivate)
             _expenseDetailLine('Original total',
               formatTripMoney(tripExpenseAmount(data),
