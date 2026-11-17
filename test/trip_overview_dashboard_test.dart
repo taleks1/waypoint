@@ -48,6 +48,12 @@ void main() {
       find.byKey(const ValueKey('trip-status-badge')));
     expect((statusBadge.decoration! as BoxDecoration).borderRadius,
       BorderRadius.circular(999));
+    final badgeRect = tester.getRect(find.byKey(
+      const ValueKey('trip-status-badge')));
+    final cardRect = tester.getRect(find.byKey(
+      const ValueKey('trip-at-a-glance-card')));
+    expect(badgeRect.top, lessThan(cardRect.top));
+    expect(badgeRect.right, lessThan(cardRect.right));
     expect(find.byKey(const ValueKey('overview-reservations-warning')), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.ensureVisible(find.text('View all'));
