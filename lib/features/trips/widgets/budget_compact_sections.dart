@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'trip_ui_style.dart';
+import 'trip_expense_sheet.dart' show formatTripMoney;
 
 /// Shared small, expandable expense section used by both budget views.
 class BudgetCategorySection extends StatelessWidget {
@@ -87,7 +88,7 @@ class BudgetSummaryPanel extends StatelessWidget {
   final bool isPersonal;
   final bool isEstimate;
 
-  String _money(double amount) => '$currency ${amount.toStringAsFixed(2)}';
+  String _money(double amount) => formatTripMoney(amount, currency);
 
   @override
   Widget build(BuildContext context) {
