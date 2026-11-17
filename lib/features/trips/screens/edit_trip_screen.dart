@@ -285,6 +285,22 @@ class _EditTripScreenState extends State<EditTripScreen> {
     }
   }
 
+  bool _canPlaceCityAt(int from, int to) {
+    final cities = _routeCities;
+    if (_isSaving || from == to || from < 0 || to < 0 ||
+        from >= cities.length || to >= cities.length ||
+        !_canMoveCity(from, to)) {
+      return false;
+    }
+    // Never move a city across the completed or ongoing part of a trip.
+    final first = from < to ? from : to;
+    final last = from > to ? from : to;
+    for (var index = first; index <= last; index++) {
+      if (!_canReplaceCity(index)) return false;
+    }
+    return true;
+  }
+
   void _reorderCity(int from, int to) {
     // onReorderItem supplies the adjusted destination index.
     if (!_canPlaceCityAt(from, to)) return;
