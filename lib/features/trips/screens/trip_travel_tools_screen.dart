@@ -110,15 +110,10 @@ class TripTravelToolsScreen extends StatelessWidget {
     ),
   );
 
-  @override
-  Widget build(BuildContext context) => ProfileSettingsScaffold(
-    title: 'Travel tools',
-    description: 'Find flights, accommodation and transport for ${trip.destinationSummary}. '
-      'Check schedules and prices with the provider before booking.',
-    children: [
-      ProfileCard(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Column(children: [
+  /// Reusable inline list for the Trip Overview expandable section.
+  /// The separate screen remains for compatibility, but Overview stays put.
+  Widget buildToolList(BuildContext context) => Column(children: [
+
           _item(
             keyName: 'tool-find-flights',
             icon: Icons.flight_takeoff_outlined,
@@ -166,7 +161,17 @@ class TripTravelToolsScreen extends StatelessWidget {
             subtitle: 'Find local tickets and transit information',
             onTap: () => _openExternal(context, _localTransportUrl()),
           ),
-        ]),
+        ]);
+
+  @override
+  Widget build(BuildContext context) => ProfileSettingsScaffold(
+    title: 'Travel tools',
+    description: 'Find flights, accommodation and transport for ${trip.destinationSummary}. '
+      'Check schedules and prices with the provider before booking.',
+    children: [
+      ProfileCard(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: buildToolList(context),
       ),
     ],
   );
