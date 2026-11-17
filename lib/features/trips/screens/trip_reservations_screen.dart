@@ -234,9 +234,11 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               if (route.isNotEmpty && booking.type != ReservationType.flight)
                 _detail('Route', route),
-              _detail('Provider', booking.provider),
+              if (booking.type != ReservationType.flight)
+                _detail('Provider', booking.provider),
               if (booking.type == ReservationType.flight) ...[
-                _detail('Flight number', booking.flightNumber),
+                // Provider and flight number already appear in the compact
+                // flight summary above; don't repeat them here.
                 _detail('Departure terminal', booking.departureTerminal),
                 _detail('Arrival terminal', booking.arrivalTerminal),
               ],
