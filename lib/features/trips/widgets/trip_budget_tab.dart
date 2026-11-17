@@ -734,11 +734,8 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
     }
     // Groups are already sorted by date or amount. Preserve the order of
     // their first appearance so the selected sort visibly changes the list.
-    final orderedCategories = categories.keys.toList();
-    if (_sort == _ExpenseSort.category) {
-      orderedCategories.sort((a, b) =>
-        budgetCategoryDisplayName(a).compareTo(budgetCategoryDisplayName(b)));
-    }
+    final orderedCategories = orderedBudgetCategories(
+      categories.keys, alphabetically: _sort == _ExpenseSort.category);
 
     return Column(children: [
       if (reservationError)
