@@ -839,56 +839,58 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
     ]);
   }
 
-  Widget _reservationGroup(BudgetExpenseGroup<QueryDocumentSnapshot<Map<String, dynamic>>> group,
+  Widget _reservationGroup(
+      BudgetExpenseGroup<QueryDocumentSnapshot<Map<String, dynamic>>> group,
       String title, TripReservation? booking, List<TripMember> members) {
-    final totals = reservationExpenseTotals(group.items.map((e) => e.data()), group.reservationId!);
+    final totals = reservationExpenseTotals(
+      group.items.map((e) => e.data()), group.reservationId!);
     final amount = _groupAmount(group);
     final converted = totals.keys.any((currency) => currency != _currency);
-    final original = totals.entries.map((e) => formatTripMoney(e.value, e.key)).join(' + ');
-    final hasUnpaid = group.items.any((e) => (expensePayment(e.data(), members)?.unpaidCount ?? 0) > 0);
-    final category = booking?.type.expenseCategory ?? group.category;
-    final icon = switch (booking?.type) {
-      ReservationType.flight => Icons.flight_outlined,
-      ReservationType.accommodation => Icons.hotel_outlined,
-      ReservationType.trainBus => Icons.train_outlined,
-      ReservationType.carRental || ReservationType.taxi || ReservationType.otherTransport => Icons.directions_car_outlined,
-      ReservationType.restaurant => Icons.restaurant_outlined,
-      ReservationType.activity => Icons.confirmation_number_outlined,
-      _ => category == 'Stay' ? Icons.hotel_outlined : Icons.receipt_long_outlined,
-    };
-    return Card(
+    final original = totals.entries
+      .map((e) => formatTripMoney(e.value, e.key)).join(' + ');
+    final amountLabel = amount == null ? original
+      : '${converted ? '≈ ' : ''}${formatTripMoney(amount, _currency)}';
+    final hasUnpaid = group.items.any((e) =>
+      (expensePayment(e.data(), members)?.unpaidCount ?? 0) > 0);
+    return Container(
       key: ValueKey('budget_reservation_${group.reservationId}'),
-      color: Colors.white, elevation: 0,
-      margin: const EdgeInsets.only(bottom: 9),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      margin: const EdgeInsets.only(bottom: 7),
+      decoration: TripUiStyle.card(radius: 11),
       clipBehavior: Clip.antiAlias,
       child: ExpansionTile(
         key: PageStorageKey('budget_group_${group.reservationId}'),
-        tilePadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-        childrenPadding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+        tilePadding: const EdgeInsets.symmetric(horizontal: 10),
+        childrenPadding: const EdgeInsets.fromLTRB(9, 3, 9, 8),
         shape: const Border(), collapsedShape: const Border(),
-        leading: CircleAvatar(backgroundColor: teal.withValues(alpha: 0.10),
-          child: Icon(icon, color: teal)),
+        iconColor: teal, collapsedIconColor: muted,
         title: Row(children: [
-          Expanded(child: Text(title, style: const TextStyle(color: darkTeal, fontWeight: FontWeight.w800))),
-          if (hasUnpaid) StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-            stream: _profileStream,
-            builder: (context, snapshot) => notificationEnabled(snapshot.data?.data())
-              ? Padding(padding: const EdgeInsets.only(left: 5),
-                  child: Tooltip(message: 'Unpaid shares', child: Icon(Icons.circle, size: 9, color: Colors.red.shade600)))
-              : const SizedBox.shrink(),
-          ),
-        ]),
-        subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('$category · ${group.items.length} ${_hasFilters ? 'matching ' : ''}${group.items.length == 1 ? 'expense' : 'expenses'}',
-            style: const TextStyle(color: muted, fontSize: 12)),
-          Text(amount == null ? original : '${converted ? '≈ ' : ''}${formatTripMoney(amount, _currency)}',
-            style: const TextStyle(color: darkTeal, fontWeight: FontWeight.w800, fontSize: 16)),
-          if (converted && amount != null)
-            Text(original, style: const TextStyle(color: muted, fontSize: 11)),
+          Expanded(child: Text(title,
+            maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: darkTeal,
+              fontWeight: FontWeight.w700, fontSize: 13))),
+          if (hasUnpaid)
+            StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+              stream: _profileStream,
+              builder: (context, snapshot) =>
+                notificationEnabled(snapshot.data?.data())
+                ? Padding(padding: const EdgeInsets.only(left: 5, right: 6),
+                    child: Tooltip(message: 'Unpaid shares',
+                      child: Icon(Icons.circle, size: 8,
+                        color: Colors.red.shade600)))
+                : const SizedBox.shrink(),
+            ),
+          const SizedBox(width: 8),
+          Flexible(child: Text(amountLabel, maxLines: 1,
+            overflow: TextOverflow.ellipsis, textAlign: TextAlign.end,
+            style: const TextStyle(color: darkTeal,
+              fontSize: 12, fontWeight: FontWeight.w700))),
         ]),
         children: [
-          const Divider(height: 1),
+          if (converted && amount != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Text('Original: $original',
+                style: const TextStyle(color: muted, fontSize: 11))),
           for (final expense in group.items) _expenseRow(expense, members),
         ],
       ),
