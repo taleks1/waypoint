@@ -285,28 +285,13 @@ class _EditTripScreenState extends State<EditTripScreen> {
     }
   }
 
-  bool _canPlaceCityAt(int from, int to) {
-    final cities = _routeCities;
-    if (_isSaving || from == to || from < 0 || to < 0 ||
-        from >= cities.length || to >= cities.length ||
-        !_canMoveCity(from, to)) {
-      return false;
-    }
-    // The current/completed city prefix must remain in its original order.
-    final first = from < to ? from : to;
-    final last = from > to ? from : to;
-    for (var index = first; index <= last; index++) {
-      if (!_canReplaceCity(index)) return false;
-    }
-    return true;
-  }
-
-  void _moveCityTo(int from, int to) {
+  void _reorderCity(int from, int to) {
+    // onReorderItem supplies the adjusted destination index.
     if (!_canPlaceCityAt(from, to)) return;
     final cities = _routeCities;
     final selected = cities.removeAt(from);
     cities.insert(to, selected);
-    // Preserve each city's days and the existing custom-title behavior.
+    // Keep each city's day allocation and preserve the existing title rules.
     _setRoute(cities, balance: false, focus: to);
   }
 
@@ -641,16 +626,24 @@ class _EditTripScreenState extends State<EditTripScreen> {
             fontWeight: FontWeight.w700)),
         const SizedBox(height: 5),
         Text(_canChangeDestination
-          ? 'Choose Move to change city order, or tap a city to edit it.'
+          ? 'Press and hold anywhere on a city card to change its order.'
           : _canEditRemaining
-            ? 'Move upcoming cities. Completed stays stay fixed.'
+            ? 'Press and hold an upcoming city to move it. Past stays stay fixed.'
             : 'Completed stays are locked.',
           style: const TextStyle(color: TripUiStyle.muted, fontSize: 12)),
         const SizedBox(height: 10),
-        for (var i = 0; i < cities.length; i++)
-          Container(
+        ReorderableListView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          buildDefaultDragHandles: false,
+          onReorderItem: _reorderCity,
+          itemCount: cities.length,
+          itemBuilder: (context, i) => ReorderableDelayedDragStartListener(
             key: ValueKey('edit-city-${TripCitySchedule.key(cities[i])}'),
-            margin: const EdgeInsets.only(bottom: 7),
+            index: i,
+            enabled: !_isSaving && _canReplaceCity(i),
+            child: Container(
+              margin: const EdgeInsets.only(bottom: 7),
             decoration: BoxDecoration(
               color: _focusedCity == i ? TripUiStyle.soft : Colors.white,
               borderRadius: BorderRadius.circular(12),
@@ -679,35 +672,6 @@ class _EditTripScreenState extends State<EditTripScreen> {
                         Icon(_canChangeDays(i) ? Icons.today_outlined
                             : Icons.lock_outline,
                           color: TripUiStyle.muted, size: 16),
-                      if (!_isSaving && _canReplaceCity(i) &&
-                          List.generate(cities.length, (position) => position)
-                              .any((position) => _canPlaceCityAt(i, position)))
-                        PopupMenuButton<int>(
-                          key: ValueKey('city-change-position-$i'),
-                          tooltip: 'Change city position',
-                          onSelected: (position) => _moveCityTo(i, position),
-                          itemBuilder: (context) => [
-                            for (var position = 0; position < cities.length; position++)
-                              if (_canPlaceCityAt(i, position))
-                                PopupMenuItem<int>(
-                                  value: position,
-                                  child: Text('Position ${position + 1}',
-                                    style: const TextStyle(color: darkTeal,
-                                      fontSize: 13)),
-                                ),
-                          ],
-                          child: const Padding(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 8),
-                            child: Row(mainAxisSize: MainAxisSize.min, children: [
-                              Text('Move', style: TextStyle(
-                                color: teal, fontSize: 12,
-                                fontWeight: FontWeight.w700)),
-                              Icon(Icons.expand_more_rounded,
-                                color: teal, size: 17),
-                            ]),
-                          ),
-                        ),
                       IconButton(
                         tooltip: 'Remove city',
                         visualDensity: VisualDensity.compact,
@@ -759,6 +723,8 @@ class _EditTripScreenState extends State<EditTripScreen> {
               ),
             ),
           ),
+          ),
+        ),
         if (_canChangeDestination)
           Align(alignment: Alignment.centerLeft,
             child: TextButton(
