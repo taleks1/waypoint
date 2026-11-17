@@ -872,7 +872,6 @@ class _EditTripScreenState extends State<EditTripScreen> {
                 SwitchListTile.adaptive(
                   contentPadding: EdgeInsets.zero,
                   value: _generateNewCities,
-                  activeColor: teal,
                   title: const Text('Generate itinerary for new days',
                     style: TextStyle(color: darkTeal,
                       fontSize: 14, fontWeight: FontWeight.w700)),
@@ -1052,8 +1051,13 @@ class _DestinationPickerScreenState extends State<_DestinationPickerScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: const Color(0xFFF0F7FA),
-    appBar: AppBar(title: const Text('Change destination')),
+    backgroundColor: TripUiStyle.background,
+    appBar: AppBar(
+      backgroundColor: TripUiStyle.background,
+      foregroundColor: TripUiStyle.ink,
+      title: const Text('Change destination',
+        style: TextStyle(fontWeight: FontWeight.w800)),
+    ),
     body: SafeArea(
       child: ListView(
         padding: const EdgeInsets.all(18),
@@ -1061,16 +1065,7 @@ class _DestinationPickerScreenState extends State<_DestinationPickerScreen> {
           DestinationSearchField(
             controller: _controller,
             autofocus: true,
-            decoration: InputDecoration(
-              labelText: 'Search city or country',
-              prefixIcon: const Icon(Icons.search),
-              filled: true,
-              fillColor: Colors.white,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(15),
-                borderSide: BorderSide.none,
-              ),
-            ),
+            decoration: TripUiStyle.field('Search city or country'),
             onDestinationSelected: (value) => Navigator.of(context).pop(value),
           ),
         ],
