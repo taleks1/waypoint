@@ -42,7 +42,6 @@ class TripOverviewDashboard extends StatelessWidget {
   static const _dark = TripUiStyle.ink;
   static const _muted = TripUiStyle.muted;
   static const _border = TripUiStyle.border;
-  static const _pale = TripUiStyle.soft;
 
   Widget _heading(String title, {String? action, VoidCallback? onAction}) => Padding(
     padding: const EdgeInsets.fromLTRB(2, 20, 2, 9),
@@ -115,11 +114,10 @@ class TripOverviewDashboard extends StatelessWidget {
     return InkWell(
       key: const ValueKey('overview-next-reservation'),
       onTap: onReservations,
-      borderRadius: BorderRadius.circular(17),
+      borderRadius: BorderRadius.circular(16),
       child: Container(
-        padding: const EdgeInsets.all(13),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(17),
-          border: Border.all(color: _border)),
+        padding: const EdgeInsets.all(15),
+        decoration: TripUiStyle.card(),
         child: Row(children: [
 
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -137,8 +135,7 @@ class TripOverviewDashboard extends StatelessWidget {
 
   Widget _notice(String text) => Container(
     width: double.infinity, padding: const EdgeInsets.all(15),
-    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: _border)),
+    decoration: TripUiStyle.card(),
     child: Text(text, style: const TextStyle(color: _muted, fontSize: 12)),
   );
 
