@@ -1164,10 +1164,11 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                 Padding(padding: const EdgeInsets.all(24), child: Center(child: Text(filter != null
                   ? 'No expenses match this city.' : 'No expenses yet.')))
               else
-                Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Column(children: [
-                  for (final entry in rows)
-                    _myExpenseRow(entry, members, currency, solo: solo),
-                ])),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: _personalCategories(rows, members, currency,
+                    solo: solo),
+                ),
             ],
           ),
           if (uid != null && _currentTrip.canEdit)
