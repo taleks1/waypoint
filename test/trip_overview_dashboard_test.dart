@@ -78,6 +78,8 @@ void main() {
     expect(find.byKey(const ValueKey('overview-reservations-warning')), findsOneWidget);
     expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
     expect(find.text('1 reservation needs review'), findsOneWidget);
+    expect(tester.widget<Text>(find.text('1 reservation needs review')).maxLines, 1);
+    expect(find.textContaining('Booking dates do not match the trip'), findsNothing);
     await tester.ensureVisible(find.byKey(const ValueKey('overview-reservations-warning')));
     await tester.tap(find.byKey(const ValueKey('overview-reservations-warning')));
     expect(opened, 1);
