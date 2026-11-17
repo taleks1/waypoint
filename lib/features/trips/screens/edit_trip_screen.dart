@@ -9,6 +9,7 @@ import '../services/multi_city_edit_plan.dart';
 import '../services/destination_search_service.dart';
 import '../widgets/destination_search_field.dart';
 import '../widgets/trip_ui_style.dart';
+import '../widgets/trip_collaboration_sheet.dart';
 
 class EditTripScreen extends StatefulWidget {
   final Trip trip;
@@ -721,30 +722,28 @@ class _EditTripScreenState extends State<EditTripScreen> {
                           (total, city) => total + _daysFor(city))}',
                         style: const TextStyle(color: TripUiStyle.muted,
                           fontSize: 12))),
-                      IconButton.outlined(
+                      _smallCounterButton(
                         tooltip: i == _currentCityIndex
                           ? 'Minimum ${_minimumDays(i)} days including today'
                           : 'Remove one day',
-                        visualDensity: VisualDensity.compact,
                         onPressed: _isSaving || !_canChangeDays(i) ||
                             _daysFor(cities[i]) <= _minimumDays(i)
                           ? null : () => setState(() =>
                             _cityDays[TripCitySchedule.key(cities[i])] =
                                 _daysFor(cities[i]) - 1),
-                        icon: const Icon(Icons.remove, size: 18)),
-                      SizedBox(width: 38, child: Text('${_daysFor(cities[i])}',
+                        icon: Icons.remove),
+                      SizedBox(width: 34, child: Text('${_daysFor(cities[i])}',
                         textAlign: TextAlign.center,
                         style: const TextStyle(color: darkTeal,
                           fontSize: 15, fontWeight: FontWeight.w800))),
-                      IconButton.outlined(
+                      _smallCounterButton(
                         tooltip: 'Add one day',
-                        visualDensity: VisualDensity.compact,
                         onPressed: _isSaving || !_canChangeDays(i) ||
                             _allocated >= _totalDays
                           ? null : () => setState(() =>
                             _cityDays[TripCitySchedule.key(cities[i])] =
                                 _daysFor(cities[i]) + 1),
-                        icon: const Icon(Icons.add, size: 18)),
+                        icon: Icons.add),
                     ]),
                     if (i == _currentCityIndex) ...[
                       const SizedBox(height: 4),
@@ -979,39 +978,49 @@ class _EditTripScreenState extends State<EditTripScreen> {
                         const Expanded(child: Text('Number of travelers',
                           style: TextStyle(color: darkTeal, fontSize: 14,
                             fontWeight: FontWeight.w700))),
-                        IconButton.outlined(
+                        _smallCounterButton(
                           tooltip: 'Remove traveler',
-                          constraints: const BoxConstraints.tightFor(
-                            width: 34, height: 34),
-                          padding: EdgeInsets.zero,
-                          iconSize: 17,
                           onPressed: !_isSaving && displayed > joined &&
                               displayed > 1 ? () => setState(() {
                             _travelers = displayed - 1;
                             _travelersChanged = true;
                           }) : null,
-                          icon: const Icon(Icons.remove)),
-                        SizedBox(width: 36, child: Text('$displayed',
+                          icon: Icons.remove),
+                        SizedBox(width: 32, child: Text('$displayed',
                           textAlign: TextAlign.center,
                           style: const TextStyle(color: darkTeal, fontSize: 16,
                             fontWeight: FontWeight.w800))),
-                        IconButton.outlined(
+                        _smallCounterButton(
                           tooltip: 'Add traveler',
-                          constraints: const BoxConstraints.tightFor(
-                            width: 34, height: 34),
-                          padding: EdgeInsets.zero,
-                          iconSize: 17,
                           onPressed: !_isSaving && displayed < 100
                             ? () => setState(() {
                                 _travelers = displayed + 1;
                                 _travelersChanged = true;
                               }) : null,
-                          icon: const Icon(Icons.add)),
+                          icon: Icons.add),
                       ]),
-                      const SizedBox(height: 4),
-                      Text('$joined joined · $planned planned · min. $joined',
+                      const SizedBox(height: 5),
+                      Text(
+                        joined == 1
+                          ? 'You can reduce the group to 1 traveler.'
+                          : '$joined tripmates have joined · Minimum $joined',
                         style: const TextStyle(
                           color: TripUiStyle.muted, fontSize: 11)),
+                      if (joined > 1 && live.isOwner) ...[
+                        const SizedBox(height: 2),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton(
+                            onPressed: _isSaving ? null
+                              : () => showTripCollaborators(context, live),
+                            style: TextButton.styleFrom(
+                              padding: EdgeInsets.zero,
+                              visualDensity: VisualDensity.compact),
+                            child: const Text('Manage tripmates',
+                              style: TextStyle(fontSize: 12)),
+                          ),
+                        ),
+                      ],
                     ],
                   );
                 },
