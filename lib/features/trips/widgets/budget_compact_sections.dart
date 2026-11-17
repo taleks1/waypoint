@@ -138,9 +138,10 @@ class BudgetSummaryPanel extends StatelessWidget {
               borderRadius: BorderRadius.circular(8),
               child: const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-                child: Text('Edit', style: TextStyle(
-                  color: TripUiStyle.accent, fontWeight: FontWeight.w700,
-                  fontSize: 12)),
+                child: Text(hasTarget ? 'Edit' : 'Set budget',
+                  style: const TextStyle(
+                    color: TripUiStyle.accent, fontWeight: FontWeight.w700,
+                    fontSize: 12)),
               ),
             ),
         ]),
