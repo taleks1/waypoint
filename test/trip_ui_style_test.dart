@@ -22,7 +22,7 @@ void main() {
     final card = TripUiStyle.card();
     expect(card.color, Colors.white);
     expect(card.border, isNotNull);
-    expect(card.border!.top.color, TripUiStyle.border);
+    expect((card.border! as Border).top.color, TripUiStyle.border);
     expect(card.borderRadius, BorderRadius.circular(16));
   });
 }
