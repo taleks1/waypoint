@@ -846,15 +846,15 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
     clipBehavior: Clip.none,
     children: [
       Container(
-        margin: const EdgeInsets.only(top: 8),
-        padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
+        margin: const EdgeInsets.only(top: 7),
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
         decoration: BoxDecoration(
           color: Colors.white,
           border: Border.all(
             color: _amountInvalid ? const Color(0xFFD83232) : _line,
             width: _amountInvalid ? 1.8 : 1,
           ),
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(13),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -869,33 +869,37 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   textInputAction: TextInputAction.done,
                   style: const TextStyle(
-                    color: darkTeal, fontSize: 36, fontWeight: FontWeight.w800,
-                    letterSpacing: -1.4,
+                    color: darkTeal, fontSize: 24,
+                    fontWeight: FontWeight.w800,
                   ),
                   decoration: const InputDecoration(
                     filled: false,
                     isDense: true,
-                    contentPadding: EdgeInsets.symmetric(vertical: 6),
+                    contentPadding: EdgeInsets.symmetric(vertical: 3),
                     border: InputBorder.none,
                     enabledBorder: InputBorder.none,
                     focusedBorder: InputBorder.none,
                   ),
                 ),
               )),
-              const SizedBox(width: 12),
+              const SizedBox(width: 8),
               OutlinedButton(
                 onPressed: _saving ? null : _pickCurrency,
                 style: OutlinedButton.styleFrom(
                   foregroundColor: teal,
                   backgroundColor: _canvas,
                   side: const BorderSide(color: _line),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
+                  minimumSize: const Size(0, 34),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(9)),
                 ),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Text(_currency, style: const TextStyle(fontWeight: FontWeight.w800)),
-                  const SizedBox(width: 4),
-                  const Icon(Icons.keyboard_arrow_down_rounded, size: 20),
+                  Text(_currency, style: const TextStyle(
+                    fontSize: 13, fontWeight: FontWeight.w700)),
+                  const SizedBox(width: 3),
+                  const Icon(Icons.keyboard_arrow_down_rounded, size: 17),
                 ]),
               ),
             ]),
@@ -904,22 +908,19 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
               const Text('Enter a valid positive amount.',
                 style: TextStyle(color: Color(0xFFB3261E), fontSize: 12)),
             ],
-            const SizedBox(height: 4),
-            const Text('Enter the full cost before splitting.',
-              style: TextStyle(color: _muted, fontSize: 12)),
           ],
         ),
       ),
       Positioned(
         top: 0,
-        left: 16,
+        left: 12,
         child: ColoredBox(
           color: _canvas,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 5),
             child: Text('Total amount *', style: TextStyle(
               color: _amountInvalid ? const Color(0xFFD83232) : _muted,
-              fontSize: 13, fontWeight: FontWeight.w600,
+              fontSize: 12, fontWeight: FontWeight.w600,
             )),
           ),
         ),
