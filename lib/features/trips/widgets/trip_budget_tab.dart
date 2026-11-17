@@ -1051,7 +1051,6 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
           final category = entry.item.data()['category'] as String? ?? 'Other';
           categories.update(category, (previous) => previous + value, ifAbsent: () => value);
         }
-        final over = target > 0 && spent > target;
         final schedule = widget.trip.citySchedule;
         Map<String, dynamic> allocatedData(PersonalBudgetEntry<QueryDocumentSnapshot<Map<String, dynamic>>> entry) => {
           ...entry.item.data(), 'amount': entry.share.amount, 'currency': entry.share.currency,
@@ -1073,58 +1072,34 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
             children: [
               if (!solo) _budgetViewPicker(sharedAvailable: sharedAvailable)
               else const SizedBox(height: 12),
-              Container(
-                margin: const EdgeInsets.symmetric(horizontal: 16),
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(color: darkTeal, borderRadius: BorderRadius.circular(18)),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Row(children: [
-                    Expanded(child: Text(solo ? 'Total spent' : 'My spending', style: const TextStyle(color: Colors.white70, fontSize: 13))),
-                    TextButton.icon(
-                      onPressed: () async {
-                        final chosen = await showTripCurrencyPicker(context, currency);
-                        if (chosen != null && mounted) {
-                          setState(() => _personalCurrency = chosen);
-                        }
-                      },
-                      style: TextButton.styleFrom(foregroundColor: Colors.white),
-                      icon: const Icon(Icons.currency_exchange, size: 17), label: Text(currency),
-                    ),
-                  ]),
-                  Text(formatTripMoney(spent, currency), style: const TextStyle(color: Colors.white,
-                    fontSize: 29, fontWeight: FontWeight.w900)),
-                  const SizedBox(height: 12),
-                  LinearProgressIndicator(value: target > 0 ? (spent / target).clamp(0.0, 1.0) : 0,
-                    minHeight: 7, borderRadius: BorderRadius.circular(8), backgroundColor: Colors.white24,
-                    color: over ? const Color(0xFFFFB4A9) : const Color(0xFF9FE1E8)),
-                  const SizedBox(height: 4),
-                  Align(alignment: Alignment.centerLeft, child: TextButton.icon(
-                    onPressed: canEditTarget ? () => _editPersonalTarget(target, currency, legacy) : null,
-                    style: TextButton.styleFrom(foregroundColor: Colors.white,
-                      disabledForegroundColor: Colors.white54,
-                      padding: const EdgeInsets.symmetric(horizontal: 6)),
-                    icon: _savingPersonalTarget
-                      ? const SizedBox(width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                      : const Icon(Icons.edit_outlined, size: 18),
-                    label: Text(target > 0 ? 'Budget: ${formatTripMoney(target, currency)}' : 'Set budget'),
-                  )),
-                  if (snapshot.hasError)
-                    const Text('Personal budget could not be loaded. Check your connection or try saving again.',
-                      style: TextStyle(color: Colors.white70, fontSize: 11)),
-                  if (over)
-                    Row(children: [
-                      const Icon(Icons.warning_amber_rounded, color: Color(0xFFFFB4A9), size: 18),
-                      const SizedBox(width: 6),
-                      Expanded(child: Text('Over budget by ${formatTripMoney(spent - target, currency)}',
-                        style: const TextStyle(color: Color(0xFFFFB4A9), fontSize: 14, fontWeight: FontWeight.w800))),
-                    ]),
-                  if (!solo) ...[
-                    const SizedBox(height: 4),
-                    const Text('Your personal expenses and limit are private.',
-                      style: TextStyle(color: Colors.white70, fontSize: 11)),
-                  ],
-                ]),
+              BudgetSummaryPanel(
+                spent: spent,
+                target: target,
+                currency: currency,
+                isPersonal: true,
+                isEstimate: conversions,
+                onCurrencyTap: () async {
+                  final chosen = await showTripCurrencyPicker(context, currency);
+                  if (chosen != null && mounted) {
+                    setState(() => _personalCurrency = chosen);
+                  }
+                },
+                onEditTarget: canEditTarget
+                  ? () => _editPersonalTarget(target, currency, legacy) : null,
               ),
+              if (snapshot.hasError)
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(20, 7, 20, 0),
+                  child: Text(
+                    'Personal budget could not be loaded. Check your connection.',
+                    style: TextStyle(color: muted, fontSize: 11)),
+                ),
+              if (!solo)
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(20, 8, 20, 0),
+                  child: Text('Your personal expenses and limit are private.',
+                    style: TextStyle(color: muted, fontSize: 11)),
+                ),
               if (solo) ...[
                 _breakdownToggle(),
                 if (_showBreakdown) ...[
@@ -1599,8 +1574,6 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
             final ordered = expenses.where((expense) => _matchesFilters(expense.data(), roster) &&
               (activeCityFilter == null || citySpending!.bucketFor(expense.data()) == activeCityFilter)).toList()
               ..sort((a, b) => _compareExpenses(a.data(), b.data()));
-            final overBudget = budget > 0 && spent > budget;
-            const overBudgetColor = Color(0xFFFFB4A9);
 
             return Stack(
               children: [
@@ -1608,112 +1581,31 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                   padding: const EdgeInsets.only(bottom: 115),
                   children: [
                     _budgetViewPicker(),
-                    Container(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                      decoration: const BoxDecoration(
-                        color: darkTeal,
-                        borderRadius: BorderRadius.vertical(
-                          bottom: Radius.circular(23),
+                    BudgetSummaryPanel(
+                      spent: spent,
+                      target: budget,
+                      currency: _currency,
+                      isEstimate: convertedCount > 0,
+                      onCurrencyTap: () async {
+                        final code = await showTripCurrencyPicker(context, _currency);
+                        if (code != null && mounted) await _changeCurrency(code);
+                      },
+                      onEditTarget: _currentTrip.canEditExpenses
+                        ? () => _editBudget(budget) : null,
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 5, 20, 0),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          onPressed: () => showTripMembersSheet(context, widget.trip),
+                          style: TextButton.styleFrom(
+                            foregroundColor: teal,
+                            visualDensity: VisualDensity.compact),
+                          icon: const Icon(Icons.people_outline, size: 16),
+                          label: Text('Tripmates (${activeMembers.length})',
+                            style: const TextStyle(fontSize: 12)),
                         ),
-                      ),
-                      child: Column(
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  alignment: Alignment.centerLeft,
-                                  child: Text(
-                                    formatTripMoney(spent, _currency),
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 29,
-                                      fontWeight: FontWeight.w900,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              TextButton.icon(
-                                onPressed: () async {
-                                  final code = await showTripCurrencyPicker(context, _currency);
-                                  if (code != null && mounted) {
-                                    await _changeCurrency(code);
-                                  }
-                                },
-                                style: TextButton.styleFrom(foregroundColor: Colors.white),
-                                icon: const Icon(Icons.currency_exchange, size: 17),
-                                label: Text(_currency),
-                              ),
-                            ],
-                          ),
-                          const Align(alignment: Alignment.centerLeft,
-                            child: Text('Group spending', style: TextStyle(color: Colors.white70, fontSize: 12))),
-                          const SizedBox(height: 6),
-                          SizedBox(
-                            width: 260,
-                            child: LinearProgressIndicator(
-                              value: budget > 0
-                                  ? (spent / budget).clamp(0.0, 1.0)
-                                  : 0,
-                              minHeight: 7,
-                              backgroundColor: Colors.white24,
-                              color: overBudget ? overBudgetColor : const Color(0xFF9FE1E8),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                settingsUnavailable && !settings.containsKey('budgetTargets') && !settings.containsKey('budgetTargetEUR')
-                                    ? 'Budget target unavailable'
-                                    : 'Budget: ${formatTripMoney(budget, _currency)}',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 13,
-                                ),
-                              ),
-                              if (_currentTrip.canEditExpenses)
-                              IconButton(
-                                tooltip: 'Edit budget',
-                                onPressed: () => _editBudget(budget),
-                                icon: const Icon(Icons.edit_outlined,
-                                    color: Colors.white, size: 18),
-                              ),
-                            ],
-                          ),
-                          if (overBudget)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 8),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  const Icon(Icons.warning_amber_rounded, color: overBudgetColor, size: 18),
-                                  const SizedBox(width: 6),
-                                  Flexible(
-                                    child: Text(
-                                      'Over budget by ${formatTripMoney(spent - budget, _currency)}',
-                                      textAlign: TextAlign.center,
-                                      style: const TextStyle(
-                                        color: overBudgetColor,
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w800,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          const SizedBox(height: 2),
-                          Align(alignment: Alignment.centerLeft, child: TextButton.icon(
-                            onPressed: () => showTripMembersSheet(context, widget.trip),
-                            style: TextButton.styleFrom(foregroundColor: Colors.white),
-                            icon: const Icon(Icons.person_add_alt_1_rounded, size: 17),
-                            label: Text('Tripmates (${activeMembers.length})'),
-                          )),
-                        ],
                       ),
                     ),
                     if (convertedCount > 0 || missingRates > 0)
