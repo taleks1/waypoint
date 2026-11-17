@@ -77,7 +77,6 @@ class BudgetSummaryPanel extends StatelessWidget {
     required this.onCurrencyTap,
     this.onEditTarget,
     this.isPersonal = false,
-    this.isEstimate = false,
   });
 
   final double spent;
@@ -86,7 +85,6 @@ class BudgetSummaryPanel extends StatelessWidget {
   final VoidCallback onCurrencyTap;
   final VoidCallback? onEditTarget;
   final bool isPersonal;
-  final bool isEstimate;
 
   String _money(double amount) => formatTripMoney(amount, currency);
 
@@ -169,10 +167,6 @@ class BudgetSummaryPanel extends StatelessWidget {
             ),
           ]),
         ],
-        if (isEstimate)
-          const Padding(padding: EdgeInsets.only(top: 6),
-            child: Text('Totals use estimated currency conversion',
-              style: TextStyle(color: TripUiStyle.muted, fontSize: 10))),
       ]),
     );
   }
