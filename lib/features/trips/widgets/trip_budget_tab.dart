@@ -24,6 +24,8 @@ import '../services/trip_budget_settings_service.dart';
 import 'trip_expense_sheet.dart';
 import 'trip_members_sheet.dart';
 import 'trip_currency_picker.dart';
+import 'budget_compact_sections.dart';
+import 'trip_ui_style.dart';
 
 enum _ExpenseSort { newest, oldest, lowest, highest, category }
 
@@ -698,40 +700,143 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
 
   Widget _groupedExpenses(List<QueryDocumentSnapshot<Map<String, dynamic>>> expenses,
       List<TripMember> members, Map<String, TripReservation> reservations, bool reservationError) {
-      final groups = groupBudgetExpenses(expenses, dataFor: (e) => e.data());
-      String title(BudgetExpenseGroup<QueryDocumentSnapshot<Map<String, dynamic>>> group) {
-        final booking = reservations[group.reservationId];
-        return booking?.title ?? group.fallbackTitle;
-      }
-      groups.sort((a, b) {
-        if (_sort == _ExpenseSort.lowest || _sort == _ExpenseSort.highest) {
-          final first = _groupAmount(a), second = _groupAmount(b);
-          if (first == null || second == null) {
-            if (first != second) return first == null ? 1 : -1;
-          } else {
-            final order = first.compareTo(second);
-            if (order != 0) return _sort == _ExpenseSort.lowest ? order : -order;
-          }
-        } else if (_sort == _ExpenseSort.category) {
-          final first = reservations[a.reservationId]?.type.expenseCategory ?? a.category;
-          final second = reservations[b.reservationId]?.type.expenseCategory ?? b.category;
+    // Preserve the original reservation-based grouping before categorizing.
+    // This avoids splitting a booking's linked expense documents.
+    final groups = groupBudgetExpenses(expenses, dataFor: (e) => e.data());
+    String title(BudgetExpenseGroup<QueryDocumentSnapshot<Map<String, dynamic>>> group) {
+      final booking = reservations[group.reservationId];
+      return booking?.title ?? group.fallbackTitle;
+    }
+    groups.sort((a, b) {
+      if (_sort == _ExpenseSort.lowest || _sort == _ExpenseSort.highest) {
+        final first = _groupAmount(a), second = _groupAmount(b);
+        if (first == null || second == null) {
+          if (first != second) return first == null ? 1 : -1;
+        } else {
           final order = first.compareTo(second);
-          if (order != 0) return order;
+          if (order != 0) return _sort == _ExpenseSort.lowest ? order : -order;
         }
-        final order = a.latestDate.compareTo(b.latestDate);
-        return _sort == _ExpenseSort.oldest ? a.earliestDate.compareTo(b.earliestDate) : -order;
-      });
-      return Column(children: [
-        if (reservationError)
-          const Padding(padding: EdgeInsets.only(bottom: 8),
-            child: Text('Reservation names unavailable. Linked expenses are still grouped.',
-              style: TextStyle(color: muted, fontSize: 12))),
-        for (final group in groups)
-          if (group.reservationId == null)
-            _expenseRow(group.items.single, members)
-          else
-            _reservationGroup(group, title(group), reservations[group.reservationId], members),
-      ]);
+      } else if (_sort == _ExpenseSort.category) {
+        final first = reservations[a.reservationId]?.type.expenseCategory ?? a.category;
+        final second = reservations[b.reservationId]?.type.expenseCategory ?? b.category;
+        final order = first.compareTo(second);
+        if (order != 0) return order;
+      }
+      final order = a.latestDate.compareTo(b.latestDate);
+      return _sort == _ExpenseSort.oldest
+        ? a.earliestDate.compareTo(b.earliestDate) : -order;
+    });
+
+    final categories = <String, List<BudgetExpenseGroup<QueryDocumentSnapshot<Map<String, dynamic>>>>>{};
+    for (final group in groups) {
+      final category = reservations[group.reservationId]?.type.expenseCategory
+          ?? group.category;
+      categories.putIfAbsent(category, () => []).add(group);
+    }
+    final orderedCategories = categories.keys.toList()..sort((a, b) {
+      final comparison = budgetCategoryRank(a).compareTo(budgetCategoryRank(b));
+      return comparison == 0 ? a.compareTo(b) : comparison;
+    });
+
+    return Column(children: [
+      if (reservationError)
+        const Padding(padding: EdgeInsets.only(bottom: 8),
+          child: Text('Reservation names unavailable. Linked expenses are still grouped.',
+            style: TextStyle(color: muted, fontSize: 12))),
+      for (var i = 0; i < orderedCategories.length; i++)
+        Builder(builder: (context) {
+          final category = orderedCategories[i];
+          final categoryGroups = categories[category]!;
+          final entries = [
+            for (final group in categoryGroups) ...group.items,
+          ];
+          var subtotal = 0.0;
+          var unavailable = 0;
+          var estimated = false;
+          for (final item in entries) {
+            final data = item.data();
+            final amount = _converted(data);
+            if (amount == null) {
+              unavailable++;
+            } else {
+              subtotal += amount;
+              if (tripExpenseCurrency(data) != _currency) estimated = true;
+            }
+          }
+          return BudgetCategorySection(
+            categoryKey: 'shared_$category',
+            title: budgetCategoryDisplayName(category),
+            total: _categorySubtotal(subtotal, _currency,
+              missing: unavailable, count: entries.length,
+              estimated: estimated),
+            unconvertedCount: unavailable,
+            initiallyExpanded: i == 0,
+            children: [
+              for (final group in categoryGroups)
+                if (group.reservationId == null)
+                  _expenseRow(group.items.single, members)
+                else
+                  _reservationGroup(group, title(group),
+                    reservations[group.reservationId], members),
+            ],
+          );
+        }),
+    ]);
+  }
+
+  String _categorySubtotal(double amount, String currency, {
+    required int missing, required int count, bool estimated = false,
+  }) {
+    if (missing == count) return '—';
+    final prefix = missing > 0 ? '≥ ' : estimated ? '≈ ' : '';
+    return '$prefix${formatTripMoney(amount, currency)}';
+  }
+
+  Widget _personalCategories(
+      List<PersonalBudgetEntry<QueryDocumentSnapshot<Map<String, dynamic>>>> rows,
+      List<TripMember> members, String currency, {required bool solo}) {
+    final categories = <String, List<PersonalBudgetEntry<QueryDocumentSnapshot<Map<String, dynamic>>>>>{};
+    for (final entry in rows) {
+      final category = entry.item.data()['category'] as String? ?? 'Other';
+      categories.putIfAbsent(category, () => []).add(entry);
+    }
+    final orderedCategories = categories.keys.toList()..sort((a, b) {
+      final comparison = budgetCategoryRank(a).compareTo(budgetCategoryRank(b));
+      return comparison == 0 ? a.compareTo(b) : comparison;
+    });
+    return Column(children: [
+      for (var i = 0; i < orderedCategories.length; i++)
+        Builder(builder: (context) {
+          final category = orderedCategories[i];
+          final entries = categories[category]!;
+          var subtotal = 0.0;
+          var unavailable = 0;
+          var estimated = false;
+          for (final entry in entries) {
+            final amount = _rates.convert(
+              entry.share.amount, entry.share.currency, currency);
+            if (amount == null) {
+              unavailable++;
+            } else {
+              subtotal += amount;
+              if (entry.share.currency != currency) estimated = true;
+            }
+          }
+          return BudgetCategorySection(
+            categoryKey: 'personal_$category',
+            title: budgetCategoryDisplayName(category),
+            total: _categorySubtotal(subtotal, currency,
+              missing: unavailable, count: entries.length,
+              estimated: estimated),
+            unconvertedCount: unavailable,
+            initiallyExpanded: i == 0,
+            children: [
+              for (final entry in entries)
+                _myExpenseRow(entry, members, currency, solo: solo),
+            ],
+          );
+        }),
+    ]);
   }
 
   Widget _reservationGroup(BudgetExpenseGroup<QueryDocumentSnapshot<Map<String, dynamic>>> group,
