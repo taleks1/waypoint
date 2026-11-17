@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../services/trip_exchange_rates.dart';
 
@@ -1048,14 +1047,12 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
         var spent = 0.0;
         final categories = <String, double>{};
         var unavailable = 0;
-        var conversions = false;
         for (final entry in entries) {
           final value = _rates.convert(entry.share.amount, entry.share.currency, currency);
           if (value == null) {
             unavailable++;
             continue;
           }
-          if (entry.share.currency != currency) conversions = true;
           spent += value;
           final category = entry.item.data()['category'] as String? ?? 'Other';
           categories.update(category, (previous) => previous + value, ifAbsent: () => value);
@@ -1086,7 +1083,6 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                 target: target,
                 currency: currency,
                 isPersonal: true,
-                isEstimate: conversions,
                 onCurrencyTap: () async {
                   final chosen = await showTripCurrencyPicker(context, currency);
                   if (chosen != null && mounted) {
@@ -1126,10 +1122,9 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                   style: TextStyle(color: muted)))
               else if (!privateSnapshot.hasData)
                 const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())),
-              if (unavailable > 0 || shared.unresolvedCount > 0 || conversions)
+              if (unavailable > 0 || shared.unresolvedCount > 0)
                 Padding(padding: const EdgeInsets.fromLTRB(20, 12, 20, 0), child: Text(
                   [
-                    if (conversions) 'Converted amounts are estimates.',
                     if (unavailable > 0) '$unavailable of your expenses have no exchange rate and are excluded from the total.',
                     if (shared.unresolvedCount > 0) '${shared.unresolvedCount} trip expenses have incomplete split details and cannot be allocated.',
                   ].join(' '),
@@ -1612,7 +1607,6 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                 roster, FirebaseAuth.instance.currentUser?.uid);
             var spent = 0.0;
             var missingRates = 0;
-            var convertedCount = 0;
             final byCategory = <String, double>{};
             for (final expense in expenses) {
               final data = expense.data();
@@ -1621,7 +1615,6 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                 missingRates++;
                 continue;
               }
-              if (tripExpenseCurrency(data) != _currency) convertedCount++;
               spent += amount;
               final category = data['category'] as String? ?? 'Other';
               byCategory.update(category, (existing) => existing + amount,
@@ -1642,7 +1635,6 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                       spent: spent,
                       target: budget,
                       currency: _currency,
-                      isEstimate: convertedCount > 0,
                       onCurrencyTap: () async {
                         final code = await showTripCurrencyPicker(context, _currency);
                         if (code != null && mounted) await _changeCurrency(code);
@@ -1665,20 +1657,26 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                         ),
                       ),
                     ),
-                    if (convertedCount > 0 || missingRates > 0)
+                    // Only show actionable warnings when a currency cannot be
+                    // converted. Routine rate-provider explanations stay hidden.
+                    if (missingRates > 0)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(_loadingRates ? 'Loading exchange rates…' :
-                            _rates.approximate ? 'Estimated totals using offline or cached rates.' : 'Estimated totals using daily reference rates.',
-                            style: const TextStyle(color: muted, fontSize: 12)),
-                          if (missingRates > 0)
-                            Text('$missingRates expense(s) excluded from totals: exchange rate unavailable.',
-                              style: const TextStyle(color: muted, fontSize: 12)),
-                          if (!_loadingRates && (_rates.approximate || missingRates > 0))
-                            TextButton(onPressed: () { setState(() => _loadingRates = true); _loadRates(); }, child: const Text('Retry exchange rates')),
-                          TextButton(onPressed: () => launchUrl(Uri.parse('https://www.exchangerate-api.com'), mode: LaunchMode.externalApplication),
-                            child: const Text('Rates By Exchange Rate API')),
+                        child: Row(children: [
+                          const Icon(Icons.info_outline,
+                            color: muted, size: 15),
+                          const SizedBox(width: 7),
+                          Expanded(child: Text(
+                            '$missingRates expense(s) excluded: exchange rate unavailable.',
+                            style: const TextStyle(color: muted, fontSize: 11))),
+                          if (!_loadingRates)
+                            TextButton(
+                              onPressed: () {
+                                setState(() => _loadingRates = true);
+                                _loadRates();
+                              },
+                              child: const Text('Retry'),
+                            ),
                         ]),
                       ),
                     if (settingsUnavailable)
@@ -1794,17 +1792,6 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         child: _groupedExpenses(ordered, roster, reservations, reservationSnapshot.hasError),
-                      ),
-                    if (ordered.any(
-                      (expense) =>
-                          tripExpenseCurrency(expense.data()) != _currency,
-                    ))
-                      const Padding(
-                        padding: EdgeInsets.fromLTRB(22, 12, 22, 20),
-                        child: Text(
-                          'Original amounts are preserved. Budget totals use estimated exchange rates; reimbursements remain in their original currencies.',
-                          style: TextStyle(color: muted, fontSize: 11),
-                        ),
                       ),
                   ],
                 ),
