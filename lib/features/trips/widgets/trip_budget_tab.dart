@@ -733,10 +733,13 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
           ?? group.category;
       categories.putIfAbsent(category, () => []).add(group);
     }
-    final orderedCategories = categories.keys.toList()..sort((a, b) {
-      final comparison = budgetCategoryRank(a).compareTo(budgetCategoryRank(b));
-      return comparison == 0 ? a.compareTo(b) : comparison;
-    });
+    // Groups are already sorted by date or amount. Preserve the order of
+    // their first appearance so the selected sort visibly changes the list.
+    final orderedCategories = categories.keys.toList();
+    if (_sort == _ExpenseSort.category) {
+      orderedCategories.sort((a, b) =>
+        budgetCategoryDisplayName(a).compareTo(budgetCategoryDisplayName(b)));
+    }
 
     return Column(children: [
       if (reservationError)
