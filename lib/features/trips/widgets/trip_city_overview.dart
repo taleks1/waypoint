@@ -5,23 +5,25 @@ import '../models/intercity_leg.dart';
 import '../models/trip.dart';
 import '../models/trip_city_overview.dart';
 import '../models/trip_reservation.dart';
+import 'trip_ui_style.dart';
 
-/// The existing multi-city schedule shown as a connected, compact journey.
-/// Tapping any stay or transfer still opens the appropriate itinerary day.
+/// A minimal, connected multi-city timeline. The existing day navigation,
+/// check-in details and transfer actions are preserved.
 class TripCityOverview extends StatelessWidget {
-  const TripCityOverview({super.key, required this.trip, this.activities,
-    this.bookings, required this.onDaySelected});
+  const TripCityOverview({
+    super.key, required this.trip, this.activities,
+    this.bookings, required this.onDaySelected,
+  });
 
   final Trip trip;
   final List<ItineraryActivity>? activities;
   final List<TripReservation>? bookings;
   final ValueChanged<DateTime> onDaySelected;
 
-  static const _teal = Color(0xFF087E8B);
-  static const _dark = Color(0xFF16425B);
-  static const _muted = Color(0xFF527487);
-  static const _border = Color(0xFFDDEBF0);
-  static const _pale = Color(0xFFE8F4F5);
+  static const _teal = TripUiStyle.accent;
+  static const _dark = TripUiStyle.ink;
+  static const _muted = TripUiStyle.muted;
+  static const _line = TripUiStyle.border;
 
   @override
   Widget build(BuildContext context) {
@@ -29,145 +31,138 @@ class TripCityOverview extends StatelessWidget {
     if (schedule == null || schedule.destinations.length < 2) {
       return const SizedBox.shrink();
     }
-    final stays = CityStayOverview.forSchedule(schedule, trip.startDate,
-      activities: activities, bookings: bookings);
+    final stays = CityStayOverview.forSchedule(
+      schedule, trip.startDate, activities: activities, bookings: bookings);
     final legs = IntercityLeg.forSchedule(schedule, trip.startDate);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      for (final stay in stays) ...[
-        if (stay.index > 0) _transfer(context, legs[stay.index - 1]),
-        _city(context, stay, schedule.destinations[stay.index].displayName),
-      ],
-    ]);
-  }
-
-  Widget _marker(int number) => Container(
-    width: 38, height: 38,
-    alignment: Alignment.center,
-    decoration: BoxDecoration(color: _teal, shape: BoxShape.circle,
-      boxShadow: [BoxShadow(color: _teal.withValues(alpha: 0.12), blurRadius: 8,
-        offset: const Offset(0, 3))]),
-    child: Text('$number', style: const TextStyle(color: Colors.white,
-      fontWeight: FontWeight.w900, fontSize: 15)),
-  );
-
-  Widget _city(BuildContext context, CityStayOverview stay, String title) {
-    final dates = MaterialLocalizations.of(context);
-    final dateRange = stay.dayCount == 1
-      ? dates.formatMediumDate(stay.firstDate)
-      : '${dates.formatShortDate(stay.firstDate)} – ${dates.formatShortDate(stay.lastDate)}';
-    final stopCount = stay.placeCount;
-    final hotels = stay.checkIns;
-    final dayStart = TripOverviewDayLabel.from(trip.startDate, stay.firstDate);
-    final dayEnd = TripOverviewDayLabel.from(trip.startDate, stay.lastDate);
-    final daysLabel = dayStart == dayEnd ? 'Day $dayStart' : 'Days $dayStart–$dayEnd';
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 3),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Padding(padding: const EdgeInsets.only(top: 13), child: _marker(stay.index + 1)),
-        const SizedBox(width: 10),
-        Expanded(child: Material(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            key: ValueKey('city-overview-${stay.index}'),
-            onTap: () => onDaySelected(stay.firstDate),
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(14, 13, 12, 14),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: _border),
-              ),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  Expanded(child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: _dark, fontSize: 16, fontWeight: FontWeight.w800))),
-                  const SizedBox(width: 5),
-                  const Icon(Icons.chevron_right_rounded, color: _teal, size: 21),
-                ]),
-                const SizedBox(height: 6),
-                Row(children: [
-                  const Icon(Icons.calendar_today_outlined, color: _muted, size: 13),
-                  const SizedBox(width: 6),
-                  Expanded(child: Text(dateRange,
-                    style: const TextStyle(color: _muted, fontSize: 12))),
-                ]),
-                const SizedBox(height: 10),
-                Wrap(spacing: 6, runSpacing: 6, children: [
-                  _chip(Icons.event_note_rounded, daysLabel),
-                  if (stopCount != null)
-                    _chip(Icons.place_outlined,
-                      '$stopCount ${stopCount == 1 ? 'stop' : 'stops'}'),
-                ]),
-                if (hotels != null && hotels.isNotEmpty)
-                  Padding(padding: const EdgeInsets.only(top: 10),
-                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      const Icon(Icons.hotel_outlined, color: _teal, size: 16),
-                      const SizedBox(width: 7),
-                      Expanded(child: Text(
-                        'Check-in: ${hotels.map((hotel) => hotel.title).join(' · ')}',
-                        maxLines: 2, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: _muted, fontSize: 12))),
-                    ])),
-              ]),
-            ),
+    return Container(
+      decoration: TripUiStyle.card(),
+      clipBehavior: Clip.antiAlias,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (final stay in stays) ...[
+          if (stay.index > 0) _transfer(context, legs[stay.index - 1]),
+          _city(
+            context, stay, schedule.destinations[stay.index].displayName,
+            isLast: stay.index == stays.length - 1,
           ),
-        )),
+        ],
       ]),
     );
   }
 
-  Widget _chip(IconData icon, String label) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-    decoration: BoxDecoration(color: _pale, borderRadius: BorderRadius.circular(9)),
-    child: Row(mainAxisSize: MainAxisSize.min, children: [
-      Icon(icon, size: 13, color: _teal),
-      const SizedBox(width: 5),
-      Text(label, style: const TextStyle(color: _teal,
-        fontSize: 11, fontWeight: FontWeight.w700)),
+  Widget _rail({bool transfer = false, bool isLast = false}) => SizedBox(
+    width: 20,
+    child: Stack(children: [
+      if (!isLast)
+        Positioned(left: 9, top: transfer ? 0 : 14, bottom: 0,
+          child: Container(width: 2, color: _line)),
+      if (transfer)
+        Positioned(left: 9, top: 0, bottom: 0,
+          child: Container(width: 2, color: _line)),
+      if (!transfer)
+        Positioned(left: 4, top: 4,
+          child: Container(width: 12, height: 12,
+            decoration: BoxDecoration(
+              color: _teal, shape: BoxShape.circle,
+              border: Border.all(color: Colors.white, width: 2),
+            ))),
     ]),
   );
+
+  Widget _city(BuildContext context, CityStayOverview stay, String title,
+      {required bool isLast}) {
+    final locale = MaterialLocalizations.of(context);
+    final dateRange = stay.dayCount == 1
+      ? locale.formatMediumDate(stay.firstDate)
+      : '${locale.formatShortDate(stay.firstDate)} – ${locale.formatShortDate(stay.lastDate)}';
+    final firstDay = TripOverviewDayLabel.from(trip.startDate, stay.firstDate);
+    final lastDay = TripOverviewDayLabel.from(trip.startDate, stay.lastDate);
+    final daysLabel = firstDay == lastDay
+      ? 'Day $firstDay' : 'Days $firstDay–$lastDay';
+    final hotels = stay.checkIns;
+    final stops = stay.placeCount;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        key: ValueKey('city-overview-${stay.index}'),
+        onTap: () => onDaySelected(stay.firstDate),
+        child: IntrinsicHeight(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(17, 15, 15, 13),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              _rail(isLast: isLast),
+              const SizedBox(width: 13),
+              Expanded(child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(children: [
+                    Expanded(child: Text(title, maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: _dark, fontSize: 15,
+                        fontWeight: FontWeight.w800))),
+                    const Icon(Icons.chevron_right_rounded,
+                      color: _muted, size: 19),
+                  ]),
+                  const SizedBox(height: 3),
+                  Text('$daysLabel · $dateRange',
+                    style: const TextStyle(color: _muted, fontSize: 12)),
+                  if (stops != null) ...[
+                    const SizedBox(height: 5),
+                    Text('$stops ${stops == 1 ? 'planned place' : 'planned places'}',
+                      style: const TextStyle(color: _muted, fontSize: 12)),
+                  ],
+                  if (hotels != null && hotels.isNotEmpty) ...[
+                    const SizedBox(height: 5),
+                    Text('Check-in: ${hotels.map((hotel) => hotel.title).join(' · ')}',
+                      maxLines: 2, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: _muted, fontSize: 12)),
+                  ],
+                ],
+              )),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _transfer(BuildContext context, IntercityLeg leg) {
     final count = bookings?.where(leg.matches).length;
     final label = [
       'Day ${leg.arrivalDay} · ${MaterialLocalizations.of(context).formatMediumDate(leg.arrivalDate)}',
-      if (count != null) count == 0 ? 'No transfer booked'
-        : '$count ${count == 1 ? 'booking' : 'bookings'}',
+      if (count != null)
+        count == 0 ? 'No transfer booked'
+          : '$count ${count == 1 ? 'booking' : 'bookings'}',
     ].join(' · ');
-    return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-      SizedBox(width: 38, child: Column(children: [
-        Container(width: 2, height: 10, color: const Color(0xFF9BC7CF)),
-        const Icon(Icons.alt_route_rounded, color: _teal, size: 18),
-        Container(width: 2, height: 10, color: const Color(0xFF9BC7CF)),
-      ])),
-      const SizedBox(width: 10),
-      Expanded(child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Material(color: _pale, borderRadius: BorderRadius.circular(12),
-          child: InkWell(
-            key: ValueKey('city-transfer-${leg.arrivalDay}'),
-            borderRadius: BorderRadius.circular(12),
-            onTap: () => onDaySelected(leg.arrivalDate),
-            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              child: Row(children: [
-                const Icon(Icons.alt_route_rounded, color: _teal, size: 20),
-                const SizedBox(width: 9),
-                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(leg.label, maxLines: 2, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: _dark,
-                      fontWeight: FontWeight.w800, fontSize: 12)),
-                  const SizedBox(height: 3),
+    return Material(
+      color: TripUiStyle.soft,
+      child: InkWell(
+        key: ValueKey('city-transfer-${leg.arrivalDay}'),
+        onTap: () => onDaySelected(leg.arrivalDate),
+        child: IntrinsicHeight(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(17, 8, 15, 8),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              _rail(transfer: true),
+              const SizedBox(width: 13),
+              Expanded(child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(leg.label, maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: _dark, fontSize: 12,
+                      fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 2),
                   Text(label, maxLines: 2, overflow: TextOverflow.ellipsis,
                     style: const TextStyle(color: _muted, fontSize: 11)),
-                ])),
-                const Icon(Icons.chevron_right_rounded, size: 18, color: _teal),
-              ])),
-            ),
+                ],
+              )),
+              const Icon(Icons.chevron_right_rounded,
+                color: _muted, size: 18),
+            ]),
           ),
         ),
       ),
-    ]);
+    );
   }
 }
 
