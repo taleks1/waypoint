@@ -284,14 +284,24 @@ class _EditTripScreenState extends State<EditTripScreen> {
     }
   }
 
-  void _moveCity(int index, int offset) {
+  void _reorderCity(int oldIndex, int newIndex) {
+    if (_isSaving) return;
     final cities = _routeCities;
-    final next = index + offset;
-    if (next < 0 || next >= cities.length || !_canMoveCity(index, next)) return;
-    final city = cities.removeAt(index);
-    cities.insert(next, city);
-    // Preserve each city's duration when changing its travel order.
-    _setRoute(cities, balance: false, focus: next);
+    // Flutter's reorder callback includes the dragged item in newIndex.
+    if (newIndex > oldIndex) newIndex--;
+    if (newIndex == oldIndex || newIndex < 0 || newIndex >= cities.length ||
+        !_canMoveCity(oldIndex, newIndex)) {
+      return;
+    }
+    // Locked/visited cities cannot be crossed by dragging future stays.
+    final first = oldIndex < newIndex ? oldIndex : newIndex;
+    final last = oldIndex > newIndex ? oldIndex : newIndex;
+    for (var i = first; i <= last; i++) {
+      if (!_canReplaceCity(i)) return;
+    }
+    final city = cities.removeAt(oldIndex);
+    cities.insert(newIndex, city);
+    _setRoute(cities, balance: false, focus: newIndex);
   }
 
   String get _automaticTitle => Trip.automaticTitle(
@@ -613,9 +623,15 @@ class _EditTripScreenState extends State<EditTripScreen> {
             : 'Completed stays are locked.',
           style: const TextStyle(color: TripUiStyle.muted, fontSize: 12)),
         const SizedBox(height: 10),
-        for (var i = 0; i < cities.length; i++)
-          Container(
-            margin: const EdgeInsets.only(bottom: 8),
+        ReorderableListView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          buildDefaultDragHandles: false,
+          onReorder: _reorderCity,
+          itemCount: cities.length,
+          itemBuilder: (context, i) => Container(
+            key: ValueKey('edit-city-${TripCitySchedule.key(cities[i])}'),
+            margin: const EdgeInsets.only(bottom: 7),
             decoration: BoxDecoration(
               color: _focusedCity == i ? TripUiStyle.soft : Colors.white,
               borderRadius: BorderRadius.circular(12),
@@ -640,19 +656,15 @@ class _EditTripScreenState extends State<EditTripScreen> {
                         Icon(_canChangeDays(i) ? Icons.today_outlined
                             : Icons.lock_outline,
                           color: TripUiStyle.muted, size: 16),
-                      IconButton(
-                        tooltip: 'Move earlier',
-                        visualDensity: VisualDensity.compact,
-                        onPressed: _isSaving || i == 0 || !_canMoveCity(i, i - 1)
-                          ? null : () => _moveCity(i, -1),
-                        icon: const Icon(Icons.arrow_upward_rounded, size: 18)),
-                      IconButton(
-                        tooltip: 'Move later',
-                        visualDensity: VisualDensity.compact,
-                        onPressed: _isSaving || i == cities.length - 1 ||
-                            !_canMoveCity(i, i + 1)
-                          ? null : () => _moveCity(i, 1),
-                        icon: const Icon(Icons.arrow_downward_rounded, size: 18)),
+                      if (!_isSaving && _canReplaceCity(i))
+                        ReorderableDragStartListener(
+                          index: i,
+                          child: const Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 7, vertical: 9),
+                            child: Icon(Icons.drag_indicator_rounded,
+                              color: TripUiStyle.muted, size: 20),
+                          ),
+                        ),
                       IconButton(
                         tooltip: 'Remove city',
                         visualDensity: VisualDensity.compact,
@@ -706,6 +718,7 @@ class _EditTripScreenState extends State<EditTripScreen> {
               ),
             ),
           ),
+        ),
         if (_canChangeDestination)
           Align(alignment: Alignment.centerLeft,
             child: TextButton(
