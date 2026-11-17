@@ -287,8 +287,7 @@ class _EditTripScreenState extends State<EditTripScreen> {
   void _reorderCity(int oldIndex, int newIndex) {
     if (_isSaving) return;
     final cities = _routeCities;
-    // Flutter's reorder callback includes the dragged item in newIndex.
-    if (newIndex > oldIndex) newIndex--;
+    // onReorderItem already supplies an adjusted destination index.
     if (newIndex == oldIndex || newIndex < 0 || newIndex >= cities.length ||
         !_canMoveCity(oldIndex, newIndex)) {
       return;
@@ -627,7 +626,7 @@ class _EditTripScreenState extends State<EditTripScreen> {
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           buildDefaultDragHandles: false,
-          onReorder: _reorderCity,
+          onReorderItem: _reorderCity,
           itemCount: cities.length,
           itemBuilder: (context, i) => Container(
             key: ValueKey('edit-city-${TripCitySchedule.key(cities[i])}'),
