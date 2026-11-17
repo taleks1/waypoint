@@ -74,39 +74,53 @@ class TripOverviewDashboard extends StatelessWidget {
     ]),
   );
 
-  Widget _overviewCard(TripOverviewSnapshot summary) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-    decoration: TripUiStyle.card(radius: 14),
-    child: Column(mainAxisSize: MainAxisSize.min, children: [
-      Row(children: [
-        const Expanded(child: Text('Trip at a glance', style: TextStyle(
-          color: _dark, fontSize: 14, fontWeight: FontWeight.w800))),
-        const SizedBox(width: 8),
-        Flexible(child: Container(
-          key: const ValueKey('trip-status-badge'),
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-          decoration: BoxDecoration(
-            color: summary.status == 'Trip completed'
-              ? TripUiStyle.soft : const Color(0xFFE8F4F5),
-            borderRadius: BorderRadius.circular(999),
+  Widget _overviewCard(TripOverviewSnapshot summary) => Padding(
+    padding: const EdgeInsets.only(top: 11),
+    child: Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Container(
+          key: const ValueKey('trip-at-a-glance-card'),
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: TripUiStyle.card(radius: 14),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Align(
+              alignment: Alignment.centerLeft,
+              child: Text('Trip at a glance',
+                style: TextStyle(color: _dark, fontSize: 14,
+                  fontWeight: FontWeight.w800))),
+            const SizedBox(height: 12),
+            Row(children: [
+              _metric('${trip.durationInDays}', 'Days'),
+              _metric(activitiesError ? '—' : activities == null ? '…'
+                : '${summary.plannedStops}', 'Places'),
+              _metric(bookings == null ? '…' : '${summary.reservationCount}',
+                'Reservations'),
+            ]),
+          ]),
+        ),
+        Positioned(
+          top: -11,
+          right: 12,
+          child: Container(
+            key: const ValueKey('trip-status-badge'),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: summary.status == 'Trip completed'
+                ? TripUiStyle.soft : const Color(0xFFE8F4F5),
+              border: Border.all(color: TripUiStyle.background, width: 2),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(summary.status, maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: summary.status == 'Trip completed' ? _muted : _teal,
+                fontWeight: FontWeight.w700, fontSize: 11)),
           ),
-          child: Text(summary.status,
-            textAlign: TextAlign.center, maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: summary.status == 'Trip completed' ? _muted : _teal,
-              fontWeight: FontWeight.w700, fontSize: 11)),
-        )),
-      ]),
-      const SizedBox(height: 12),
-      Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-        _metric('${trip.durationInDays}', 'Days'),
-        _metric(activitiesError ? '—' : activities == null ? '…'
-          : '${summary.plannedStops}', 'Places'),
-        _metric(bookings == null ? '…' : '${summary.reservationCount}',
-          'Reservations'),
-      ]),
-    ]),
+        ),
+      ],
+    ),
   );
 
   Widget _reservationPreview(BuildContext context, TripOverviewSnapshot summary) {
