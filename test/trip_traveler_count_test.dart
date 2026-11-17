@@ -8,6 +8,21 @@ Trip tripWith(int planned, {List<String> ids = const [], Map<String, dynamic> me
       travelers: planned, interests: const [], collaboratorIds: ids, collaborators: members);
 
 void main() {
+  test('plan for two can become solo when no tripmate is joined', () {
+    final originally = tripWith(2);
+    expect(originally.acceptedTravelerCount, 1);
+    final revised = Trip.fromMap(originally.id,
+        {...originally.toMap(), 'travelers': 1});
+    expect(revised.travelers, 1);
+    expect(revised.effectiveTravelers, 1);
+  });
+
+  test('accepted tripmate keeps minimum at two until membership changes', () {
+    final shared = tripWith(2, ids: ['friend']);
+    expect(shared.acceptedTravelerCount, 2);
+    expect(shared.effectiveTravelers, 2);
+  });
+
   test('planned travelers remain when fewer account members have joined', () {
     final trip = tripWith(5, ids: ['friend']);
     expect(trip.acceptedTravelerCount, 2);
