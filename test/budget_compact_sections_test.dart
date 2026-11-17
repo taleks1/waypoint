@@ -11,6 +11,15 @@ void main() {
     expect(budgetCategoryRank('Stay'), lessThan(budgetCategoryRank('Transport')));
   });
 
+  test('sorting keeps category headings aligned with chosen expense order', () {
+    const byNewestExpense = ['Transport', 'Stay', 'Food'];
+    expect(orderedBudgetCategories(byNewestExpense, alphabetically: false),
+      ['Transport', 'Stay', 'Food']);
+    expect(orderedBudgetCategories(byNewestExpense, alphabetically: true),
+      ['Stay', 'Food', 'Transport']);
+    expect(byNewestExpense, ['Transport', 'Stay', 'Food']);
+  });
+
   testWidgets('category accordion expands to show a compact expense list',
       (tester) async {
     await tester.pumpWidget(MaterialApp(home: Scaffold(
