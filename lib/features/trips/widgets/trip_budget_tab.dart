@@ -1182,43 +1182,91 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
     );
   }
 
-  Widget _myExpenseRow(PersonalBudgetEntry<QueryDocumentSnapshot<Map<String, dynamic>>> entry,
+  Widget _expenseDetailLine(String label, String value) {
+    if (value.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SizedBox(width: 92, child: Text(label,
+          style: const TextStyle(color: muted, fontSize: 11))),
+        const SizedBox(width: 8),
+        Expanded(child: Text(value,
+          style: const TextStyle(color: darkTeal, fontSize: 12,
+            fontWeight: FontWeight.w600))),
+      ]),
+    );
+  }
+
+  Widget _myExpenseRow(
+      PersonalBudgetEntry<QueryDocumentSnapshot<Map<String, dynamic>>> entry,
       List<TripMember> members, String currency, {bool solo = false}) {
     final data = entry.item.data();
     final share = entry.share;
     final isPrivate = PersonalExpenseService.isPrivateReference(entry.item.reference);
     final converted = _rates.convert(share.amount, share.currency, currency);
     final amountText = formatTripMoney(share.amount, share.currency);
-    return Card(
+    final date = data['date'];
+    final dateLabel = date is Timestamp
+      ? MaterialLocalizations.of(context).formatMediumDate(date.toDate()) : '';
+    final canEdit = _currentTrip.canEdit &&
+        (isPrivate || _currentTrip.canEditExpenses);
+    return Container(
       margin: const EdgeInsets.only(bottom: 7),
-      child: ListTile(
-        onTap: isPrivate || solo
-          ? (_currentTrip.canEdit ? () => _openExpense(entry.item) : null)
-          : () => _showPayments(entry.item, members),
-        leading: Icon(solo ? Icons.receipt_long_outlined : isPrivate ? Icons.lock_outline : Icons.groups_outlined, color: teal),
-        title: Text(data['title'] as String? ?? 'Expense',
-          style: const TextStyle(color: darkTeal, fontWeight: FontWeight.w800)),
-        subtitle: Text(
-          '${solo ? data['category'] ?? 'Expense' : isPrivate ? 'Personal' : 'My share · Total ${formatTripMoney(tripExpenseAmount(data), tripExpenseCurrency(data))}'}'
-          '${share.currency != currency && converted != null ? '\n≈ ${formatTripMoney(converted, currency)}' : ''}',
-          style: const TextStyle(color: muted, fontSize: 12)),
-        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-          Text(amountText, style: const TextStyle(color: darkTeal, fontWeight: FontWeight.w800, fontSize: 12)),
-          if (_currentTrip.canEdit && (isPrivate || _currentTrip.canEditExpenses))
-            PopupMenuButton<String>(
-              tooltip: 'Expense options',
-              onSelected: (value) {
-                if (value == 'edit') _openExpense(entry.item);
-                if (value == 'delete') _deleteExpense(entry.item);
-                if (value == 'payments') _showPayments(entry.item, members);
-              },
-              itemBuilder: (_) => [
-                const PopupMenuItem(value: 'edit', child: Text('Edit expense')),
-                if (!isPrivate && !solo) const PopupMenuItem(value: 'payments', child: Text('Payment status')),
-                const PopupMenuItem(value: 'delete', child: Text('Delete expense')),
-              ],
-            ),
+      decoration: TripUiStyle.card(radius: 11),
+      clipBehavior: Clip.antiAlias,
+      child: ExpansionTile(
+        key: PageStorageKey('personal_expense_${entry.item.reference.path}'),
+        tilePadding: const EdgeInsets.symmetric(horizontal: 10),
+        childrenPadding: const EdgeInsets.fromLTRB(12, 2, 12, 9),
+        shape: const Border(),
+        collapsedShape: const Border(),
+        iconColor: teal, collapsedIconColor: muted,
+        title: Row(children: [
+          Expanded(child: Text(data['title'] as String? ?? 'Expense',
+            maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: darkTeal,
+              fontSize: 13, fontWeight: FontWeight.w700))),
+          const SizedBox(width: 8),
+          Flexible(child: Text(amountText,
+            maxLines: 1, overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.end,
+            style: const TextStyle(color: darkTeal,
+              fontSize: 12, fontWeight: FontWeight.w700))),
         ]),
+        children: [
+          const Divider(height: 1, color: TripUiStyle.border),
+          const SizedBox(height: 5),
+          _expenseDetailLine('Category',
+            data['category'] as String? ?? 'Other'),
+          _expenseDetailLine('Type', isPrivate ? 'Personal' : 'Shared'),
+          _expenseDetailLine('Date', dateLabel),
+          if (!isPrivate)
+            _expenseDetailLine('Original total',
+              formatTripMoney(tripExpenseAmount(data),
+                tripExpenseCurrency(data))),
+          if (share.currency != currency && converted != null)
+            _expenseDetailLine('Converted share',
+              '≈ ${formatTripMoney(converted, currency)}'),
+          Row(children: [
+            if (!isPrivate && !solo)
+              TextButton(
+                onPressed: () => _showPayments(entry.item, members),
+                child: const Text('Payment status',
+                  style: TextStyle(fontSize: 12)),
+              ),
+            const Spacer(),
+            if (canEdit)
+              TextButton(
+                onPressed: () => _openExpense(entry.item),
+                child: const Text('Edit', style: TextStyle(fontSize: 12))),
+            if (canEdit)
+              TextButton(
+                onPressed: () => _deleteExpense(entry.item),
+                style: TextButton.styleFrom(
+                  foregroundColor: TripUiStyle.danger),
+                child: const Text('Delete', style: TextStyle(fontSize: 12))),
+          ]),
+        ],
       ),
     );
   }
@@ -1338,14 +1386,17 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
     );
   }
 
-  Widget _expenseRow(QueryDocumentSnapshot<Map<String, dynamic>> expense, List<TripMember> members) {
+  Widget _expenseRow(
+      QueryDocumentSnapshot<Map<String, dynamic>> expense,
+      List<TripMember> members) {
     final data = expense.data();
     final date = data['date'];
     final dateText = date is Timestamp
-        ? '${date.toDate().day}/${date.toDate().month}'
-        : 'Trip expense';
+      ? MaterialLocalizations.of(context).formatMediumDate(date.toDate())
+      : '';
     var payer = data['paidByName'] as String?;
-    final payerId = data['paidByMemberId'] as String? ?? data['paidByUid'] as String?;
+    final payerId = data['paidByMemberId'] as String? ??
+        data['paidByUid'] as String?;
     for (final member in members) {
       if (member.matchesId(payerId)) {
         payer = member.labelFor(FirebaseAuth.instance.currentUser?.uid);
@@ -1353,109 +1404,97 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
       }
     }
     final category = data['category'] as String? ?? 'Other';
-    final converted = tripExpenseCurrency(data) == _currency ? null : _converted(data);
+    final converted = tripExpenseCurrency(data) == _currency
+      ? null : _converted(data);
     final payment = expensePayment(data, members);
-    final status = payment == null ? '' : payment.unpaidCount > 0
-        ? ' · ${payment.unpaidCount} unpaid'
-        : payment.unassignedCount > 0 ? ' · Listed shares settled' : ' · Settled';
-    final unassigned = payment == null || payment.unassignedCount == 0
-        ? '' : ' · ${payment.unassignedCount} unassigned';
-    final personCount = payment == null ? '' : ' · ${payment.peopleCount} people';
+    final status = payment == null ? 'Split details unavailable'
+      : payment.unpaidCount > 0
+        ? '${payment.unpaidCount} unpaid'
+        : payment.unassignedCount > 0
+          ? 'Listed shares settled'
+          : 'Settled';
 
     return Container(
       margin: const EdgeInsets.only(bottom: 7),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: ListTile(
-        onTap: () => _showPayments(expense, members),
-        contentPadding: const EdgeInsets.fromLTRB(14, 6, 4, 6),
-        leading: CircleAvatar(
-          backgroundColor: teal.withValues(alpha: 0.10),
-          child: const Icon(Icons.receipt_long_outlined, color: teal),
-        ),
-        title: Row(
-          children: [
-            Flexible(
-              child: Text(
-                data['title'] as String? ?? 'Expense',
-                style: const TextStyle(
-                  color: darkTeal,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-            if (payment != null && payment.unpaidCount > 0)
-              StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-                stream: _profileStream,
-                builder: (context, snapshot) {
-                  if (!notificationEnabled(snapshot.data?.data())) {
-                    return const SizedBox.shrink();
-                  }
-                  return Padding(
-                    padding: const EdgeInsets.only(left: 6),
-                    child: Tooltip(
-                      message: 'Unpaid shares',
-                      child: Semantics(
-                        label: 'Unpaid shares',
-                        child: Container(
-                          width: 10,
-                          height: 10,
-                          decoration: BoxDecoration(
-                            color: Colors.red.shade600,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white, width: 1.5),
-                          ),
-                        ),
+      decoration: TripUiStyle.card(radius: 11),
+      clipBehavior: Clip.antiAlias,
+      child: ExpansionTile(
+        key: PageStorageKey('trip_expense_${expense.id}'),
+        tilePadding: const EdgeInsets.symmetric(horizontal: 10),
+        childrenPadding: const EdgeInsets.fromLTRB(12, 2, 12, 9),
+        shape: const Border(),
+        collapsedShape: const Border(),
+        iconColor: teal, collapsedIconColor: muted,
+        title: Row(children: [
+          Expanded(child: Text(data['title'] as String? ?? 'Expense',
+            maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: darkTeal,
+              fontSize: 13, fontWeight: FontWeight.w700))),
+          if (payment != null && payment.unpaidCount > 0)
+            StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+              stream: _profileStream,
+              builder: (context, snapshot) {
+                if (!notificationEnabled(snapshot.data?.data())) {
+                  return const SizedBox.shrink();
+                }
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: Tooltip(message: 'Unpaid shares',
+                    child: Semantics(
+                      label: 'Unpaid shares',
+                      child: Container(
+                        width: 8, height: 8,
+                        decoration: BoxDecoration(
+                          color: Colors.red.shade600,
+                          shape: BoxShape.circle),
                       ),
-                    ),
-                  );
-                },
-              ),
-          ],
-        ),
-        subtitle: Text(
-          '$dateText · $category${payer == null || payer.isEmpty ? '' : ' · Paid by $payer'}$personCount$status$unassigned${converted == null ? '' : '\n≈ ${formatTripMoney(converted, _currency)}'}',
-          maxLines: 3,
-          style: const TextStyle(fontSize: 11, color: muted),
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              formatTripMoney(
-                tripExpenseAmount(data),
-                tripExpenseCurrency(data),
-              ),
-              style: const TextStyle(
-                color: darkTeal,
-                fontWeight: FontWeight.w800,
-                fontSize: 12,
-              ),
-            ),
-            if (_currentTrip.canEditExpenses)
-            PopupMenuButton<String>(
-              tooltip: 'Expense options',
-              onSelected: (value) {
-                if (value == 'payments') _showPayments(expense, members);
-                if (value == 'edit') _openExpense(expense);
-                if (value == 'delete') _deleteExpense(expense);
+                    )),
+                );
               },
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'payments', child: Text('Payment status')),
-                PopupMenuItem(
-                  value: 'edit',
-                  child: Text('Edit expense'),
-                ),
-                PopupMenuItem(
-                  value: 'delete',
-                  child: Text('Delete expense'),
-                ),
-              ],
             ),
-          ],
-        ),
+          const SizedBox(width: 8),
+          Flexible(child: Text(formatTripMoney(
+              tripExpenseAmount(data), tripExpenseCurrency(data)),
+            maxLines: 1, overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.end,
+            style: const TextStyle(color: darkTeal,
+              fontSize: 12, fontWeight: FontWeight.w700))),
+        ]),
+        children: [
+          const Divider(height: 1, color: TripUiStyle.border),
+          const SizedBox(height: 5),
+          _expenseDetailLine('Date', dateText),
+          _expenseDetailLine('Category', category),
+          if (payer != null && payer.isNotEmpty)
+            _expenseDetailLine('Paid by', payer),
+          if (payment != null)
+            _expenseDetailLine('Split', '${payment.peopleCount} people'),
+          _expenseDetailLine('Payment', status),
+          if (payment != null && payment.unassignedCount > 0)
+            _expenseDetailLine('Unassigned',
+              '${payment.unassignedCount} shares · '
+              '${formatTripMoney(payment.unassignedAmount, payment.currency)}'),
+          if (converted != null)
+            _expenseDetailLine('Converted',
+              '≈ ${formatTripMoney(converted, _currency)}'),
+          Row(children: [
+            TextButton(
+              onPressed: () => _showPayments(expense, members),
+              child: const Text('Payments',
+                style: TextStyle(fontSize: 12))),
+            const Spacer(),
+            if (_currentTrip.canEditExpenses) ...[
+              TextButton(
+                onPressed: () => _openExpense(expense),
+                child: const Text('Edit', style: TextStyle(fontSize: 12))),
+              TextButton(
+                onPressed: () => _deleteExpense(expense),
+                style: TextButton.styleFrom(
+                  foregroundColor: TripUiStyle.danger),
+                child: const Text('Delete', style: TextStyle(fontSize: 12))),
+            ],
+          ]),
+        ],
       ),
     );
   }
