@@ -901,9 +901,9 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
     padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
     child: SegmentedButton<bool>(
       segments: [
-        const ButtonSegment(value: true, label: Text('My budget'), icon: Icon(Icons.person_outline)),
+        const ButtonSegment(value: true, label: Text('My budget')),
         ButtonSegment(value: false, label: const Text('Trip budget'),
-          icon: const Icon(Icons.groups_outlined), enabled: sharedAvailable),
+          enabled: sharedAvailable),
       ],
       selected: {_showMyBudget || !sharedAvailable},
       showSelectedIcon: false,
@@ -915,12 +915,18 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
     ),
   );
 
-  Widget _breakdownToggle() => Card(
+  Widget _breakdownToggle() => Container(
     margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+    decoration: TripUiStyle.card(radius: 14),
     child: ListTile(
-      leading: const Icon(Icons.bar_chart_rounded, color: teal),
-      title: const Text('Spending breakdown', style: TextStyle(color: darkTeal, fontWeight: FontWeight.w700)),
-      trailing: Icon(_showBreakdown ? Icons.expand_less : Icons.expand_more, color: teal),
+      dense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+      title: const Text('Spending breakdown',
+        style: TextStyle(color: darkTeal, fontSize: 14,
+          fontWeight: FontWeight.w700)),
+      trailing: Icon(_showBreakdown
+        ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
+        color: muted, size: 20),
       onTap: () => setState(() {
         _showBreakdown = !_showBreakdown;
         if (!_showBreakdown) _cityFilter = null;
@@ -1129,7 +1135,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                 TextButton(onPressed: () { setState(() => _loadingRates = true); _loadRates(); },
                   child: const Text('Retry exchange rates')),
               Padding(padding: const EdgeInsets.fromLTRB(20, 23, 20, 12), child: Text(solo ? 'Expenses' : 'My expenses',
-                style: const TextStyle(color: darkTeal, fontWeight: FontWeight.w800, fontSize: 22))),
+                style: const TextStyle(color: darkTeal, fontWeight: FontWeight.w800, fontSize: 17))),
               if (filter != null)
                 Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: Row(children: [
                   Expanded(child: Text('${rows.length} matching expenses', style: const TextStyle(color: muted, fontSize: 12))),
@@ -1708,7 +1714,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                               'Shared expenses',
                               style: TextStyle(
                                 color: darkTeal,
-                                fontSize: 23,
+                                fontSize: 17,
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
