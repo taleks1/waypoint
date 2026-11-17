@@ -1356,46 +1356,80 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
     );
   }
 
-  Widget _personalBalances(Map<String, Map<String, double>> balances, List<TripMember> members,
-      Map<String, dynamic> tripData, List<QueryDocumentSnapshot<Map<String, dynamic>>> expenses) {
-    final summary = <String>[
-      for (final member in members)
-        for (final entry in (balances[member.id] ?? <String, double>{}).entries)
-          entry.value > 0 ? '${member.name} owes you ${formatTripMoney(entry.value, entry.key)}'
-            : 'You owe ${member.name} ${formatTripMoney(entry.value.abs(), entry.key)}',
-    ];
-    return Card(
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+  Widget _personalBalances(
+      Map<String, Map<String, double>> balances, List<TripMember> members,
+      Map<String, dynamic> tripData,
+      List<QueryDocumentSnapshot<Map<String, dynamic>>> expenses) {
+    // Do not add balances in different currencies together.
+    final openCount = balances.values
+        .fold<int>(0, (total, amounts) => total + amounts.length);
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+      decoration: TripUiStyle.card(radius: 14),
+      clipBehavior: Clip.antiAlias,
       child: ExpansionTile(
-        leading: const Icon(Icons.account_balance_wallet_outlined, color: teal),
-        title: const Text('Your balances', style: TextStyle(color: darkTeal, fontWeight: FontWeight.w700)),
-        subtitle: Text(summary.isEmpty ? 'All settled' : summary.length == 1
-          ? summary.first : '${summary.first} · +${summary.length - 1} more',
-          maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: muted, fontSize: 12)),
-        childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+        key: const PageStorageKey('budget_balances'),
+        tilePadding: const EdgeInsets.symmetric(horizontal: 14),
+        childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+        shape: const Border(),
+        collapsedShape: const Border(),
+        iconColor: teal,
+        collapsedIconColor: muted,
+        title: Row(children: [
+          const Expanded(child: Text('Balances',
+            style: TextStyle(color: darkTeal, fontSize: 14,
+              fontWeight: FontWeight.w700))),
+          Text(openCount == 0 ? 'All settled' : '$openCount outstanding',
+            style: const TextStyle(color: muted, fontSize: 12)),
+        ]),
         children: [
-        if (balances.isEmpty)
-          const Text('No outstanding balances with tripmates.', style: TextStyle(color: muted, fontSize: 12)),
-        for (final member in members)
-          if (balances.containsKey(member.id))
-            for (final entry in balances[member.id]!.entries)
-              ListTile(
-                dense: true, contentPadding: EdgeInsets.zero,
-                leading: CircleAvatar(backgroundColor: teal.withValues(alpha: 0.10),
-                  child: Text(member.initial, style: const TextStyle(color: teal))),
-                title: Text(member.name, style: const TextStyle(color: darkTeal, fontWeight: FontWeight.w700)),
-                subtitle: Text(entry.value > 0 ? 'Owes you' : 'You owe',
-                  style: const TextStyle(color: muted, fontSize: 12)),
-                trailing: Text(formatTripMoney(entry.value.abs(), entry.key),
-                  style: TextStyle(color: entry.value > 0 ? teal : Colors.deepOrange,
-                    fontWeight: FontWeight.w800)),
-              ),
-        if (balances.isNotEmpty)
-          const Text('Net outstanding amounts in original currencies.',
-            style: TextStyle(color: muted, fontSize: 11)),
-        Align(alignment: Alignment.centerRight,
-          child: TextButton(onPressed: () => _groupBalances(tripData, expenses), child: const Text('View all group balances'))),
-      ]),
+          const Divider(height: 1, color: TripUiStyle.border),
+          if (balances.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 11),
+              child: Align(alignment: Alignment.centerLeft,
+                child: Text('No outstanding payments',
+                  style: TextStyle(color: muted, fontSize: 12))),
+            ),
+          for (final member in members)
+            if (balances.containsKey(member.id))
+              for (final entry in balances[member.id]!.entries)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Row(children: [
+                    Expanded(child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(member.name, maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: darkTeal,
+                            fontSize: 13, fontWeight: FontWeight.w700)),
+                        const SizedBox(height: 2),
+                        Text(entry.value > 0 ? 'Owes you' : 'You owe',
+                          style: const TextStyle(color: muted, fontSize: 11)),
+                      ],
+                    )),
+                    const SizedBox(width: 10),
+                    Text(formatTripMoney(entry.value.abs(), entry.key),
+                      style: TextStyle(
+                        color: entry.value > 0 ? teal : const Color(0xFFB66A2A),
+                        fontSize: 13, fontWeight: FontWeight.w800)),
+                  ]),
+                ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: () => _groupBalances(tripData, expenses),
+              style: TextButton.styleFrom(
+                foregroundColor: teal,
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                visualDensity: VisualDensity.compact),
+              child: const Text('View group balances',
+                style: TextStyle(fontSize: 12)),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
