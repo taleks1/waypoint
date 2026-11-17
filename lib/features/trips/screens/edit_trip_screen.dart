@@ -899,21 +899,27 @@ class _EditTripScreenState extends State<EditTripScreen> {
 
             _sectionTitle('Travel dates'),
             _sectionCard([
-              _dateTile(
-                title: 'Departure',
-                date: _startDate,
-                onTap: _canEditDeparture ? () => _pickDate(isStart: true) : null,
-              ),
-              const Divider(height: 1, color: TripUiStyle.border),
-              _dateTile(
-                title: 'Return',
-                date: _endDate,
-                onTap: _canEditReturn ? () => _pickDate(isStart: false) : null,
-              ),
+              Row(children: [
+                Expanded(child: _dateTile(
+                  title: 'Departure',
+                  date: _startDate,
+                  onTap: _canEditDeparture
+                    ? () => _pickDate(isStart: true) : null,
+                )),
+                Container(width: 1, height: 43,
+                  margin: const EdgeInsets.symmetric(horizontal: 9),
+                  color: TripUiStyle.border),
+                Expanded(child: _dateTile(
+                  title: 'Return',
+                  date: _endDate,
+                  onTap: _canEditReturn
+                    ? () => _pickDate(isStart: false) : null,
+                )),
+              ]),
               if (_isHappening && _canEditReturn) ...[
-                const SizedBox(height: 8),
-                const Text('Departure is fixed. You can extend the return date.',
-                  style: TextStyle(color: TripUiStyle.muted, fontSize: 12)),
+                const SizedBox(height: 5),
+                const Text('Departure is fixed · Return can be extended',
+                  style: TextStyle(color: TripUiStyle.muted, fontSize: 11)),
               ],
             ]),
             const SizedBox(height: 20),
@@ -938,34 +944,37 @@ class _EditTripScreenState extends State<EditTripScreen> {
                             fontWeight: FontWeight.w700))),
                         IconButton.outlined(
                           tooltip: 'Remove traveler',
+                          constraints: const BoxConstraints.tightFor(
+                            width: 34, height: 34),
+                          padding: EdgeInsets.zero,
+                          iconSize: 17,
                           onPressed: !_isSaving && displayed > joined &&
                               displayed > 1 ? () => setState(() {
                             _travelers = displayed - 1;
                             _travelersChanged = true;
                           }) : null,
-                          icon: const Icon(Icons.remove, size: 18)),
-                        SizedBox(width: 44, child: Text('$displayed',
+                          icon: const Icon(Icons.remove)),
+                        SizedBox(width: 36, child: Text('$displayed',
                           textAlign: TextAlign.center,
-                          style: const TextStyle(color: darkTeal, fontSize: 18,
+                          style: const TextStyle(color: darkTeal, fontSize: 16,
                             fontWeight: FontWeight.w800))),
                         IconButton.outlined(
                           tooltip: 'Add traveler',
+                          constraints: const BoxConstraints.tightFor(
+                            width: 34, height: 34),
+                          padding: EdgeInsets.zero,
+                          iconSize: 17,
                           onPressed: !_isSaving && displayed < 100
                             ? () => setState(() {
                                 _travelers = displayed + 1;
                                 _travelersChanged = true;
                               }) : null,
-                          icon: const Icon(Icons.add, size: 18)),
+                          icon: const Icon(Icons.add)),
                       ]),
-                      const SizedBox(height: 5),
-                      Text('$joined joined · $planned planned',
+                      const SizedBox(height: 4),
+                      Text('$joined joined · $planned planned · min. $joined',
                         style: const TextStyle(
-                          color: TripUiStyle.muted, fontSize: 12)),
-                      const SizedBox(height: 3),
-                      Text('Minimum $joined — already joined travelers '
-                          'cannot be removed here.',
-                        style: const TextStyle(
-                          color: TripUiStyle.muted, fontSize: 12)),
+                          color: TripUiStyle.muted, fontSize: 11)),
                     ],
                   );
                 },
@@ -976,24 +985,28 @@ class _EditTripScreenState extends State<EditTripScreen> {
             _sectionTitle('Interests'),
             _sectionCard([
               Wrap(
-                spacing: 7,
-                runSpacing: 6,
+                spacing: 5,
+                runSpacing: 5,
                 children: _availableInterests.map((interest) {
                   final selected = _selectedInterests.contains(interest);
                   return FilterChip(
                     label: Text(interest),
                     selected: selected,
                     showCheckmark: false,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    visualDensity: VisualDensity.compact,
+                    labelPadding: const EdgeInsets.symmetric(horizontal: 5),
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
                     selectedColor: const Color(0xFFE0F0F3),
                     backgroundColor: TripUiStyle.soft,
                     side: BorderSide(color: selected
                       ? teal : TripUiStyle.border),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10)),
+                      borderRadius: BorderRadius.circular(8)),
                     labelStyle: TextStyle(
                       color: selected ? teal : darkTeal,
                       fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                      fontSize: 12,
+                      fontSize: 11,
                     ),
                     onSelected: _isSaving ? null : (value) => setState(() {
                       if (value) {
@@ -1023,22 +1036,24 @@ class _EditTripScreenState extends State<EditTripScreen> {
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 13),
+        padding: const EdgeInsets.symmetric(vertical: 5),
         child: Row(children: [
           Expanded(child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(title, style: const TextStyle(
-                color: TripUiStyle.muted, fontSize: 12)),
-              const SizedBox(height: 5),
-              Text(_formatDate(date), style: const TextStyle(
-                color: darkTeal, fontSize: 15, fontWeight: FontWeight.w700)),
+                color: TripUiStyle.muted, fontSize: 11)),
+              const SizedBox(height: 4),
+              Text(_formatDate(date), maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: darkTeal, fontSize: 13, fontWeight: FontWeight.w700)),
             ],
           )),
-          const SizedBox(width: 10),
+          const SizedBox(width: 3),
           Icon(onTap == null ? Icons.lock_outline_rounded
               : Icons.chevron_right_rounded,
-            size: 20, color: TripUiStyle.muted),
+            size: 16, color: TripUiStyle.muted),
         ]),
       ),
     ),
