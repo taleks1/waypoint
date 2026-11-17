@@ -42,6 +42,12 @@ void main() {
     expect(find.text('Colosseum'), findsNothing);
     expect(find.textContaining('EUR 150.00'), findsOneWidget);
     expect(find.textContaining('MKD 2000.00'), findsOneWidget);
+    expect(find.byKey(const ValueKey('trip-status-badge')), findsOneWidget);
+    expect(find.text('Starts in 2 days'), findsOneWidget);
+    final statusBadge = tester.widget<Container>(
+      find.byKey(const ValueKey('trip-status-badge')));
+    expect((statusBadge.decoration! as BoxDecoration).borderRadius,
+      BorderRadius.circular(999));
     expect(find.byKey(const ValueKey('overview-reservations-warning')), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.ensureVisible(find.text('View all'));
