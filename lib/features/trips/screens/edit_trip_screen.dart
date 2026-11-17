@@ -667,6 +667,10 @@ class _EditTripScreenState extends State<EditTripScreen> {
                   padding: const EdgeInsets.fromLTRB(12, 8, 8, 9),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [
+                      SizedBox(width: 27, child: Text(
+                        '${i + 1}'.padLeft(2, '0'),
+                        style: const TextStyle(color: TripUiStyle.muted,
+                          fontWeight: FontWeight.w600, fontSize: 12))),
                       Expanded(child: Text(cities[i].displayName,
                         maxLines: 1, overflow: TextOverflow.ellipsis,
                         style: const TextStyle(color: darkTeal,
