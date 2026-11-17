@@ -284,24 +284,48 @@ class _EditTripScreenState extends State<EditTripScreen> {
     }
   }
 
-  void _reorderCity(int oldIndex, int newIndex) {
-    if (_isSaving) return;
+  bool _canPlaceCityAt(int from, int to) {
     final cities = _routeCities;
-    // onReorderItem already supplies an adjusted destination index.
-    if (newIndex == oldIndex || newIndex < 0 || newIndex >= cities.length ||
-        !_canMoveCity(oldIndex, newIndex)) {
-      return;
+    if (_isSaving || from == to || from < 0 || to < 0 ||
+        from >= cities.length || to >= cities.length ||
+        !_canMoveCity(from, to)) {
+      return false;
     }
-    // Locked/visited cities cannot be crossed by dragging future stays.
-    final first = oldIndex < newIndex ? oldIndex : newIndex;
-    final last = oldIndex > newIndex ? oldIndex : newIndex;
-    for (var i = first; i <= last; i++) {
-      if (!_canReplaceCity(i)) return;
+    // The current/completed city prefix must remain in its original order.
+    final first = from < to ? from : to;
+    final last = from > to ? from : to;
+    for (var index = first; index <= last; index++) {
+      if (!_canReplaceCity(index)) return false;
     }
-    final city = cities.removeAt(oldIndex);
-    cities.insert(newIndex, city);
-    _setRoute(cities, balance: false, focus: newIndex);
+    return true;
   }
+
+  void _moveCityTo(int from, int to) {
+    if (!_canPlaceCityAt(from, to)) return;
+    final cities = _routeCities;
+    final selected = cities.removeAt(from);
+    cities.insert(to, selected);
+    // Preserve each city's days and the existing custom-title behavior.
+    _setRoute(cities, balance: false, focus: to);
+  }
+
+  Widget _smallCounterButton({
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback? onPressed,
+  }) => IconButton.outlined(
+    tooltip: tooltip,
+    onPressed: onPressed,
+    constraints: const BoxConstraints.tightFor(width: 30, height: 30),
+    padding: EdgeInsets.zero,
+    iconSize: 15,
+    visualDensity: VisualDensity.compact,
+    style: IconButton.styleFrom(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      side: const BorderSide(color: TripUiStyle.border),
+    ),
+    icon: Icon(icon),
+  );
 
   String get _automaticTitle => Trip.automaticTitle(
         _destinationController.text,
