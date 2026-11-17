@@ -103,8 +103,14 @@ class TripCityOverview extends StatelessWidget {
                       color: _muted, size: 19),
                   ]),
                   const SizedBox(height: 3),
-                  Text('$daysLabel · $dateRange',
-                    style: const TextStyle(color: _muted, fontSize: 12)),
+                  Row(children: [
+                    Text(daysLabel,
+                      style: const TextStyle(color: _muted, fontSize: 12)),
+                    const SizedBox(width: 6),
+                    Expanded(child: Text('· $dateRange', maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: _muted, fontSize: 12))),
+                  ]),
                   if (stops != null) ...[
                     const SizedBox(height: 5),
                     Text('$stops ${stops == 1 ? 'planned place' : 'planned places'}',
