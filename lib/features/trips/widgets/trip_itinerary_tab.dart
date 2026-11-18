@@ -11,7 +11,7 @@ import '../models/itinerary_activity.dart';
 import '../models/intercity_leg.dart';
 import '../models/trip.dart';
 import '../models/trip_city_schedule.dart';
-import '../screens/archived_trip_activities_screen.dart';
+import 'trip_archived_activities_section.dart';
 import '../screens/ai_replanning_screen.dart';
 import '../screens/whole_trip_replanning_screen.dart';
 import '../services/ai_replanning_service.dart';
@@ -385,20 +385,13 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
     );
   }
 
-  Future<void> _openArchivedActivities() async {
-    final restoredDay = await Navigator.push<DateTime>(
-      context,
-      MaterialPageRoute(builder: (_) => ArchivedTripActivitiesScreen(trip: widget.trip)),
-    );
-    if (!mounted || restoredDay == null) return;
+  void _onArchivedActivityRestored(DateTime restoredDay) {
+    if (!mounted) return;
     setState(() {
       _selectedDate = _validDay(restoredDay);
       _clearRouteCache();
     });
     widget.onDaySelected?.call(_selectedDate);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Activity restored to your itinerary.')),
-    );
   }
 
   Future<void> _openPlanner() async {
@@ -1149,15 +1142,10 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                     ],
                     if (snapshot.hasData && !snapshot.hasError)
                       SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(18, 16, 18, 0),
-                          child: Center(
-                            child: TextButton.icon(
-                              onPressed: _openArchivedActivities,
-                              icon: const Icon(Icons.archive_outlined, size: 18),
-                              label: const Text('Archived activities'),
-                            ),
-                          ),
+                        child: TripArchivedActivitiesSection(
+                          key: ValueKey('itinerary-archive-${widget.trip.id}'),
+                          trip: widget.trip,
+                          onRestored: _onArchivedActivityRestored,
                         ),
                       ),
                     SliverToBoxAdapter(
