@@ -1128,93 +1128,181 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
 
   Widget _travelersPage() {
     return ListView(
-      padding: const EdgeInsets.fromLTRB(22, 0, 22, 30),
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 30),
       children: [
-        _title('Invite your\ntripmates',
-            description:
-                'Plan a trip with friends and keep everyone in one place.'),
+        _title('Travel better together',
+          description: 'Choose your group size and invite your tripmates in one place.'),
         Container(
-          padding: const EdgeInsets.all(23),
+          padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.75),
-            border: Border.all(color: Colors.white, width: 2),
-            borderRadius: BorderRadius.circular(22),
+            color: Colors.white,
+            border: Border.all(color: const Color(0xFFDCE8ED)),
+            borderRadius: BorderRadius.circular(18),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Tripmates',
-                style: TextStyle(
-                  color: darkTeal,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 21,
-                ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Container(
+                padding: const EdgeInsets.all(9),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE7F4F6),
+                  borderRadius: BorderRadius.circular(11)),
+                child: const Icon(Icons.groups_2_outlined,
+                  color: teal, size: 21),
               ),
-              const SizedBox(height: 10),
-              const Text(
-                'How many people will be traveling, including you?',
-                style: TextStyle(color: muted, height: 1.5),
-              ),
-              const SizedBox(height: 22),
-              Row(
+              const SizedBox(width: 10),
+              const Expanded(child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.people_outline_rounded,
-                      color: teal, size: 26),
-                  const Spacer(),
-                  IconButton.outlined(
-                    onPressed: _travelers > 1
-                        ? () => setState(() => _travelers--)
-                        : null,
-                    icon: const Icon(Icons.remove),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 18),
-                    child: Text(
-                      '$_travelers',
-                      style: const TextStyle(
-                        color: darkTeal,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 22,
-                      ),
-                    ),
-                  ),
-                  IconButton.outlined(
-                    onPressed: _travelers < 20
-                        ? () => setState(() => _travelers++)
-                        : null,
-                    icon: const Icon(Icons.add),
-                  ),
+                  Text('Travelers', style: TextStyle(color: darkTeal,
+                    fontSize: 15, fontWeight: FontWeight.w800)),
+                  SizedBox(height: 3),
+                  Text('Including you', style: TextStyle(
+                    color: muted, fontSize: 11)),
                 ],
+              )),
+              IconButton.outlined(
+                key: const ValueKey('create-trip-travelers-minus'),
+                tooltip: 'Fewer travelers',
+                onPressed: _travelers > _queuedInvitations.length + 1
+                  ? () => setState(() => _travelers--) : null,
+                constraints: const BoxConstraints.tightFor(
+                  width: 32, height: 32),
+                padding: EdgeInsets.zero,
+                iconSize: 17,
+                style: IconButton.styleFrom(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(9))),
+                icon: const Icon(Icons.remove_rounded),
               ),
-              const SizedBox(height: 24),
-              const Divider(),
+              SizedBox(
+                width: 37,
+                child: Text('$_travelers', textAlign: TextAlign.center,
+                  style: const TextStyle(color: darkTeal,
+                    fontSize: 17, fontWeight: FontWeight.w800))),
+              IconButton.outlined(
+                key: const ValueKey('create-trip-travelers-plus'),
+                tooltip: 'More travelers',
+                onPressed: _travelers < 20
+                  ? () => setState(() => _travelers++) : null,
+                constraints: const BoxConstraints.tightFor(
+                  width: 32, height: 32),
+                padding: EdgeInsets.zero,
+                iconSize: 17,
+                style: IconButton.styleFrom(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(9))),
+                icon: const Icon(Icons.add_rounded),
+              ),
+            ]),
+            const SizedBox(height: 16),
+            const Divider(height: 1, color: Color(0xFFDCE8ED)),
+            const SizedBox(height: 17),
+            const Row(children: [
+              Icon(Icons.mail_outline_rounded, color: teal, size: 19),
+              SizedBox(width: 8),
+              Text('Invite tripmates', style: TextStyle(
+                color: darkTeal, fontSize: 15,
+                fontWeight: FontWeight.w800)),
+            ]),
+            const SizedBox(height: 8),
+            const Text(
+              'Add the email connected to their Waypoint account. '
+              'Invitations will be created when your trip is saved.',
+              style: TextStyle(color: muted, fontSize: 12, height: 1.4)),
+            const SizedBox(height: 16),
+            Row(children: [
+              Expanded(child: TextField(
+                key: const ValueKey('create-trip-invite-email'),
+                controller: _inviteEmailController,
+                keyboardType: TextInputType.emailAddress,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _queueInviteEmail(),
+                onChanged: (_) {
+                  if (_inviteEmailInvalid) {
+                    setState(() => _inviteEmailInvalid = false);
+                  }
+                },
+                decoration: InputDecoration(
+                  labelText: 'Email address',
+                  floatingLabelBehavior: FloatingLabelBehavior.always,
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12, vertical: 12),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(11)),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(11),
+                    borderSide: BorderSide(
+                      color: _inviteEmailInvalid
+                        ? const Color(0xFFD83232)
+                        : const Color(0xFFDCE8ED),
+                      width: _inviteEmailInvalid ? 1.6 : 1)),
+                  errorText: _inviteEmailInvalid
+                    ? 'Enter a valid, new email' : null,
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(11),
+                    borderSide: const BorderSide(color: teal, width: 1.4)),
+                ),
+              )),
+              const SizedBox(width: 9),
+              FilledButton(
+                onPressed: () => _queueInviteEmail(),
+                style: FilledButton.styleFrom(
+                  backgroundColor: teal,
+                  minimumSize: const Size(0, 43),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(11))),
+                child: const Text('Add'),
+              ),
+            ]),
+            const SizedBox(height: 13),
+            Row(children: [
+              const Text('Trip access', style: TextStyle(
+                color: muted, fontSize: 12,
+                fontWeight: FontWeight.w600)),
+              const Spacer(),
+              ChoiceChip(
+                label: const Text('Can edit'),
+                selected: _inviteRole == 'edit',
+                onSelected: (_) => setState(() => _inviteRole = 'edit'),
+                visualDensity: VisualDensity.compact,
+                showCheckmark: false,
+                selectedColor: const Color(0xFFDCEFF1),
+                labelStyle: const TextStyle(fontSize: 11),
+              ),
+              const SizedBox(width: 6),
+              ChoiceChip(
+                label: const Text('View only'),
+                selected: _inviteRole == 'view',
+                onSelected: (_) => setState(() => _inviteRole = 'view'),
+                visualDensity: VisualDensity.compact,
+                showCheckmark: false,
+                selectedColor: const Color(0xFFDCEFF1),
+                labelStyle: const TextStyle(fontSize: 11),
+              ),
+            ]),
+            if (_queuedInvitations.isNotEmpty) ...[
               const SizedBox(height: 13),
-              const Row(
+              Wrap(
+                spacing: 7, runSpacing: 7,
                 children: [
-                  Icon(Icons.lock_outline_rounded, color: teal),
-                  SizedBox(width: 11),
-                  Text(
-                    'Private trip',
-                    style: TextStyle(
-                      color: darkTeal,
-                      fontWeight: FontWeight.w800,
+                  for (final invite in _queuedInvitations)
+                    InputChip(
+                      label: Text(invite.email,
+                        style: const TextStyle(fontSize: 11)),
+                      tooltip: invite.role == 'edit'
+                        ? 'Can edit the trip' : 'View only',
+                      visualDensity: VisualDensity.compact,
+                      backgroundColor: const Color(0xFFF0F7FA),
+                      side: const BorderSide(color: Color(0xFFDCE8ED)),
+                      onDeleted: () => setState(
+                        () => _queuedInvitations.remove(invite)),
                     ),
-                  ),
                 ],
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Only your account can manage this trip for now. '
-                'Invitations and shared editing will be added with collaboration.',
-                style: TextStyle(
-                  color: muted,
-                  fontSize: 12,
-                  height: 1.45,
-                ),
               ),
             ],
-          ),
+          ]),
         ),
       ],
     );
