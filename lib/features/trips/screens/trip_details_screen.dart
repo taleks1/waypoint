@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/services.dart';
+import '../../../shared/widgets/waypoint_action_dialog.dart';
 
 import '../../explore/screens/explore_screen.dart';
 import '../models/trip.dart';
@@ -141,22 +142,17 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     if (!trip.isOwner) return;
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        scrollable: true,
-        title: const Text('Delete trip?'),
-        content: Text(
-          'Are you sure you want to delete ${trip.displayTitle}?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Delete'),
-          ),
-        ],
+      builder: (dialogContext) => WaypointActionDialog(
+        key: const ValueKey('delete-trip-dialog'),
+        icon: Icons.delete_forever_outlined,
+        destructive: true,
+        title: 'Delete this trip?',
+        description: 'Delete "${trip.displayTitle}" permanently? '
+          'Your itinerary and shared trip information will be removed. '
+          'This action cannot be undone.',
+        primaryLabel: 'Delete trip',
+        onCancel: () => Navigator.pop(dialogContext, false),
+        onConfirm: () => Navigator.pop(dialogContext, true),
       ),
     );
 
