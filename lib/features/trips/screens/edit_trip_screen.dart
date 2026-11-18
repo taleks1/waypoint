@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../../shared/widgets/waypoint_action_dialog.dart';
 
 import '../models/trip.dart';
 import '../models/trip_city_schedule.dart';
@@ -453,18 +454,23 @@ class _EditTripScreenState extends State<EditTripScreen> {
     if (destinationChanged || datesChanged) {
       final confirmed = await showDialog<bool>(
         context: context,
-        builder: (dialogContext) => AlertDialog(
-          scrollable: true,
-          title: Text(destinationChanged ? 'Change trip destination?' : 'Change trip dates?'),
-          content: Text(
-            destinationChanged
-                ? 'Your old non-booking activities will move to Archived activities. A new itinerary will be generated automatically using places from the new city. If verified places cannot be loaded, the trip will stay unchanged. Reservations and recorded expenses keep their original details.'
-                : 'Unvisited planned activities will move to the same day number in the new date range. Activities outside the new dates will be archived. Visited activities keep their original dates. Confirmed bookings, saved offers and expenses will not be rescheduled.',
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Save changes')),
-          ],
+        builder: (dialogContext) => WaypointActionDialog(
+          icon: destinationChanged
+            ? Icons.edit_location_alt_outlined : Icons.event_repeat_rounded,
+          title: destinationChanged
+            ? 'Change trip destination?' : 'Change trip dates?',
+          description: destinationChanged
+            ? 'Your old non-booking activities will move to Archived activities. '
+              'A new itinerary will be generated using places from the new city. '
+              'If verified places are unavailable, the trip stays unchanged. '
+              'Reservations and expenses keep their original details.'
+            : 'Unvisited activities will move to the same day number '
+              'in the new date range. Activities outside the dates will be '
+              'archived. Visited activities keep their original dates. '
+              'Confirmed bookings and expenses will not be rescheduled.',
+          primaryLabel: 'Save changes',
+          onCancel: () => Navigator.pop(dialogContext, false),
+          onConfirm: () => Navigator.pop(dialogContext, true),
         ),
       );
       if (!mounted || confirmed != true) return;
