@@ -7,6 +7,7 @@ import '../services/profile_push_service.dart';
 import '../services/profile_service.dart';
 import '../widgets/profile_settings_style.dart';
 import '../widgets/contact_phone_field.dart';
+import '../../../shared/widgets/waypoint_action_dialog.dart';
 
 String _errorMessage(Object error) {
   if (error is FirebaseAuthException) {
@@ -466,61 +467,15 @@ class _DeleteDialogFrame extends StatelessWidget {
   final VoidCallback? onConfirm;
 
   @override
-  Widget build(BuildContext context) {
-    return Dialog(
-      backgroundColor: Colors.white,
-      surfaceTintColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 400),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(child: Container(
-                width: 56, height: 56,
-                decoration: const BoxDecoration(
-                  color: _deleteSoft, shape: BoxShape.circle),
-                child: Icon(icon, color: _deleteRed, size: 27),
-              )),
-              const SizedBox(height: 18),
-              Text(title, textAlign: TextAlign.center, style: const TextStyle(
-                color: profileDark, fontWeight: FontWeight.w800, fontSize: 22)),
-              const SizedBox(height: 12),
-              ...children,
-              const SizedBox(height: 24),
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: _deleteRed,
-                  foregroundColor: Colors.white,
-                  disabledBackgroundColor: const Color(0xFFE9EDF0),
-                  disabledForegroundColor: const Color(0xFF89949B),
-                  minimumSize: const Size.fromHeight(50),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14)),
-                ),
-                onPressed: onConfirm,
-                child: Text(primaryLabel,
-                  style: const TextStyle(fontWeight: FontWeight.w700)),
-              ),
-              const SizedBox(height: 6),
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                style: TextButton.styleFrom(
-                  foregroundColor: profileMuted,
-                  minimumSize: const Size.fromHeight(44)),
-                child: const Text('Cancel',
-                  style: TextStyle(fontWeight: FontWeight.w600)),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => WaypointActionDialog(
+    key: const ValueKey('account-deletion-dialog'),
+    icon: icon,
+    title: title,
+    primaryLabel: primaryLabel,
+    destructive: true,
+    onConfirm: onConfirm,
+    children: children,
+  );
 }
 
 InputDecoration _deleteInputDecoration({Widget? suffix, String? errorText}) => InputDecoration(
