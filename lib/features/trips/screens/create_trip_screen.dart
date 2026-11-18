@@ -1442,7 +1442,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
         const SizedBox(width: 8),
         Expanded(child: Text(
           'Up to $_placeLimit places for your $_tripDays-day trip. '
-          'Actual stops depend on travel times and opening hours.',
+          'This is a planning target, and you can adjust each day later.',
           style: const TextStyle(
             color: muted, fontSize: 12, height: 1.5),
         )),
