@@ -34,6 +34,7 @@ class TripTimelinePlaceCard extends StatelessWidget {
   Widget build(BuildContext context) => LivePlaceData(
     key: ValueKey(activity.id), name: activity.title, latitude: activity.latitude,
     longitude: activity.longitude, address: activity.address ?? '',
+    googlePlaceId: activity.googlePlaceId,
     active: active && activity.reservationId == null,
     builder: (context, details, photoDetails) => _buildCard(context, details, photoDetails),
   );
@@ -42,7 +43,16 @@ class TripTimelinePlaceCard extends StatelessWidget {
       Future<Map<String, dynamic>?>? photoDetails) {
     final imageUrl = activity.imageUrl?.trim() ?? '';
     final displayCost = cost;
-    return Container(
+    return FutureBuilder<Map<String, dynamic>?>(
+      future: details,
+      builder: (context, snapshot) {
+        final current = snapshot.data;
+        final liveName = current?['name']?.toString().trim() ?? '';
+        final liveAddress = current?['address']?.toString().trim() ?? '';
+        final shownTitle = liveName.isNotEmpty ? liveName : activity.title;
+        final shownAddress = liveAddress.isNotEmpty
+          ? liveAddress : (activity.address ?? '');
+        return Container(
       margin: EdgeInsets.symmetric(horizontal: horizontalInset, vertical: 4),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -98,7 +108,7 @@ class TripTimelinePlaceCard extends StatelessWidget {
                     Expanded(child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(activity.title, maxLines: 2,
+                        Text(shownTitle, maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             color: darkTeal, fontSize: 14,
@@ -145,6 +155,16 @@ class TripTimelinePlaceCard extends StatelessWidget {
                 const Divider(height: 1, color: Color(0xFFE0E8EC)),
                 const SizedBox(height: 7),
                 LivePlaceRating(details: details),
+                if (shownAddress.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Icon(Icons.location_on_outlined,
+                      size: 15, color: muted),
+                    const SizedBox(width: 6),
+                    Expanded(child: Text(shownAddress,
+                      style: const TextStyle(color: muted, fontSize: 12))),
+                  ]),
+                ],
                 if (activity.reservationId == null) ...[
                   const SizedBox(height: 6),
                   Row(crossAxisAlignment: CrossAxisAlignment.start,
@@ -179,6 +199,8 @@ class TripTimelinePlaceCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+      },
     );
   }
 }
