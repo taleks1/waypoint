@@ -22,7 +22,11 @@ void main() {
     await tester.pumpWidget(const MaterialApp(
       home: Scaffold(body: TripPlanningIllustration(animated: true)),
     ));
+    await tester.pump(const Duration(milliseconds: 100));
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
     expect(tester.takeException(), isNull);
+
+    // Remove the indeterminate progress ticker before ending the widget test.
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 }
