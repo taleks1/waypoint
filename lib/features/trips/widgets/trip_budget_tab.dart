@@ -168,41 +168,37 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
 
     final result = await showDialog<double>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Planned trip budget'),
-        content: Form(
-          key: formKey,
-          child: TextFormField(
-            initialValue: initialValue,
-            autofocus: true,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: InputDecoration(
-              labelText: 'Budget ($currency)',
+      builder: (dialogContext) => WaypointActionDialog(
+        title: 'Planned trip budget',
+        description: 'Set the total amount for this trip.',
+        icon: Icons.account_balance_wallet_outlined,
+        primaryLabel: 'Save',
+        onConfirm: () {
+          if (formKey.currentState?.validate() != true) {
+            return;
+          }
+          final amount = parseAmount(input);
+          if (amount != null) {
+            Navigator.pop(dialogContext, amount);
+          }
+        },
+        children: [
+          Form(
+            key: formKey,
+            child: TextFormField(
+              initialValue: initialValue,
+              autofocus: true,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: InputDecoration(labelText: 'Budget ($currency)'),
+              onChanged: (value) => input = value,
+              validator: (value) {
+                final amount = parseAmount(value ?? '');
+                if (amount == null || amount < 0 || !amount.isFinite) {
+                  return 'Enter a valid amount.';
+                }
+                return null;
+              },
             ),
-            onChanged: (value) => input = value,
-            validator: (value) {
-              final amount = parseAmount(value ?? '');
-              if (amount == null || amount < 0 || !amount.isFinite) {
-                return 'Enter a valid amount.';
-              }
-              return null;
-            },
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (formKey.currentState?.validate() != true) return;
-              final amount = parseAmount(input);
-              if (amount != null) {
-                Navigator.pop(dialogContext, amount);
-              }
-            },
-            child: const Text('Save'),
           ),
         ],
       ),
@@ -961,13 +957,20 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
     double? amount() => double.tryParse(input.trim().replaceAll(',', '.'));
     final result = await showDialog<double>(
       context: context,
-      builder: (dialog) => AlertDialog(
-        title: const Text('My budget'),
-        content: Form(key: key, child: Column(mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Only you can see this limit. Enter 0 to remove it.'),
-            const SizedBox(height: 12),
-            TextFormField(
+      builder: (dialog) => WaypointActionDialog(
+        title: 'My budget',
+        description: 'Only you can see this limit. Enter 0 to remove it.',
+        icon: Icons.savings_outlined,
+        primaryLabel: 'Save',
+        onConfirm: () {
+          if (key.currentState?.validate() == true) {
+            Navigator.pop(dialog, amount());
+          }
+        },
+        children: [
+          Form(
+            key: key,
+            child: TextFormField(
               initialValue: input,
               autofocus: true,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -975,18 +978,12 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
               onChanged: (value) => input = value,
               validator: (_) {
                 final value = amount();
-                return value == null || !value.isFinite || value < 0 || value > 1000000000
+                return value == null || !value.isFinite ||
+                    value < 0 || value > 1000000000
                   ? 'Enter a valid budget.' : null;
               },
             ),
-          ])),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('Cancel')),
-          FilledButton(onPressed: () {
-            if (key.currentState?.validate() == true) {
-              Navigator.pop(dialog, amount());
-            }
-          }, child: const Text('Save')),
+          ),
         ],
       ),
     );
