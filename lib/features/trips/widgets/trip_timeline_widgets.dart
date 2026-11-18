@@ -78,25 +78,21 @@ class TripTimelinePlaceCard extends StatelessWidget {
                           width: 76, height: 76,
                         ),
                       ),
-                      Positioned(
-                        left: 3, bottom: 3,
-                        child: Container(
-                          width: 23, height: 23,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: activity.visited
-                              ? const Color(0xFF16425B) : teal,
-                            borderRadius: BorderRadius.circular(7),
-                            border: Border.all(color: Colors.white, width: 1.5),
+                      if (activity.visited)
+                        Positioned(
+                          left: 3, bottom: 3,
+                          child: Container(
+                            width: 23, height: 23,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: darkTeal,
+                              borderRadius: BorderRadius.circular(7),
+                              border: Border.all(color: Colors.white, width: 1.5),
+                            ),
+                            child: const Icon(Icons.check_rounded,
+                              size: 15, color: Colors.white),
                           ),
-                          child: activity.visited
-                            ? const Icon(Icons.check_rounded,
-                                size: 15, color: Colors.white)
-                            : Text('${index + 1}', style: const TextStyle(
-                                color: Colors.white, fontSize: 11,
-                                fontWeight: FontWeight.w800)),
                         ),
-                      ),
                     ]),
                     const SizedBox(width: 11),
                     Expanded(child: Column(
