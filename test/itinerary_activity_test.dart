@@ -10,6 +10,19 @@ void main() {
     'date': Timestamp.fromDate(date),
   };
 
+  test('Google-only activity stores Place ID but not fetched content', () {
+    final activity = ItineraryActivity(
+      id: 'google', title: 'Google place',
+      time: '', date: date, description: '', googlePlaceId: 'ChIJ123',
+    );
+    final stored = activity.toMap();
+    expect(stored['googlePlaceId'], 'ChIJ123');
+    expect(stored['latitude'], isNull);
+    expect(stored['imageUrl'], isNull);
+    expect(ItineraryActivity.fromMap('google', stored).googlePlaceId,
+      'ChIJ123');
+  });
+
   test('legacy automatic times become order only', () {
     final first = ItineraryActivity.fromMap('a', legacy('09:00'));
     final second = ItineraryActivity.fromMap('b', legacy('10:15'));
