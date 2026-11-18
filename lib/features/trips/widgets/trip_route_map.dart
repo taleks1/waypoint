@@ -63,6 +63,7 @@ class _TripRouteMapState extends State<TripRouteMap> {
   void initState() {
     super.initState();
     _routePreferences = widget.routePreferences ?? TripRoutePreferences();
+    _routePreferences.loadForTrip(widget.trip.id);
     _routePreferences.addListener(_onTransportChanged);
     _expensesStream = FirebaseFirestore.instance.collection('trips').doc(trip.id).collection('expenses').snapshots();
     _activitiesStream = ItineraryService().getActivities(trip.id);
