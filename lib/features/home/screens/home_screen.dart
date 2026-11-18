@@ -18,6 +18,7 @@ import '../../trips/widgets/trip_preview_card.dart';
 import 'profile_screen.dart';
 import '../services/profile_service.dart';
 import '../services/profile_push_service.dart';
+import '../widgets/profile_avatar.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -56,6 +57,18 @@ class _HomeScreenState extends State<HomeScreen> {
       'United States',
       'https://images.unsplash.com/photo-1485871981521-5b1fd3805eee?w=700',
     ),
+    ('Paris', 'France',
+      'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?w=700'),
+    ('Rome', 'Italy',
+      'https://images.unsplash.com/photo-1552832230-c0197dd311b5?w=700'),
+    ('Tokyo', 'Japan',
+      'https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?w=700'),
+    ('London', 'United Kingdom',
+      'https://images.unsplash.com/photo-1513635269975-59663e0ac1ad?w=700'),
+    ('Amsterdam', 'Netherlands',
+      'https://images.unsplash.com/photo-1534351590666-13e3e30e4e24?w=700'),
+    ('Dubai', 'United Arab Emirates',
+      'https://images.unsplash.com/photo-1512453979798-5ea266f8880c?w=700'),
   ];
 
   @override
@@ -252,9 +265,17 @@ class _HomeScreenState extends State<HomeScreen> {
                     selectedIcon: Icon(Icons.favorite_rounded),
                     label: 'Saved',
                   ),
-                  const NavigationDestination(
-                    icon: Icon(Icons.person_outline_rounded),
-                    selectedIcon: Icon(Icons.person_rounded),
+                  NavigationDestination(
+                    icon: ProfileAvatar(
+                      profile: profile ?? {},
+                      user: FirebaseAuth.instance.currentUser,
+                      size: 30,
+                    ),
+                    selectedIcon: ProfileAvatar(
+                      profile: profile ?? {},
+                      user: FirebaseAuth.instance.currentUser,
+                      size: 32,
+                    ),
                     label: 'Profile',
                   ),
                 ],
@@ -285,21 +306,17 @@ class _HomeScreenState extends State<HomeScreen> {
         const SizedBox(height: 28),
         _sectionHeader('Popular destinations'),
         const SizedBox(height: 13),
+        _destinationPreviews(),
         FutureBuilder<List<GoogleTopPlace>>(
           future: _popularPlaces,
           builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const SizedBox(height: 180, child: Center(child: CircularProgressIndicator()));
-            }
             final places = snapshot.data;
-            if (places != null && places.isNotEmpty) return _googleDestinations(places);
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Suggested destinations', style: TextStyle(color: darkTeal, fontSize: 12)),
-                const SizedBox(height: 8),
-                _destinationPreviews(),
-              ],
+            if (places == null || places.isEmpty) {
+              return const SizedBox.shrink();
+            }
+            return Padding(
+              padding: const EdgeInsets.only(top: 22),
+              child: _googleDestinations(places),
             );
           },
         ),
@@ -353,24 +370,9 @@ class _HomeScreenState extends State<HomeScreen> {
             stream: _profileStream,
             builder: (context, snapshot) {
               final data = snapshot.data?.data() ?? {};
-              final bytes = data['photoBytes'];
-              final url = data.containsKey('photoUrl')
-                  ? data['photoUrl']?.toString() ?? '' : user?.photoURL ?? '';
-              final name = (data['name']?.toString() ?? user?.displayName ?? '').trim();
-              final parts = name.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
-              final initials = parts.isEmpty ? 'W' : (parts.length == 1
-                  ? parts.first[0] : '${parts.first[0]}${parts.last[0]}').toUpperCase();
-              return ClipOval(child: SizedBox(width: 46, height: 46,
-                child: Stack(fit: StackFit.expand, children: [
-                  ColoredBox(color: teal.withValues(alpha: 0.12),
-                    child: Center(child: Text(initials, style: const TextStyle(
-                      color: teal, fontSize: 19, fontWeight: FontWeight.w800)))),
-                  if (bytes is Blob)
-                    Image.memory(bytes.bytes, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink())
-                  else if (url.isNotEmpty)
-                    Image.network(url, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink()),
-                ]),
-              ));
+              return ProfileAvatar(
+                profile: data, user: user, size: 46,
+              );
             },
           ),
         ),
@@ -642,7 +644,7 @@ class _HomeScreenState extends State<HomeScreen> {
         final trips = snapshot.data ?? <Trip>[];
 
         return SizedBox(
-          height: 178,
+          height: 196,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: _destinations.length,
@@ -651,9 +653,9 @@ class _HomeScreenState extends State<HomeScreen> {
               final destination = _destinations[index];
 
               return SizedBox(
-                width: 155,
+                width: 166,
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(20),
                   child: Material(
                     color: darkTeal,
                     child: InkWell(
