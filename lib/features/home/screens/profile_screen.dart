@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/waypoint_action_dialog.dart';
 
 import '../../auth/screens/login_screen.dart';
 import '../services/profile_service.dart';
@@ -116,11 +117,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _confirmLogout() async {
-    final yes = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
-      title: const Text('Log out?'), content: const Text('You can sign in again at any time.'),
-      actions: [TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Log out'))],
-    ));
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => WaypointActionDialog(
+        icon: Icons.logout_rounded,
+        title: 'Log out of Waypoint?',
+        description: 'Your trips and saved places will be here '
+          'when you sign in again.',
+        primaryLabel: 'Log out',
+        onCancel: () => Navigator.pop(dialog, false),
+        onConfirm: () => Navigator.pop(dialog, true),
+      ),
+    );
     if (yes != true || !mounted) return;
     await _run(() async {
       await _service.logout();
