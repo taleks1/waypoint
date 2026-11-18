@@ -778,7 +778,7 @@ class _EditTripScreenState extends State<EditTripScreen> {
   );
 
   Widget _sectionCard(List<Widget> children) => Container(
-    padding: const EdgeInsets.all(16),
+    padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
     decoration: TripUiStyle.card(),
     child: Column(
       mainAxisSize: MainAxisSize.min,
@@ -844,7 +844,6 @@ class _EditTripScreenState extends State<EditTripScreen> {
               style: TextStyle(color: TripUiStyle.muted, fontSize: 13)),
             const SizedBox(height: 23),
 
-            _sectionTitle('Trip name'),
             _sectionCard([
               TextFormField(
                 controller: _titleController,
@@ -878,7 +877,7 @@ class _EditTripScreenState extends State<EditTripScreen> {
                         children: [
                           const Text('Selected city', style: TextStyle(
                             color: TripUiStyle.muted, fontSize: 12)),
-                          const SizedBox(height: 5),
+                          const SizedBox(height: 8),
                           Text(_focusedDestination?.displayName ??
                               _destinationController.text,
                             maxLines: 2, overflow: TextOverflow.ellipsis,

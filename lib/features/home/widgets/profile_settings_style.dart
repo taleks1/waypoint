@@ -78,7 +78,7 @@ class ProfileSettingsScaffold extends StatelessWidget {
 }
 
 class ProfileCard extends StatelessWidget {
-  const ProfileCard({super.key, required this.child, this.padding = const EdgeInsets.all(20)});
+  const ProfileCard({super.key, required this.child, this.padding = WaypointFormStyle.cardPadding});
   final Widget child;
   final EdgeInsetsGeometry padding;
   @override

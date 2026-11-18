@@ -219,7 +219,7 @@ class _TripTravelSearchScreenState extends State<TripTravelSearchScreen> {
         child: Text(title, style: const TextStyle(color: _dark, fontWeight: FontWeight.w800, fontSize: 17)),
       ),
       Container(
-        padding: const EdgeInsets.all(15),
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: _border)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
       ),
@@ -285,7 +285,7 @@ class _TripTravelSearchScreenState extends State<TripTravelSearchScreen> {
     ]),
     const SizedBox(height: 12),
     _airportField(_origin, 'From', Icons.flight_takeoff_rounded),
-    const SizedBox(height: 8),
+    const SizedBox(height: 18),
     _airportField(_destination, 'To', Icons.flight_land_rounded),
     Text('Trip destination: ${widget.trip.destination}. Choose any airport or metropolitan city from the worldwide list.',
       style: const TextStyle(color: _muted, fontSize: 12, height: 1.4)),

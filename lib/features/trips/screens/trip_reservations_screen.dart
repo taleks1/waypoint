@@ -885,7 +885,7 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
   };
 
   Widget _placeNameField(ReservationPlaceKind kind, String label) => Padding(
-    padding: const EdgeInsets.only(bottom: 13),
+    padding: const EdgeInsets.only(bottom: 18),
     child: ReservationPlaceAutocompleteField(
       key: ValueKey('reservation-place-${_type.name}'),
       controller: _title, trip: widget.trip, date: _date, kind: kind,
@@ -994,7 +994,7 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
     String? hint, bool isRequired = false, int max = 300, int lines = 1, bool url = false,
     ValueChanged<String>? onChanged,
   }) => Padding(
-    padding: const EdgeInsets.only(bottom: 13),
+    padding: const EdgeInsets.only(bottom: 18),
     child: TextFormField(
       controller: controller, enabled: !_saving && !_importing, maxLines: lines,
       onChanged: onChanged,
@@ -1019,7 +1019,7 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
         child: Text(title, style: const TextStyle(color: _dark, fontSize: 17, fontWeight: FontWeight.w800)),
       ),
       Container(
-        padding: const EdgeInsets.all(15),
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 16),
         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: _border)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
       ),
@@ -1029,7 +1029,7 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
   Widget _pickerField(String label, String value, String hint, IconData icon,
       VoidCallback onTap, {VoidCallback? clear, bool compact = false,
       String? error}) => Padding(
-    padding: const EdgeInsets.only(bottom: 10),
+    padding: const EdgeInsets.only(bottom: 18),
     child: InkWell(
       borderRadius: BorderRadius.circular(13),
       onTap: _saving || _importing ? null : onTap,
@@ -1039,7 +1039,7 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
           prefixIcon: compact ? null : Icon(icon, color: _teal, size: 18),
           prefixIconConstraints: const BoxConstraints(minWidth: 32),
           suffixIconConstraints: const BoxConstraints(minWidth: 32),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
+          contentPadding: const EdgeInsets.fromLTRB(0, 14, 0, 9),
           suffixIcon: clear == null
               ? const Icon(Icons.expand_more_rounded, color: _teal)
               : IconButton(tooltip: 'Clear $label', onPressed: _saving || _importing ? null : clear,

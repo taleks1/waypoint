@@ -13,7 +13,10 @@ abstract final class WaypointFormStyle {
   static const floatingLabel = TextStyle(
     color: muted, fontSize: 16, fontWeight: FontWeight.w500,
   );
-  static const padding = EdgeInsets.fromLTRB(0, 16, 0, 4);
+  // Keep the value close to the underline without crowding either edge.
+  static const padding = EdgeInsets.fromLTRB(0, 14, 0, 9);
+  static const cardPadding = EdgeInsets.fromLTRB(18, 12, 18, 18);
+  static const fieldGap = 20.0;
   static const normalBorder = UnderlineInputBorder(
     borderSide: BorderSide(color: line),
   );
