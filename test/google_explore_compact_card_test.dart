@@ -52,6 +52,7 @@ void main() {
                 'latitude': 41.9, 'longitude': 12.5, 'rating': 4.7, 'ratingCount': 100,
                 'address': 'An unusually long street address in the city'},
               category: 'Attractions',
+              locationLabel: 'Rome, Italy',
               loadPhoto: () async => null,
               onAdd: () async {},
             ),
@@ -60,6 +61,7 @@ void main() {
       ))));
       await tester.pumpAndSettle();
       expect(find.text('Google Maps'), findsOneWidget);
+      expect(find.text('Rome, Italy'), findsOneWidget);
       expect(find.text('View details'), findsOneWidget);
       expect(find.byTooltip('Add to itinerary'), findsOneWidget);
       expect(tester.takeException(), isNull);
