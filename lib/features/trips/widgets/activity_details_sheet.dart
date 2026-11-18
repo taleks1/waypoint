@@ -116,7 +116,7 @@ class _ActivityDetailsSheetState extends State<_ActivityDetailsSheet> {
                   children: [
                     Expanded(
                       child: Text(
-                        notesOnly ? 'Notes' : 'Edit details',
+                        notesOnly ? 'Edit note' : 'Edit place',
                         style: const TextStyle(color: _dark, fontSize: 18,
                           fontWeight: FontWeight.w800),
                       ),
