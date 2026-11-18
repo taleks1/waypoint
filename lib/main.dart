@@ -61,6 +61,22 @@ class WaypointApp extends StatelessWidget {
           scrolledUnderElevation: 0,
           surfaceTintColor: Colors.transparent,
         ),
+        // Consistent, soft-edged styling for all existing AlertDialogs.
+        // Destructive confirmations additionally use WaypointActionDialog.
+        dialogTheme: DialogThemeData(
+          backgroundColor: Colors.white,
+          surfaceTintColor: Colors.transparent,
+          elevation: 5,
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 22, vertical: 20),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24)),
+          titleTextStyle: const TextStyle(
+            color: darkTeal, fontSize: 21,
+            fontWeight: FontWeight.w800, height: 1.2),
+          contentTextStyle: const TextStyle(
+            color: Color(0xFF61717D), fontSize: 14, height: 1.5),
+        ),
         cardTheme: CardThemeData(
           color: Colors.white,
           elevation: 0,
