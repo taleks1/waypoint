@@ -863,11 +863,10 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
         from.longitude == null || to.latitude == null || to.longitude == null;
     return TripTimelineTravelRow(
       mode: mode,
-      label: missingCoordinates ? 'Location needed for directions'
-          : _loadingLegs.contains(key) ? 'Calculating ${mode.label.toLowerCase()} route…'
+      label: missingCoordinates ? 'Location unavailable'
           : leg != null ? '${tripTravelDuration(leg.durationSeconds)} · ${tripTravelDistance(leg.distanceMeters)}'
-          : error != null ? 'Route unavailable · Tap to retry'
-          : 'Tap for travel time & distance',
+          : error != null ? 'Route unavailable · tap to retry'
+          : 'Calculating route…',
       onSelect: missingCoordinates ? null : () => _selectTransport(from, to),
       onDirections: missingCoordinates ? null : () => _openGoogleDirections(from, to, mode),
     );
