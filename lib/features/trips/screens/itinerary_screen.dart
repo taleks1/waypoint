@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import '../../explore/models/explore_place.dart';
 import '../../explore/services/explore_place_service.dart';
 import '../models/trip.dart';
+import '../../explore/services/native_google_places_service.dart';
+import '../../explore/services/google_place_match_service.dart';
 import '../models/trip_city_schedule.dart';
 import '../services/destination_search_service.dart';
 import '../services/itinerary_service.dart';
@@ -25,6 +27,11 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
   static const _muted = Color(0xFF527487);
   static const _bg = Color(0xFFF0F7FA);
   final _places = ExplorePlaceService();
+  final _google = NativeGooglePlacesService();
+  final _match = GooglePlaceMatchService();
+  final _googlePhotos = <String, Future<Map<String, dynamic>?>>{};
+  List<Map<String, dynamic>> _googleResults = [];
+  String? _googleSession;
   final _destinations = DestinationSearchService();
   final _itinerary = ItineraryService();
   final _search = TextEditingController();
@@ -63,6 +70,8 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
     _debounce?.cancel();
     _search.dispose();
     _places.dispose();
+    if (_googleSession != null) _google.releaseSearch(_googleSession!);
+    _googlePhotos.clear();
     _destinations.dispose();
     super.dispose();
   }
@@ -91,6 +100,8 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
       _loading = true;
       _error = null;
       _results = [];
+      _googleResults = [];
+      _googlePhotos.clear();
     });
     _debounce = Timer(const Duration(milliseconds: 400), _load);
   }
