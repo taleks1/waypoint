@@ -261,12 +261,10 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
     ItineraryActivity to,
     RouteTransportMode mode,
   ) async {
-    if (from.latitude == null ||
-        from.longitude == null ||
-        to.latitude == null ||
-        to.longitude == null) {
-      return;
-    }
+    bool canNavigate(ItineraryActivity activity) =>
+      (activity.latitude != null && activity.longitude != null) ||
+      activity.googlePlaceId?.isNotEmpty == true;
+    if (!canNavigate(from) || !canNavigate(to)) return;
 
     final travelMode = switch (mode) {
       RouteTransportMode.walking => 'walking',
@@ -275,10 +273,18 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
       RouteTransportMode.transit => 'transit',
     };
 
+    String location(ItineraryActivity activity) =>
+      activity.latitude != null && activity.longitude != null
+        ? '${activity.latitude},${activity.longitude}'
+        : activity.title == 'Google place' ? 'Google Maps place' : activity.title;
     final url = Uri.https('www.google.com', '/maps/dir/', {
       'api': '1',
-      'origin': '${from.latitude},${from.longitude}',
-      'destination': '${to.latitude},${to.longitude}',
+      'origin': location(from),
+      if (from.googlePlaceId?.isNotEmpty == true)
+        'origin_place_id': from.googlePlaceId!,
+      'destination': location(to),
+      if (to.googlePlaceId?.isNotEmpty == true)
+        'destination_place_id': to.googlePlaceId!,
       'travelmode': travelMode,
     });
 
@@ -797,14 +803,19 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
     final error = _routeErrors[key];
     final missingCoordinates = from.latitude == null ||
         from.longitude == null || to.latitude == null || to.longitude == null;
+    final navigable = (from.googlePlaceId?.isNotEmpty == true ||
+        (from.latitude != null && from.longitude != null)) &&
+      (to.googlePlaceId?.isNotEmpty == true ||
+        (to.latitude != null && to.longitude != null));
     return TripTimelineTravelRow(
       mode: mode,
-      label: missingCoordinates ? 'Location unavailable'
+      label: missingCoordinates
+          ? navigable ? 'Route via Google Maps' : 'Location unavailable'
           : leg != null ? '${tripTravelDuration(leg.durationSeconds)} · ${tripTravelDistance(leg.distanceMeters)}'
           : error != null ? 'Route unavailable · tap to retry'
           : 'Calculating route…',
-      onSelect: missingCoordinates ? null : () => _selectTransport(from, to),
-      onDirections: missingCoordinates ? null : () => _openGoogleDirections(from, to, mode),
+      onSelect: navigable ? () => _selectTransport(from, to) : null,
+      onDirections: navigable ? () => _openGoogleDirections(from, to, mode) : null,
     );
   }
 
