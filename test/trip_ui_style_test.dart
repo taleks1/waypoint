@@ -1,20 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:waypoint/features/trips/widgets/trip_ui_style.dart';
+import 'package:waypoint/shared/widgets/waypoint_form_style.dart';
 
 void main() {
-  test('trip forms keep floating labels and outlined error states', () {
+  test('trip forms keep fixed labels and underlined error states', () {
     final field = TripUiStyle.field('Trip name *');
     expect(field.labelText, 'Trip name *');
     expect(field.floatingLabelBehavior, FloatingLabelBehavior.always);
-    expect(field.filled, isTrue);
-    expect((field.enabledBorder! as OutlineInputBorder).borderSide.color,
-      TripUiStyle.border);
-    expect((field.focusedBorder! as OutlineInputBorder).borderSide.color,
+    expect(field.filled, isFalse);
+    expect((field.enabledBorder! as UnderlineInputBorder).borderSide.color,
+      WaypointFormStyle.line);
+    expect((field.focusedBorder! as UnderlineInputBorder).borderSide.color,
       TripUiStyle.accent);
-    expect((field.errorBorder! as OutlineInputBorder).borderSide.color,
+    expect((field.errorBorder! as UnderlineInputBorder).borderSide.color,
       TripUiStyle.danger);
-    expect((field.focusedErrorBorder! as OutlineInputBorder).borderSide.color,
+    expect((field.focusedErrorBorder! as UnderlineInputBorder).borderSide.color,
       TripUiStyle.danger);
   });
 

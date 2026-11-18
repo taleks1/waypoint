@@ -1471,10 +1471,9 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
         ),
       ),
       const SizedBox(height: 14),
-      OutlinedButton.icon(
-        icon: const Icon(Icons.currency_exchange),
-        label: Text('Currency: $_budgetCurrency'),
-        onPressed: () async {
+      TripCurrencyField(
+        currency: _budgetCurrency,
+        onTap: () async {
           final code = await showTripCurrencyPicker(context, _budgetCurrency);
           if (mounted && code != null) {
             setState(() => _budgetCurrency = code);

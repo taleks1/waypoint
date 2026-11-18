@@ -1145,9 +1145,10 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
       },
     )),
     const SizedBox(width: 8),
-    OutlinedButton(onPressed: _saving || _importing ? null : _chooseCurrency,
-      style: OutlinedButton.styleFrom(minimumSize: const Size(76, 54)),
-      child: Text(_currency)),
+    SizedBox(width: 100, child: TripCurrencyField(
+      currency: _currency,
+      onTap: _saving || _importing ? null : _chooseCurrency,
+    )),
   ]);
 
   Widget _editExpenses() {

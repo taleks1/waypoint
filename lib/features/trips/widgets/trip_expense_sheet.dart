@@ -833,88 +833,27 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
     }
   }
 
-  Widget _amountCard() => Stack(
-    clipBehavior: Clip.none,
+  Widget _amountCard() => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Container(
-        margin: const EdgeInsets.only(top: 7),
-        padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          border: Border.all(
-            color: _amountInvalid ? const Color(0xFFD83232) : _line,
-            width: _amountInvalid ? 1.8 : 1,
-          ),
-          borderRadius: BorderRadius.circular(13),
+      Expanded(child: TextField(
+        key: const Key('expense-amount'),
+        controller: _amount,
+        onChanged: (_) => setState(() => _amountInvalid = false),
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        textInputAction: TextInputAction.done,
+        style: const TextStyle(
+          color: darkTeal, fontSize: 16, fontWeight: FontWeight.w500,
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(children: [
-              Expanded(child: Semantics(
-                label: 'Amount',
-                child: TextField(
-                  key: const Key('expense-amount'),
-                  controller: _amount,
-                  onChanged: (_) => setState(() => _amountInvalid = false),
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  textInputAction: TextInputAction.done,
-                  style: const TextStyle(
-                    color: darkTeal, fontSize: 24,
-                    fontWeight: FontWeight.w800,
-                  ),
-                  decoration: const InputDecoration(
-                    filled: false,
-                    isDense: true,
-                    contentPadding: EdgeInsets.symmetric(vertical: 3),
-                    border: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    focusedBorder: InputBorder.none,
-                  ),
-                ),
-              )),
-              const SizedBox(width: 8),
-              OutlinedButton(
-                onPressed: _saving ? null : _pickCurrency,
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: teal,
-                  backgroundColor: _canvas,
-                  side: const BorderSide(color: _line),
-                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
-                  minimumSize: const Size(0, 34),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  shape: const StadiumBorder(),
-                ),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Text(_currency, style: const TextStyle(
-                    fontSize: 13, fontWeight: FontWeight.w700)),
-                  const SizedBox(width: 3),
-                  const Icon(Icons.keyboard_arrow_down_rounded, size: 17),
-                ]),
-              ),
-            ]),
-            if (_amountInvalid) ...[
-              const SizedBox(height: 7),
-              const Text('Enter a valid positive amount.',
-                style: TextStyle(color: Color(0xFFB3261E), fontSize: 12)),
-            ],
-          ],
+        decoration: _fieldDecoration('Total amount *').copyWith(
+          errorText: _amountInvalid ? 'Enter a valid positive amount.' : null,
         ),
-      ),
-      Positioned(
-        top: 0,
-        left: 12,
-        child: ColoredBox(
-          color: _canvas,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 5),
-            child: Text('Total amount *', style: TextStyle(
-              color: _amountInvalid ? const Color(0xFFD83232) : _muted,
-              fontSize: 12, fontWeight: FontWeight.w600,
-            )),
-          ),
-        ),
-      ),
+      )),
+      const SizedBox(width: 14),
+      SizedBox(width: 100, child: TripCurrencyField(
+        currency: _currency,
+        onTap: _saving ? null : _pickCurrency,
+      )),
     ],
   );
 
