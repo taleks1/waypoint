@@ -720,7 +720,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                   foregroundColor: teal, visualDensity: VisualDensity.compact),
                 icon: Icon(activity.visited
                   ? Icons.close_rounded : Icons.check_rounded, size: 16),
-                label: Text(activity.visited ? 'Not visited' : 'Visited',
+                label: Text(activity.visited ? 'Undo visit' : 'Mark visited',
                   style: const TextStyle(fontSize: 12)),
               ),
             if (widget.trip.canEditExpenses)
