@@ -36,8 +36,13 @@ class _GooglePlaceDetailsState extends State<_GooglePlaceDetails> {
   @override
   void initState() {
     super.initState();
-    _details = widget.loadedDetails ?? NativeGooglePlacesService().details(name: widget.name,
-      latitude: widget.latitude, longitude: widget.longitude, address: widget.address);
+    _details = widget.loadedDetails ??
+      (widget.googleId?.isNotEmpty == true
+        ? NativeGooglePlacesService().detailsById(
+            widget.googleId!, deferPhoto: false)
+        : NativeGooglePlacesService().details(
+            name: widget.name, latitude: widget.latitude,
+            longitude: widget.longitude, address: widget.address));
   }
 
   Future<void> _open(String? url) async {
@@ -83,7 +88,8 @@ class _GooglePlaceDetailsState extends State<_GooglePlaceDetails> {
         final rating = data?['rating'] as num?;
         final status = data?['status'] as String?;
         return ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 24), children: [
-          Text(widget.name, style: const TextStyle(color: _dark, fontSize: 24, fontWeight: FontWeight.w800)),
+          Text(data?['name']?.toString() ?? widget.name,
+            style: const TextStyle(color: _dark, fontSize: 24, fontWeight: FontWeight.w800)),
           const SizedBox(height: 12),
           if (loading) const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator())),
           if (!loading && data == null)
