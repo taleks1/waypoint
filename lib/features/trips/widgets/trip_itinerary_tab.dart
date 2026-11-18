@@ -757,11 +757,6 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                     _openGooglePlace(activity);
                   }
                 }
-                if (value == 'like' || value == 'dislike') {
-                  _updateActivityField(activity, {
-                    'reaction': activity.reaction == value ? null : value,
-                  });
-                }
               },
               itemBuilder: (_) => [
                 if (widget.trip.canEdit)
@@ -780,29 +775,14 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                     value: 'details',
                     child: Text('Google place details')),
                 if (widget.trip.canEdit &&
-                    activity.reservationId == null) ...[
-                  PopupMenuItem(
-                    value: 'like',
-                    child: Text(activity.reaction == 'like'
-                      ? 'Remove like' : 'Like this place')),
-                  PopupMenuItem(
-                    value: 'dislike',
-                    child: Text(activity.reaction == 'dislike'
-                      ? 'Remove dislike' : 'Dislike this place')),
+                    activity.reservationId == null)
                   const PopupMenuItem(
                     value: 'delete', child: Text('Remove place')),
-                ],
               ],
               child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(Icons.more_horiz_rounded,
-                    size: 19, color: teal),
-                  SizedBox(width: 3),
-                  Text('More', style: TextStyle(
-                    color: teal, fontSize: 12,
-                    fontWeight: FontWeight.w700)),
-                ]),
+                padding: EdgeInsets.symmetric(horizontal: 9, vertical: 8),
+                child: Icon(Icons.more_horiz_rounded,
+                  size: 21, color: teal),
               ),
             ),
           ],
