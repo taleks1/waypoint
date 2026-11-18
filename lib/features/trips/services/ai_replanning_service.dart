@@ -285,7 +285,7 @@ class AiReplanningService {
         interests: interests, allowedCategories: type.categories);
       final independent = PopularPlaceDiscovery.merge(preferred, results)
         .where((place) => !existingIds.contains(place.id)).take(40).toList();
-      return const GoogleFirstPlaceDiscovery().rank(
+      return await const GoogleFirstPlaceDiscovery().rank(
         independent: independent,
         city: destination.city,
         countryCode: destination.countryCode,
