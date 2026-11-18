@@ -15,8 +15,6 @@ class RegisterScreen extends StatefulWidget {
 class _RegisterScreenState extends State<RegisterScreen> {
   static const Color teal = Color(0xFF087E8B);
   static const Color darkTeal = Color(0xFF16425B);
-  static const Color cream = Color(0xFFF0F7FA);
-  static const Color gold = Color(0xFFFFB86B);
   static const Color muted = Color(0xFF527487);
 
   final _formKey = GlobalKey<FormState>();
@@ -127,143 +125,76 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   InputDecoration _inputDecoration({
     required String label,
-    required IconData icon,
     Widget? suffix,
     String? error,
-  }) {
-    return InputDecoration(
-      labelText: '$label *',
-      errorText: error,
-      labelStyle: const TextStyle(color: muted),
-      prefixIcon: Icon(icon, color: teal),
-      suffixIcon: suffix,
-      filled: true,
-      fillColor: Colors.white,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: Color(0xFFDCE8ED)),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: Color(0xFFDCE8ED)),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: teal, width: 1.7),
-      ),
-      errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: Colors.redAccent),
-      ),
-      focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: Colors.redAccent, width: 1.5),
-      ),
-    );
-  }
+  }) => InputDecoration(
+    labelText: label,
+    floatingLabelBehavior: FloatingLabelBehavior.always,
+    labelStyle: const TextStyle(color: darkTeal, fontSize: 16,
+      fontWeight: FontWeight.w600),
+    errorText: error,
+    suffixIcon: suffix,
+    filled: false,
+    isDense: true,
+    contentPadding: const EdgeInsets.fromLTRB(0, 13, 0, 9),
+    border: const UnderlineInputBorder(
+      borderSide: BorderSide(color: Color(0xFFB8D8DF))),
+    enabledBorder: const UnderlineInputBorder(
+      borderSide: BorderSide(color: Color(0xFFB8D8DF))),
+    focusedBorder: const UnderlineInputBorder(
+      borderSide: BorderSide(color: teal, width: 1.6)),
+    errorBorder: const UnderlineInputBorder(
+      borderSide: BorderSide(color: Color(0xFFD83232), width: 1.5)),
+    focusedErrorBorder: const UnderlineInputBorder(
+      borderSide: BorderSide(color: Color(0xFFD83232), width: 2)),
+  );
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: cream,
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 430),
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: Colors.white,
+    body: SafeArea(
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: AutofillGroup(
               child: Form(
                 key: _formKey,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Back button
                     Align(
-                      alignment: Alignment.centerLeft,
+                      alignment: Alignment.centerRight,
                       child: IconButton(
-                        onPressed: _isLoading
-                            ? null
-                            : () => Navigator.of(context).pop(),
-                        icon: const Icon(
-                          Icons.arrow_back_rounded,
-                          color: darkTeal,
-                        ),
+                        tooltip: 'Close',
+                        onPressed: _isLoading ? null : () => Navigator.of(context).maybePop(),
+                        icon: const Icon(Icons.close_rounded, color: darkTeal, size: 24),
                       ),
                     ),
-
-                    const SizedBox(height: 4),
-
-                    // TravelFlow logo
-                    Center(
-                      child: Container(
-                        width: 66,
-                        height: 66,
-                        decoration: BoxDecoration(
-                          color: teal,
-                          borderRadius: BorderRadius.circular(22),
-                          boxShadow: [
-                            BoxShadow(
-                              color: teal.withValues(alpha: 0.18),
-                              blurRadius: 20,
-                              offset: const Offset(0, 8),
-                            ),
-                          ],
-                        ),
-                        child: const Icon(
-                          Icons.explore_rounded,
-                          color: Colors.white,
-                          size: 38,
-                        ),
-                      ),
-                    ),
-
                     const SizedBox(height: 14),
-
-                    const Text(
-                      'TravelFlow',
+                    const Text('Sign Up',
                       textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: darkTeal,
-                        fontSize: 32,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.3,
-                      ),
+                      style: TextStyle(color: darkTeal, fontSize: 28,
+                        fontWeight: FontWeight.w800, letterSpacing: -.5)),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Flexible(child: Text('Already have an account?',
+                          style: TextStyle(color: muted, fontSize: 14))),
+                        TextButton(
+                          onPressed: _isLoading ? null : () => Navigator.of(context).pushReplacement(
+                        MaterialPageRoute(builder: (_) => const LoginScreen())),
+                          style: TextButton.styleFrom(
+                            foregroundColor: darkTeal,
+                            padding: const EdgeInsets.symmetric(horizontal: 5)),
+                          child: const Text('Log In',
+                            style: TextStyle(fontWeight: FontWeight.w800)),
+                        ),
+                      ],
                     ),
-
-                    const SizedBox(height: 7),
-
-                    const Text(
-                      'PLAN  ·  EXPLORE  ·  EXPERIENCE',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: teal,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 2,
-                      ),
-                    ),
-
-                    const SizedBox(height: 30),
-
-                    const Text(
-                      'Create your account',
-                      style: TextStyle(
-                        color: darkTeal,
-                        fontSize: 28,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-
-                    const SizedBox(height: 8),
-
-                    const Text(
-                      'Start planning your next adventure with Waypoint.',
-                      style: TextStyle(color: muted, fontSize: 15, height: 1.5),
-                    ),
-
-                    const SizedBox(height: 26),
-
+                    const SizedBox(height: 24),
                     // Name
                     TextFormField(
                       controller: _nameController,
@@ -273,7 +204,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       autofillHints: const [AutofillHints.name],
                       decoration: _inputDecoration(
                         label: 'Full name',
-                        icon: Icons.person_outline_rounded,
                       ),
                       validator: (value) {
                         if (value == null || value.trim().isEmpty) {
@@ -283,7 +213,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       },
                     ),
 
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 24),
 
                     // Email
                     TextFormField(
@@ -297,8 +227,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       textInputAction: TextInputAction.next,
                       autofillHints: const [AutofillHints.email],
                       decoration: _inputDecoration(
-                        label: 'Email',
-                        icon: Icons.email_outlined,
+                        label: 'Email Address',
                         error: _emailError,
                       ),
                       validator: (value) {
@@ -315,7 +244,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       },
                     ),
 
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 24),
 
                     // Password
                     TextFormField(
@@ -330,7 +259,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       autofillHints: const [AutofillHints.newPassword],
                       decoration: _inputDecoration(
                         label: 'Password',
-                        icon: Icons.lock_outline_rounded,
                         error: _passwordError,
                         suffix: IconButton(
                           tooltip: _obscurePassword
@@ -362,7 +290,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       },
                     ),
 
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 24),
 
                     // Confirm password
                     TextFormField(
@@ -373,7 +301,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       onFieldSubmitted: (_) => _register(),
                       decoration: _inputDecoration(
                         label: 'Confirm password',
-                        icon: Icons.lock_outline_rounded,
                         suffix: IconButton(
                           tooltip: _obscureConfirmPassword
                               ? 'Show password'
@@ -405,97 +332,23 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       },
                     ),
 
-                    const SizedBox(height: 26),
 
-                    // Create account
-                    SizedBox(
-                      height: 56,
-                      child: FilledButton(
-                        onPressed: _isLoading ? null : _register,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: teal,
-                          foregroundColor: Colors.white,
-                          disabledBackgroundColor: teal.withValues(alpha: 0.6),
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(17),
-                          ),
-                        ),
-                        child: _isLoading
-                            ? const SizedBox(
-                                width: 23,
-                                height: 23,
-                                child: CircularProgressIndicator(
-                                  color: Colors.white,
-                                  strokeWidth: 2.4,
-                                ),
-                              )
-                            : const Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    'Create account',
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  SizedBox(width: 10),
-                                  Icon(Icons.arrow_forward_rounded, size: 20),
-                                ],
-                              ),
-                      ),
+                    const SizedBox(height: 28),
+                    FilledButton(
+                      onPressed: _isLoading ? null : _register,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 48),
+                        backgroundColor: teal,
+                        foregroundColor: Colors.white,
+                        shape: const StadiumBorder(),
+                        elevation: 0),
+                      child: _isLoading
+                        ? const SizedBox(width: 21, height: 21,
+                            child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                        : const Text('Create account',
+                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
                     ),
 
-                    const SizedBox(height: 24),
-
-                    // Login link
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Flexible(
-                          child: Text(
-                            'Already have an account? ',
-                            style: TextStyle(color: muted, fontSize: 13),
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: _isLoading
-                              ? null
-                              : () {
-                                  Navigator.of(context).pushReplacement(
-                                    MaterialPageRoute(
-                                      builder: (_) => const LoginScreen(),
-                                    ),
-                                  );
-                                },
-                          style: TextButton.styleFrom(
-                            foregroundColor: teal,
-                            padding: const EdgeInsets.symmetric(horizontal: 4),
-                          ),
-                          child: const Text(
-                            'Sign In',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: 8),
-
-                    Center(
-                      child: Container(
-                        width: 38,
-                        height: 3,
-                        decoration: BoxDecoration(
-                          color: gold,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                    ),
                   ],
                 ),
               ),
@@ -503,6 +356,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
 }
