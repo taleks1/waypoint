@@ -1487,20 +1487,26 @@ class _ReservationImportDialogState extends State<_ReservationImportDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    scrollable: true,
-    title: const Text('Import booking with AI'),
-    content: Column(mainAxisSize: MainAxisSize.min, children: [
-      const Text('Paste only travel details from your confirmation. Remove names, booking codes, email addresses, passport and payment information first. The text is sent to Gemini for extraction.'),
-      const SizedBox(height: 12),
-      TextField(controller: _text, minLines: 4, maxLines: 8, maxLength: 4000,
+  Widget build(BuildContext context) => WaypointActionDialog(
+    title: 'Import booking with AI',
+    icon: Icons.auto_awesome_outlined,
+    description: 'Paste only travel details from your confirmation. '
+      'Remove names, booking codes, email addresses, passport and '
+      'payment details first. The text is sent to Gemini for extraction.',
+    primaryLabel: 'Extract details',
+    onConfirm: _text.text.trim().length < 10
+      ? null : () => Navigator.pop(context, _text.text.trim()),
+    children: [
+      TextField(
+        controller: _text,
+        minLines: 3,
+        maxLines: 6,
+        maxLength: 4000,
         onChanged: (_) => setState(() {}),
-        decoration: const InputDecoration(labelText: 'Booking details *', border: OutlineInputBorder())),
-    ]),
-    actions: [
-      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-      FilledButton(onPressed: _text.text.trim().length < 10 ? null :
-        () => Navigator.pop(context, _text.text.trim()), child: const Text('Extract details')),
+        decoration: const InputDecoration(
+          labelText: 'Booking details *',
+          border: OutlineInputBorder()),
+      ),
     ],
   );
 }
