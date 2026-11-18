@@ -291,7 +291,7 @@ class AiReplanningService {
         countryCode: destination.countryCode,
         latitude: destination.latitude,
         longitude: destination.longitude,
-        searchTerm: type.displayCategory,
+        searchTerm: type.displayCategory ?? 'popular places',
       );
     } catch (_) {
       throw StateError('Could not load local places. Check Geoapify and your connection.');
