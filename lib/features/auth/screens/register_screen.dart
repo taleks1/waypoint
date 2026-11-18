@@ -207,7 +207,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       },
                     ),
 
-                    const SizedBox(height: 20),
+                    const SizedBox(height: WaypointFormStyle.fieldGap),
 
                     // Email
                     TextFormField(
@@ -238,7 +238,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       },
                     ),
 
-                    const SizedBox(height: 20),
+                    const SizedBox(height: WaypointFormStyle.fieldGap),
 
                     // Password
                     TextFormField(
@@ -284,7 +284,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       },
                     ),
 
-                    const SizedBox(height: 20),
+                    const SizedBox(height: WaypointFormStyle.fieldGap),
 
                     // Confirm password
                     TextFormField(

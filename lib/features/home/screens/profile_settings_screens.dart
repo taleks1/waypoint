@@ -482,7 +482,7 @@ InputDecoration _deleteInputDecoration({Widget? suffix, String? errorText}) => I
   errorText: errorText,
   filled: false,
   fillColor: const Color(0xFFF6F9FA),
-  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+  contentPadding: const EdgeInsets.fromLTRB(0, 14, 0, 9),
   suffixIcon: suffix,
   border: UnderlineInputBorder(borderSide: const BorderSide(color: Color(0xFFDCE8ED)),
   ),
