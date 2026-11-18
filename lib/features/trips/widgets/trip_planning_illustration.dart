@@ -32,50 +32,50 @@ class TripPlanningIllustration extends StatelessWidget {
                     blurRadius: 18, offset: const Offset(0, 7)),
                 ],
               ),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Row(children: [
-                  Icon(Icons.luggage_outlined,
-                    color: Color(0xFF087E8B), size: 20),
-                  SizedBox(width: 7),
-                  Text('WAYPOINT TRAVEL PLANNER',
-                    style: TextStyle(color: Color(0xFF527487),
-                      letterSpacing: 1.1, fontSize: 9,
-                      fontWeight: FontWeight.w800)),
-                ]),
-                const SizedBox(height: 17),
-                Row(children: [
-                  _Stop(
-                    icon: Icons.place_outlined,
-                    label: 'Discover',
-                    caption: 'Find your places',
-                  ),
-                  Expanded(child: Column(children: [
-                    const Icon(Icons.flight_rounded,
-                      color: Color(0xFF087E8B), size: 25),
-                    const SizedBox(height: 5),
-                    Row(children: [
-                      for (var i = 0; i < 8; i++) ...[
-                        Expanded(child: Container(
-                          height: 2, margin: const EdgeInsets.symmetric(horizontal: 2),
-                          color: const Color(0xFFAFD5DC))),
-                      ],
-                    ]),
-                  ])),
-                  _Stop(
-                    icon: Icons.flag_outlined,
-                    label: 'Explore',
-                    caption: 'Make it yours',
-                  ),
-                ]),
-                const Spacer(),
-                const Row(children: [
-                  Icon(Icons.check_circle_outline_rounded,
-                    color: Color(0xFF087E8B), size: 15),
-                  SizedBox(width: 6),
-                  Expanded(child: Text('One trip. All the best moments.',
-                    style: TextStyle(color: Color(0xFF16425B),
-                      fontSize: 11, fontWeight: FontWeight.w600))),
-                ]),
+              child: Stack(children: [
+                const Positioned(
+                  top: 0, left: 0, right: 0,
+                  child: Row(children: [
+                    Icon(Icons.luggage_outlined,
+                      color: Color(0xFF087E8B), size: 20),
+                    SizedBox(width: 7),
+                    Expanded(child: Text('WAYPOINT TRAVEL PLANNER',
+                      maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: Color(0xFF527487),
+                        letterSpacing: 1.1, fontSize: 9,
+                        fontWeight: FontWeight.w800))),
+                  ]),
+                ),
+                const Positioned(
+                  top: 41, left: 0, right: 0,
+                  child: Row(children: [
+                    _Stop(
+                      icon: Icons.place_outlined,
+                      label: 'Discover',
+                      caption: 'Find your places',
+                    ),
+                    Expanded(child: Center(
+                      child: Icon(Icons.flight_rounded,
+                        color: Color(0xFF087E8B), size: 25))),
+                    _Stop(
+                      icon: Icons.flag_outlined,
+                      label: 'Explore',
+                      caption: 'Make it yours',
+                    ),
+                  ]),
+                ),
+                const Positioned(
+                  left: 0, right: 0, bottom: 0,
+                  child: Row(children: [
+                    Icon(Icons.check_circle_outline_rounded,
+                      color: Color(0xFF087E8B), size: 15),
+                    SizedBox(width: 6),
+                    Expanded(child: Text('One trip. All the best moments.',
+                      maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: Color(0xFF16425B),
+                        fontSize: 11, fontWeight: FontWeight.w600))),
+                  ]),
+                ),
               ]),
             ),
           ),
@@ -115,7 +115,9 @@ class _Stop extends StatelessWidget {
   final String caption;
 
   @override
-  Widget build(BuildContext context) => Column(children: [
+  Widget build(BuildContext context) => SizedBox(
+    width: 94,
+    child: Column(mainAxisSize: MainAxisSize.min, children: [
     Container(
       width: 34, height: 34,
       decoration: BoxDecoration(
@@ -127,7 +129,8 @@ class _Stop extends StatelessWidget {
     Text(label, style: const TextStyle(
       color: Color(0xFF16425B), fontSize: 11,
       fontWeight: FontWeight.w800)),
-    Text(caption, style: const TextStyle(
-      color: Color(0xFF527487), fontSize: 9)),
-  ]);
+    Text(caption, maxLines: 1, overflow: TextOverflow.ellipsis,
+      style: const TextStyle(
+        color: Color(0xFF527487), fontSize: 9)),
+  ]));
 }
