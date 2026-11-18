@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../explore/services/explore_place_service.dart';
+import '../../explore/widgets/live_place_preview.dart';
 import '../models/saved_place.dart';
 import '../services/saved_place_service.dart';
 
@@ -31,6 +32,10 @@ class _SavedPlacesScreenState extends State<SavedPlacesScreen> {
   }
 
   Future<String?> _image(SavedPlace place) {
+    if (place.googlePlaceId?.isNotEmpty == true &&
+        !place.imageUrl.startsWith('https://')) {
+      return Future.value(null);
+    }
     if (place.imageUrl.startsWith('https://')) {
       return Future.value(place.imageUrl);
     }
@@ -51,7 +56,11 @@ class _SavedPlacesScreenState extends State<SavedPlacesScreen> {
         : place.latitude != null && place.longitude != null
           ? '${place.latitude},${place.longitude}' : place.name;
     final url = Uri.https('www.google.com', '/maps/search/', {
-      'api': '1', 'query': location,
+      'api': '1',
+      'query': place.googlePlaceId?.isNotEmpty == true
+        ? 'Google Maps place' : location,
+      if (place.googlePlaceId?.isNotEmpty == true)
+        'query_place_id': place.googlePlaceId!,
     });
     try {
       if (!await launchUrl(url, mode: LaunchMode.externalApplication) && mounted) {
@@ -75,82 +84,86 @@ class _SavedPlacesScreenState extends State<SavedPlacesScreen> {
     }
   }
 
-  Widget _imageTile(SavedPlace place) => ClipRRect(
-    borderRadius: BorderRadius.circular(12),
-    child: SizedBox(width: 78, height: 78,
-      child: FutureBuilder<String?>(
-        future: _image(place),
+  Widget _savedCard(SavedPlace place) => LivePlaceData(
+    key: ValueKey('live-saved-${place.id}'),
+    name: place.name,
+    latitude: place.latitude,
+    longitude: place.longitude,
+    address: place.address,
+    googlePlaceId: place.googlePlaceId,
+    builder: (context, googleDetails, googlePhoto) =>
+      FutureBuilder<Map<String, dynamic>?>(
+        future: googleDetails,
         builder: (context, snapshot) {
-          final url = snapshot.data;
-          if (url != null && url.startsWith('https://')) {
-            return Image.network(url,
-              fit: BoxFit.cover,
-              width: 78, height: 78,
-              errorBuilder: (_, error, stack) => _photoPlaceholder(),
-            );
-          }
-          return _photoPlaceholder(loading: snapshot.connectionState == ConnectionState.waiting);
+          final live = snapshot.data;
+          final liveName = live?['name']?.toString().trim() ?? '';
+          final liveAddress = live?['address']?.toString().trim() ?? '';
+          final title = liveName.isEmpty ? place.name : liveName;
+          final location = liveAddress.isEmpty
+            ? place.locationLabel : liveAddress;
+          return Material(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            child: InkWell(
+              key: ValueKey('saved-place-${place.id}'),
+              borderRadius: BorderRadius.circular(16),
+              onTap: () => _openInGoogle(place),
+              child: Container(
+                padding: const EdgeInsets.all(9),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: line)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(children: [
+                      LivePlacePreview(
+                        details: googlePhoto,
+                        fallbackUrl: place.imageUrl,
+                        fallbackImage: () => _image(place),
+                        width: 78, height: 78,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(title, maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: darkTeal,
+                              fontSize: 14, fontWeight: FontWeight.w800)),
+                          const SizedBox(height: 6),
+                          Row(children: [
+                            const Icon(Icons.location_on_outlined,
+                              color: muted, size: 14),
+                            const SizedBox(width: 3),
+                            Expanded(child: Text(location, maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: muted,
+                                fontSize: 11))),
+                          ]),
+                          const SizedBox(height: 5),
+                          const Text('Open in Google Maps',
+                            style: TextStyle(color: teal, fontSize: 11,
+                              fontWeight: FontWeight.w700)),
+                        ],
+                      )),
+                      IconButton(
+                        tooltip: 'Remove saved place',
+                        onPressed: () => _remove(place),
+                        icon: const Icon(Icons.bookmark_remove_outlined,
+                          size: 21, color: muted),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ]),
+                    LivePlaceCredits(
+                      details: googleDetails, photoDetails: googlePhoto),
+                  ],
+                ),
+              ),
+            ),
+          );
         },
       ),
-    ),
-  );
-
-  Widget _photoPlaceholder({bool loading = false}) => Container(
-    color: const Color(0xFFE6F2F4),
-    alignment: Alignment.center,
-    child: loading
-      ? const SizedBox(width: 19, height: 19,
-          child: CircularProgressIndicator(strokeWidth: 2, color: teal))
-      : const Icon(Icons.landscape_outlined, size: 28, color: teal),
-  );
-
-  Widget _savedCard(SavedPlace place) => Material(
-    color: Colors.white, borderRadius: BorderRadius.circular(16),
-    child: InkWell(
-      key: ValueKey('saved-place-${place.id}'),
-      borderRadius: BorderRadius.circular(16),
-      onTap: () => _openInGoogle(place),
-      child: Container(
-        padding: const EdgeInsets.all(9),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: line),
-        ),
-        child: Row(children: [
-          _imageTile(place),
-          const SizedBox(width: 12),
-          Expanded(child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center, children: [
-              Text(place.name, maxLines: 2, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: darkTeal,
-                  fontSize: 14, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 6),
-              Row(children: [
-                const Icon(Icons.location_on_outlined, color: muted, size: 14),
-                const SizedBox(width: 3),
-                Expanded(child: Text(place.locationLabel, maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: muted, fontSize: 11))),
-              ]),
-              const SizedBox(height: 5),
-              const Row(mainAxisSize: MainAxisSize.min, children: [
-                Text('Open in Google Maps',
-                  style: TextStyle(color: teal, fontSize: 11, fontWeight: FontWeight.w700)),
-                SizedBox(width: 3),
-                Icon(Icons.open_in_new_rounded, size: 12, color: teal),
-              ]),
-            ],
-          )),
-          IconButton(
-            tooltip: 'Remove saved place',
-            onPressed: () => _remove(place),
-            icon: const Icon(Icons.bookmark_remove_outlined, size: 21, color: muted),
-            visualDensity: VisualDensity.compact,
-          ),
-        ]),
-      ),
-    ),
   );
 
   @override
