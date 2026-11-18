@@ -105,7 +105,7 @@ class _AccommodationPickerState extends State<_AccommodationPicker> {
             decoration: InputDecoration(
               labelText: 'Search accommodations',
               prefixIcon: const Icon(Icons.search, color: _teal),
-              suffixIcon: IconButton(tooltip: 'Search', icon: const Icon(Icons.arrow_forward_rounded),
+              suffixIcon: IconButton(tooltip: 'Search', icon: const Icon(Icons.search),
                 onPressed: _search),
               border: UnderlineInputBorder(),
             ),

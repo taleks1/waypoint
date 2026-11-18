@@ -87,8 +87,7 @@ class WaypointActionDialog extends StatelessWidget {
                     elevation: 0,
                     minimumSize: const Size(0, 46),
                     padding: const EdgeInsets.symmetric(horizontal: 9),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(13)),
+                    shape: const StadiumBorder(),
                   ),
                   child: Text(cancelLabel, maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -107,8 +106,7 @@ class WaypointActionDialog extends StatelessWidget {
                     minimumSize: const Size(0, 46),
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(13)),
+                    shape: const StadiumBorder(),
                   ),
                   child: Text(primaryLabel, maxLines: 1,
                     overflow: TextOverflow.ellipsis,
