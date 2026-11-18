@@ -277,51 +277,53 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
   Future<void> _editTravelerCount() async {
     final minimum = trip.acceptedTravelerCount;
     var planned = trip.effectiveTravelers;
-    final count = await showDialog<int>(context: context, builder: (dialog) =>
-      StatefulBuilder(builder: (context, setDialog) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: const Text('Number of travelers', style: TextStyle(color: darkTeal, fontWeight: FontWeight.w800)),
-        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text('Increase or decrease your planned group size. Minimum $minimum because these travelers have joined.',
-            style: const TextStyle(color: muted, fontSize: 14)),
-          const SizedBox(height: 14),
-          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            IconButton.outlined(
-              tooltip: 'Remove traveler',
-              constraints: const BoxConstraints.tightFor(width: 30, height: 30),
-              padding: EdgeInsets.zero,
-              iconSize: 15,
-              style: IconButton.styleFrom(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8))),
-              onPressed: planned > minimum
-                ? () => setDialog(() => planned--) : null,
-              icon: const Icon(Icons.remove)),
-            SizedBox(width: 48, child: Text('$planned',
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: darkTeal,
-                fontSize: 20, fontWeight: FontWeight.w800))),
-            IconButton.outlined(
-              tooltip: 'Add traveler',
-              constraints: const BoxConstraints.tightFor(width: 30, height: 30),
-              padding: EdgeInsets.zero,
-              iconSize: 15,
-              style: IconButton.styleFrom(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8))),
-              onPressed: planned < 100
-                ? () => setDialog(() => planned++) : null,
-              icon: const Icon(Icons.add)),
-          ]),
-          const SizedBox(height: 10),
-          Text('$minimum joined · $planned planned',
-            textAlign: TextAlign.center, style: const TextStyle(color: muted, fontSize: 13)),
-        ])),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(dialog, planned), child: const Text('Save')),
-        ],
-      )));
+    final count = await showDialog<int>(
+      context: context,
+      builder: (dialog) => StatefulBuilder(
+        builder: (context, setDialog) => WaypointActionDialog(
+          icon: Icons.groups_outlined,
+          title: 'Number of travelers',
+          description: 'Adjust your planned group size. Minimum $minimum '
+            'because these travelers have already joined.',
+          primaryLabel: 'Save',
+          onCancel: () => Navigator.pop(dialog),
+          onConfirm: () => Navigator.pop(dialog, planned),
+          children: [
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              IconButton.outlined(
+                tooltip: 'Remove traveler',
+                constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+                padding: EdgeInsets.zero,
+                iconSize: 16,
+                style: IconButton.styleFrom(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(9))),
+                onPressed: planned > minimum
+                  ? () => setDialog(() => planned--) : null,
+                icon: const Icon(Icons.remove_rounded)),
+              SizedBox(width: 58, child: Text('$planned',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: darkTeal,
+                  fontSize: 22, fontWeight: FontWeight.w800))),
+              IconButton.outlined(
+                tooltip: 'Add traveler',
+                constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+                padding: EdgeInsets.zero,
+                iconSize: 16,
+                style: IconButton.styleFrom(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(9))),
+                onPressed: planned < 100
+                  ? () => setDialog(() => planned++): null,
+                icon: const Icon(Icons.add_rounded)),
+            ]),
+            const SizedBox(height: 7),
+            Center(child: Text('$minimum joined · $planned planned',
+              style: const TextStyle(color: muted, fontSize: 12))),
+          ],
+        ),
+      ),
+    );
     if (count == null || !mounted) return;
     try {
       await TripService().updateTravelerCount(trip.id, count);
