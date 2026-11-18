@@ -11,6 +11,22 @@ void main() {
     expect(parsed.latitude, 41.8986);
     expect(parsed.longitude, 12.4768);
   });
+  test('Google saved item persists only the exempt place reference', () {
+    const item = SavedPlace(
+      id: 'google_abc123',
+      googlePlaceId: 'abc123',
+      name: 'Saved place',
+      country: '',
+    );
+    final data = item.toMap();
+    expect(data['googlePlaceId'], 'abc123');
+    expect(data['imageUrl'], '');
+    expect(data['latitude'], isNull);
+    expect(data['longitude'], isNull);
+    final restored = SavedPlace.fromMap(item.id, data);
+    expect(restored.googlePlaceId, 'abc123');
+  });
+
   test('old saved places still render a useful location', () {
     final previous = SavedPlace.fromMap('legacy',
       {'name': 'Colosseum', 'country': 'Italy', 'description': 'Tourism • Rome, Italy'});
