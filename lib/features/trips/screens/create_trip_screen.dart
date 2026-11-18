@@ -1410,8 +1410,8 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
   Widget _budgetPage() => ListView(
     padding: const EdgeInsets.fromLTRB(22, 0, 22, 32),
     children: [
-      _title('Set a trip budget',
-        description: 'Optional. Set a total budget for everyone traveling, or leave it empty.'),
+      _title('Set your trip budget',
+        description: 'Keep your group spending organized in one place.'),
       TextField(
         controller: _budgetController,
         onChanged: (_) {
@@ -1421,11 +1421,18 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
         },
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         decoration: InputDecoration(
-          labelText: 'Total budget (optional)',
+          labelText: 'Total budget',
           errorText: _budgetInvalid ? 'Enter a positive amount or leave blank.' : null,
+          floatingLabelBehavior: FloatingLabelBehavior.always,
           filled: true,
           fillColor: Colors.white,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 14, vertical: 14),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+          errorBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: Color(0xFFD83232))),
         ),
       ),
       const SizedBox(height: 14),
@@ -1444,13 +1451,6 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
         'Your budget will be saved in the Budget tab. AI will use it as a preference, '
         'but actual prices are not verified.',
         style: TextStyle(color: muted, height: 1.5),
-      ),
-      TextButton(
-        onPressed: () {
-          _budgetController.clear();
-          _nextStep();
-        },
-        child: const Text('Skip for now'),
       ),
     ],
   );
