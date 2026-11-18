@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../shared/widgets/waypoint_time_picker.dart';
+import '../../../shared/widgets/waypoint_action_dialog.dart';
 import '../models/trip.dart';
 import '../models/trip_reservation.dart';
 import '../models/intercity_leg.dart';
@@ -121,15 +122,18 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
   Future<void> _delete(Trip trip, TripReservation booking) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(widget.options ? 'Remove saved option?' : 'Delete reservation?'),
-        content: Text(widget.options
-            ? 'This removes the shortlisted option only.'
-            : 'This removes the reservation and its linked itinerary entry, if any. Recorded expenses will not be deleted.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Delete')),
-        ],
+      builder: (dialogContext) => WaypointActionDialog(
+        icon: Icons.delete_outline_rounded,
+        destructive: true,
+        title: widget.options ? 'Remove saved option?' : 'Delete reservation?',
+        description: widget.options
+          ? 'The shortlisted travel option will be removed. '
+            'Your other reservations will stay unchanged.'
+          : 'This reservation and its linked itinerary entry will be removed. '
+            'Recorded expenses will not be deleted.',
+        primaryLabel: widget.options ? 'Remove option' : 'Delete',
+        onCancel: () => Navigator.pop(dialogContext, false),
+        onConfirm: () => Navigator.pop(dialogContext, true),
       ),
     );
     if (!mounted || confirmed != true) return;
