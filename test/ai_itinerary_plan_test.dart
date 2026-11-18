@@ -11,6 +11,7 @@ void main() {
     ExplorePlace(id: 'a', name: 'Museum', category: 'Museum', latitude: 41.9, longitude: 12.5),
     ExplorePlace(id: 'b', name: 'Cafe', category: 'Cafe', latitude: 41.91, longitude: 12.51),
     ExplorePlace(id: 'c', name: 'Park', category: 'Park', latitude: 41.92, longitude: 12.52),
+    ExplorePlace(id: 'd', name: 'Gallery', category: 'Gallery', latitude: 41.93, longitude: 12.53),
   ];
   final validStops = [
     {'day': 1, 'place': 2},
@@ -33,7 +34,7 @@ void main() {
   });
 
   test('rejects invented places, duplicate places and out-of-range days', () {
-    expect(() => parse([{'day': 1, 'place': 4}]), throwsStateError);
+    expect(() => parse([{'day': 1, 'place': 5}]), throwsStateError);
     expect(() => parse([{'day': 1, 'place': 1}, {'day': 2, 'place': 1}]), throwsStateError);
     expect(() => parse([{'day': 3, 'place': 1}]), throwsStateError);
   });
@@ -41,7 +42,8 @@ void main() {
   test('rejects missing required stops and too many stops per day', () {
     expect(() => parse([{'day': 1, 'place': 2}]), throwsStateError);
     expect(() => parse([
-      {'day': 1, 'place': 1}, {'day': 1, 'place': 2}, {'day': 1, 'place': 3},
+      {'day': 1, 'place': 1}, {'day': 1, 'place': 2},
+      {'day': 1, 'place': 3}, {'day': 1, 'place': 4},
     ]), throwsStateError);
   });
 }
