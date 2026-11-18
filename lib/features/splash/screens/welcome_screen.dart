@@ -6,9 +6,7 @@ import 'onboarding_screen.dart';
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
 
-  static const Color teal = Color(0xFF087E8B);
   static const Color darkTeal = Color(0xFF16425B);
-  static const Color cream = Color(0xFFF0F7FA);
 
   void _openOnboarding(BuildContext context) {
     Navigator.push(
@@ -27,7 +25,7 @@ class WelcomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: cream,
+      backgroundColor: Colors.white,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -42,8 +40,6 @@ class WelcomeScreen extends StatelessWidget {
                 children: [
                   const Row(
                     children: [
-                      Icon(Icons.explore_rounded, size: 30, color: teal),
-                      SizedBox(width: 8),
                       Text(
                         'waypoint',
                         style: TextStyle(
@@ -134,18 +130,13 @@ class WelcomeScreen extends StatelessWidget {
                   const SizedBox(height: 22),
                   FilledButton(
                     onPressed: () => _openOnboarding(context),
-                    child: const Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text('Get started'),
-                        SizedBox(width: 8),
-                        Icon(Icons.arrow_forward_rounded, size: 18),
-                      ],
-                    ),
+                    style: FilledButton.styleFrom(shape: const StadiumBorder()),
+                    child: const Text('Get started'),
                   ),
                   const SizedBox(height: 10),
                   OutlinedButton(
                     onPressed: () => _openLogin(context),
+                    style: OutlinedButton.styleFrom(shape: const StadiumBorder()),
                     child: const Text('I already have an account'),
                   ),
                 ],
