@@ -134,14 +134,7 @@ class WelcomeScreen extends StatelessWidget {
                   const SizedBox(height: 22),
                   FilledButton(
                     onPressed: () => _openOnboarding(context),
-                    child: const Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text('Get started'),
-                        SizedBox(width: 8),
-                        Icon(Icons.arrow_forward_rounded, size: 18),
-                      ],
-                    ),
+                    child: const Text('Get started'),
                   ),
                   const SizedBox(height: 10),
                   OutlinedButton(
