@@ -4,6 +4,13 @@ import 'package:flutter/services.dart';
 /// Live, user-requested Google enrichment. Never persisted to Firestore.
 class NativeGooglePlacesService {
   static const _channel = MethodChannel('waypoint/google_places');
+  // Coalesce only concurrent requests. Completed Google content is not cached,
+  // indexed or stored, in accordance with Google Places restrictions.
+  static final _pendingDetails =
+      <String, Future<Map<String, dynamic>?>>{};
+  static final _pendingPhotos =
+      <String, Future<Map<String, dynamic>?>>{};
+
   static bool get supported => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   Future<List<Map<String, dynamic>>> search({
@@ -55,22 +62,49 @@ class NativeGooglePlacesService {
   /// Titles, photos, addresses and coordinates must not be stored long-term.
   Future<Map<String, dynamic>?> detailsById(String id, {
     bool deferPhoto = true,
-  }) async {
-    if (!supported || id.trim().isEmpty) return null;
-    final data = await _channel.invokeMapMethod<String, dynamic>(
-      'detailsById', {'id': id.trim(), 'deferPhoto': deferPhoto},
-    ).timeout(const Duration(seconds: 30));
-    return data;
+  }) {
+    if (!supported || id.trim().isEmpty) return Future.value(null);
+    final key = '${id.trim()}|$deferPhoto';
+    final pending = _pendingDetails[key];
+    if (pending != null) return pending;
+
+    late final Future<Map<String, dynamic>?> request;
+    request = (() async {
+      try {
+        return await _channel.invokeMapMethod<String, dynamic>(
+          'detailsById', {'id': id.trim(), 'deferPhoto': deferPhoto},
+        ).timeout(const Duration(seconds: 30));
+      } finally {
+        if (identical(_pendingDetails[key], request)) {
+          _pendingDetails.remove(key);
+        }
+      }
+    })();
+    _pendingDetails[key] = request;
+    return request;
   }
 
-  Future<Map<String, dynamic>?> detailPhoto(String token) async {
-    if (!supported || token.isEmpty) return null;
-    try {
-      return await _channel.invokeMapMethod<String, dynamic>('detailPhoto', {'token': token})
-          .timeout(const Duration(seconds: 20));
-    } catch (error) {
-      debugPrint('Google detail photo unavailable: ${error.runtimeType}');
-      return null;
-    }
+  Future<Map<String, dynamic>?> detailPhoto(String token) {
+    if (!supported || token.isEmpty) return Future.value(null);
+    final pending = _pendingPhotos[token];
+    if (pending != null) return pending;
+    late final Future<Map<String, dynamic>?> request;
+    request = (() async {
+      try {
+        return await _channel.invokeMapMethod<String, dynamic>(
+          'detailPhoto', {'token': token},
+        ).timeout(const Duration(seconds: 20));
+      } catch (error) {
+        debugPrint('Google detail photo unavailable: ${error.runtimeType}');
+        return null;
+      } finally {
+        if (identical(_pendingPhotos[token], request)) {
+          _pendingPhotos.remove(token);
+        }
+      }
+    })();
+    _pendingPhotos[token] = request;
+    return request;
   }
+
 }
