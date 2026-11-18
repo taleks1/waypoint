@@ -616,7 +616,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
         padding: const EdgeInsets.only(left: 22),
         decoration: BoxDecoration(
           color: teal,
-          borderRadius: BorderRadius.circular(21),
+          borderRadius: BorderRadius.circular(15),
         ),
         child: const Row(
           children: [
@@ -632,7 +632,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
         padding: const EdgeInsets.only(right: 22),
         decoration: BoxDecoration(
           color: Colors.red.shade600,
-          borderRadius: BorderRadius.circular(21),
+          borderRadius: BorderRadius.circular(15),
         ),
         child: const Row(
           mainAxisAlignment: MainAxisAlignment.end,
@@ -1131,7 +1131,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                       ),
                     SliverToBoxAdapter(
                       child: SizedBox(
-                        height: (canImproveDay ? 224.0 : widget.trip.canEdit ? 156.0 : 88.0) +
+                        height: (canImproveDay ? 178.0 : widget.trip.canEdit ? 125.0 : 88.0) +
                             MediaQuery.paddingOf(context).bottom,
                       ),
                     ),
@@ -1154,27 +1154,27 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                           child: const Icon(Icons.map_outlined),
                         ),
                         if (canImproveDay) ...[
-                          const SizedBox(height: 12),
-                          FloatingActionButton(
+                          const SizedBox(height: 10),
+                          FloatingActionButton.small(
                             heroTag: null,
                             tooltip: 'AI Trip Assistant',
                             backgroundColor: teal,
                             foregroundColor: Colors.white,
                             shape: const CircleBorder(),
                             onPressed: _openAiAssistant,
-                            child: const Icon(Icons.auto_awesome_rounded),
+                            child: const Icon(Icons.auto_awesome_rounded, size: 20),
                           ),
                         ],
                         if (widget.trip.canEdit) ...[
-                          const SizedBox(height: 12),
-                          FloatingActionButton(
+                          const SizedBox(height: 10),
+                          FloatingActionButton.small(
                             heroTag: null,
                             tooltip: 'Add activity',
                             backgroundColor: teal,
                             foregroundColor: Colors.white,
                             shape: const CircleBorder(),
                             onPressed: _openPlanner,
-                            child: const Icon(Icons.add_rounded),
+                            child: const Icon(Icons.add_rounded, size: 21),
                           ),
                         ],
                       ],
