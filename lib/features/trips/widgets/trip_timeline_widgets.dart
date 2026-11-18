@@ -219,34 +219,42 @@ class TripTimelineTravelRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.symmetric(horizontal: horizontalInset),
-    child: InkWell(
-      onTap: onSelect,
-      borderRadius: BorderRadius.circular(14),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6),
-        child: Row(
-          children: [
-            Icon(tripTransportIcon(mode), color: teal, size: 19),
-            const SizedBox(width: 10),
-            Expanded(child: Text(label, style: const TextStyle(
-              color: darkTeal, fontSize: 12, fontWeight: FontWeight.w600))),
+    padding: EdgeInsets.symmetric(horizontal: horizontalInset, vertical: 5),
+    child: Row(children: [
+      Expanded(child: InkWell(
+        onTap: onSelect,
+        borderRadius: BorderRadius.circular(10),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
+          child: Row(children: [
+            Icon(tripTransportIcon(mode), color: teal, size: 17),
+            const SizedBox(width: 6),
+            Text(mode.label, style: const TextStyle(
+              color: teal, fontSize: 11, fontWeight: FontWeight.w800)),
+            const SizedBox(width: 5),
+            Expanded(child: Text(label,
+              maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: darkTeal,
+                fontSize: 11, fontWeight: FontWeight.w500))),
             if (onSelect != null)
-              const Icon(Icons.keyboard_arrow_down_rounded, color: teal, size: 18),
-            if (onDirections != null)
-              TextButton(
-                onPressed: onDirections,
-                style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 5),
-                  minimumSize: const Size(0, 28),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                child: const Text('Directions', style: TextStyle(fontSize: 11)),
-              ),
-          ],
+              const Icon(Icons.keyboard_arrow_down_rounded,
+                color: teal, size: 17),
+          ]),
         ),
-      ),
-    ),
+      )),
+      if (onDirections != null)
+        TextButton(
+          onPressed: onDirections,
+          style: TextButton.styleFrom(
+            foregroundColor: teal,
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.symmetric(horizontal: 5),
+            minimumSize: const Size(0, 28),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          child: const Text('Directions', style: TextStyle(fontSize: 10)),
+        ),
+    ]),
   );
 }
 
