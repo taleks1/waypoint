@@ -6,11 +6,14 @@ import 'google_place_details_sheet.dart';
 /// Live Google results only. The add callback must save independent data.
 class GoogleExploreCard extends StatefulWidget {
   const GoogleExploreCard({super.key, required this.place, required this.category,
-    required this.loadPhoto, this.onAdd, this.compact = false});
+    required this.loadPhoto, this.onAdd, this.onSave,
+    this.saved = false, this.compact = false});
   final Map<String, dynamic> place;
   final String category;
   final Future<Map<String, dynamic>?> Function() loadPhoto;
   final Future<void> Function()? onAdd;
+  final Future<void> Function()? onSave;
+  final bool saved;
   final bool compact;
 
   @override
@@ -22,6 +25,7 @@ class _GoogleExploreCardState extends State<GoogleExploreCard> {
   static const _dark = Color(0xFF16425B);
   late final Future<Map<String, dynamic>?> _photo;
   bool _adding = false;
+  bool _saving = false;
 
   @override
   void initState() {
@@ -69,6 +73,16 @@ class _GoogleExploreCardState extends State<GoogleExploreCard> {
     }
   }
 
+  Future<void> _save() async {
+    if (_saving || widget.onSave == null) return;
+    setState(() => _saving = true);
+    try {
+      await widget.onSave!();
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = widget.place;
@@ -112,6 +126,17 @@ class _GoogleExploreCardState extends State<GoogleExploreCard> {
                 icon: _adding ? const SizedBox(width: 20, height: 20,
                   child: CircularProgressIndicator(strokeWidth: 2))
                   : const Icon(Icons.add_circle_rounded, color: _teal, size: 30)),
+              if (widget.onSave != null)
+                IconButton(
+                  tooltip: widget.saved ? 'Remove from Saved' : 'Save place',
+                  onPressed: _saving ? null : _save,
+                  icon: _saving
+                    ? const SizedBox(width: 18, height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2))
+                    : Icon(widget.saved
+                        ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                        color: widget.saved ? _teal : const Color(0xFF71838D)),
+                ),
             ]),
             Text(widget.category, style: const TextStyle(color: _teal, fontWeight: FontWeight.w600)),
             const SizedBox(height: 7),
