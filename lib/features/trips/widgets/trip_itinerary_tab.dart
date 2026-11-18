@@ -544,6 +544,8 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
   }
 
   String _savedId(ItineraryActivity activity) {
+    final googleId = activity.googlePlaceId?.trim() ?? '';
+    if (googleId.isNotEmpty) return 'google_$googleId';
     final id = activity.placeId?.trim() ?? '';
     return id.isNotEmpty ? id : 'activity_${widget.trip.id}_${activity.id}';
   }
@@ -575,6 +577,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                   id: id,
                   name: activity.title,
                   country: widget.trip.country ?? '',
+                  googlePlaceId: activity.googlePlaceId,
                   imageUrl: activity.imageUrl ?? '',
                   description: [
                     activity.category ?? '',
@@ -678,17 +681,6 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
         }
       }),
       details: [
-        if (activity.address?.isNotEmpty == true)
-          Padding(
-            padding: const EdgeInsets.only(top: 8, bottom: 3),
-            child: Row(children: [
-              const Icon(Icons.location_on_outlined,
-                color: muted, size: 15),
-              const SizedBox(width: 6),
-              Expanded(child: Text(activity.address!,
-                style: const TextStyle(color: muted, fontSize: 12))),
-            ]),
-          ),
         if (activity.description.trim().isNotEmpty || widget.trip.canEdit)
           InkWell(
             borderRadius: BorderRadius.circular(9),
@@ -746,7 +738,14 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                       TripReservationsScreen(trip: widget.trip)));
                 }
                 if (value == 'details') {
-                  if (activity.latitude != null &&
+                  if (activity.googlePlaceId?.isNotEmpty == true) {
+                    showGooglePlaceDetails(
+                      context, name: activity.title,
+                      latitude: activity.latitude ?? 0,
+                      longitude: activity.longitude ?? 0,
+                      googleId: activity.googlePlaceId,
+                      address: activity.address ?? '');
+                  } else if (activity.latitude != null &&
                       activity.longitude != null) {
                     showGooglePlaceDetails(
                       context, name: activity.title,
