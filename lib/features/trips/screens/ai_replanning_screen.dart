@@ -295,8 +295,8 @@ class _AiReplanningScreenState extends State<AiReplanningScreen> {
                 key: ValueKey(action),
                 initialValue: _placeType,
                 isExpanded: true,
-                decoration: InputDecoration(filled: true, fillColor: Colors.white,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(16))),
+                decoration: InputDecoration(filled: false, fillColor: Colors.white,
+                  border: UnderlineInputBorder()),
                 items: [
                   for (final type in ReplanPlaceType.values)
                     DropdownMenuItem(value: type, child: Text(type.label)),
@@ -315,8 +315,8 @@ class _AiReplanningScreenState extends State<AiReplanningScreen> {
               maxLines: 3,
               onChanged: (_) => setState(() => _error = null),
               decoration: InputDecoration(
-                labelText: action == ReplanAction.custom ? 'Your request' : 'Preferences (optional)', filled: true, fillColor: Colors.white,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+                labelText: action == ReplanAction.custom ? 'Your request' : 'Preferences (optional)', filled: false, fillColor: Colors.white,
+                border: UnderlineInputBorder(),
                 counterText: '',
               ),
             ),

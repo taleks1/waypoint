@@ -534,10 +534,8 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                         onPressed: () { _search.clear(); _load(); },
                         icon: const Icon(Icons.close_rounded, color: _muted),
                       ),
-                      filled: true, fillColor: Colors.white,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(15),
-                        borderSide: BorderSide.none),
+                      filled: false, fillColor: Colors.white,
+                      border: UnderlineInputBorder(borderSide: BorderSide(color: Color(0xFFC9D7DC))),
                     ),
                   ),
                 ],
