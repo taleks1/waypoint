@@ -217,19 +217,30 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
           mode: RouteTransportMode.walking,
         );
 
-        if (!mounted || route.legs.length != activities.length - 1) return;
-
+        if (!mounted) return;
         setState(() {
-          for (var i = 0; i < route.legs.length; i++) {
-            _routeLegs[_routeKey(
-              activities[i],
-              activities[i + 1],
-              RouteTransportMode.walking,
-            )] = route.legs[i];
+          for (var i = 0; i < activities.length - 1; i++) {
+            final key = _routeKey(
+              activities[i], activities[i + 1],
+              RouteTransportMode.walking);
+            if (i < route.legs.length) {
+              _routeLegs[key] = route.legs[i];
+              _routeErrors.remove(key);
+            } else {
+              _routeErrors[key] = 'Incomplete walking route';
+            }
           }
         });
       } catch (_) {
         if (!mounted) return;
+        // A failed batch should show "Route unavailable" rather than a
+        // permanent Calculating state. Tapping Walking retries that leg.
+        setState(() {
+          for (var i = 0; i < activities.length - 1; i++) {
+            _routeErrors[_routeKey(activities[i], activities[i + 1],
+              RouteTransportMode.walking)] = 'Walking route unavailable';
+          }
+        });
       }
     });
   }
@@ -973,13 +984,21 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
         if (activities.length >= 2) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!mounted) return;
-            _loadWalkingRoutes(activities);
+            final batchWalking = activities.length <= 25 &&
+              activities.every((activity) =>
+                activity.latitude != null && activity.longitude != null);
+            if (batchWalking) _loadWalkingRoutes(activities);
             for (var i = 0; i < activities.length - 1; i++) {
               final from = activities[i], to = activities[i + 1];
               final mode = _routePreferences.modeFor(from.id, to.id);
               final key = _routeKey(from, to, mode);
-              if (mode != RouteTransportMode.walking &&
-                  !_routeLegs.containsKey(key) && !_routeErrors.containsKey(key) &&
+              final hasCoordinates = from.latitude != null &&
+                from.longitude != null &&
+                to.latitude != null && to.longitude != null;
+              if (hasCoordinates &&
+                  (mode != RouteTransportMode.walking || !batchWalking) &&
+                  !_routeLegs.containsKey(key) &&
+                  !_routeErrors.containsKey(key) &&
                   !_loadingLegs.contains(key)) {
                 _calculateLeg(from, to, mode);
               }
