@@ -7,8 +7,9 @@ import '../services/native_google_places_service.dart';
 class LivePlaceData extends StatefulWidget {
   const LivePlaceData({super.key, required this.name, required this.latitude,
     required this.longitude, required this.address, required this.builder,
-    this.active = true});
+    this.active = true, this.googlePlaceId});
   final String name, address;
+  final String? googlePlaceId;
   final double? latitude, longitude;
   final bool active;
   final Widget Function(BuildContext, Future<Map<String, dynamic>?>?,
@@ -24,13 +25,17 @@ class _LivePlaceDataState extends State<LivePlaceData> {
 
   void _load() {
     final lat = widget.latitude, lon = widget.longitude;
+    final knownId = widget.googlePlaceId?.trim() ?? '';
     if (!widget.active || !NativeGooglePlacesService.supported ||
-        lat == null || lon == null || widget.name.trim().isEmpty) {
+        (knownId.isEmpty &&
+          (lat == null || lon == null || widget.name.trim().isEmpty))) {
       _details = null;
       _photoDetails = null;
       return;
     }
-    _details = _fetch(lat, lon);
+    _details = knownId.isNotEmpty
+      ? _fetchById(knownId)
+      : _fetch(lat!, lon!);
     _photoDetails = _details!.then((data) async {
       if (data == null) return null;
       final token = data['photoToken']?.toString() ?? '';
@@ -38,6 +43,15 @@ class _LivePlaceDataState extends State<LivePlaceData> {
       final photo = await NativeGooglePlacesService().detailPhoto(token);
       return <String, dynamic>{...data, ...?photo};
     });
+  }
+
+  Future<Map<String, dynamic>?> _fetchById(String googleId) async {
+    try {
+      return await NativeGooglePlacesService().detailsById(googleId);
+    } catch (error) {
+      debugPrint('Google ID lookup unavailable: ${error.runtimeType}');
+      return null;
+    }
   }
 
   Future<Map<String, dynamic>?> _fetch(double lat, double lon) async {
@@ -61,7 +75,8 @@ class _LivePlaceDataState extends State<LivePlaceData> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.name != widget.name || oldWidget.latitude != widget.latitude ||
         oldWidget.longitude != widget.longitude || oldWidget.address != widget.address ||
-        oldWidget.active != widget.active) {
+        oldWidget.active != widget.active ||
+        oldWidget.googlePlaceId != widget.googlePlaceId) {
       _load();
     }
   }
