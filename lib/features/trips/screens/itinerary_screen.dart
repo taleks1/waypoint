@@ -31,6 +31,7 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
   final _google = NativeGooglePlacesService();
   final _match = GooglePlaceMatchService();
   final _googlePhotos = <String, Future<Map<String, dynamic>?>>{};
+  final _backupPhotos = <String, Future<String?>>{};
   List<Map<String, dynamic>> _googleResults = [];
   String? _googleSession;
   final _destinations = DestinationSearchService();
@@ -73,6 +74,7 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
     _places.dispose();
     if (_googleSession != null) _google.releaseSearch(_googleSession!);
     _googlePhotos.clear();
+    _backupPhotos.clear();
     _destinations.dispose();
     super.dispose();
   }
@@ -273,6 +275,48 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
     }
   }
 
+  Future<String?> _backupPhoto(ExplorePlace place) {
+    if (place.imageUrl.startsWith('https://')) {
+      return Future.value(place.imageUrl);
+    }
+    if (place.id.isEmpty) return Future.value(null);
+    return _backupPhotos.putIfAbsent(
+      place.id, () => _places.getPlaceImage(place.id));
+  }
+
+  Widget _backupThumbnail(ExplorePlace place) => ClipRRect(
+    borderRadius: BorderRadius.circular(11),
+    child: SizedBox(
+      width: 70, height: 70,
+      child: FutureBuilder<String?>(
+        future: _backupPhoto(place),
+        builder: (context, snapshot) {
+          final photo = snapshot.data ?? '';
+          if (photo.startsWith('https://')) {
+            return Image.network(photo,
+              width: 70, height: 70, fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => _backupPlaceholder(place));
+          }
+          return _backupPlaceholder(place);
+        },
+      ),
+    ),
+  );
+
+  Widget _backupPlaceholder(ExplorePlace place) => ColoredBox(
+    color: const Color(0xFFE6F2F4),
+    child: Center(child: Icon(_icon(place.category),
+      color: _teal, size: 26)),
+  );
+
+  String get _cityCountryLabel {
+    final destination = _dayDestination;
+    final city = destination?.city ?? widget.trip.city ?? _city;
+    final country = destination?.country ?? widget.trip.country ?? '';
+    return [city, country]
+      .where((value) => value.trim().isNotEmpty).join(', ');
+  }
+
   Widget _googleResultCard(Map<String, dynamic> place) {
     final name = place['name']?.toString() ?? 'Place';
     final address = place['address']?.toString() ?? '';
@@ -312,7 +356,8 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                               const Icon(Icons.place_outlined, color: _teal))
                         : const ColoredBox(
                             color: Color(0xFFE6F2F4),
-                            child: Icon(Icons.place_outlined, color: _teal));
+                            child: Center(child: Icon(
+                              Icons.place_outlined, color: _teal)));
                     },
                   ),
                 ),
@@ -327,11 +372,19 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                   Text(name, maxLines: 2, overflow: TextOverflow.ellipsis,
                     style: const TextStyle(color: _dark, fontSize: 13,
                       fontWeight: FontWeight.w800)),
-                  if (address.isNotEmpty) ...[
-                    const SizedBox(height: 3),
-                    Text(address, maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: _muted, fontSize: 11)),
+                  if (_cityCountryLabel.isNotEmpty || address.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Row(children: [
+                      const Icon(Icons.location_on_outlined,
+                        color: _muted, size: 13),
+                      const SizedBox(width: 3),
+                      Expanded(child: Text(
+                        _cityCountryLabel.isNotEmpty
+                          ? _cityCountryLabel : address,
+                        maxLines: 2, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: _muted, fontSize: 11))),
+                    ]),
                   ],
                   const SizedBox(height: 4),
                   const Text('Google Maps', style: TextStyle(
@@ -586,27 +639,60 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                                 }
                                 final place = _results[index];
                                 return Padding(
-                                  padding: const EdgeInsets.only(bottom: 9),
+                                  padding: const EdgeInsets.only(bottom: 8),
                                   child: Material(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(16),
-                                  child: ListTile(
-                                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                                    leading: CircleAvatar(
-                                      backgroundColor: const Color(0xFFD7EDF1),
-                                      child: Icon(_icon(place.category), color: _teal)),
-                                    title: Text(place.name, style: const TextStyle(
-                                      color: _dark, fontWeight: FontWeight.w700)),
-                                    subtitle: Text(
-                                      [place.category, place.address].where((part) => part.trim().isNotEmpty).join(' · '),
-                                      maxLines: 2, overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(color: _muted, fontSize: 12)),
-                                    trailing: IconButton(
-                                      tooltip: 'Add ${place.name}',
-                                      onPressed: _adding ? null : () => _addPlace(place),
-                                      icon: const Icon(Icons.add_circle_outline, color: _teal)),
-                                    onTap: _adding ? null : () => _addPlace(place),
-                                  ),
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(14),
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(14),
+                                      onTap: _adding ? null : () => _addPlace(place),
+                                      child: Container(
+                                        padding: const EdgeInsets.all(9),
+                                        decoration: BoxDecoration(
+                                          borderRadius: BorderRadius.circular(14),
+                                          border: Border.all(
+                                            color: const Color(0xFFDCE8ED))),
+                                        child: Row(children: [
+                                          _backupThumbnail(place),
+                                          const SizedBox(width: 11),
+                                          Expanded(child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(place.name, maxLines: 2,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                  color: _dark, fontSize: 13,
+                                                  fontWeight: FontWeight.w800)),
+                                              const SizedBox(height: 5),
+                                              Text(place.category, maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                  color: _teal, fontSize: 11,
+                                                  fontWeight: FontWeight.w600)),
+                                              if (_cityCountryLabel.isNotEmpty ||
+                                                  place.address.isNotEmpty) ...[
+                                                const SizedBox(height: 4),
+                                                Text(
+                                                  _cityCountryLabel.isNotEmpty
+                                                    ? _cityCountryLabel
+                                                    : place.address,
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: const TextStyle(
+                                                    color: _muted, fontSize: 11)),
+                                              ],
+                                            ],
+                                          )),
+                                          IconButton(
+                                            tooltip: 'Add ${place.name}',
+                                            onPressed: _adding ? null
+                                              : () => _addPlace(place),
+                                            icon: const Icon(
+                                              Icons.add_circle_outline_rounded,
+                                              color: _teal, size: 24)),
+                                        ]),
+                                      ),
+                                    ),
                                   ),
                                 );
                               },
