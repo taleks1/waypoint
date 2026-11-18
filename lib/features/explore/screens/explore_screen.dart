@@ -5,6 +5,10 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../saved/models/saved_place.dart';
 import '../../saved/services/saved_place_service.dart';
 import '../../trips/models/trip.dart';
+import '../../trips/models/trip_city_schedule.dart';
+import '../../trips/services/itinerary_service.dart';
+import '../../trips/services/trip_service.dart';
+import '../services/google_place_match_service.dart';
 import '../../trips/services/destination_search_service.dart';
 import '../models/explore_place.dart';
 import '../services/explore_place_service.dart';
@@ -67,6 +71,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   List<ExplorePlace> _places = [];
   final _googleService = NativeGooglePlacesService();
+  final _googleMatch = GooglePlaceMatchService();
+  final _itineraryService = ItineraryService();
+  final _tripService = TripService();
   List<Map<String, dynamic>> _googlePlaces = [];
   final Map<String, Future<Map<String, dynamic>?>> _googlePhotos = {};
   String? _googleSession;
