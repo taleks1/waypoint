@@ -7,6 +7,7 @@ import '../../explore/services/explore_place_service.dart';
 import '../models/trip.dart';
 import '../../explore/services/native_google_places_service.dart';
 import '../../explore/services/google_place_match_service.dart';
+import '../../explore/widgets/google_place_details_sheet.dart';
 import '../models/trip_city_schedule.dart';
 import '../services/destination_search_service.dart';
 import '../services/itinerary_service.dart';
@@ -272,6 +273,83 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
     }
   }
 
+  Widget _googleResultCard(Map<String, dynamic> place) {
+    final name = place['name']?.toString() ?? 'Place';
+    final address = place['address']?.toString() ?? '';
+    void details() {
+      final lat = (place['latitude'] as num).toDouble();
+      final lon = (place['longitude'] as num).toDouble();
+      showGooglePlaceDetails(context, name: name,
+        latitude: lat, longitude: lon, address: address,
+        googleId: place['id']?.toString(),
+        loadedDetails: _googlePhoto(place).then(
+          (photo) => <String, dynamic>{...place, ...?photo}),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 9),
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.all(9),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFFDCE8ED))),
+          child: Row(children: [
+            InkWell(
+              onTap: details,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(9),
+                child: SizedBox(width: 68, height: 68,
+                  child: FutureBuilder<Map<String, dynamic>?>(
+                    future: _googlePhoto(place),
+                    builder: (context, snapshot) {
+                      final url = snapshot.data?['photoUrl']?.toString() ?? '';
+                      return url.startsWith('https://')
+                        ? Image.network(url, fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) =>
+                              const Icon(Icons.place_outlined, color: _teal))
+                        : const ColoredBox(
+                            color: Color(0xFFE6F2F4),
+                            child: Icon(Icons.place_outlined, color: _teal));
+                    },
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 11),
+            Expanded(child: InkWell(
+              onTap: details,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(name, maxLines: 2, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: _dark, fontSize: 13,
+                      fontWeight: FontWeight.w800)),
+                  if (address.isNotEmpty) ...[
+                    const SizedBox(height: 3),
+                    Text(address, maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: _muted, fontSize: 11)),
+                  ],
+                  const SizedBox(height: 4),
+                  const Text('Google Maps', style: TextStyle(
+                    fontSize: 12, color: Color(0xFF5E5E5E))),
+                ],
+              ),
+            )),
+            IconButton(
+              tooltip: 'Add $name',
+              onPressed: _adding ? null : () => _addGooglePlace(place),
+              icon: const Icon(Icons.add_circle_outline,
+                color: _teal, size: 23)),
+          ]),
+        ),
+      ),
+    );
+  }
+
   Future<void> _addPlace(ExplorePlace place) async {
     if (_adding || !widget.trip.canEdit) return;
     setState(() => _adding = true);
@@ -458,6 +536,9 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
               child: Row(children: [
                 Expanded(child: Text(_search.text.trim().isEmpty ? 'Suggested places' : 'Search results',
                   style: const TextStyle(color: _dark, fontWeight: FontWeight.w800))),
+                Text(_googleResults.isNotEmpty ? 'Google Maps' : 'Geoapify (backup)',
+                  style: const TextStyle(color: _muted, fontSize: 12)),
+                const SizedBox(width: 8),
                 if (_adding) const SizedBox(width: 18, height: 18,
                   child: CircularProgressIndicator(strokeWidth: 2)),
               ]),
@@ -472,7 +553,8 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
             ),
               ],
             )),
-            if (_loading || _error != null || _results.isEmpty)
+            if (_loading || _error != null ||
+                (_googleResults.isEmpty && _results.isEmpty))
               SliverFillRemaining(
                 hasScrollBody: false,
                 child: _loading
@@ -499,6 +581,9 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                 sliver: SliverList(
                   delegate: SliverChildBuilderDelegate(
                     (context, index) {
+                                if (_googleResults.isNotEmpty) {
+                                  return _googleResultCard(_googleResults[index]);
+                                }
                                 final place = _results[index];
                                 return Padding(
                                   padding: const EdgeInsets.only(bottom: 9),
@@ -525,7 +610,8 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                                   ),
                                 );
                               },
-                              childCount: _results.length,
+                              childCount: _googleResults.isNotEmpty
+                                ? _googleResults.length : _results.length,
                             ),
                           ),
                         ),
