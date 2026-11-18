@@ -48,6 +48,20 @@ class SavedPlace {
     return parts.isNotEmpty ? parts.join(', ') : 'Location not available';
   }
 
+  /// Match locally available details without making extra Places API calls.
+  /// Fresh Google names/addresses can be supplied from the visible card.
+  bool matchesQuery(String query, {
+    String liveName = '',
+    String liveAddress = '',
+  }) {
+    final value = query.trim().toLowerCase();
+    if (value.isEmpty) return true;
+    return [
+      name, city, country, address, locationLabel, description,
+      liveName, liveAddress,
+    ].join(' ').toLowerCase().contains(value);
+  }
+
   Map<String, dynamic> toMap() => {
     'name': name,
     'city': city,
