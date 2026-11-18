@@ -184,33 +184,26 @@ class _PlaceOpeningHoursLabelState extends State<PlaceOpeningHoursLabel>
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
             ),
-            if (google != null)
-              Wrap(
-                spacing: 5,
-                children: [
-                  InkWell(
-                    onTap: () => _open(google.mapsUrl),
-                    child: const Text(
-                      'Google Maps · usual hours',
-                      style: TextStyle(
-                        color: Color(0xFF527487),
-                        fontSize: 10,
+            // The itinerary card already links to Google Maps in its source
+            // credits. Do not repeat the "usual hours" link here.
+            // Keep any separate, legally required source attributions.
+            if (google != null && google.attributions.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 3),
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 3,
+                  children: [
+                    for (final item in google.attributions)
+                      InkWell(
+                        onTap: item.url.isEmpty ? null : () => _open(item.url),
+                        child: Text(item.name,
+                          style: const TextStyle(
+                            color: Color(0xFF527487), fontSize: 10,
+                            decoration: TextDecoration.underline)),
                       ),
-                    ),
-                  ),
-                  for (final item in google.attributions)
-                    InkWell(
-                      onTap: item.url.isEmpty ? null : () => _open(item.url),
-                      child: Text(
-                        item.name,
-                        style: const TextStyle(
-                          color: Color(0xFF527487),
-                          fontSize: 10,
-                          decoration: TextDecoration.underline,
-                        ),
-                      ),
-                    ),
-                ],
+                  ],
+                ),
               ),
           ],
         );
