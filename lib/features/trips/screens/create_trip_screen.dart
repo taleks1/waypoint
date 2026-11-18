@@ -1174,7 +1174,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
                 decoration: BoxDecoration(
                   color: const Color(0xFFE7F4F6),
                   borderRadius: BorderRadius.circular(11)),
-                child: const Icon(Icons.groups_2_outlined,
+                child: const Icon(Icons.group_outlined,
                   color: teal, size: 21),
               ),
               const SizedBox(width: 10),
