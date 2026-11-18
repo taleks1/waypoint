@@ -43,176 +43,142 @@ class TripTimelinePlaceCard extends StatelessWidget {
     final imageUrl = activity.imageUrl?.trim() ?? '';
     final displayCost = cost;
     return Container(
-      margin: EdgeInsets.symmetric(horizontal: horizontalInset, vertical: 2),
+      margin: EdgeInsets.symmetric(horizontal: horizontalInset, vertical: 4),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(21),
+        borderRadius: BorderRadius.circular(15),
         border: Border.all(
           color: activity.visited
-              ? const Color(0xFFBBDDE4)
-              : const Color(0xFFE5EEF2),
-        ),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x09000000),
-            offset: Offset(0, 3),
-            blurRadius: 12,
-          ),
-        ],
+            ? const Color(0xFFBBDDE4) : const Color(0xFFE0E8EC)),
       ),
       child: AnimatedSize(
-        duration: const Duration(milliseconds: 220),
+        duration: const Duration(milliseconds: 180),
         curve: Curves.easeInOut,
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(10),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               InkWell(
-                borderRadius: BorderRadius.circular(13),
+                key: ValueKey('itinerary-place-${activity.id}'),
+                borderRadius: BorderRadius.circular(11),
                 onTap: onToggle,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 3),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      CircleAvatar(
-                        radius: 17,
-                        backgroundColor: activity.visited
-                            ? const Color(0xFFE2EDF1)
-                            : teal,
-                        child: activity.visited
-                            ? const Icon(
-                                Icons.check_rounded,
-                                color: darkTeal,
-                                size: 20,
-                              )
-                            : Text(
-                                '${index + 1}',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                      ),
-                      const SizedBox(width: 11),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              activity.title,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: darkTeal,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            LivePlaceRating(details: details),
-                            const SizedBox(height: 5),
-                            if (activity.reservationId != null)
-                              Row(children: [
-                                const Icon(Icons.confirmation_number_outlined, size: 15, color: muted),
-                                const SizedBox(width: 5),
-                                Expanded(child: Text(
-                                  activity.time.isEmpty ? 'Reservation' : 'Reservation · ${activity.time}',
-                                  style: const TextStyle(color: teal, fontSize: 12, fontWeight: FontWeight.w700),
-                                )),
-                              ])
-                            else
-                            Row(
-                              children: [
-                                const Icon(
-                                  Icons.schedule_outlined,
-                                  size: 15,
-                                  color: muted,
-                                ),
-                                const SizedBox(width: 5),
-                                Expanded(
-                                  child: PlaceOpeningHoursLabel(
-                                    key: ValueKey(activity.id),
-                                    tripId: tripId,
-                                    activityId: activity.id,
-                                    placeId: activity.placeId,
-                                    date: activity.date,
-                                    service: placesService,
-                                    active: active,
-                                    liveDetails: details,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            if (activity.category?.isNotEmpty == true) ...[
-                              const SizedBox(height: 7),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 9,
-                                  vertical: 5,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFE9F2F5),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  activity.category!,
-                                  style: const TextStyle(
-                                    color: muted,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                            ],
-                            if (displayCost != null) ...[
-                              const SizedBox(height: 6),
-                              Text(
-                                displayCost,
-                                maxLines: 2,
-                                style: const TextStyle(
-                                  color: teal,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ],
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Stack(children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: LivePlacePreview(
+                          details: photoDetails,
+                          fallbackUrl: imageUrl,
+                          fallbackImage: activity.placeId?.isNotEmpty == true && active
+                            ? () => placesService.getPlaceImage(activity.placeId!)
+                            : null,
+                          width: 76, height: 76,
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      Stack(
-                        children: [
-                          LivePlacePreview(details: photoDetails, fallbackUrl: imageUrl,
-                            fallbackImage: activity.placeId?.isNotEmpty == true && active
-                                ? () => placesService.getPlaceImage(activity.placeId!) : null,
-                            width: 94, height: 94),
-                          Positioned(
-                            right: 2,
-                            top: 2,
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.9),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                expanded
-                                    ? Icons.keyboard_arrow_up_rounded
-                                    : Icons.keyboard_arrow_down_rounded,
-                                color: darkTeal,
-                                size: 22,
-                              ),
-                            ),
+                      Positioned(
+                        left: 3, bottom: 3,
+                        child: Container(
+                          width: 23, height: 23,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: activity.visited
+                              ? const Color(0xFF16425B) : teal,
+                            borderRadius: BorderRadius.circular(7),
+                            border: Border.all(color: Colors.white, width: 1.5),
                           ),
-                        ],
+                          child: activity.visited
+                            ? const Icon(Icons.check_rounded,
+                                size: 15, color: Colors.white)
+                            : Text('${index + 1}', style: const TextStyle(
+                                color: Colors.white, fontSize: 11,
+                                fontWeight: FontWeight.w800)),
+                        ),
                       ),
-                    ],
-                  ),
+                    ]),
+                    const SizedBox(width: 11),
+                    Expanded(child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(activity.title, maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: darkTeal, fontSize: 14,
+                            fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 5),
+                        Text(
+                          activity.category?.isNotEmpty == true
+                            ? activity.category!
+                            : activity.reservationId != null
+                              ? 'Reservation' : 'Place',
+                          maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: muted, fontSize: 11)),
+                        if (activity.time.isNotEmpty) ...[
+                          const SizedBox(height: 5),
+                          Row(children: [
+                            const Icon(Icons.schedule_outlined,
+                              size: 13, color: muted),
+                            const SizedBox(width: 4),
+                            Expanded(child: Text(activity.time,
+                              maxLines: 1, overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: muted,
+                                fontSize: 11, fontWeight: FontWeight.w600))),
+                          ]),
+                        ],
+                        if (activity.visited) ...[
+                          const SizedBox(height: 5),
+                          const Text('Visited', style: TextStyle(
+                            color: teal, fontSize: 11,
+                            fontWeight: FontWeight.w700)),
+                        ],
+                      ],
+                    )),
+                    const SizedBox(width: 6),
+                    Icon(expanded ? Icons.keyboard_arrow_up_rounded
+                      : Icons.keyboard_arrow_down_rounded,
+                      color: muted, size: 21),
+                  ],
                 ),
               ),
               LivePlaceCredits(details: details, photoDetails: photoDetails),
-              if (expanded) ...this.details,
+              if (expanded) ...[
+                const SizedBox(height: 9),
+                const Divider(height: 1, color: Color(0xFFE0E8EC)),
+                const SizedBox(height: 7),
+                LivePlaceRating(details: details),
+                if (activity.reservationId == null) ...[
+                  const SizedBox(height: 6),
+                  Row(crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(Icons.schedule_outlined,
+                        color: muted, size: 15),
+                      const SizedBox(width: 6),
+                      Expanded(child: PlaceOpeningHoursLabel(
+                        key: ValueKey(activity.id),
+                        tripId: tripId,
+                        activityId: activity.id,
+                        placeId: activity.placeId,
+                        date: activity.date,
+                        service: placesService,
+                        active: active,
+                        liveDetails: details,
+                      )),
+                    ],
+                  ),
+                ] else if (activity.time.isEmpty)
+                  const Text('Reservation',
+                    style: TextStyle(color: muted, fontSize: 12)),
+                if (displayCost != null) ...[
+                  const SizedBox(height: 6),
+                  Text(displayCost, maxLines: 2,
+                    style: const TextStyle(color: teal,
+                      fontSize: 12, fontWeight: FontWeight.w700)),
+                ],
+                ...this.details,
+              ],
             ],
           ),
         ),
