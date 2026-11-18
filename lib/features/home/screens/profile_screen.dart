@@ -7,6 +7,7 @@ import '../services/profile_service.dart';
 import '../widgets/personal_details_sheet.dart';
 import '../services/profile_push_service.dart';
 import '../widgets/profile_settings_style.dart';
+import '../widgets/profile_avatar.dart';
 import 'profile_settings_screens.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -62,12 +63,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (combined.isNotEmpty) return combined;
     final name = _string(data, 'name');
     return name.isNotEmpty ? name : user.displayName?.trim() ?? 'Traveler';
-  }
-
-  String _initials(String name) {
-    final parts = name.trim().split(RegExp(r'\s+')).where((s) => s.isNotEmpty).toList();
-    if (parts.isEmpty) return '?';
-    return (parts.length == 1 ? parts.first[0] : '${parts.first[0]}${parts.last[0]}').toUpperCase();
   }
 
   Future<void> _editPersonal(Map<String, dynamic> data, User user) async {
@@ -204,58 +199,65 @@ class _ProfileScreenState extends State<ProfileScreen> {
       return Scaffold(backgroundColor: cream, body: SafeArea(child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 22, 20, 30),
         children: [
-          const Text('My Profile', style: TextStyle(color: dark, fontSize: 29, fontWeight: FontWeight.w800)),
+          const Text('My Profile', style: TextStyle(color: dark, fontSize: 27, fontWeight: FontWeight.w800)),
           const SizedBox(height: 16),
           if (_busy) const LinearProgressIndicator(),
           if (snapshot.hasError) const Text('Could not load saved profile details.'),
-          Container(padding: const EdgeInsets.all(24), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24)),
-            child: Column(children: [
+          Container(
+            padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft, end: Alignment.bottomRight,
+                colors: [Colors.white, Color(0xFFE8F5F7)]),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: const Color(0xFFDCE8ED)),
+            ),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
               Stack(alignment: Alignment.bottomRight, children: [
-                ClipOval(child: SizedBox(width: 88, height: 88, child: Stack(fit: StackFit.expand, children: [
-                  ColoredBox(color: const Color(0xFFD7EDF1), child: Center(child: Text(_initials(name), style: const TextStyle(color: teal, fontSize: 30, fontWeight: FontWeight.w800)))),
-                  if (bytes is Blob)
-                    Image.memory(bytes.bytes, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink())
-                  else if (photo.isNotEmpty)
-                    Image.network(photo, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink()),
-                ]))),
+                ProfileAvatar(profile: data, user: user, size: 78),
                 Tooltip(
                   message: 'Change profile photo',
-                  child: SizedBox(
-                    width: 40,
-                    height: 40,
-                    child: Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        key: const Key('profile-change-photo'),
-                        customBorder: const CircleBorder(),
-                        onTap: _busy ? null : () => _photo(hasPhoto),
-                        child: Align(
-                          alignment: Alignment.bottomRight,
-                          child: Container(
-                            width: 30,
-                            height: 30,
-                            decoration: BoxDecoration(
-                              color: teal,
-                              shape: BoxShape.circle,
-                              border: Border.all(color: Colors.white, width: 2),
-                            ),
-                            child: const Icon(Icons.camera_alt_outlined,
-                              color: Colors.white, size: 15),
-                          ),
-                        ),
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      key: const Key('profile-change-photo'),
+                      customBorder: const CircleBorder(),
+                      onTap: _busy ? null : () => _photo(hasPhoto),
+                      child: Container(
+                        width: 29, height: 29,
+                        decoration: BoxDecoration(
+                          color: teal,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 2)),
+                        child: const Icon(Icons.camera_alt_outlined,
+                          color: Colors.white, size: 15),
                       ),
                     ),
                   ),
                 ),
               ]),
-              const SizedBox(height: 16),
-              Text(name, textAlign: TextAlign.center, style: const TextStyle(color: dark, fontSize: 24, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 5),
-              Text(user.email ?? 'No email set', textAlign: TextAlign.center, style: const TextStyle(color: muted)),
-              if (_string(data, 'username').isNotEmpty) ...[
-                const SizedBox(height: 6), Text('@${data['username']}', style: const TextStyle(color: teal, fontWeight: FontWeight.w600)),
-              ],
-            ])),
+              const SizedBox(width: 14),
+              Expanded(child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(name, maxLines: 2, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: dark,
+                      fontSize: 19, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 5),
+                  Text(user.email ?? 'No email set',
+                    maxLines: 2, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: muted, fontSize: 12)),
+                  if (_string(data, 'username').isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text('@${data['username']}',
+                      maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: teal,
+                        fontSize: 12, fontWeight: FontWeight.w700)),
+                  ],
+                ],
+              )),
+            ]),
+          ),
           const SizedBox(height: 24),
           ProfileCard(
             padding: const EdgeInsets.symmetric(vertical: 4),
