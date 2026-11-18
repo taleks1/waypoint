@@ -16,7 +16,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
   static const Color teal = Color(0xFF087E8B);
   static const Color darkTeal = Color(0xFF16425B);
   static const Color cream = Color(0xFFF0F7FA);
-  static const Color gold = Color(0xFFFFB86B);
   static const Color muted = Color(0xFF527487);
 
   final _formKey = GlobalKey<FormState>();
@@ -31,6 +30,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
   bool _isLoading = false;
+  String? _emailError;
+  String? _passwordError;
 
   @override
   void dispose() {
@@ -59,6 +60,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Future<void> _register() async {
+    if (_isLoading) return;
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isLoading = true);
@@ -99,7 +101,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
           break;
       }
 
-      _showMessage(message);
+      if (mounted) {
+        switch (e.code) {
+          case 'email-already-in-use':
+          case 'invalid-email':
+            setState(() => _emailError = message);
+            break;
+          case 'weak-password':
+            setState(() => _passwordError = message);
+            break;
+          default:
+            _showMessage(message);
+        }
+      }
     } catch (e) {
       _showMessage('Something went wrong. Please try again.');
       debugPrint('Registration error: $e');
@@ -112,13 +126,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   InputDecoration _inputDecoration({
     required String label,
-    required IconData icon,
     Widget? suffix,
   }) {
     return InputDecoration(
       labelText: label,
       labelStyle: const TextStyle(color: muted),
-      prefixIcon: Icon(icon, color: teal),
+      floatingLabelBehavior: FloatingLabelBehavior.always,
       suffixIcon: suffix,
       filled: true,
       fillColor: Colors.white,
@@ -153,7 +166,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
+            padding: const EdgeInsets.fromLTRB(28, 20, 28, 24),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 430),
               child: Form(
@@ -164,77 +177,33 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     // Back button
                     Align(
                       alignment: Alignment.centerLeft,
-                      child: IconButton(
+                      child: TextButton(
                         onPressed: _isLoading
                             ? null
                             : () => Navigator.of(context).pop(),
-                        icon: const Icon(
-                          Icons.arrow_back_rounded,
-                          color: darkTeal,
-                        ),
+                        child: const Text('Back'),
                       ),
                     ),
 
                     const SizedBox(height: 4),
 
-                    // TravelFlow logo
-                    Center(
-                      child: Container(
-                        width: 66,
-                        height: 66,
-                        decoration: BoxDecoration(
-                          color: teal,
-                          borderRadius: BorderRadius.circular(22),
-                          boxShadow: [
-                            BoxShadow(
-                              color: teal.withValues(alpha: 0.18),
-                              blurRadius: 20,
-                              offset: const Offset(0, 8),
-                            ),
-                          ],
-                        ),
-                        child: const Icon(
-                          Icons.explore_rounded,
-                          color: Colors.white,
-                          size: 38,
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(height: 14),
-
                     const Text(
-                      'TravelFlow',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: darkTeal,
-                        fontSize: 32,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.3,
-                      ),
-                    ),
-
-                    const SizedBox(height: 7),
-
-                    const Text(
-                      'PLAN  ·  EXPLORE  ·  EXPERIENCE',
-                      textAlign: TextAlign.center,
+                      'waypoint',
                       style: TextStyle(
                         color: teal,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 2,
+                        fontSize: 25,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.8,
                       ),
                     ),
-
-                    const SizedBox(height: 30),
-
+                    const SizedBox(height: 36),
                     const Text(
                       'Create your account',
                       style: TextStyle(
                         color: darkTeal,
-                        fontSize: 28,
+                        fontSize: 32,
                         fontWeight: FontWeight.w800,
+                        letterSpacing: -1,
                       ),
                     ),
 
@@ -256,7 +225,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       autofillHints: const [AutofillHints.name],
                       decoration: _inputDecoration(
                         label: 'Full name',
-                        icon: Icons.person_outline_rounded,
                       ),
                       validator: (value) {
                         if (value == null || value.trim().isEmpty) {
@@ -271,12 +239,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     // Email
                     TextFormField(
                       controller: _emailController,
+                      forceErrorText: _emailError,
+                      onChanged: (_) {
+                        if (_emailError != null) {
+                          setState(() => _emailError = null);
+                        }
+                      },
                       keyboardType: TextInputType.emailAddress,
                       textInputAction: TextInputAction.next,
                       autofillHints: const [AutofillHints.email],
                       decoration: _inputDecoration(
                         label: 'Email',
-                        icon: Icons.email_outlined,
                       ),
                       validator: (value) {
                         if (value == null || value.trim().isEmpty) {
@@ -297,12 +270,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     // Password
                     TextFormField(
                       controller: _passwordController,
+                      forceErrorText: _passwordError,
+                      onChanged: (_) {
+                        if (_passwordError != null) {
+                          setState(() => _passwordError = null);
+                        }
+                      },
                       obscureText: _obscurePassword,
                       textInputAction: TextInputAction.next,
                       autofillHints: const [AutofillHints.newPassword],
                       decoration: _inputDecoration(
                         label: 'Password',
-                        icon: Icons.lock_outline_rounded,
                         suffix: IconButton(
                           tooltip: _obscurePassword
                               ? 'Show password'
@@ -344,7 +322,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       onFieldSubmitted: (_) => _register(),
                       decoration: _inputDecoration(
                         label: 'Confirm password',
-                        icon: Icons.lock_outline_rounded,
                         suffix: IconButton(
                           tooltip: _obscureConfirmPassword
                               ? 'Show password'
@@ -401,19 +378,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                   strokeWidth: 2.4,
                                 ),
                               )
-                            : const Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    'Create account',
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  SizedBox(width: 10),
-                                  Icon(Icons.arrow_forward_rounded, size: 20),
-                                ],
+                            : const Text(
+                                'Create account',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                       ),
                     ),
@@ -455,18 +425,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       ],
                     ),
 
-                    const SizedBox(height: 8),
-
-                    Center(
-                      child: Container(
-                        width: 38,
-                        height: 3,
-                        decoration: BoxDecoration(
-                          color: gold,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                    ),
                   ],
                 ),
               ),
