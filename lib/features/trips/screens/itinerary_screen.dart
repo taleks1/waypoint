@@ -279,7 +279,9 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
     if (place.imageUrl.startsWith('https://')) {
       return Future.value(place.imageUrl);
     }
-    if (place.id.isEmpty) return Future.value(null);
+    if (place.id.isEmpty) {
+      return Future.value(null);
+    }
     return _backupPhotos.putIfAbsent(
       place.id, () => _places.getPlaceImage(place.id));
   }
