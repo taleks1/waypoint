@@ -68,6 +68,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
   void initState() {
     super.initState();
     _routePreferences = widget.routePreferences ?? TripRoutePreferences();
+    _routePreferences.loadForTrip(widget.trip.id);
     _routePreferences.addListener(_onTransportChanged);
     _activitiesStream = _itineraryService.getActivities(widget.trip.id);
     _savedPlacesStream = _savedService.getSavedPlaces();
