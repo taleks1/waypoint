@@ -686,8 +686,21 @@ class _ExploreScreenState extends State<ExploreScreen> {
     );
   }
 
-  Widget _tripPlaceCarousel() {
+  String get _exploreCityCountry {
+    final destination = _selectedDestination;
+    if (destination != null) {
+      return [destination.city, destination.country]
+        .where((part) => part.trim().isNotEmpty).join(', ');
+    }
+    final trip = widget.trip;
+    if (trip == null) return '';
+    return [trip.city ?? '', trip.country ?? '']
+      .where((part) => part.trim().isNotEmpty).join(', ');
+  }
+
+  Widget _tripPlaceCarousel({List<ExplorePlace>? backupPlaces}) {
     final google = _googlePlaces.isNotEmpty;
+    final places = backupPlaces ?? _places;
     return StreamBuilder<List<SavedPlace>>(
       stream: _savedPlacesStream,
       builder: (context, savedSnapshot) {
@@ -705,7 +718,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
           scrollDirection: Axis.horizontal,
           scrollCacheExtent: const .pixels(0),
           padding: const EdgeInsets.symmetric(horizontal: 20),
-          itemCount: google ? _googlePlaces.length : _places.length,
+          itemCount: google ? _googlePlaces.length : places.length,
           separatorBuilder: (_, _) => const SizedBox(width: 12),
           itemBuilder: (context, index) {
             if (google) {
@@ -716,6 +729,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 category: _customCategoryLabel ?? (_selectedCategory == ExplorePlaceCategory.attractions &&
                   _selectedAttractionFilter != AttractionFilter.all ? _selectedAttractionFilter.label : _selectedCategory.label),
                 compact: true,
+                locationLabel: _exploreCityCountry,
                 loadPhoto: () => _googlePhoto(place),
                 onAdd: widget.trip == null || widget.trip!.canEdit
                   ? () => _addGooglePlace(place) : null,
@@ -723,7 +737,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 saved: savedIds.contains('google_${place['id']}'),
               ));
             }
-            return SizedBox(width: width, child: _tripBackupCard(_places[index]));
+            return SizedBox(width: width,
+              child: _tripBackupCard(places[index],
+                isSaved: savedIds.contains(places[index].id)));
           },
         ),
       );
@@ -732,7 +748,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     );
   }
 
-  Widget _tripBackupCard(ExplorePlace place) {
+  Widget _tripBackupCard(ExplorePlace place, {required bool isSaved}) {
     void details() => showGooglePlaceDetails(context, name: place.name,
       latitude: place.latitude, longitude: place.longitude, address: place.address);
     return Card(
@@ -749,27 +765,30 @@ class _ExploreScreenState extends State<ExploreScreen> {
               style: const TextStyle(color: darkTeal, fontSize: 16, fontWeight: FontWeight.w800))),
             const SizedBox(height: 5),
             Text(place.category, style: const TextStyle(color: teal, fontSize: 12, fontWeight: FontWeight.w600)),
-            if (place.address.isNotEmpty)
-              Padding(padding: const EdgeInsets.only(top: 5), child: Text(place.address,
-                maxLines: 2, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Colors.black54, fontSize: 11))),
+            if (_exploreCityCountry.isNotEmpty || place.address.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 7),
+                child: Row(children: [
+                  const Icon(Icons.location_on_outlined, size: 14, color: muted),
+                  const SizedBox(width: 4),
+                  Expanded(child: Text(_exploreCityCountry.isNotEmpty
+                    ? _exploreCityCountry : place.address,
+                    maxLines: 2, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: muted, fontSize: 12))),
+                ]),
+              ),
           ]),
         )),
         Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Row(children: [
           Expanded(child: TextButton(onPressed: details, child: const Text('View details'))),
           if (widget.trip == null || widget.trip!.canEdit)
             AddPlaceToTripButton(place: place, trip: widget.trip, sourceCity: _selectedDestination),
-          StreamBuilder<List<SavedPlace>>(
-            stream: _savedService.getSavedPlaces(),
-            builder: (context, snapshot) {
-              final saved = snapshot.data?.any((item) => item.id == place.id) ?? false;
-              return IconButton(
-                tooltip: saved ? 'Remove from saved' : 'Save place',
-                onPressed: () => _toggleSaved(place),
-                icon: Icon(saved ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                  color: saved ? teal : Colors.black38),
-              );
-            },
+          IconButton(
+            tooltip: isSaved ? 'Remove from saved' : 'Save place',
+            onPressed: () => _toggleSaved(place),
+            icon: Icon(isSaved
+              ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+              color: isSaved ? teal : Colors.black38),
           ),
         ])),
       ]),
@@ -1463,6 +1482,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
     } catch (_) {}
   }
 
+  /// Keep Explore horizontally swipeable for popular places, filtered
+  /// categories and typed searches. Only Saved Places uses a vertical list.
   Widget _buildPlaces() {
     if (_isLoading || _pendingPlacesLoad) {
       return const Center(child: CircularProgressIndicator(color: teal));
@@ -1472,61 +1493,14 @@ class _ExploreScreenState extends State<ExploreScreen> {
       return _buildMessage(Icons.cloud_off_rounded, _error!, showRetry: true);
     }
 
-    // Top places use the same swipeable photo cards as the trip Explore view.
-    // Explicit searches and filtered categories retain their existing list layout.
-    if (_popularSelected && _placeQuery.trim().isEmpty && !_compactTripExplore) {
-      if (_googlePlaces.isEmpty && _places.isEmpty) {
-        return _buildMessage(Icons.travel_explore_rounded,
-          'Search for a city to discover popular places.');
-      }
-      return ListView(
-        padding: const EdgeInsets.only(bottom: 24),
-        children: [_tripPlaceCarousel()],
-      );
-    }
-
-    if (_googlePlaces.isNotEmpty) {
-      return StreamBuilder<List<SavedPlace>>(
-        stream: _savedPlacesStream,
-        builder: (context, savedSnapshot) {
-          final savedIds = {
-            for (final place in savedSnapshot.data ?? <SavedPlace>[]) place.id,
-          };
-          return ListView.separated(
-        key: ValueKey(_googleSession),
-        scrollCacheExtent: const .pixels(0),
-        padding: EdgeInsets.fromLTRB(20, 0, 20, _compactTripExplore ? 100 : 25),
-        itemCount: _googlePlaces.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 15),
-        itemBuilder: (context, index) {
-          final place = _googlePlaces[index];
-          return GoogleExploreCard(
-            key: ValueKey(place['id']),
-            place: place,
-            category: _customCategoryLabel ?? (_selectedCategory == ExplorePlaceCategory.attractions &&
-                _selectedAttractionFilter != AttractionFilter.all ? _selectedAttractionFilter.label : _selectedCategory.label),
-            loadPhoto: () => _googlePhoto(place),
-            onAdd: widget.trip == null || widget.trip!.canEdit ? () => _addGooglePlace(place) : null,
-            onSave: () => _toggleGoogleSaved(place),
-            saved: savedIds.contains('google_${place['id']}'),
-          );
-        },
-      );
-        },
-      );
-    }
-
     final search = _placeQuery.trim().toLowerCase();
     final matches = search.isEmpty
         ? _places
-        : _places.where((place) {
-            final value = (
-              '${place.name} ${place.category} ${place.address}'
-            ).toLowerCase();
-            return value.contains(search);
-          }).toList();
+        : _places.where((place) =>
+            '${place.name} ${place.category} ${place.address}'
+                .toLowerCase().contains(search)).toList();
 
-    if (matches.isEmpty) {
+    if (_googlePlaces.isEmpty && matches.isEmpty) {
       return _buildMessage(
         Icons.travel_explore_rounded,
         _selectedDestination == null && widget.trip == null
@@ -1538,95 +1512,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
       );
     }
 
-    return ListView.separated(
-      padding: EdgeInsets.fromLTRB(20, 0, 20, _compactTripExplore ? 100 : 25),
-      itemCount: matches.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 13),
-      itemBuilder: (context, index) => _buildPlaceCard(matches[index]),
-    );
-  }
-
-  Widget _buildPlaceCard(ExplorePlace place) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(19),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.035),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          _buildPlaceImage(place),
-          const SizedBox(width: 13),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  place.name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: darkTeal,
-                  ),
-                ),
-                const SizedBox(height: 5),
-                Text(
-                  place.category,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: teal,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                TextButton(onPressed: () => showGooglePlaceDetails(context, name: place.name,
-                  latitude: place.latitude, longitude: place.longitude, address: place.address),
-                  style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 32),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-                  child: const Text('Google place details')),
-                if (place.address.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    place.address,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 11, color: Colors.black54),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          if (widget.trip == null || widget.trip!.canEdit)
-            AddPlaceToTripButton(place: place, trip: widget.trip,
-              sourceCity: _selectedDestination),
-          StreamBuilder<List<SavedPlace>>(
-            stream: _savedService.getSavedPlaces(),
-            builder: (context, snapshot) {
-              final isSaved =
-                  snapshot.data?.any((saved) => saved.id == place.id) ?? false;
-
-              return IconButton(
-                tooltip: isSaved ? 'Remove from saved' : 'Save place',
-                onPressed: () => _toggleSaved(place),
-                icon: Icon(
-                  isSaved
-                      ? Icons.favorite_rounded
-                      : Icons.favorite_border_rounded,
-                  color: isSaved ? teal : Colors.black38,
-                ),
-              );
-            },
-          ),
-        ],
-      ),
+    return ListView(
+      key: const PageStorageKey('explore-horizontal-results'),
+      padding: EdgeInsets.only(
+        bottom: _compactTripExplore ? 100 : 25),
+      children: [
+        _tripPlaceCarousel(backupPlaces: matches),
+      ],
     );
   }
 
