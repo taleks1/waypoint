@@ -88,6 +88,7 @@ class ItineraryService {
     required double longitude,
     String imageUrl = '',
     String? cityKey,
+    String? googlePlaceId,
   }) async {
     _currentUserId;
 
@@ -137,6 +138,7 @@ class ItineraryService {
       ].where((value) => value.trim().isNotEmpty).join(' • '),
       date: selectedDate,
       placeId: placeId,
+      googlePlaceId: googlePlaceId,
       latitude: latitude,
       longitude: longitude,
       category: category,
@@ -144,6 +146,48 @@ class ItineraryService {
       imageUrl: imageUrl,
     );
 
+    await _activitiesCollection(tripId).add(activity.toMap());
+  }
+
+  /// Google result without a safe independent data match.
+  /// Store the exempt Place ID, not Google names, photos or coordinates.
+  /// The UI retrieves the current details when the itinerary is opened.
+  Future<void> addGooglePlaceReference({
+    required String tripId,
+    required DateTime date,
+    required String googlePlaceId,
+    required double selectedLatitude,
+    required double selectedLongitude,
+  }) async {
+    _currentUserId;
+    if (googlePlaceId.trim().isEmpty) {
+      throw ArgumentError('A Google Place ID is required.');
+    }
+    final tripDoc = await _firestore.collection('trips').doc(tripId).get();
+    final data = tripDoc.data();
+    if (data == null) throw StateError('Trip not found.');
+    final trip = Trip.fromMap(tripId, data);
+    if (!trip.canEdit) throw StateError('Access denied.');
+    final day = TripEditPlan.day(date);
+    if (!TripEditPlan.within(day, trip.startDate, trip.endDate)) {
+      throw ArgumentError('Choose a day within the trip dates.');
+    }
+    final schedule = trip.citySchedule;
+    if (schedule != null && !schedule.allowsPlaceOnDay(
+      TripCitySchedule.dayNumber(trip.startDate, day),
+      selectedLatitude, selectedLongitude,
+    )) {
+      throw StateError('Choose a day in the city of this place.');
+    }
+    final activity = ItineraryActivity(
+      id: '',
+      title: 'Google place',
+      time: '',
+      position: await _nextPosition(tripId, day),
+      description: '',
+      date: day,
+      googlePlaceId: googlePlaceId.trim(),
+    );
     await _activitiesCollection(tripId).add(activity.toMap());
   }
 
