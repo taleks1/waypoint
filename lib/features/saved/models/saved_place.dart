@@ -7,6 +7,8 @@ class SavedPlace {
   final double? latitude;
   final double? longitude;
   final String imageUrl;
+  /// Stable Google identifier; Google descriptions and images are live only.
+  final String? googlePlaceId;
   final String description;
 
   const SavedPlace({
@@ -18,6 +20,7 @@ class SavedPlace {
     this.latitude,
     this.longitude,
     this.imageUrl = '',
+    this.googlePlaceId,
     this.description = '',
   });
 
@@ -53,6 +56,7 @@ class SavedPlace {
     'latitude': latitude,
     'longitude': longitude,
     'imageUrl': imageUrl,
+    if (googlePlaceId?.isNotEmpty == true) 'googlePlaceId': googlePlaceId,
     'description': description,
   };
 
@@ -66,6 +70,7 @@ class SavedPlace {
       latitude: (map['latitude'] as num?)?.toDouble(),
       longitude: (map['longitude'] as num?)?.toDouble(),
       imageUrl: map['imageUrl'] as String? ?? '',
+      googlePlaceId: map['googlePlaceId'] as String?,
       description: map['description'] as String? ?? '',
     );
   }
