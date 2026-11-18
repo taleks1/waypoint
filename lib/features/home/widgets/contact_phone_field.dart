@@ -96,7 +96,7 @@ class ContactPhoneField extends StatelessWidget {
         inputDecoration: const InputDecoration(
           labelText: 'Search country or prefix',
           prefixIcon: Icon(Icons.search),
-          border: OutlineInputBorder(),
+          border: UnderlineInputBorder(),
         ),
       ),
       header: const Padding(
@@ -113,7 +113,7 @@ class ContactPhoneField extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       SizedBox(
-        width: 94,
+        width: 86,
         child: Semantics(
           button: true,
           label: 'Choose country calling code, ${country.name}, ${contactDialCode(country)}',
@@ -144,7 +144,7 @@ class ContactPhoneField extends StatelessWidget {
           ),
         ),
       ),
-      const SizedBox(width: 18),
+      const SizedBox(width: 14),
       Expanded(child: TextFormField(
         key: const Key('contact-local-number'),
         initialValue: initialNumber,

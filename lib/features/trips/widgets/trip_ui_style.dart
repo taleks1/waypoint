@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../shared/widgets/waypoint_form_style.dart';
+
 /// Shared, restrained Ocean Breeze styling for the trip workspace.
 /// Inspired by clean grouped-list UI, without changing trip functionality.
 class TripUiStyle {
@@ -26,19 +28,6 @@ class TripUiStyle {
         borderSide: BorderSide(color: color, width: width),
       );
 
-  static InputDecoration field(String label) => InputDecoration(
-    labelText: label,
-    floatingLabelBehavior: FloatingLabelBehavior.always,
-    filled: true,
-    fillColor: surface,
-    counterText: '',
-    contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 15),
-    border: outline(),
-    enabledBorder: outline(),
-    focusedBorder: outline(color: accent, width: 1.6),
-    disabledBorder: outline(),
-    errorBorder: outline(color: danger, width: 1.6),
-    focusedErrorBorder: outline(color: danger, width: 2),
-    labelStyle: const TextStyle(color: muted, fontSize: 13),
-  );
+  static InputDecoration field(String label) =>
+      WaypointFormStyle.field(label).copyWith(counterText: '');
 }

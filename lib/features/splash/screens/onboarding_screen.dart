@@ -98,19 +98,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             ClipRRect(
-                              borderRadius: BorderRadius.circular(24),
+                              borderRadius: BorderRadius.circular(30),
                               child: SizedBox(
                                 width: double.infinity,
-                                height: (constraints.maxHeight * .60)
+                                height: (constraints.maxHeight * .64)
                                   .clamp(100.0, 400.0).toDouble(),
                                 child: Image.asset(page.image, fit: BoxFit.cover,
                                   errorBuilder: (_, _, _) => const ColoredBox(
                                     color: Color(0xFFDCEFF1))),
                               ),
                             ),
-                            const SizedBox(height: 22),
+                            const SizedBox(height: 24),
                             Text(page.title, style: const TextStyle(
-                              color: ink, fontSize: 29, height: 1.12,
+                              color: ink, fontSize: 32, height: 1.1,
                               letterSpacing: -.8, fontWeight: FontWeight.w800)),
                             const SizedBox(height: 10),
                             Text(page.description, style: const TextStyle(

@@ -1,6 +1,8 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import '../../../shared/widgets/waypoint_form_style.dart';
+
 import '../services/auth_service.dart';
 import 'login_screen.dart';
 import '../../home/screens/home_screen.dart';
@@ -139,27 +141,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     required String label,
     Widget? suffix,
     String? error,
-  }) => InputDecoration(
-    labelText: label,
-    floatingLabelBehavior: FloatingLabelBehavior.always,
-    labelStyle: const TextStyle(color: darkTeal, fontSize: 16,
-      fontWeight: FontWeight.w600),
-    errorText: error,
-    suffixIcon: suffix,
-    filled: false,
-    isDense: true,
-    contentPadding: const EdgeInsets.fromLTRB(0, 13, 0, 9),
-    border: const UnderlineInputBorder(
-      borderSide: BorderSide(color: Color(0xFFB8D8DF))),
-    enabledBorder: const UnderlineInputBorder(
-      borderSide: BorderSide(color: Color(0xFFB8D8DF))),
-    focusedBorder: const UnderlineInputBorder(
-      borderSide: BorderSide(color: teal, width: 1.6)),
-    errorBorder: const UnderlineInputBorder(
-      borderSide: BorderSide(color: Color(0xFFD83232), width: 1.5)),
-    focusedErrorBorder: const UnderlineInputBorder(
-      borderSide: BorderSide(color: Color(0xFFD83232), width: 2)),
-  );
+  }) => WaypointFormStyle.field(label, suffix: suffix, error: error);
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -168,7 +150,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       child: Align(
         alignment: Alignment.topCenter,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
+          padding: const EdgeInsets.fromLTRB(28, 12, 28, 32),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),
             child: AutofillGroup(
@@ -225,7 +207,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       },
                     ),
 
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 20),
 
                     // Email
                     TextFormField(
@@ -256,7 +238,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       },
                     ),
 
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 20),
 
                     // Password
                     TextFormField(
@@ -302,7 +284,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       },
                     ),
 
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 20),
 
                     // Confirm password
                     TextFormField(

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'firebase_options.dart';
+import 'shared/widgets/waypoint_form_style.dart';
 import 'features/splash/screens/welcome_screen.dart';
 
 Future<void> main() async {
@@ -88,47 +89,30 @@ class WaypointApp extends StatelessWidget {
           style: FilledButton.styleFrom(
             backgroundColor: teal,
             foregroundColor: Colors.white,
-            minimumSize: const Size(0, 50),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-            ),
+            minimumSize: const Size(0, 48),
+            shape: const StadiumBorder(),
           ),
         ),
         outlinedButtonTheme: OutlinedButtonThemeData(
           style: OutlinedButton.styleFrom(
             foregroundColor: teal,
             side: const BorderSide(color: teal),
-            minimumSize: const Size(0, 50),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-            ),
+            minimumSize: const Size(0, 48),
+            shape: const StadiumBorder(),
           ),
         ),
-        inputDecorationTheme: InputDecorationTheme(
-          floatingLabelBehavior: FloatingLabelBehavior.always,
-          filled: true,
-          fillColor: Colors.white,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: Color(0xFFDCE8ED)),
+        inputDecorationTheme: WaypointFormStyle.theme,
+        dropdownMenuTheme: const DropdownMenuThemeData(
+          inputDecorationTheme: WaypointFormStyle.theme,
+        ),
+        elevatedButtonTheme: ElevatedButtonThemeData(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: teal,
+            foregroundColor: Colors.white,
+            elevation: 0,
+            minimumSize: const Size(0, 48),
+            shape: const StadiumBorder(),
           ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: Color(0xFFDCE8ED)),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: teal, width: 1.5),
-          ),
-          errorBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: Color(0xFFD83232), width: 1.5),
-          ),
-          focusedErrorBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: Color(0xFFD83232), width: 2),
-          ),
-          errorStyle: const TextStyle(color: Color(0xFFB3261E), fontSize: 12),
         ),
         navigationBarTheme: NavigationBarThemeData(
           backgroundColor: Colors.white,

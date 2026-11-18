@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../shared/widgets/waypoint_form_style.dart';
+
 const profileTeal = Color(0xFF087E8B);
 const profileDark = Color(0xFF16425B);
 const profileMuted = Color(0xFF527487);
@@ -10,31 +12,9 @@ String profileDate(DateTime? date) => date == null ? '' :
 
 InputDecoration profileFieldDecoration(String label, {
   String? hint, Widget? suffix, String? helper, bool isRequired = false,
-}) => InputDecoration(
-      labelText: isRequired ? '$label *' : label,
-      helperText: helper,
-      helperMaxLines: 3, suffixIcon: suffix,
-      floatingLabelBehavior: FloatingLabelBehavior.always,
-      labelStyle: const TextStyle(color: profileMuted, fontSize: 14, fontWeight: FontWeight.w500),
-      hintStyle: const TextStyle(color: profileMuted, fontSize: 15),
-      contentPadding: const EdgeInsets.fromLTRB(13, 14, 13, 13),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFFDCE8ED)),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: profileTeal, width: 1.5),
-      ),
-      errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFFD83232), width: 1.6),
-      ),
-      focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFFD83232), width: 2),
-      ),
-    );
+}) => WaypointFormStyle.field(isRequired ? '$label *' : label,
+  hint: hint, suffix: suffix, helper: helper,
+);
 
 const profileInputStyle = TextStyle(color: profileDark, fontSize: 16, fontWeight: FontWeight.w500);
 
