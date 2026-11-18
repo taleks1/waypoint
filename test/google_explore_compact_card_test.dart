@@ -4,26 +4,39 @@ import 'package:waypoint/features/explore/widgets/google_explore_card.dart';
 
 void main() {
   testWidgets('Google results expose Saved heart independently of trip add', (tester) async {
-    var saved = false;
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: SizedBox(
-      width: 260, height: 350,
-      child: StatefulBuilder(builder: (context, change) => GoogleExploreCard(
-        place: const {
-          'id': 'google-id', 'name': 'Test landmark',
-          'latitude': 41.9, 'longitude': 12.5,
-        },
-        category: 'Attractions',
-        loadPhoto: () async => null,
-        onSave: () async => change(() => saved = !saved),
-        saved: saved,
-      )),
-    ))));
+    var saveRequests = 0;
+    Widget savedCard({required bool isSaved}) => MaterialApp(
+      home: Scaffold(body: Center(child: SizedBox(
+        width: 280, height: 430,
+        child: GoogleExploreCard(
+          compact: true,
+          place: const {
+            'id': 'google-id', 'name': 'Test landmark',
+            'latitude': 41.9, 'longitude': 12.5,
+          },
+          category: 'Attractions',
+          loadPhoto: () async => null,
+          onSave: () async { saveRequests++; },
+          saved: isSaved,
+        ),
+      ))),
+    );
+
+    // Like the production StreamBuilder, the parent supplies the new
+    // saved state after the repository finishes the save operation.
+    await tester.pumpWidget(savedCard(isSaved: false));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Save place'), findsOneWidget);
+    expect(find.byIcon(Icons.favorite_border_rounded), findsOneWidget);
+
     await tester.tap(find.byTooltip('Save place'));
     await tester.pumpAndSettle();
-    expect(saved, isTrue);
+    expect(saveRequests, 1);
+
+    await tester.pumpWidget(savedCard(isSaved: true));
+    await tester.pumpAndSettle();
     expect(find.byTooltip('Remove from Saved'), findsOneWidget);
+    expect(find.byIcon(Icons.favorite_rounded), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
