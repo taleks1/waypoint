@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
 import 'login_screen.dart';
 import '../../home/screens/home_screen.dart';
+import '../../splash/screens/welcome_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -123,6 +124,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
   }
 
+  void _close() {
+    final navigation = Navigator.of(context);
+    if (navigation.canPop()) {
+      navigation.pop();
+    } else {
+      navigation.pushReplacement(
+        MaterialPageRoute(builder: (_) => const WelcomeScreen()),
+      );
+    }
+  }
+
   InputDecoration _inputDecoration({
     required String label,
     Widget? suffix,
@@ -169,7 +181,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       alignment: Alignment.centerRight,
                       child: IconButton(
                         tooltip: 'Close',
-                        onPressed: _isLoading ? null : () => Navigator.of(context).maybePop(),
+                        onPressed: _isLoading ? null : _close,
                         icon: const Icon(Icons.close_rounded, color: darkTeal, size: 24),
                       ),
                     ),
