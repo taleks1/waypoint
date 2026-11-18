@@ -172,7 +172,7 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
             latitude: _latitude!,
             longitude: _longitude!,
             countryCode: _dayDestination?.countryCode
-              ?? widget.trip.countryCode,
+              ?? widget.trip.countryCode ?? '',
             session: session,
             categorical: query.isEmpty,
             includedType: query.isEmpty ? _googleType : '',
