@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../explore/models/explore_place.dart';
 import '../../explore/services/explore_place_service.dart';
@@ -52,6 +53,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
   final _queuedInvitations = <({String email, String role})>[];
   String _inviteRole = 'edit';
   bool _inviteEmailInvalid = false;
+  bool _prepareInvitationEmail = true;
   String _budgetCurrency = 'EUR';
   final _destinationService = DestinationSearchService();
   final _exploreService = ExplorePlaceService();
@@ -346,6 +348,28 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
       }
     }
     return failures;
+  }
+
+  Future<void> _openInvitationEmailDraft(String tripTitle) async {
+    if (!_prepareInvitationEmail || _queuedInvitations.isEmpty) return;
+    final emails = _queuedInvitations.map((item) => item.email).join(',');
+    final subject = Uri.encodeComponent('Join my Waypoint trip');
+    final body = Uri.encodeComponent(
+      'You are invited to join $tripTitle on Waypoint. '
+      'Sign in with the email address this message was sent to, '
+      'then open My Trips → Invitations to accept.');
+    final bcc = Uri.encodeComponent(emails);
+    final uri = Uri(scheme: 'mailto', query:
+      'bcc=$bcc&subject=$subject&body=$body');
+    try {
+      if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+        if (mounted) _showMessage(
+          'Invitations created. Open Tripmates to send an email reminder.');
+      }
+    } catch (_) {
+      if (mounted) _showMessage(
+        'Invitations created. Open Tripmates to send an email reminder.');
+    }
   }
 
   void _nextStep() {
@@ -765,6 +789,10 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
       if (invitationFailures > 0) {
         _showMessage('$invitationFailures invitation(s) could not be created. '
           'Retry from Tripmates after opening your trip.');
+      }
+      if (invitationFailures < _queuedInvitations.length) {
+        await _openInvitationEmailDraft(primary.displayName);
+        if (!mounted) return;
       }
       final trip = Trip(
         id: createdId,
@@ -1300,6 +1328,22 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
                         () => _queuedInvitations.remove(invite)),
                     ),
                 ],
+              ),
+              const SizedBox(height: 9),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                activeTrackColor: teal,
+                value: _prepareInvitationEmail,
+                onChanged: (value) =>
+                  setState(() => _prepareInvitationEmail = value),
+                title: const Text('Prepare invitation email',
+                  style: TextStyle(color: darkTeal, fontSize: 12,
+                    fontWeight: FontWeight.w700)),
+                subtitle: const Text(
+                  'Open your email app after creating the trip. '
+                  'You choose when to send it.',
+                  style: TextStyle(color: muted, fontSize: 11)),
               ),
             ],
           ]),
