@@ -879,7 +879,17 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
       selected: selected,
       backgroundColor: Colors.white,
       selectedColor: teal,
-      labelStyle: TextStyle(color: selected ? Colors.white : darkTeal, fontWeight: FontWeight.w700),
+      side: BorderSide(color: selected
+        ? teal : const Color(0xFFE0E8EC)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10)),
+      visualDensity: VisualDensity.compact,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 5),
+      labelStyle: TextStyle(
+        color: selected ? Colors.white : darkTeal,
+        fontSize: 12, fontWeight: FontWeight.w700),
       label: Text('Day $day · ${_dayLabel(date)}'),
       onSelected: (_) => _selectDay(date),
     );
@@ -889,55 +899,54 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
     final city = schedule.destinations[index];
     final days = schedule.datesForCity(widget.trip.startDate, index);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 12, 18, 4),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Text('Cities', style: TextStyle(color: darkTeal, fontSize: 13, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 5),
-        SizedBox(height: 48, child: ListView.separated(
+      padding: const EdgeInsets.fromLTRB(18, 10, 18, 4),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(child: Text(city.displayName,
+            maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: darkTeal,
+              fontSize: 15, fontWeight: FontWeight.w800))),
+          const SizedBox(width: 8),
+          Text('${days.length} ${days.length == 1 ? 'day' : 'days'}',
+            style: const TextStyle(color: muted, fontSize: 11)),
+        ]),
+        const SizedBox(height: 7),
+        SizedBox(height: 41, child: ListView.separated(
           scrollDirection: Axis.horizontal,
           itemCount: schedule.destinations.length,
-          separatorBuilder: (_, _) => const SizedBox(width: 7),
+          separatorBuilder: (_, _) => const SizedBox(width: 6),
           itemBuilder: (context, i) => ChoiceChip(
-              showCheckmark: false,
-              selected: i == index,
-              backgroundColor: Colors.white,
-              selectedColor: teal,
-              avatar: Icon(Icons.location_on_outlined, size: 16,
-                color: i == index ? Colors.white : teal),
-              label: Text(schedule.destinations[i].city,
-                style: TextStyle(color: i == index ? Colors.white : darkTeal, fontWeight: FontWeight.w700)),
-              onSelected: (_) {
-                if (i != index) {
-                  _selectDay(TripCitySchedule.dateFor(widget.trip.startDate, schedule.firstDay(i)));
-                }
-              },
-            ),
+            showCheckmark: false,
+            selected: i == index,
+            backgroundColor: Colors.white,
+            selectedColor: teal,
+            side: BorderSide(color: i == index
+              ? teal : const Color(0xFFE0E8EC)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10)),
+            visualDensity: VisualDensity.compact,
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+            label: Text(schedule.destinations[i].city,
+              style: TextStyle(
+                color: i == index ? Colors.white : darkTeal,
+                fontSize: 12, fontWeight: FontWeight.w600)),
+            onSelected: (_) {
+              if (i != index) {
+                _selectDay(TripCitySchedule.dateFor(
+                  widget.trip.startDate, schedule.firstDay(i)));
+              }
+            },
+          ),
         )),
-        const SizedBox(height: 8),
-        Container(
-          padding: const EdgeInsets.all(13),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFE0EBEF))),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              const Icon(Icons.calendar_month_outlined, color: teal, size: 20),
-              const SizedBox(width: 8),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(city.displayName, style: const TextStyle(color: darkTeal, fontWeight: FontWeight.w800, fontSize: 16)),
-                Text('${_dayLabel(days.first)} – ${_dayLabel(days.last)} · ${days.length} ${days.length == 1 ? 'day' : 'days'}',
-                  style: const TextStyle(color: muted, fontSize: 12)),
-              ])),
-            ]),
-            const SizedBox(height: 9),
-            SizedBox(height: 52, child: ListView.separated(
-              key: PageStorageKey('city-days-${widget.trip.id}-$index'),
-              scrollDirection: Axis.horizontal,
-              itemCount: days.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
-              itemBuilder: (_, i) => _dayChip(days[i]),
-            )),
-          ]),
-        ),
+        const SizedBox(height: 5),
+        SizedBox(height: 42, child: ListView.separated(
+          key: PageStorageKey('city-days-${widget.trip.id}-$index'),
+          scrollDirection: Axis.horizontal,
+          itemCount: days.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 7),
+          itemBuilder: (_, i) => _dayChip(days[i]),
+        )),
       ]),
     );
   }
@@ -953,7 +962,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
         else ...[
           const SizedBox(height: 12),
           SizedBox(
-            height: 59,
+            height: 49,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 18),
