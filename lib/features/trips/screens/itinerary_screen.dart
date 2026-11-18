@@ -106,20 +106,88 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
     _debounce = Timer(const Duration(milliseconds: 400), _load);
   }
 
+  String _googleQuery(String query) {
+    if (query.isNotEmpty) return query;
+    return switch (_category) {
+      ExplorePlaceCategory.restaurants => 'restaurants',
+      ExplorePlaceCategory.cafes => 'cafes',
+      ExplorePlaceCategory.bars => 'bars',
+      ExplorePlaceCategory.nightclubs => 'nightclubs',
+      _ => switch (_attraction) {
+        AttractionFilter.historical => 'historic landmarks',
+        AttractionFilter.religiousSites => 'churches mosques and temples',
+        AttractionFilter.museums => 'museums and galleries',
+        AttractionFilter.nature => 'parks and nature attractions',
+        AttractionFilter.photoSpots => 'scenic viewpoints and landmarks',
+        AttractionFilter.entertainment => 'entertainment attractions',
+        _ => 'top tourist attractions',
+      },
+    };
+  }
+
+  String get _googleType => switch (_category) {
+    ExplorePlaceCategory.restaurants => 'restaurant',
+    ExplorePlaceCategory.cafes => 'cafe',
+    ExplorePlaceCategory.bars => 'bar',
+    ExplorePlaceCategory.nightclubs => 'night_club',
+    _ => '',
+  };
+
   Future<void> _load() async {
     _debounce?.cancel();
     final request = ++_request;
     final query = _search.text.trim();
     final category = _category;
     final filter = _attraction;
+    final previous = _googleSession;
+    _googleSession = null;
+    _googlePhotos.clear();
+    if (previous != null) unawaited(_google.releaseSearch(previous));
     if (query.length == 1) {
-      setState(() { _loading = false; _results = []; _error = null; });
+      setState(() {
+        _loading = false;
+        _results = [];
+        _googleResults = [];
+        _error = null;
+      });
       return;
     }
-    setState(() { _loading = true; _error = null; });
+    setState(() {
+      _loading = true;
+      _error = null;
+      _results = [];
+      _googleResults = [];
+    });
     try {
       await _resolveDestination();
       if (!mounted || request != _request) return;
+      if (NativeGooglePlacesService.supported) {
+        final session = 'itinerary-${widget.trip.id}-$request-'
+          '${DateTime.now().microsecondsSinceEpoch}';
+        _googleSession = session;
+        try {
+          final results = await _google.search(
+            query: '${_googleQuery(query)} in $_city',
+            latitude: _latitude!,
+            longitude: _longitude!,
+            countryCode: _dayDestination?.countryCode
+              ?? widget.trip.countryCode,
+            session: session,
+            categorical: query.isEmpty,
+            includedType: query.isEmpty ? _googleType : '',
+          );
+          if (!mounted || request != _request) return;
+          if (results.isNotEmpty) {
+            setState(() {
+              _googleResults = results;
+              _loading = false;
+            });
+            return;
+          }
+        } catch (_) {
+          // Google quota, network or empty results: Geoapify is the fallback.
+        }
+      }
       final results = await _places.getPlaces(
         latitude: _latitude!,
         longitude: _longitude!,
@@ -138,14 +206,69 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
         ] : null,
       );
       if (!mounted || request != _request) return;
-      setState(() { _results = results; _loading = false; });
+      setState(() {
+        _results = results;
+        _loading = false;
+      });
     } catch (_) {
       if (!mounted || request != _request) return;
       setState(() {
         _loading = false;
         _results = [];
-        _error = 'Could not load places in $_city. Check your connection and Geoapify configuration.';
+        _googleResults = [];
+        _error = 'Could not load places in $_city. Check your connection.';
       });
+    }
+  }
+
+  Future<Map<String, dynamic>?> _googlePhoto(Map<String, dynamic> place) {
+    final session = _googleSession;
+    final id = place['id']?.toString() ?? '';
+    if (session == null || id.isEmpty || place['hasPhoto'] != true) {
+      return Future.value(null);
+    }
+    return _googlePhotos.putIfAbsent(id, () => _google.photo(session, id));
+  }
+
+  Future<void> _addGooglePlace(Map<String, dynamic> place) async {
+    if (_adding || !widget.trip.canEdit) return;
+    final googleId = place['id']?.toString() ?? '';
+    final lat = (place['latitude'] as num?)?.toDouble();
+    final lon = (place['longitude'] as num?)?.toDouble();
+    if (googleId.isEmpty || lat == null || lon == null) return;
+    setState(() => _adding = true);
+    FocusScope.of(context).unfocus();
+    try {
+      final independent = await _match.findIndependentMatch(
+        place, service: _places,
+        countryCode: _dayDestination?.countryCode ?? widget.trip.countryCode);
+      if (independent != null) {
+        await _itinerary.addPlaceToItinerary(
+          tripId: widget.trip.id, date: _date, time: '',
+          placeId: independent.id, title: independent.name,
+          category: independent.category, address: independent.address,
+          latitude: independent.latitude, longitude: independent.longitude,
+          cityKey: _dayDestination == null
+            ? null : TripCitySchedule.key(_dayDestination!),
+          googlePlaceId: googleId,
+        );
+      } else {
+        // The Google ID is safe to keep. Live Google details remain live;
+        // no Google title, location or photo is copied to Firestore.
+        await _itinerary.addGooglePlaceReference(
+          tripId: widget.trip.id, date: _date,
+          googlePlaceId: googleId,
+          selectedLatitude: lat, selectedLongitude: lon,
+        );
+      }
+      if (!mounted) return;
+      Navigator.pop(context, true);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not add this place: $error')));
+    } finally {
+      if (mounted) setState(() => _adding = false);
     }
   }
 
