@@ -7,6 +7,8 @@ class ExplorePlace {
   final String address;
   final String description;
   final String imageUrl;
+  /// Exempt Google Place ID used only for fresh, live details.
+  final String? googlePlaceId;
 
   const ExplorePlace({
     required this.id,
@@ -17,7 +19,15 @@ class ExplorePlace {
     this.address = '',
     this.description = '',
     this.imageUrl = '',
+    this.googlePlaceId,
   });
+
+  ExplorePlace withGooglePlaceId(String id) => ExplorePlace(
+    id: this.id, name: name, category: category,
+    latitude: latitude, longitude: longitude,
+    address: address, description: description,
+    imageUrl: imageUrl, googlePlaceId: id,
+  );
 }
 
 enum ExplorePlaceCategory { attractions, restaurants, cafes, bars, nightclubs }
