@@ -1053,7 +1053,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
               labelText: 'Destination *',
               hintStyle: const TextStyle(color: Color(0xFF91A8B3)),
               prefixIcon: const Icon(Icons.search_rounded, color: teal),
-              filled: true,
+              filled: false,
               fillColor: Colors.white.withValues(alpha: 0.75),
               contentPadding: const EdgeInsets.symmetric(
                 vertical: 19,
@@ -1261,20 +1261,15 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
                   isDense: true,
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 12, vertical: 12),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(11)),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(11),
-                    borderSide: BorderSide(
+                  border: UnderlineInputBorder(),
+                  enabledBorder: UnderlineInputBorder(borderSide: BorderSide(
                       color: _inviteEmailInvalid
                         ? const Color(0xFFD83232)
                         : const Color(0xFFDCE8ED),
                       width: _inviteEmailInvalid ? 1.6 : 1)),
                   errorText: _inviteEmailInvalid
                     ? 'Enter a valid, new email' : null,
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(11),
-                    borderSide: const BorderSide(color: teal, width: 1.4)),
+                  focusedBorder: UnderlineInputBorder(borderSide: const BorderSide(color: teal, width: 1.4)),
                 ),
               )),
               const SizedBox(width: 9),
@@ -1284,8 +1279,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
                   backgroundColor: teal,
                   minimumSize: const Size(0, 43),
                   padding: const EdgeInsets.symmetric(horizontal: 12),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(11))),
+                  shape: const StadiumBorder()),
                 child: const Text('Add'),
               ),
             ]),
@@ -1467,15 +1461,13 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
           labelText: 'Total budget',
           errorText: _budgetInvalid ? 'Enter a positive amount or leave blank.' : null,
           floatingLabelBehavior: FloatingLabelBehavior.always,
-          filled: true,
+          filled: false,
           fillColor: Colors.white,
           isDense: true,
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 14, vertical: 14),
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-          errorBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: Color(0xFFD83232))),
+          border: UnderlineInputBorder(),
+          errorBorder: UnderlineInputBorder(borderSide: const BorderSide(color: Color(0xFFD83232))),
         ),
       ),
       const SizedBox(height: 14),
@@ -1975,9 +1967,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
                 ),
                 style: FilledButton.styleFrom(
                   minimumSize: const Size.fromHeight(55),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(24),
-                  ),
+                  shape: const StadiumBorder(),
                 ),
               ),
             ),

@@ -790,20 +790,14 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
 
   InputDecoration _fieldDecoration(String label) => InputDecoration(
     labelText: label,
-    filled: true,
+    filled: false,
     fillColor: const Color(0xFFF7FAFB),
     contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
-    border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(13),
-      borderSide: const BorderSide(color: _line),
+    border: UnderlineInputBorder(borderSide: const BorderSide(color: _line),
     ),
-    enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(13),
-      borderSide: const BorderSide(color: _line),
+    enabledBorder: UnderlineInputBorder(borderSide: const BorderSide(color: _line),
     ),
-    focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(13),
-      borderSide: const BorderSide(color: teal, width: 1.5),
+    focusedBorder: UnderlineInputBorder(borderSide: const BorderSide(color: teal, width: 1.5),
     ),
   );
 
@@ -889,8 +883,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
                   padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
                   minimumSize: const Size(0, 34),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(9)),
+                  shape: const StadiumBorder(),
                 ),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   Text(_currency, style: const TextStyle(
@@ -1195,7 +1188,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
               backgroundColor: Colors.white,
               side: const BorderSide(color: Color(0xFFF0D4D4)),
               minimumSize: const Size.fromHeight(48),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+              shape: const StadiumBorder(),
             ),
           ),
         ],

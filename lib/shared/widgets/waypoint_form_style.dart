@@ -27,7 +27,7 @@ abstract final class WaypointFormStyle {
     borderSide: BorderSide(color: danger, width: 2),
   );
 
-  static const theme = InputDecorationTheme(
+  static const theme = InputDecorationThemeData(
     floatingLabelBehavior: FloatingLabelBehavior.always,
     labelStyle: label,
     floatingLabelStyle: floatingLabel,

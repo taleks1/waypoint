@@ -984,10 +984,10 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
   InputDecoration _decoration(String label, {String? hint}) => InputDecoration(
     labelText: label,
     floatingLabelBehavior: FloatingLabelBehavior.always,
-    filled: true, fillColor: const Color(0xFFF7FAFB),
-    border: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: _border)),
-    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: _border)),
-    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: _teal, width: 1.5)),
+    filled: false, fillColor: const Color(0xFFF7FAFB),
+    border: UnderlineInputBorder(borderSide: const BorderSide(color: _border)),
+    enabledBorder: UnderlineInputBorder(borderSide: const BorderSide(color: _border)),
+    focusedBorder: UnderlineInputBorder(borderSide: const BorderSide(color: _teal, width: 1.5)),
   );
 
   Widget _field(TextEditingController controller, String label, {
@@ -1411,7 +1411,7 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
               key: const Key('save-reservation'),
               onPressed: _saving || _importing || (_converting && !_confirmed) ? null : _save,
               style: FilledButton.styleFrom(backgroundColor: _teal, foregroundColor: Colors.white,
-                minimumSize: const Size.fromHeight(52), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
+                minimumSize: const Size.fromHeight(52), shape: const StadiumBorder()),
               child: _saving
                   ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                   : Text(widget.optionMode ? (widget.booking == null ? 'Save option' : 'Save changes') : _converting ? 'Confirm reservation' : widget.booking == null ? 'Save ${_type.label.toLowerCase()}' : 'Save changes', style: const TextStyle(fontWeight: FontWeight.w800)),
@@ -1460,7 +1460,7 @@ class _ReservationTerminalPickerState extends State<_ReservationTerminalPicker> 
           ]),
           const SizedBox(height: 12),
           TextField(controller: _custom, maxLength: 40,
-            decoration: const InputDecoration(labelText: 'Other terminal', border: OutlineInputBorder())),
+            decoration: const InputDecoration(labelText: 'Other terminal', border: UnderlineInputBorder())),
           const SizedBox(height: 10),
           FilledButton(onPressed: () => Navigator.pop(context, _custom.text.trim()),
             child: const Text('Done')),
@@ -1505,7 +1505,7 @@ class _ReservationImportDialogState extends State<_ReservationImportDialog> {
         onChanged: (_) => setState(() {}),
         decoration: const InputDecoration(
           labelText: 'Booking details *',
-          border: OutlineInputBorder()),
+          border: UnderlineInputBorder()),
       ),
     ],
   );

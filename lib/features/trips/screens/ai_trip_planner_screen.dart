@@ -254,8 +254,8 @@ class _AiTripPlannerScreenState extends State<AiTripPlannerScreen> {
             labelText: 'Trip description *',
             errorText: _prompt.text.isNotEmpty && _prompt.text.trim().length < 10
               ? 'Enter at least 10 characters to generate a trip.' : null,
-            filled: true, fillColor: Colors.white,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: BorderSide.none),
+            filled: false, fillColor: Colors.white,
+            border: UnderlineInputBorder(borderSide: BorderSide(color: Color(0xFFC9D7DC))),
           ),
         ),
         const SizedBox(height: 8),

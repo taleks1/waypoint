@@ -619,7 +619,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
               DropdownButtonFormField<String>(
                 initialValue: category ?? '',
                 isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Category', border: OutlineInputBorder()),
+                decoration: const InputDecoration(labelText: 'Category', border: UnderlineInputBorder()),
                 items: [
                   const DropdownMenuItem(value: '', child: Text('All categories')),
                   if (category != null && !categories.contains(category))
@@ -633,7 +633,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
               DropdownButtonFormField<String>(
                 initialValue: payer ?? '',
                 isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Paid by', border: OutlineInputBorder()),
+                decoration: const InputDecoration(labelText: 'Paid by', border: UnderlineInputBorder()),
                 items: [
                   const DropdownMenuItem(value: '', child: Text('Everyone')),
                   if (payer != null && !members.any((m) => m.id == payer))

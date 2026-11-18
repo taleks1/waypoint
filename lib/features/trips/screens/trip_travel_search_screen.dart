@@ -205,10 +205,10 @@ class _TripTravelSearchScreenState extends State<TripTravelSearchScreen> {
         labelText: label,
         floatingLabelBehavior: FloatingLabelBehavior.always,
         prefixIcon: icon == null ? null : Icon(icon, color: _teal),
-        filled: true, fillColor: const Color(0xFFF7FAFB),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: _border)),
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: _border)),
-        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: _teal, width: 1.5)),
+        filled: false, fillColor: const Color(0xFFF7FAFB),
+        border: UnderlineInputBorder(borderSide: const BorderSide(color: _border)),
+        enabledBorder: UnderlineInputBorder(borderSide: const BorderSide(color: _border)),
+        focusedBorder: UnderlineInputBorder(borderSide: const BorderSide(color: _teal, width: 1.5)),
       );
 
   Widget _section(String title, List<Widget> children) => Padding(
@@ -377,7 +377,7 @@ class _TripTravelSearchScreenState extends State<TripTravelSearchScreen> {
             FilledButton.icon(
               onPressed: _opening ? null : _search,
               style: FilledButton.styleFrom(backgroundColor: _teal, foregroundColor: Colors.white,
-                minimumSize: const Size.fromHeight(52), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
+                minimumSize: const Size.fromHeight(52), shape: const StadiumBorder()),
               icon: _opening ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.search_rounded),
               label: Text('Search on $_provider', style: const TextStyle(fontWeight: FontWeight.w800)),
             ),

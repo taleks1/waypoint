@@ -815,9 +815,7 @@ class _EditTripScreenState extends State<EditTripScreen> {
               style: FilledButton.styleFrom(
                 backgroundColor: teal,
                 foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(13),
-                ),
+                shape: const StadiumBorder(),
               ),
               child: _isSaving
                   ? const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
