@@ -55,7 +55,9 @@ class SavedPlace {
     String liveAddress = '',
   }) {
     final value = query.trim().toLowerCase();
-    if (value.isEmpty) return true;
+    if (value.isEmpty) {
+      return true;
+    }
     return [
       name, city, country, address, locationLabel, description,
       liveName, liveAddress,
