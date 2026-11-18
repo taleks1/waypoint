@@ -5,6 +5,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import '../services/auth_service.dart';
 import 'register_screen.dart';
 import '../../home/screens/home_screen.dart';
+import '../../splash/screens/welcome_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -190,6 +191,17 @@ class _LoginScreenState extends State<LoginScreen> {
         .pushReplacement(MaterialPageRoute(builder: (_) => const RegisterScreen()));
   }
 
+  void _close() {
+    final navigation = Navigator.of(context);
+    if (navigation.canPop()) {
+      navigation.pop();
+    } else {
+      navigation.pushReplacement(
+        MaterialPageRoute(builder: (_) => const WelcomeScreen()),
+      );
+    }
+  }
+
   InputDecoration _inputDecoration({
     required String label,
     Widget? suffix,
@@ -236,7 +248,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       alignment: Alignment.centerRight,
                       child: IconButton(
                         tooltip: 'Close',
-                        onPressed: _isLoading ? null : () => Navigator.of(context).maybePop(),
+                        onPressed: _isLoading ? null : _close,
                         icon: const Icon(Icons.close_rounded, color: darkTeal, size: 24),
                       ),
                     ),
