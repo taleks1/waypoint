@@ -818,24 +818,41 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
   Widget _dayChip(DateTime date) {
     final selected = DateUtils.isSameDay(date, _selectedDate);
     final day = TripCitySchedule.dayNumber(widget.trip.startDate, date);
-    return ChoiceChip(
-      showCheckmark: false,
+    return Semantics(
+      button: true,
       selected: selected,
-      backgroundColor: Colors.white,
-      selectedColor: teal,
-      side: BorderSide(color: selected
-        ? teal : const Color(0xFFE0E8EC)),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10)),
-      visualDensity: VisualDensity.compact,
-      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      labelPadding: const EdgeInsets.symmetric(horizontal: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 5),
-      labelStyle: TextStyle(
-        color: selected ? Colors.white : darkTeal,
-        fontSize: 12, fontWeight: FontWeight.w700),
-      label: Text('Day $day · ${_dayLabel(date)}'),
-      onSelected: (_) => _selectDay(date),
+      label: 'Day $day, ${_dayLabel(date)}',
+      child: Material(
+        color: selected ? teal : Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          key: ValueKey('itinerary-day-$day'),
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => _selectDay(date),
+          child: Container(
+            width: 72,
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: selected
+                ? teal : const Color(0xFFE0E8EC)),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text('DAY $day', style: TextStyle(
+                  color: selected ? Colors.white70 : muted,
+                  fontSize: 9, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 3),
+                Text(_dayLabel(date),
+                  maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: selected ? Colors.white : darkTeal,
+                    fontSize: 12, fontWeight: FontWeight.w800)),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -843,48 +860,62 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
     final city = schedule.destinations[index];
     final days = schedule.datesForCity(widget.trip.startDate, index);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 10, 18, 4),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Expanded(child: Text(city.displayName,
-            maxLines: 1, overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: darkTeal,
-              fontSize: 15, fontWeight: FontWeight.w800))),
-          const SizedBox(width: 8),
-          Text('${days.length} ${days.length == 1 ? 'day' : 'days'}',
-            style: const TextStyle(color: muted, fontSize: 11)),
-        ]),
-        const SizedBox(height: 7),
-        SizedBox(height: 41, child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          itemCount: schedule.destinations.length,
-          separatorBuilder: (_, _) => const SizedBox(width: 6),
-          itemBuilder: (context, i) => ChoiceChip(
-            showCheckmark: false,
-            selected: i == index,
-            backgroundColor: Colors.white,
-            selectedColor: teal,
-            side: BorderSide(color: i == index
-              ? teal : const Color(0xFFE0E8EC)),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10)),
-            visualDensity: VisualDensity.compact,
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            labelPadding: const EdgeInsets.symmetric(horizontal: 4),
-            label: Text(schedule.destinations[i].city,
-              style: TextStyle(
-                color: i == index ? Colors.white : darkTeal,
-                fontSize: 12, fontWeight: FontWeight.w600)),
-            onSelected: (_) {
-              if (i != index) {
+          Expanded(
+            child: PopupMenuButton<int>(
+              key: const ValueKey('itinerary-city-selector'),
+              tooltip: 'Choose city',
+              onSelected: (selected) {
+                if (selected == index) return;
                 _selectDay(TripCitySchedule.dateFor(
-                  widget.trip.startDate, schedule.firstDay(i)));
-              }
-            },
+                  widget.trip.startDate, schedule.firstDay(selected)));
+              },
+              itemBuilder: (context) => [
+                for (var i = 0; i < schedule.destinations.length; i++)
+                  PopupMenuItem<int>(
+                    value: i,
+                    child: Row(children: [
+                      Expanded(child: Text(schedule.destinations[i].displayName,
+                        maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: darkTeal,
+                          fontSize: 13))),
+                      if (i == index)
+                        const Icon(Icons.check_rounded,
+                          size: 17, color: teal),
+                    ]),
+                  ),
+              ],
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10, vertical: 9),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(11),
+                  border: Border.all(color: const Color(0xFFE0E8EC))),
+                child: Row(children: [
+                  const Icon(Icons.location_on_outlined,
+                    size: 17, color: teal),
+                  const SizedBox(width: 6),
+                  Expanded(child: Text(city.displayName,
+                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: darkTeal,
+                      fontSize: 14, fontWeight: FontWeight.w800))),
+                  const SizedBox(width: 4),
+                  const Icon(Icons.keyboard_arrow_down_rounded,
+                    size: 19, color: teal),
+                ]),
+              ),
+            ),
           ),
-        )),
-        const SizedBox(height: 5),
-        SizedBox(height: 42, child: ListView.separated(
+          const SizedBox(width: 10),
+          Text('${_dayLabel(days.first)} – ${_dayLabel(days.last)}',
+            style: const TextStyle(color: muted,
+              fontSize: 11, fontWeight: FontWeight.w600)),
+        ]),
+        const SizedBox(height: 10),
+        SizedBox(height: 62, child: ListView.separated(
           key: PageStorageKey('city-days-${widget.trip.id}-$index'),
           scrollDirection: Axis.horizontal,
           itemCount: days.length,
@@ -906,7 +937,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
         else ...[
           const SizedBox(height: 12),
           SizedBox(
-            height: 49,
+            height: 64,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 18),
@@ -931,7 +962,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                   style: TextStyle(
                     color: darkTeal,
                     fontWeight: FontWeight.w800,
-                    fontSize: 19,
+                    fontSize: 17,
                   ),
                 ),
               ),
