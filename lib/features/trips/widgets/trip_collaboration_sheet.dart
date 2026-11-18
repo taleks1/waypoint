@@ -369,6 +369,47 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
   }
 }
 
+/// Compact inbox shortcut for the My Trips header. The indicator reflects
+/// actionable pending invitations even when notification delivery is disabled.
+class TripInvitationBell extends StatefulWidget {
+  const TripInvitationBell({super.key});
+
+  @override
+  State<TripInvitationBell> createState() => _TripInvitationBellState();
+}
+
+class _TripInvitationBellState extends State<TripInvitationBell> {
+  late final Stream<Map<String, dynamic>> _inbox;
+
+  @override
+  void initState() {
+    super.initState();
+    _inbox = TripCollaborationService().watchInbox();
+  }
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<Map<String, dynamic>>(
+    stream: _inbox,
+    builder: (context, snapshot) {
+      final count = (snapshot.data?['invitations'] as List? ?? []).length;
+      return IconButton(
+        key: const Key('trip-invitations-bell'),
+        tooltip: count > 0 ? 'Trip invitations ($count)' : 'Trip invitations',
+        onPressed: () => showTripInvitations(context),
+        icon: Badge(
+          isLabelVisible: count > 0,
+          smallSize: 9,
+          backgroundColor: const Color(0xFFD83232),
+          child: Icon(count > 0
+            ? Icons.notifications_active_outlined
+            : Icons.notifications_none_rounded,
+            color: const Color(0xFF16425B), size: 25),
+        ),
+      );
+    },
+  );
+}
+
 /// Persistent entry point, even when the recipient has no trips yet.
 class TripInvitationEntry extends StatefulWidget {
   const TripInvitationEntry({super.key});
