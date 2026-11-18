@@ -26,8 +26,10 @@ void main() {
     expect(find.byKey(const ValueKey('activity-title')), findsNothing);
     expect(find.text('Edit note'), findsOneWidget);
     expect(find.text('Notes (optional)'), findsNothing);
-    final notesField = tester.widget<TextFormField>(
-      find.byKey(const ValueKey('activity-notes')));
+    final notesField = tester.widget<TextField>(find.descendant(
+      of: find.byKey(const ValueKey('activity-notes')),
+      matching: find.byType(TextField),
+    ));
     expect(notesField.decoration?.labelText, 'Notes');
     expect(notesField.decoration?.floatingLabelBehavior,
       FloatingLabelBehavior.always);
@@ -46,7 +48,10 @@ void main() {
     final title = find.byKey(const ValueKey('activity-title'));
     expect(find.text('Edit place'), findsOneWidget);
     expect(find.text('Notes (optional)'), findsNothing);
-    final titleField = tester.widget<TextFormField>(title);
+    final titleField = tester.widget<TextField>(find.descendant(
+      of: title,
+      matching: find.byType(TextField),
+    ));
     expect(titleField.decoration?.labelText, 'Place name *');
     expect(titleField.decoration?.floatingLabelBehavior,
       FloatingLabelBehavior.always);
