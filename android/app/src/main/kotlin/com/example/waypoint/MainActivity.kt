@@ -28,9 +28,10 @@ class MainActivity : FlutterActivity() {
     private var client: PlacesClient? = null
     // Only exempt Google Place IDs are stored, keyed by the independent place identity.
     private val matchedIds by lazy { getSharedPreferences("waypoint_matched_google_ids", MODE_PRIVATE) }
-    // Metadata only for the currently displayed search; never written to disk.
-    private val searchPhotos = mutableMapOf<String, PhotoMetadata>()
-    private var searchSession = ""
+    // Keep bounded, session-local metadata for concurrently visible Explore,
+    // Itinerary and AI searches. Photos are never written to disk.
+    private val searchPhotosBySession =
+        linkedMapOf<String, MutableMap<String, PhotoMetadata>>()
     // The daily quota applies to Text Search only. Do not block saved-ID details or photos.
     // In-memory only: restarting the activity permits a retry after a quota increase.
     private var searchBlockedUntil = 0L
@@ -93,7 +94,7 @@ class MainActivity : FlutterActivity() {
                     "photo" -> {
                         val id = call.argument<String>("id").orEmpty()
                         val session = call.argument<String>("session").orEmpty()
-                        val photo = if (session == searchSession) searchPhotos[id] else null
+                        val photo = searchPhotosBySession[session]?.get(id)
                         if (photo == null) result.success(null)
                         else try {
                             fetchSearchPhoto(photo, result)
@@ -112,9 +113,8 @@ class MainActivity : FlutterActivity() {
                         }
                     }
                     "releaseSearch" -> {
-                        if (call.argument<String>("session") == searchSession) {
-                            searchPhotos.clear()
-                            searchSession = ""
+                        call.argument<String>("session")?.let {
+                            searchPhotosBySession.remove(it)
                         }
                         result.success(null)
                     }
@@ -267,8 +267,10 @@ class MainActivity : FlutterActivity() {
         includedType: String, categorical: Boolean, result: MethodChannel.Result) {
         if (rejectBlockedSearch(result)) return
         val sdk = placesClient()
-        searchPhotos.clear()
-        searchSession = session
+        if (searchPhotosBySession.size >= 6) {
+            searchPhotosBySession.remove(searchPhotosBySession.keys.first())
+        }
+        searchPhotosBySession[session] = mutableMapOf()
         val radiusLat = 0.108
         val radiusLng = (radiusLat / cos(Math.toRadians(lat)).coerceAtLeast(0.05)).coerceAtMost(2.2)
         val bounds = RectangularBounds.newInstance(
@@ -291,7 +293,7 @@ class MainActivity : FlutterActivity() {
         }
         val request = builder.build()
         sdk.searchByText(request).addOnSuccessListener { response ->
-            if (session != searchSession) {
+            if (!searchPhotosBySession.containsKey(session)) {
                 result.success(emptyList<Map<String, Any?>>())
             } else {
                 val places = response.places.filter {
@@ -306,7 +308,7 @@ class MainActivity : FlutterActivity() {
                 }.distinctBy { it.id }.take(15).map { place ->
                     val id = place.id!!
                     val photo = place.photoMetadatas?.firstOrNull()
-                    if (photo != null) searchPhotos[id] = photo
+                    if (photo != null) searchPhotosBySession[session]?.put(id, photo)
                     mapOf("id" to id, "name" to place.displayName,
                         "latitude" to place.location!!.latitude, "longitude" to place.location!!.longitude,
                         "address" to place.formattedAddress, "rating" to place.rating,
