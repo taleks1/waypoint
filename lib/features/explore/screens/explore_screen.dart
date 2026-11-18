@@ -842,9 +842,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
           isExpanded: true,
           decoration: InputDecoration(
             prefixIcon: const Icon(Icons.location_on_outlined, color: teal),
-            filled: true, fillColor: Colors.white,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide.none)),
+            filled: false, fillColor: Colors.white,
+            border: UnderlineInputBorder(borderSide: BorderSide(color: Color(0xFFC9D7DC)))),
           items: [
             for (var i = 0; i < cities.length; i++)
               DropdownMenuItem(value: i, child: Text(cities[i].displayName,
@@ -905,20 +904,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       },
                       icon: const Icon(Icons.close_rounded),
                     ),
-              filled: true,
+              filled: false,
               fillColor: Colors.white,
               contentPadding: const EdgeInsets.symmetric(vertical: 16),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(17),
-                borderSide: BorderSide.none,
+              border: UnderlineInputBorder(borderSide: BorderSide(color: Color(0xFFC9D7DC))),
+              enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: teal.withValues(alpha: 0.10)),
               ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(17),
-                borderSide: BorderSide(color: teal.withValues(alpha: 0.10)),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(17),
-                borderSide: const BorderSide(color: teal),
+              focusedBorder: UnderlineInputBorder(borderSide: const BorderSide(color: teal),
               ),
             ),
           ),
@@ -1466,7 +1458,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   },
                   icon: const Icon(Icons.close_rounded),
                 ),
-          filled: true,
+          filled: false,
           fillColor: Colors.white,
         ),
       ),

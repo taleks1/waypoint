@@ -480,29 +480,19 @@ class _DeleteDialogFrame extends StatelessWidget {
 
 InputDecoration _deleteInputDecoration({Widget? suffix, String? errorText}) => InputDecoration(
   errorText: errorText,
-  filled: true,
+  filled: false,
   fillColor: const Color(0xFFF6F9FA),
   contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
   suffixIcon: suffix,
-  border: OutlineInputBorder(
-    borderRadius: BorderRadius.circular(13),
-    borderSide: const BorderSide(color: Color(0xFFDCE8ED)),
+  border: UnderlineInputBorder(borderSide: const BorderSide(color: Color(0xFFDCE8ED)),
   ),
-  enabledBorder: OutlineInputBorder(
-    borderRadius: BorderRadius.circular(13),
-    borderSide: const BorderSide(color: Color(0xFFDCE8ED)),
+  enabledBorder: UnderlineInputBorder(borderSide: const BorderSide(color: Color(0xFFDCE8ED)),
   ),
-  focusedBorder: OutlineInputBorder(
-    borderRadius: BorderRadius.circular(13),
-    borderSide: const BorderSide(color: profileTeal, width: 1.5),
+  focusedBorder: UnderlineInputBorder(borderSide: const BorderSide(color: profileTeal, width: 1.5),
   ),
-  errorBorder: OutlineInputBorder(
-    borderRadius: BorderRadius.circular(13),
-    borderSide: const BorderSide(color: Color(0xFFD83232), width: 1.6),
+  errorBorder: UnderlineInputBorder(borderSide: const BorderSide(color: Color(0xFFD83232), width: 1.6),
   ),
-  focusedErrorBorder: OutlineInputBorder(
-    borderRadius: BorderRadius.circular(13),
-    borderSide: const BorderSide(color: Color(0xFFD83232), width: 2),
+  focusedErrorBorder: UnderlineInputBorder(borderSide: const BorderSide(color: Color(0xFFD83232), width: 2),
   ),
 );
 

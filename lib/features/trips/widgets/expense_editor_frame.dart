@@ -102,9 +102,7 @@ class ExpenseEditorFrame extends StatelessWidget {
                           backgroundColor: _teal,
                           foregroundColor: Colors.white,
                           minimumSize: const Size.fromHeight(52),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(15),
-                          ),
+                          shape: const StadiumBorder(),
                         ),
                         child: saving
                             ? const SizedBox(width: 20, height: 20,

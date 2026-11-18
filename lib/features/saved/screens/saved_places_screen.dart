@@ -242,17 +242,11 @@ class _SavedPlacesScreenState extends State<SavedPlacesScreen> {
               isDense: true,
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 13, vertical: 12),
-              filled: true,
+              filled: false,
               fillColor: Colors.white,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(13),
-                borderSide: const BorderSide(color: line)),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(13),
-                borderSide: const BorderSide(color: line)),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(13),
-                borderSide: const BorderSide(color: teal, width: 1.5)),
+              border: UnderlineInputBorder(borderSide: const BorderSide(color: line)),
+              enabledBorder: UnderlineInputBorder(borderSide: const BorderSide(color: line)),
+              focusedBorder: UnderlineInputBorder(borderSide: const BorderSide(color: teal, width: 1.5)),
             ),
           ),
         ),
