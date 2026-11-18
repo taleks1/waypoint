@@ -77,6 +77,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   final _tripService = TripService();
   List<Map<String, dynamic>> _googlePlaces = [];
   final Map<String, Future<Map<String, dynamic>?>> _googlePhotos = {};
+  final _backupImageFutures = <String, Future<String?>>{};
   String? _googleSession;
   bool _googleFallback = false;
   bool _useBackup = false;
@@ -91,7 +92,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   Widget _buildPlaceImage(ExplorePlace place, {double width = 82, double height = 82}) {
     return FutureBuilder<String?>(
-      future: _placeService.getPlaceImage(place.id),
+      future: place.imageUrl.startsWith('https://')
+        ? Future.value(place.imageUrl)
+        : _backupImageFutures.putIfAbsent(
+            place.id, () => _placeService.getPlaceImage(place.id)),
       builder: (context, snapshot) {
         final imageUrl = snapshot.data;
 
@@ -543,6 +547,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final session = _googleSession;
     if (session != null) { _googleService.releaseSearch(session); }
     _googlePhotos.clear();
+    _backupImageFutures.clear();
     _searchController.dispose();
     _placeSearchController.dispose();
     _searchFocus.dispose();
