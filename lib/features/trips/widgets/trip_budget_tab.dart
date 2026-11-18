@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/waypoint_action_dialog.dart';
 
 import '../services/trip_exchange_rates.dart';
 
@@ -226,19 +227,15 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
   ) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Delete expense?'),
-        content: const Text('Remove this expense from the trip?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Delete'),
-          ),
-        ],
+      builder: (dialogContext) => WaypointActionDialog(
+        icon: Icons.delete_outline_rounded,
+        destructive: true,
+        title: 'Delete expense?',
+        description: 'Remove this expense from the trip? '
+          'This change cannot be undone.',
+        primaryLabel: 'Delete',
+        onCancel: () => Navigator.pop(dialogContext, false),
+        onConfirm: () => Navigator.pop(dialogContext, true),
       ),
     );
     if (confirmed != true || !mounted) return;
