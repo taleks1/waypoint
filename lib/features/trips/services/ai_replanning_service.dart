@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../explore/models/explore_place.dart';
 import '../../explore/services/explore_place_service.dart';
+import '../../explore/services/google_first_place_discovery.dart';
 import '../models/itinerary_activity.dart';
 import '../models/replan_order.dart';
 import '../models/replan_place_type.dart';
@@ -282,8 +283,16 @@ class AiReplanningService {
         city: destination.city, country: destination.country, countryCode: destination.countryCode,
         latitude: destination.latitude, longitude: destination.longitude,
         interests: interests, allowedCategories: type.categories);
-      return PopularPlaceDiscovery.merge(preferred, results)
-          .where((place) => !existingIds.contains(place.id)).take(40).toList();
+      final independent = PopularPlaceDiscovery.merge(preferred, results)
+        .where((place) => !existingIds.contains(place.id)).take(40).toList();
+      return const GoogleFirstPlaceDiscovery().rank(
+        independent: independent,
+        city: destination.city,
+        countryCode: destination.countryCode,
+        latitude: destination.latitude,
+        longitude: destination.longitude,
+        searchTerm: type.displayCategory,
+      );
     } catch (_) {
       throw StateError('Could not load local places. Check Geoapify and your connection.');
     } finally {
@@ -785,6 +794,7 @@ class AiReplanningService {
           final place = item.place!;
           final activity = ItineraryActivity(id: '', title: place.name, time: '',
             position: stop.position, description: '', date: date, placeId: place.id,
+            googlePlaceId: place.googlePlaceId,
             latitude: place.latitude, longitude: place.longitude, category: place.category,
             address: place.address, imageUrl: place.imageUrl);
           transaction.set(collection.doc(), activity.toMap());
@@ -841,7 +851,8 @@ class AiReplanningService {
           final place = item.place!;
           final activity = ItineraryActivity(id: '', title: place.name,
             time: '', position: i, description: '', date: preview.day,
-            placeId: place.id, latitude: place.latitude, longitude: place.longitude,
+            placeId: place.id, googlePlaceId: place.googlePlaceId,
+            latitude: place.latitude, longitude: place.longitude,
             category: place.category, address: place.address, imageUrl: place.imageUrl);
           transaction.set(collection.doc(), activity.toMap());
         }
