@@ -699,7 +699,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
         .where((part) => part.trim().isNotEmpty).join(', ');
     }
     final trip = widget.trip;
-    if (trip == null) return '';
+    if (trip == null) {
+      return '';
+    }
     return [trip.city ?? '', trip.country ?? '']
       .where((part) => part.trim().isNotEmpty).join(', ');
   }
