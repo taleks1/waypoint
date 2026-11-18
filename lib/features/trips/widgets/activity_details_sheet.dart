@@ -18,7 +18,7 @@ Future<ActivityDetailsResult?> showActivityDetailsSheet(
     backgroundColor: Colors.white,
     showDragHandle: true,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(19)),
     ),
     builder: (_) => _ActivityDetailsSheet(
       activity: activity,
@@ -44,7 +44,6 @@ class _ActivityDetailsSheetState extends State<_ActivityDetailsSheet> {
   static const _teal = Color(0xFF087E8B);
   static const _dark = Color(0xFF16425B);
   static const _muted = Color(0xFF527487);
-  static const _field = Color(0xFFF0F7FA);
 
   final _form = GlobalKey<FormState>();
   late String _title;
@@ -65,16 +64,32 @@ class _ActivityDetailsSheetState extends State<_ActivityDetailsSheet> {
 
   InputDecoration _decoration(String label) => InputDecoration(
     labelText: label,
+    floatingLabelBehavior: FloatingLabelBehavior.always,
+    labelStyle: const TextStyle(color: _muted, fontSize: 12),
+    floatingLabelStyle: const TextStyle(color: _teal, fontSize: 12),
     filled: true,
-    fillColor: _field,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+    fillColor: Colors.white,
+    isDense: true,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
     border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: BorderSide.none,
+      borderRadius: BorderRadius.circular(11),
+      borderSide: const BorderSide(color: Color(0xFFDCE7EB)),
+    ),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(11),
+      borderSide: const BorderSide(color: Color(0xFFDCE7EB)),
     ),
     focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: _teal),
+      borderRadius: BorderRadius.circular(11),
+      borderSide: const BorderSide(color: _teal, width: 1.4),
+    ),
+    errorBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(11),
+      borderSide: const BorderSide(color: Color(0xFFD83232), width: 1.5),
+    ),
+    focusedErrorBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(11),
+      borderSide: const BorderSide(color: Color(0xFFD83232), width: 1.7),
     ),
   );
 
@@ -90,7 +105,7 @@ class _ActivityDetailsSheetState extends State<_ActivityDetailsSheet> {
         top: false,
         child: SingleChildScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.fromLTRB(22, 0, 22, 20),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 15),
           child: Form(
             key: _form,
             child: Column(
@@ -102,52 +117,46 @@ class _ActivityDetailsSheetState extends State<_ActivityDetailsSheet> {
                     Expanded(
                       child: Text(
                         notesOnly ? 'Notes' : 'Edit details',
-                        style: const TextStyle(color: _dark, fontSize: 23,
+                        style: const TextStyle(color: _dark, fontSize: 18,
                           fontWeight: FontWeight.w800),
                       ),
                     ),
                     IconButton(
                       tooltip: 'Close',
                       onPressed: () => Navigator.pop(context),
-                      icon: const Icon(Icons.close_rounded, color: _muted),
+                      icon: const Icon(Icons.close_rounded, color: _muted, size: 20),
                     ),
                   ],
                 ),
                 if (notesOnly) ...[
                   Text(widget.activity.title,
-                    style: const TextStyle(color: _muted, fontSize: 14)),
-                  const SizedBox(height: 18),
+                    style: const TextStyle(color: _muted, fontSize: 12)),
+                  const SizedBox(height: 13),
                 ] else ...[
-                  const SizedBox(height: 14),
-                  const Text('Place name *', style: TextStyle(color: _dark,
-                    fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 12),
                   TextFormField(
                     key: const ValueKey('activity-title'),
                     initialValue: _title,
                     textCapitalization: TextCapitalization.sentences,
                     textInputAction: TextInputAction.next,
-                    decoration: _decoration('Name of your activity *'),
+                    decoration: _decoration('Place name *'),
                     onChanged: (value) => _title = value,
                     validator: (value) => value == null || value.trim().isEmpty
                       ? 'Enter a place name' : null,
                   ),
-                  const SizedBox(height: 18),
-                  const Text('Notes (optional)', style: TextStyle(color: _dark,
-                    fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 13),
                 ],
                 TextFormField(
                   key: const ValueKey('activity-notes'),
                   initialValue: _description,
-                  minLines: notesOnly ? 4 : 3,
-                  maxLines: notesOnly ? 7 : 5,
+                  minLines: notesOnly ? 3 : 2,
+                  maxLines: notesOnly ? 5 : 4,
                   keyboardType: TextInputType.multiline,
                   textCapitalization: TextCapitalization.sentences,
-                  decoration: _decoration('Notes (optional)'),
+                  decoration: _decoration('Notes'),
                   onChanged: (value) => _description = value,
                 ),
-                const SizedBox(height: 22),
+                const SizedBox(height: 16),
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton(
@@ -155,8 +164,8 @@ class _ActivityDetailsSheetState extends State<_ActivityDetailsSheet> {
                     style: FilledButton.styleFrom(
                       backgroundColor: _teal,
                       foregroundColor: Colors.white,
-                      minimumSize: const Size.fromHeight(50),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      minimumSize: const Size.fromHeight(44),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
                     ),
                     child: Text(notesOnly ? 'Save notes' : 'Save changes'),
                   ),
