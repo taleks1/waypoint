@@ -13,7 +13,7 @@ abstract final class WaypointFormStyle {
   static const floatingLabel = TextStyle(
     color: muted, fontSize: 16, fontWeight: FontWeight.w500,
   );
-  static const padding = EdgeInsets.fromLTRB(0, 10, 0, 10);
+  static const padding = EdgeInsets.fromLTRB(0, 16, 0, 4);
   static const normalBorder = UnderlineInputBorder(
     borderSide: BorderSide(color: line),
   );
