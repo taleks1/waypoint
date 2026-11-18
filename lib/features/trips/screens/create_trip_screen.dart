@@ -363,12 +363,16 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
       'bcc=$bcc&subject=$subject&body=$body');
     try {
       if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
-        if (mounted) _showMessage(
-          'Invitations created. Open Tripmates to send an email reminder.');
+        if (mounted) {
+          _showMessage(
+            'Invitations created. Open Tripmates to send an email reminder.');
+        }
       }
     } catch (_) {
-      if (mounted) _showMessage(
-        'Invitations created. Open Tripmates to send an email reminder.');
+      if (mounted) {
+        _showMessage(
+          'Invitations created. Open Tripmates to send an email reminder.');
+      }
     }
   }
 
