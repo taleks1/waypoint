@@ -12,6 +12,7 @@ import '../models/trip_city_schedule.dart';
 import '../services/ai_trip_planner_service.dart';
 import '../services/popular_place_discovery.dart';
 import '../services/trip_budget_settings_service.dart';
+import '../services/trip_collaboration_service.dart';
 import '../models/itinerary_activity.dart';
 import '../services/destination_search_service.dart';
 import '../services/ai_itinerary_service.dart';
@@ -47,6 +48,10 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
 
   final _destinationController = TextEditingController();
   final _budgetController = TextEditingController();
+  final _inviteEmailController = TextEditingController();
+  final _queuedInvitations = <({String email, String role})>[];
+  String _inviteRole = 'edit';
+  bool _inviteEmailInvalid = false;
   String _budgetCurrency = 'EUR';
   final _destinationService = DestinationSearchService();
   final _exploreService = ExplorePlaceService();
@@ -155,6 +160,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
   void dispose() {
     _destinationController.dispose();
     _budgetController.dispose();
+    _inviteEmailController.dispose();
     _destinationService.dispose();
     _exploreService.dispose();
     super.dispose();
@@ -302,7 +308,48 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
     return amount != null && amount.isFinite && amount > 0 && amount <= 10000000;
   }
 
+  bool _queueInviteEmail({bool showError = true}) {
+    final email = _inviteEmailController.text.trim().toLowerCase();
+    if (email.isEmpty) return true;
+    final valid = email.length <= 254 &&
+        RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email) &&
+        email != FirebaseAuth.instance.currentUser?.email?.toLowerCase() &&
+        !_queuedInvitations.any((entry) => entry.email == email) &&
+        _queuedInvitations.length < 19;
+    if (!valid) {
+      setState(() => _inviteEmailInvalid = true);
+      if (showError) _showMessage('Enter a valid, new email address.');
+      return false;
+    }
+    setState(() {
+      _queuedInvitations.add((email: email, role: _inviteRole));
+      _inviteEmailController.clear();
+      _inviteEmailInvalid = false;
+      if (_travelers < _queuedInvitations.length + 1) {
+        _travelers = _queuedInvitations.length + 1;
+      }
+    });
+    return true;
+  }
+
+  Future<int> _sendQueuedInvitations(String tripId) async {
+    if (_queuedInvitations.isEmpty) return 0;
+    final service = TripCollaborationService();
+    var failures = 0;
+    for (final invite in _queuedInvitations) {
+      try {
+        await service.request('invite',
+          tripId: tripId, email: invite.email, role: invite.role);
+      } catch (_) {
+        // Trip creation succeeds independently of invitations.
+        failures++;
+      }
+    }
+    return failures;
+  }
+
   void _nextStep() {
+    if (_step == 2 && !_queueInviteEmail()) return;
     if (_step == 8 && !_validBudget) {
       setState(() => _budgetInvalid = true);
       _showMessage('Enter a valid budget or leave the amount empty.');
@@ -710,7 +757,15 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
         if (automatic) 'itineraryGenerator': offline ? 'local' : 'gemini',
       });
 
+      if (mounted) {
+        setState(() => _creationStatus = 'Preparing tripmate invitations');
+      }
+      final invitationFailures = await _sendQueuedInvitations(createdId);
       if (!mounted) return;
+      if (invitationFailures > 0) {
+        _showMessage('$invitationFailures invitation(s) could not be created. '
+          'Retry from Tripmates after opening your trip.');
+      }
       final trip = Trip(
         id: createdId,
         userId: FirebaseAuth.instance.currentUser!.uid,
