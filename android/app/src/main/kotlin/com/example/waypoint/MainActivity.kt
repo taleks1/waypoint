@@ -58,6 +58,19 @@ class MainActivity : FlutterActivity() {
                             }
                         }
                     }
+                    "detailsById" -> {
+                        val id = call.argument<String>("id").orEmpty().trim()
+                        val deferPhoto = call.argument<Boolean>("deferPhoto") == true
+                        if (id.isEmpty()) {
+                            result.error("invalid_place", "A Google Place ID is required.", null)
+                        } else {
+                            try {
+                                fetchDetails(placesClient(), id, deferPhoto, result)
+                            } catch (_: Exception) {
+                                result.error("places_unavailable", "Google Places is unavailable.", null)
+                            }
+                        }
+                    }
                     "search" -> {
                         val query = call.argument<String>("query").orEmpty().trim()
                         val lat = call.argument<Double>("latitude")
@@ -342,6 +355,7 @@ class MainActivity : FlutterActivity() {
         deferPhoto: Boolean, result: MethodChannel.Result) {
         val data = mutableMapOf<String, Any?>(
             "id" to id, "name" to place.displayName, "address" to place.formattedAddress,
+            "latitude" to place.location?.latitude, "longitude" to place.location?.longitude,
             "rating" to place.rating, "ratingCount" to place.userRatingCount,
             "hours" to (place.openingHours?.weekdayText ?: emptyList<String>()),
             "status" to place.businessStatus?.name,
