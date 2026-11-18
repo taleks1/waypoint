@@ -52,6 +52,50 @@ void main() {
     }
   });
 
+  testWidgets('parallel cards reuse one in-flight Google Place ID request',
+      (tester) async {
+    const channel = MethodChannel('waypoint/google_places');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final oldPlatform = debugDefaultTargetPlatformOverride;
+    final pending = Completer<Map<String, dynamic>>();
+    var requests = 0;
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    try {
+      messenger.setMockMethodCallHandler(channel, (call) {
+        if (call.method == 'detailsById') {
+          requests++;
+          return pending.future;
+        }
+        return SynchronousFuture<Object?>(null);
+      });
+      Widget card(String key) => LivePlaceData(
+        key: ValueKey(key), name: 'Google place',
+        latitude: null, longitude: null, address: '',
+        googlePlaceId: 'ChIJparallel',
+        builder: (context, details, _) =>
+            FutureBuilder<Map<String, dynamic>?>(
+              future: details,
+              builder: (context, snapshot) =>
+                  Text(snapshot.data?['name']?.toString() ?? 'Loading'),
+            ),
+      );
+      await tester.pumpWidget(MaterialApp(home: Scaffold(
+        body: Column(children: [card('one'), card('two')]),
+      )));
+      await tester.pump();
+      expect(requests, 1);
+      pending.complete({'name': 'Google location'});
+      await tester.pumpAndSettle();
+      expect(find.text('Google location'), findsNWidgets(2));
+    } finally {
+      if (!pending.isCompleted) pending.complete({});
+      await tester.pumpWidget(const SizedBox.shrink());
+      messenger.setMockMethodCallHandler(channel, null);
+      debugDefaultTargetPlatformOverride = oldPlatform;
+    }
+  });
+
   testWidgets('opening hours are available before a pending photo request', (tester) async {
     const channel = MethodChannel('waypoint/google_places');
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
