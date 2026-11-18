@@ -81,6 +81,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
   @override
   void initState() {
     super.initState();
+    _routePreferences.loadForTrip(widget.trip.id);
     _tab = widget.initialTab >= 0 && widget.initialTab < 4 ? widget.initialTab : 0;
     _pageController = PageController(initialPage: _tab);
     _tripStream = FirebaseFirestore.instance.collection('trips').doc(widget.trip.id).snapshots();
