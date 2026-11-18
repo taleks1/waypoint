@@ -123,8 +123,9 @@ class AiTripPreferences {
       interests: interests is List
           ? interests.whereType<String>().where(allowedInterests.contains).toSet().toList()
           : const [],
-      travelStyle: style is String && ['relaxed', 'balanced', 'intensive'].contains(style)
-          ? style : null,
+      travelStyle: style == 'packed' ? 'intensive'
+          : style is String && ['relaxed', 'balanced', 'intensive'].contains(style)
+              ? style : null,
     );
   }
 
