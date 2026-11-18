@@ -27,6 +27,26 @@ void main() {
     expect(restored.googlePlaceId, 'abc123');
   });
 
+  test('saved place search matches name, city, country and live Google data', () {
+    const known = SavedPlace(
+      id: 'rome-pantheon', name: 'Pantheon',
+      city: 'Rome', country: 'Italy');
+    expect(known.matchesQuery('pantheon'), isTrue);
+    expect(known.matchesQuery('ROME'), isTrue);
+    expect(known.matchesQuery(' italy '), isTrue);
+    expect(known.matchesQuery('Spain'), isFalse);
+    expect(known.matchesQuery(''), isTrue);
+
+    const google = SavedPlace(
+      id: 'google-place', name: 'Saved place',
+      googlePlaceId: 'ChIJlive', country: '');
+    expect(google.matchesQuery('sagrada'), isFalse);
+    expect(google.matchesQuery('sagrada',
+      liveName: 'Sagrada Familia, Barcelona, Spain'), isTrue);
+    expect(google.matchesQuery('Barcelona',
+      liveAddress: 'Barcelona, Spain'), isTrue);
+  });
+
   test('old saved places still render a useful location', () {
     final previous = SavedPlace.fromMap('legacy',
       {'name': 'Colosseum', 'country': 'Italy', 'description': 'Tourism • Rome, Italy'});
