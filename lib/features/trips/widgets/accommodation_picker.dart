@@ -107,7 +107,7 @@ class _AccommodationPickerState extends State<_AccommodationPicker> {
               prefixIcon: const Icon(Icons.search, color: _teal),
               suffixIcon: IconButton(tooltip: 'Search', icon: const Icon(Icons.arrow_forward_rounded),
                 onPressed: _search),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+              border: UnderlineInputBorder(),
             ),
           )),
         const SizedBox(height: 10),

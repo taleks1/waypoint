@@ -173,13 +173,10 @@ class _ReservationPlaceAutocompleteFieldState extends State<ReservationPlaceAuto
             ? const Padding(padding: EdgeInsets.all(15), child: SizedBox(
                 width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2, color: _teal)))
             : const Icon(Icons.search_rounded, color: _teal),
-          filled: true, fillColor: const Color(0xFFF7FAFB),
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(13),
-            borderSide: const BorderSide(color: _border)),
-          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13),
-            borderSide: const BorderSide(color: _border)),
-          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13),
-            borderSide: const BorderSide(color: _teal, width: 1.5)),
+          filled: false, fillColor: const Color(0xFFF7FAFB),
+          border: UnderlineInputBorder(borderSide: const BorderSide(color: _border)),
+          enabledBorder: UnderlineInputBorder(borderSide: const BorderSide(color: _border)),
+          focusedBorder: UnderlineInputBorder(borderSide: const BorderSide(color: _teal, width: 1.5)),
         ),
         validator: (value) {
           final name = value?.trim() ?? '';

@@ -67,29 +67,19 @@ class _ActivityDetailsSheetState extends State<_ActivityDetailsSheet> {
     floatingLabelBehavior: FloatingLabelBehavior.always,
     labelStyle: const TextStyle(color: _muted, fontSize: 12),
     floatingLabelStyle: const TextStyle(color: _teal, fontSize: 12),
-    filled: true,
+    filled: false,
     fillColor: Colors.white,
     isDense: true,
     contentPadding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
-    border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(11),
-      borderSide: const BorderSide(color: Color(0xFFDCE7EB)),
+    border: UnderlineInputBorder(borderSide: const BorderSide(color: Color(0xFFDCE7EB)),
     ),
-    enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(11),
-      borderSide: const BorderSide(color: Color(0xFFDCE7EB)),
+    enabledBorder: UnderlineInputBorder(borderSide: const BorderSide(color: Color(0xFFDCE7EB)),
     ),
-    focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(11),
-      borderSide: const BorderSide(color: _teal, width: 1.4),
+    focusedBorder: UnderlineInputBorder(borderSide: const BorderSide(color: _teal, width: 1.4),
     ),
-    errorBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(11),
-      borderSide: const BorderSide(color: Color(0xFFD83232), width: 1.5),
+    errorBorder: UnderlineInputBorder(borderSide: const BorderSide(color: Color(0xFFD83232), width: 1.5),
     ),
-    focusedErrorBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(11),
-      borderSide: const BorderSide(color: Color(0xFFD83232), width: 1.7),
+    focusedErrorBorder: UnderlineInputBorder(borderSide: const BorderSide(color: Color(0xFFD83232), width: 1.7),
     ),
   );
 
@@ -165,7 +155,7 @@ class _ActivityDetailsSheetState extends State<_ActivityDetailsSheet> {
                       backgroundColor: _teal,
                       foregroundColor: Colors.white,
                       minimumSize: const Size.fromHeight(44),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+                      shape: const StadiumBorder(),
                     ),
                     child: Text(notesOnly ? 'Save notes' : 'Save changes'),
                   ),

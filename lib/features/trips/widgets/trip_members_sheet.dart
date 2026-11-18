@@ -180,7 +180,7 @@ class TripMembersSheet extends StatelessWidget {
                         style: OutlinedButton.styleFrom(
                           minimumSize: const Size.fromHeight(48),
                           foregroundColor: teal,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          shape: const StadiumBorder(),
                         ),
                       ),
                     ),
@@ -212,16 +212,12 @@ class _BudgetParticipantDialogState extends State<BudgetParticipantDialog> {
   InputDecoration _decoration(String label, IconData icon) => InputDecoration(
     labelText: label,
     prefixIcon: Icon(icon, color: TripMembersSheet.teal, size: 21),
-    filled: true,
+    filled: false,
     fillColor: const Color(0xFFF6F9FA),
-    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-    enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: Color(0xFFDCE8ED)),
+    border: UnderlineInputBorder(),
+    enabledBorder: UnderlineInputBorder(borderSide: const BorderSide(color: Color(0xFFDCE8ED)),
     ),
-    focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: TripMembersSheet.teal, width: 1.5),
+    focusedBorder: UnderlineInputBorder(borderSide: const BorderSide(color: TripMembersSheet.teal, width: 1.5),
     ),
   );
 
@@ -311,7 +307,7 @@ class _BudgetParticipantDialogState extends State<BudgetParticipantDialog> {
                   style: FilledButton.styleFrom(
                     backgroundColor: TripMembersSheet.teal,
                     minimumSize: const Size.fromHeight(50),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    shape: const StadiumBorder(),
                   ),
                 ),
                 const SizedBox(height: 6),
