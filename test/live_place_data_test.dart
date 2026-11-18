@@ -7,6 +7,51 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:waypoint/features/explore/widgets/live_place_preview.dart';
 
 void main() {
+  testWidgets('saved Google ID fetches exact place even without coordinates',
+      (tester) async {
+    const channel = MethodChannel('waypoint/google_places');
+    final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final previousPlatform = debugDefaultTargetPlatformOverride;
+    var idRequests = 0;
+    var nameSearches = 0;
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    try {
+      messenger.setMockMethodCallHandler(channel, (call) {
+        if (call.method == 'detailsById') {
+          idRequests++;
+          expect(call.arguments['id'], 'ChIJexact');
+          expect(call.arguments['deferPhoto'], true);
+          return SynchronousFuture<Object?>({
+            'id': 'ChIJexact', 'name': 'Exact Google place',
+          });
+        }
+        if (call.method == 'details') nameSearches++;
+        return SynchronousFuture<Object?>(null);
+      });
+      await tester.pumpWidget(MaterialApp(home: Scaffold(
+        body: LivePlaceData(
+          name: 'Saved place', latitude: null, longitude: null,
+          address: '', googlePlaceId: 'ChIJexact',
+          builder: (context, details, photo) =>
+            FutureBuilder<Map<String, dynamic>?>(
+              future: details,
+              builder: (context, snapshot) =>
+                Text(snapshot.data?['name']?.toString() ?? 'Loading'),
+            ),
+        ),
+      )));
+      await tester.pumpAndSettle();
+      expect(find.text('Exact Google place'), findsOneWidget);
+      expect(idRequests, 1);
+      expect(nameSearches, 0);
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      messenger.setMockMethodCallHandler(channel, null);
+      debugDefaultTargetPlatformOverride = previousPlatform;
+    }
+  });
+
   testWidgets('opening hours are available before a pending photo request', (tester) async {
     const channel = MethodChannel('waypoint/google_places');
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
