@@ -14,7 +14,9 @@ enum TripPace {
   final String description;
 
   static TripPace fromName(String? name) {
-    if (name == 'packed') return intensive;
+    if (name == 'packed') {
+      return intensive;
+    }
     return values.firstWhere(
       (pace) => pace.name == name,
       orElse: () => balanced,
