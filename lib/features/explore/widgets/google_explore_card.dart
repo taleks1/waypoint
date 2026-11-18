@@ -7,9 +7,10 @@ import 'google_place_details_sheet.dart';
 class GoogleExploreCard extends StatefulWidget {
   const GoogleExploreCard({super.key, required this.place, required this.category,
     required this.loadPhoto, this.onAdd, this.onSave,
-    this.saved = false, this.compact = false});
+    this.locationLabel = '', this.saved = false, this.compact = false});
   final Map<String, dynamic> place;
   final String category;
+  final String locationLabel;
   final Future<Map<String, dynamic>?> Function() loadPhoto;
   final Future<void> Function()? onAdd;
   final Future<void> Function()? onSave;
@@ -120,7 +121,10 @@ class _GoogleExploreCardState extends State<GoogleExploreCard> {
           crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(child: InkWell(onTap: _details, child: Text(p['name'] as String,
-                style: TextStyle(fontSize: widget.compact ? 16 : 20, color: _dark, fontWeight: FontWeight.w800)))),
+                maxLines: widget.compact ? 2 : 3,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: widget.compact ? 15 : 20,
+                  color: _dark, fontWeight: FontWeight.w800)))),
               if (widget.onAdd != null) IconButton(
                 tooltip: 'Add to itinerary', onPressed: _adding ? null : _add,
                 icon: _adding ? const SizedBox(width: 20, height: 20,
@@ -146,10 +150,22 @@ class _GoogleExploreCardState extends State<GoogleExploreCard> {
               Expanded(child: Text('${rating.toStringAsFixed(1)} · ${p['ratingCount'] ?? '—'} ratings',
                 style: const TextStyle(color: _dark, fontWeight: FontWeight.w600))),
             ]),
-            if (address.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 7),
-              child: Text(address, maxLines: widget.compact ? 2 : null,
-                overflow: widget.compact ? TextOverflow.ellipsis : null,
-                style: const TextStyle(color: Color(0xFF527487), fontSize: 13))),
+            if (widget.locationLabel.isNotEmpty || address.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 7),
+                child: Row(children: [
+                  const Icon(Icons.location_on_outlined,
+                    color: Color(0xFF527487), size: 14),
+                  const SizedBox(width: 4),
+                  Expanded(child: Text(
+                    widget.locationLabel.isNotEmpty
+                      ? widget.locationLabel : address,
+                    maxLines: widget.compact ? 2 : 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Color(0xFF527487), fontSize: 12))),
+                ]),
+              ),
             if (p['status'] == 'CLOSED_TEMPORARILY')
               const Text('Temporarily closed', style: TextStyle(color: Colors.red)),
             if (!widget.compact && hours.isNotEmpty) ...[
