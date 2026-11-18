@@ -23,6 +23,7 @@ import '../widgets/destination_search_field.dart';
 import '../widgets/trip_creation_calendar.dart';
 import '../widgets/trip_currency_picker.dart';
 import '../widgets/trip_planning_illustration.dart';
+import '../widgets/trip_pace_selector.dart';
 import 'trip_details_screen.dart';
 
 class CreateTripScreen extends StatefulWidget {
@@ -1424,34 +1425,26 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
     padding: const EdgeInsets.fromLTRB(22, 0, 22, 32),
     children: [
       _title('Choose your travel pace',
-        description: 'How much do you want to explore each day?'),
-      for (final pace in TripPace.values)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Material(
-            color: _pace == pace ? const Color(0xFFE0F2F3) : Colors.white,
-            borderRadius: BorderRadius.circular(18),
-            child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              leading: Icon(
-                pace == TripPace.relaxed ? Icons.spa_outlined
-                    : pace == TripPace.balanced ? Icons.explore_outlined
-                    : Icons.bolt_rounded,
-                color: teal,
-              ),
-              title: Text(pace.label,
-                style: const TextStyle(color: darkTeal, fontWeight: FontWeight.w800)),
-              subtitle: Text('${pace.description}\nUp to ${pace.placesPerDay} places per day',
-                style: const TextStyle(color: muted, height: 1.5)),
-              trailing: Icon(_pace == pace ? Icons.check_circle_rounded
-                  : Icons.radio_button_unchecked, color: teal),
-              onTap: () => setState(() => _pace = pace),
-            ),
-          ),
-        ),
-      const SizedBox(height: 8),
-      Text('Up to $_placeLimit places for your $_tripDays-day trip.',
-        style: const TextStyle(color: teal, fontWeight: FontWeight.w700)),
+        description: 'How many places would you like to visit each day?'),
+      TripPaceSelector(
+        pace: _pace,
+        onChanged: (selected) {
+          if (_pace == selected) return;
+          setState(() => _pace = selected);
+        },
+      ),
+      const SizedBox(height: 16),
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Icon(Icons.info_outline_rounded,
+          color: muted, size: 17),
+        const SizedBox(width: 8),
+        Expanded(child: Text(
+          'Up to $_placeLimit places for your $_tripDays-day trip. '
+          'Actual stops depend on travel times and opening hours.',
+          style: const TextStyle(
+            color: muted, fontSize: 12, height: 1.5),
+        )),
+      ]),
     ],
   );
 
