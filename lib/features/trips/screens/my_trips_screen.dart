@@ -146,18 +146,22 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              allEmpty
-                  ? 'Create your first trip and keep all your plans together.'
-                  : 'Try another filter or plan a new adventure.',
+              _filter == 2
+                  ? 'Your completed journeys will appear here.'
+                  : allEmpty
+                      ? 'Create your first trip and keep all your plans together.'
+                      : 'No matching trips yet.',
               style: const TextStyle(fontSize: 13, color: Color(0xFF527487)),
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 22),
-            FilledButton.icon(
-              onPressed: _createTrip,
-              icon: const Icon(Icons.add),
-              label: const Text('Plan a trip'),
-            ),
+            if (_filter != 2) ...[
+              const SizedBox(height: 22),
+              FilledButton.icon(
+                onPressed: _createTrip,
+                icon: const Icon(Icons.add),
+                label: const Text('Plan a trip'),
+              ),
+            ],
           ],
         ),
       ),
@@ -175,6 +179,10 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
                 'My trips',
                 style: TextStyle(fontWeight: FontWeight.w800),
               ),
+              actions: const [
+                TripInvitationBell(),
+                SizedBox(width: 12),
+              ],
             ),
       body: StreamBuilder<List<Trip>>(
         stream: _tripsStream,
@@ -183,7 +191,7 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
             return ListView(
               padding: const EdgeInsets.all(20),
               children: const [
-                TripInvitationEntry(),
+                TripInvitationBell(),
                 SizedBox(height: 24),
                 Text('Could not load your trips. Check your connection and Firebase rules.'),
               ],
@@ -225,11 +233,10 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
                       ],
                     ),
                   ),
+                  if (widget.embedded) const TripInvitationBell(),
                 ],
               ),
-              const SizedBox(height: 14),
-              const TripInvitationEntry(),
-              const SizedBox(height: 23),
+              const SizedBox(height: 17),
               Row(
                 children: [
                   for (final entry in const [
