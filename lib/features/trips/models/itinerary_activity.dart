@@ -10,6 +10,8 @@ class ItineraryActivity {
 
   // Дополнителни податоци за места додадени преку Explore.
   final String? placeId;
+  /// Exempt Google Place ID. Google content is fetched live, not persisted.
+  final String? googlePlaceId;
   final double? latitude;
   final double? longitude;
   final String? category;
@@ -30,6 +32,7 @@ class ItineraryActivity {
     required this.description,
     required this.date,
     this.placeId,
+    this.googlePlaceId,
     this.latitude,
     this.longitude,
     this.category,
@@ -52,6 +55,7 @@ class ItineraryActivity {
       'description': description,
       'date': Timestamp.fromDate(date),
       'placeId': placeId,
+      if (googlePlaceId?.isNotEmpty == true) 'googlePlaceId': googlePlaceId,
       'latitude': latitude,
       'longitude': longitude,
       'category': category,
@@ -132,6 +136,7 @@ class ItineraryActivity {
       description: map['description'] as String? ?? '',
       date: (map['date'] as Timestamp).toDate(),
       placeId: map['placeId'] as String?,
+      googlePlaceId: map['googlePlaceId'] as String?,
       latitude: (map['latitude'] as num?)?.toDouble(),
       longitude: (map['longitude'] as num?)?.toDouble(),
       category: map['category'] as String?,
