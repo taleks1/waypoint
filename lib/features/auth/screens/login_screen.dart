@@ -17,7 +17,6 @@ class _LoginScreenState extends State<LoginScreen> {
   static const Color teal = Color(0xFF087E8B);
   static const Color darkTeal = Color(0xFF16425B);
   static const Color cream = Color(0xFFF0F7FA);
-  static const Color gold = Color(0xFFFFB86B);
   static const Color muted = Color(0xFF527487);
 
   final _formKey = GlobalKey<FormState>();
@@ -28,6 +27,8 @@ class _LoginScreenState extends State<LoginScreen> {
   final FirebaseAuth _firebaseAuth = FirebaseAuth.instance;
 
   bool _isLoading = false;
+  String? _emailError;
+  String? _passwordError;
   bool _obscurePassword = true;
 
   @override
@@ -64,6 +65,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _login() async {
+    if (_isLoading) return;
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isLoading = true);
@@ -76,7 +78,24 @@ class _LoginScreenState extends State<LoginScreen> {
 
       await _openHome();
     } on FirebaseAuthException catch (e) {
-      _showMessage(_firebaseErrorMessage(e));
+      if (mounted) {
+        final message = _firebaseErrorMessage(e);
+        switch (e.code) {
+          case 'invalid-email':
+            setState(() => _emailError = message);
+            break;
+          case 'user-not-found':
+          case 'invalid-credential':
+          case 'wrong-password':
+            setState(() {
+              _emailError = message;
+              _passwordError = 'Check your credentials.';
+            });
+            break;
+          default:
+            _showMessage(message);
+        }
+      }
     } catch (_) {
       _showMessage('Something went wrong. Please try again.');
     } finally {
@@ -114,7 +133,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
     if (email.isEmpty ||
         !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
-      _showMessage('Enter your valid email address first.');
+      setState(() => _emailError = 'Enter a valid email address first.');
       return;
     }
 
@@ -174,13 +193,12 @@ class _LoginScreenState extends State<LoginScreen> {
 
   InputDecoration _inputDecoration({
     required String label,
-    required IconData icon,
     Widget? suffix,
   }) {
     return InputDecoration(
       labelText: label,
       labelStyle: const TextStyle(color: muted),
-      prefixIcon: Icon(icon, color: teal),
+      floatingLabelBehavior: FloatingLabelBehavior.always,
       suffixIcon: suffix,
       filled: true,
       fillColor: Colors.white,
@@ -215,7 +233,7 @@ class _LoginScreenState extends State<LoginScreen> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+            padding: const EdgeInsets.fromLTRB(28, 24, 28, 24),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 430),
               child: Form(
@@ -223,64 +241,23 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // TravelFlow logo
-                    Center(
-                      child: Container(
-                        width: 66,
-                        height: 66,
-                        decoration: BoxDecoration(
-                          color: teal,
-                          borderRadius: BorderRadius.circular(22),
-                          boxShadow: [
-                            BoxShadow(
-                              color: teal.withValues(alpha: 0.18),
-                              blurRadius: 20,
-                              offset: const Offset(0, 8),
-                            ),
-                          ],
-                        ),
-                        child: const Icon(
-                          Icons.explore_rounded,
-                          color: Colors.white,
-                          size: 38,
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(height: 14),
-
                     const Text(
-                      'TravelFlow',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: darkTeal,
-                        fontSize: 32,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.3,
-                      ),
-                    ),
-
-                    const SizedBox(height: 7),
-
-                    const Text(
-                      'PLAN  ·  EXPLORE  ·  EXPERIENCE',
-                      textAlign: TextAlign.center,
+                      'waypoint',
                       style: TextStyle(
                         color: teal,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 2,
+                        fontSize: 25,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.8,
                       ),
                     ),
-
-                    const SizedBox(height: 42),
-
+                    const SizedBox(height: 36),
                     const Text(
                       'Welcome back',
                       style: TextStyle(
                         color: darkTeal,
-                        fontSize: 28,
+                        fontSize: 32,
                         fontWeight: FontWeight.w800,
+                        letterSpacing: -1,
                       ),
                     ),
 
@@ -296,6 +273,15 @@ class _LoginScreenState extends State<LoginScreen> {
                     // Email
                     TextFormField(
                       controller: _emailController,
+                      forceErrorText: _emailError,
+                      onChanged: (_) {
+                        if (_emailError != null) {
+                          setState(() {
+                            _emailError = null;
+                            _passwordError = null;
+                          });
+                        }
+                      },
                       keyboardType: TextInputType.emailAddress,
                       textInputAction: TextInputAction.next,
                       autofillHints: const [
@@ -304,7 +290,6 @@ class _LoginScreenState extends State<LoginScreen> {
                       ],
                       decoration: _inputDecoration(
                         label: 'Email',
-                        icon: Icons.email_outlined,
                       ),
                       validator: (value) {
                         if (value == null || value.trim().isEmpty) {
@@ -325,13 +310,21 @@ class _LoginScreenState extends State<LoginScreen> {
                     // Password
                     TextFormField(
                       controller: _passwordController,
+                      forceErrorText: _passwordError,
+                      onChanged: (_) {
+                        if (_passwordError != null) {
+                          setState(() {
+                            _passwordError = null;
+                            _emailError = null;
+                          });
+                        }
+                      },
                       obscureText: _obscurePassword,
                       textInputAction: TextInputAction.done,
                       autofillHints: const [AutofillHints.password],
                       onFieldSubmitted: (_) => _login(),
                       decoration: _inputDecoration(
                         label: 'Password',
-                        icon: Icons.lock_outline_rounded,
                         suffix: IconButton(
                           tooltip: _obscurePassword
                               ? 'Show password'
@@ -401,19 +394,12 @@ class _LoginScreenState extends State<LoginScreen> {
                                   strokeWidth: 2.4,
                                 ),
                               )
-                            : const Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    'Sign In',
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  SizedBox(width: 10),
-                                  Icon(Icons.arrow_forward_rounded, size: 20),
-                                ],
+                            : const Text(
+                                'Sign In',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                       ),
                     ),
@@ -459,26 +445,12 @@ class _LoginScreenState extends State<LoginScreen> {
                             borderRadius: BorderRadius.circular(16),
                           ),
                         ),
-                        child: const Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              'G',
-                              style: TextStyle(
-                                color: Color(0xFF4285F4),
-                                fontSize: 21,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            SizedBox(width: 12),
-                            Text(
-                              'Continue with Google',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
+                        child: const Text(
+                          'Continue with Google',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ),
@@ -512,18 +484,6 @@ class _LoginScreenState extends State<LoginScreen> {
                       ],
                     ),
 
-                    const SizedBox(height: 8),
-
-                    Center(
-                      child: Container(
-                        width: 38,
-                        height: 3,
-                        decoration: BoxDecoration(
-                          color: gold,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                    ),
                   ],
                 ),
               ),
