@@ -643,35 +643,6 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
     );
   }
 
-  Widget _reactionButton(
-    ItineraryActivity activity,
-    String value,
-    IconData icon,
-    String tooltip,
-  ) {
-    final selected = activity.reaction == value;
-
-    return IconButton(
-      tooltip: tooltip,
-      onPressed: !widget.trip.canEdit || _updatingActivities.contains(activity.id)
-          ? null
-          : () => _updateActivityField(
-                activity,
-                {'reaction': selected ? null : value},
-              ),
-      style: IconButton.styleFrom(
-        backgroundColor: selected
-            ? teal.withValues(alpha: 0.16)
-            : const Color(0xFFEAF3F6),
-      ),
-      icon: Icon(
-        icon,
-        color: selected ? teal : muted,
-        size: 20,
-      ),
-    );
-  }
-
   Widget _activityCard(
     ItineraryActivity activity,
     int index,
@@ -695,154 +666,135 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
         }
       }),
       details: [
-        const SizedBox(height: 14),
         if (activity.address?.isNotEmpty == true)
           Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.location_on_outlined,
-                  color: muted,
-                  size: 16,
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    activity.address!,
-                    style: const TextStyle(
-                      color: muted,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+            padding: const EdgeInsets.only(top: 8, bottom: 3),
+            child: Row(children: [
+              const Icon(Icons.location_on_outlined,
+                color: muted, size: 15),
+              const SizedBox(width: 6),
+              Expanded(child: Text(activity.address!,
+                style: const TextStyle(color: muted, fontSize: 12))),
+            ]),
           ),
-        InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: widget.trip.canEdit ? () => _editNote(activity) : null,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 9),
-            child: Text(
-              activity.description.trim().isEmpty
-                  ? (widget.trip.canEdit ? 'Add notes, links, etc.' : 'No notes')
-                  : activity.description,
-              style: TextStyle(
-                color: activity.description.trim().isEmpty
-                    ? muted
-                    : darkTeal,
-                fontSize: 13,
-                height: 1.45,
+        if (activity.description.trim().isNotEmpty || widget.trip.canEdit)
+          InkWell(
+            borderRadius: BorderRadius.circular(9),
+            onTap: widget.trip.canEdit ? () => _editNote(activity) : null,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text(
+                activity.description.trim().isEmpty
+                  ? 'Add notes…' : activity.description,
+                maxLines: 5, overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: activity.description.trim().isEmpty
+                    ? muted : darkTeal,
+                  fontSize: 12, height: 1.4),
               ),
             ),
           ),
-        ),
-        const Divider(height: 15),
+        const Divider(height: 12),
         Wrap(
-          spacing: 5,
+          spacing: 4,
           runSpacing: 1,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             if (widget.trip.canEdit)
-            TextButton.icon(
-              onPressed: busy
-                  ? null
-                  : () => _updateActivityField(
-                        activity,
-                        {'visited': !activity.visited},
-                      ),
-              icon: Icon(
-                activity.visited
-                    ? Icons.close_rounded
-                    : Icons.check_rounded,
-                size: 17,
+              TextButton.icon(
+                onPressed: busy ? null : () => _updateActivityField(
+                    activity, {'visited': !activity.visited}),
+                style: TextButton.styleFrom(
+                  foregroundColor: teal, visualDensity: VisualDensity.compact),
+                icon: Icon(activity.visited
+                  ? Icons.close_rounded : Icons.check_rounded, size: 16),
+                label: Text(activity.visited ? 'Not visited' : 'Visited',
+                  style: const TextStyle(fontSize: 12)),
               ),
-              label: Text(
-                activity.visited
-                    ? 'Mark as not visited'
-                    : 'Mark as visited',
-              ),
-            ),
-            if (widget.trip.canEdit)
-            TextButton.icon(
-              onPressed: () => _editNote(activity),
-              icon: const Icon(Icons.edit_note_rounded, size: 18),
-              label: const Text('Notes'),
-            ),
             if (widget.trip.canEditExpenses)
-            TextButton.icon(
-              onPressed: () => _addCost(activity),
-              icon: const Icon(Icons.attach_money_rounded, size: 18),
-              label: const Text('Add cost'),
-            ),
-            if (activity.reservationId != null)
               TextButton.icon(
-                onPressed: () => Navigator.push(context, MaterialPageRoute(
-                  builder: (_) => TripReservationsScreen(trip: widget.trip),
-                )),
-                icon: const Icon(Icons.confirmation_number_outlined, size: 18),
-                label: const Text('View reservations'),
-              )
-            else
-              TextButton.icon(
-                onPressed: () => activity.latitude != null && activity.longitude != null
-                  ? showGooglePlaceDetails(context, name: activity.title, latitude: activity.latitude!,
-                      longitude: activity.longitude!, address: activity.address ?? '')
-                  : _openGooglePlace(activity),
-                icon: const Icon(Icons.star_outline_rounded, size: 18),
-                label: const Text('Google place details'),
+                onPressed: () => _addCost(activity),
+                style: TextButton.styleFrom(
+                  foregroundColor: teal, visualDensity: VisualDensity.compact),
+                icon: const Icon(Icons.add_rounded, size: 16),
+                label: const Text('Add cost',
+                  style: TextStyle(fontSize: 12)),
               ),
-            if (widget.trip.canEdit && activity.reservationId == null)
+            if (activity.reservationId == null)
+              _savedHeart(activity),
             PopupMenuButton<String>(
-              tooltip: 'Place actions',
-              icon: const Icon(
-                Icons.more_horiz_rounded,
-                color: darkTeal,
-              ),
+              tooltip: 'More activity actions',
               onSelected: (value) {
-                if (value == 'delete') _deleteActivity(activity);
+                if (value == 'notes') _editNote(activity);
                 if (value == 'edit') _editDetails(activity);
+                if (value == 'delete') _deleteActivity(activity);
+                if (value == 'reservations') {
+                  Navigator.push(context, MaterialPageRoute(
+                    builder: (_) =>
+                      TripReservationsScreen(trip: widget.trip)));
+                }
+                if (value == 'details') {
+                  if (activity.latitude != null &&
+                      activity.longitude != null) {
+                    showGooglePlaceDetails(
+                      context, name: activity.title,
+                      latitude: activity.latitude!,
+                      longitude: activity.longitude!,
+                      address: activity.address ?? '');
+                  } else {
+                    _openGooglePlace(activity);
+                  }
+                }
+                if (value == 'like' || value == 'dislike') {
+                  _updateActivityField(activity, {
+                    'reaction': activity.reaction == value ? null : value,
+                  });
+                }
               },
-              itemBuilder: (_) => const [
-                PopupMenuItem(
-                  value: 'edit',
-                  child: Text('Edit details'),
-                ),
-                PopupMenuItem(
-                  value: 'delete',
-                  child: Text('Remove place'),
-                ),
+              itemBuilder: (_) => [
+                if (widget.trip.canEdit)
+                  const PopupMenuItem(
+                    value: 'notes', child: Text('Edit notes')),
+                if (widget.trip.canEdit &&
+                    activity.reservationId == null)
+                  const PopupMenuItem(
+                    value: 'edit', child: Text('Edit place')),
+                if (activity.reservationId != null)
+                  const PopupMenuItem(
+                    value: 'reservations',
+                    child: Text('View reservations'))
+                else
+                  const PopupMenuItem(
+                    value: 'details',
+                    child: Text('Google place details')),
+                if (widget.trip.canEdit &&
+                    activity.reservationId == null) ...[
+                  PopupMenuItem(
+                    value: 'like',
+                    child: Text(activity.reaction == 'like'
+                      ? 'Remove like' : 'Like this place')),
+                  PopupMenuItem(
+                    value: 'dislike',
+                    child: Text(activity.reaction == 'dislike'
+                      ? 'Remove dislike' : 'Dislike this place')),
+                  const PopupMenuItem(
+                    value: 'delete', child: Text('Remove place')),
+                ],
               ],
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.more_horiz_rounded,
+                    size: 19, color: teal),
+                  SizedBox(width: 3),
+                  Text('More', style: TextStyle(
+                    color: teal, fontSize: 12,
+                    fontWeight: FontWeight.w700)),
+                ]),
+              ),
             ),
           ],
         ),
-        if (activity.reservationId == null) ...[
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              _reactionButton(
-                activity,
-                'like',
-                Icons.thumb_up_alt_rounded,
-                'Like this place',
-              ),
-              const SizedBox(width: 5),
-              _reactionButton(
-                activity,
-                'dislike',
-                Icons.thumb_down_alt_rounded,
-                'Dislike this place',
-              ),
-              const SizedBox(width: 5),
-              _savedHeart(activity),
-            ],
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Google place details are loaded on request. Ratings and hours are not saved in your itinerary.',
-            style: TextStyle(color: muted, fontSize: 10),
-          ),
-        ],
       ],
     );
   }
