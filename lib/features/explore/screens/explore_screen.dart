@@ -1285,55 +1285,124 @@ class _ExploreScreenState extends State<ExploreScreen> {
     return _googlePhotos.putIfAbsent(id, () => _googleService.photo(session, id));
   }
 
-  Future<void> _addGooglePlace(Map<String, dynamic> google) async {
-    // Keep the permanent itinerary independently sourced. Do not copy Google
-    // names, addresses, coordinates or photos into Firestore.
-    final destination = _selectedDestination;
-    final trip = widget.trip;
-    final lat = destination?.latitude ?? trip?.latitude;
-    final lng = destination?.longitude ?? trip?.longitude;
-    if (lat == null || lng == null) return;
-    final category = _selectedCategory;
-    final filter = _selectedAttractionFilter;
-    final custom = _customCategories;
-    final label = _customCategoryLabel;
+  Future<void> _toggleGoogleSaved(Map<String, dynamic> google) async {
+    final googleId = google['id']?.toString() ?? '';
+    if (googleId.isEmpty) return;
+    // Place IDs are exempt from Google's caching restriction. Keep Google
+    // photos, names, addresses and coordinates live rather than in Firestore.
+    final savedPlace = SavedPlace(
+      id: 'google_$googleId',
+      name: 'Saved place',
+      country: '',
+      googlePlaceId: googleId,
+    );
     try {
-      final candidates = await _placeService.getPlaces(latitude: lat, longitude: lng,
-        category: category, attractionFilter: filter, overrideCategories: custom,
-        displayCategory: label, expectedCountryCode: destination?.countryCode,
-        strictLocation: destination?.countryCode.isNotEmpty == true);
-      if (!mounted) return;
-      if (destination != _selectedDestination || category != _selectedCategory ||
-          filter != _selectedAttractionFilter || custom != _customCategories) {
-        return;
-      }
-      String normalized(String s) => s.toLowerCase().trim().replaceAll(RegExp(r'\s+'), ' ');
-      final googleName = normalized(google['name'] as String);
-      final matches = candidates.where((p) => normalized(p.name) == googleName &&
-        const Distance().as(LengthUnit.Meter, LatLng(p.latitude, p.longitude),
-          LatLng((google['latitude'] as num).toDouble(), (google['longitude'] as num).toDouble())) <= 500).toList();
-      if (matches.length == 1) {
-        final place = matches.single;
-        await showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(
-          title: const Text('Add to itinerary'),
-          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(place.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-            Text(place.address),
-            const SizedBox(height: 12),
-            const Text('Save the independently sourced Geoapify place to your trip.'),
-            Row(children: [const Expanded(child: Text('Choose a trip day')),
-              AddPlaceToTripButton(place: place, trip: trip, sourceCity: destination)]),
-          ]),
-          actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Close'))],
-        ));
-        return;
+      await _savedService.toggleSavedPlace(savedPlace);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Saved Places updated.')));
       }
     } catch (_) {
-      if (!mounted) return;
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not update Saved Places.')));
+      }
     }
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-      content: Text('No matching saveable Geoapify place. Browse Other places or add a custom itinerary activity.')));
+  }
+
+  Future<Trip?> _chooseGoogleTrip() async {
+    if (widget.trip != null) return widget.trip;
+    final trips = (await _tripService.getMyTrips().first)
+      .where((item) => item.canEdit).toList();
+    if (!mounted) return null;
+    if (trips.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Create a trip before adding places.')));
+      return null;
+    }
+    return showDialog<Trip>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Choose a trip'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: ListView.builder(
+            shrinkWrap: true,
+            itemCount: trips.length,
+            itemBuilder: (context, index) => ListTile(
+              title: Text(trips[index].displayTitle),
+              onTap: () => Navigator.pop(dialogContext, trips[index]),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel')),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _addGooglePlace(Map<String, dynamic> google) async {
+    final googleId = google['id']?.toString() ?? '';
+    final lat = (google['latitude'] as num?)?.toDouble();
+    final lon = (google['longitude'] as num?)?.toDouble();
+    if (googleId.isEmpty || lat == null || lon == null) return;
+    try {
+      final trip = await _chooseGoogleTrip();
+      if (trip == null || !mounted || !trip.canEdit) return;
+      final schedule = trip.citySchedule;
+      var first = DateUtils.dateOnly(trip.startDate);
+      var last = DateUtils.dateOnly(trip.endDate);
+      String? cityKey;
+      if (schedule != null) {
+        final index = schedule.cityIndexForPlace(lat, lon);
+        if (index == null) {
+          throw StateError('This place is outside your scheduled cities.');
+        }
+        cityKey = TripCitySchedule.key(schedule.destinations[index]);
+        first = TripCitySchedule.dateFor(trip.startDate, schedule.firstDay(index));
+        last = TripCitySchedule.dateFor(trip.startDate, schedule.lastDay(index));
+      } else if (trip.destinations.length > 1) {
+        throw StateError('This multi-city trip needs a city-day schedule.');
+      }
+      final day = await showDatePicker(
+        context: context, initialDate: first,
+        firstDate: first, lastDate: last,
+        helpText: 'Choose the day for this place',
+      );
+      if (day == null || !mounted) return;
+
+      final independent = await _googleMatch.findIndependentMatch(
+        google, service: _placeService,
+        countryCode: _selectedDestination?.countryCode ?? trip.countryCode);
+      if (!mounted) return;
+      if (independent != null) {
+        await _itineraryService.addPlaceToItinerary(
+          tripId: trip.id, date: day, time: '',
+          placeId: independent.id,
+          title: independent.name,
+          category: independent.category,
+          address: independent.address,
+          latitude: independent.latitude,
+          longitude: independent.longitude,
+          cityKey: cityKey,
+          googlePlaceId: googleId,
+        );
+      } else {
+        await _itineraryService.addGooglePlaceReference(
+          tripId: trip.id, date: day, googlePlaceId: googleId,
+          selectedLatitude: lat, selectedLongitude: lon,
+        );
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Place added to itinerary.')));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not add this place: $error')));
+    }
   }
 
   Widget _buildPlaceSearchField() {
