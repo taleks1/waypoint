@@ -51,6 +51,18 @@ class NativeGooglePlacesService {
     return result;
   }
 
+  /// Fetch fresh Google content using only the exempt, persisted Place ID.
+  /// Titles, photos, addresses and coordinates must not be stored long-term.
+  Future<Map<String, dynamic>?> detailsById(String id, {
+    bool deferPhoto = true,
+  }) async {
+    if (!supported || id.trim().isEmpty) return null;
+    final data = await _channel.invokeMapMethod<String, dynamic>(
+      'detailsById', {'id': id.trim(), 'deferPhoto': deferPhoto},
+    ).timeout(const Duration(seconds: 30));
+    return data;
+  }
+
   Future<Map<String, dynamic>?> detailPhoto(String token) async {
     if (!supported || token.isEmpty) return null;
     try {
