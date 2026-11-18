@@ -56,6 +56,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   final DestinationSearchService _destinationService =
       DestinationSearchService();
   final SavedPlaceService _savedService = SavedPlaceService();
+  late final Stream<List<SavedPlace>> _savedPlacesStream;
 
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
@@ -200,6 +201,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   @override
   void initState() {
     super.initState();
+    _savedPlacesStream = _savedService.getSavedPlaces();
     _selectedCategory = widget.initialCategory;
     _selectedAttractionFilter = widget.initialFilter;
     _customCategories = widget.initialCustomCategories;
@@ -687,7 +689,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   Widget _tripPlaceCarousel() {
     final google = _googlePlaces.isNotEmpty;
-    return LayoutBuilder(builder: (context, constraints) {
+    return StreamBuilder<List<SavedPlace>>(
+      stream: _savedPlacesStream,
+      builder: (context, savedSnapshot) {
+        final savedIds = {
+          for (final place in savedSnapshot.data ?? <SavedPlace>[]) place.id,
+        };
+        return LayoutBuilder(builder: (context, constraints) {
       final width = (constraints.maxWidth * .72).clamp(220.0, 290.0).toDouble();
       final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
       final height = 330.0 + (scale > 1 ? (scale - 1) * 160 : 0);
@@ -712,6 +720,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 loadPhoto: () => _googlePhoto(place),
                 onAdd: widget.trip == null || widget.trip!.canEdit
                   ? () => _addGooglePlace(place) : null,
+                onSave: () => _toggleGoogleSaved(place),
+                saved: savedIds.contains('google_${place['id']}'),
               ));
             }
             return SizedBox(width: width, child: _tripBackupCard(_places[index]));
@@ -719,6 +729,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
         ),
       );
     });
+      },
+    );
   }
 
   Widget _tripBackupCard(ExplorePlace place) {
@@ -1475,7 +1487,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
     }
 
     if (_googlePlaces.isNotEmpty) {
-      return ListView.separated(
+      return StreamBuilder<List<SavedPlace>>(
+        stream: _savedPlacesStream,
+        builder: (context, savedSnapshot) {
+          final savedIds = {
+            for (final place in savedSnapshot.data ?? <SavedPlace>[]) place.id,
+          };
+          return ListView.separated(
         key: ValueKey(_googleSession),
         scrollCacheExtent: const .pixels(0),
         padding: EdgeInsets.fromLTRB(20, 0, 20, _compactTripExplore ? 100 : 25),
@@ -1490,7 +1508,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 _selectedAttractionFilter != AttractionFilter.all ? _selectedAttractionFilter.label : _selectedCategory.label),
             loadPhoto: () => _googlePhoto(place),
             onAdd: widget.trip == null || widget.trip!.canEdit ? () => _addGooglePlace(place) : null,
+            onSave: () => _toggleGoogleSaved(place),
+            saved: savedIds.contains('google_${place['id']}'),
           );
+        },
+      );
         },
       );
     }
