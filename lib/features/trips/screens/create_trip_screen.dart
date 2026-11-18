@@ -1429,7 +1429,9 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
       TripPaceSelector(
         pace: _pace,
         onChanged: (selected) {
-          if (_pace == selected) return;
+          if (_pace == selected) {
+            return;
+          }
           setState(() => _pace = selected);
         },
       ),
