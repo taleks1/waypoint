@@ -1,90 +1,133 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
-/// Small vector travel illustration, rendered locally without network assets.
+/// Calm travel-ticket visual shared by trip creation and AI planning.
+/// A clean route illustration replaces the previous globe drawing.
 class TripPlanningIllustration extends StatelessWidget {
   const TripPlanningIllustration({super.key, this.animated = false});
+
   final bool animated;
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    height: 222,
+    height: 198,
     child: Center(child: FittedBox(
       fit: BoxFit.scaleDown,
       child: SizedBox(
-      width: 290, height: 222,
-      child: Stack(alignment: Alignment.center, children: [
-        const Positioned.fill(child: CustomPaint(painter: _GlobePainter())),
-        const Positioned(top: 35, left: 47, child: _Pin(color: Color(0xFFFFB86B))),
-        const Positioned(top: 71, right: 36, child: _Pin(color: Color(0xFF087E8B))),
-        const Positioned(bottom: 32, left: 77, child: _Pin(color: Color(0xFF16425B))),
-        Positioned(top: 10, right: 65, child: Transform.rotate(
-          angle: -math.pi / 7,
-          child: Container(
-            width: 43, height: 43,
-            decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle,
-              boxShadow: [BoxShadow(color: const Color(0xFF16425B).withValues(alpha: .12),
-                blurRadius: 16, offset: const Offset(0, 5))]),
-            child: const Icon(Icons.flight_takeoff_rounded, color: Color(0xFF087E8B), size: 24),
+        width: 320, height: 180,
+        child: Stack(clipBehavior: Clip.none, children: [
+          Positioned.fill(
+            top: 10, bottom: 6,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(20, 17, 20, 15),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Colors.white, Color(0xFFE8F5F6)],
+                ),
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: const Color(0xFFCFDFE4)),
+                boxShadow: [
+                  BoxShadow(color: const Color(0xFF16425B).withValues(alpha: .07),
+                    blurRadius: 18, offset: const Offset(0, 7)),
+                ],
+              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Row(children: [
+                  Icon(Icons.luggage_outlined,
+                    color: Color(0xFF087E8B), size: 20),
+                  SizedBox(width: 7),
+                  Text('WAYPOINT TRAVEL PLANNER',
+                    style: TextStyle(color: Color(0xFF527487),
+                      letterSpacing: 1.1, fontSize: 9,
+                      fontWeight: FontWeight.w800)),
+                ]),
+                const SizedBox(height: 17),
+                Row(children: [
+                  _Stop(
+                    icon: Icons.place_outlined,
+                    label: 'Discover',
+                    caption: 'Find your places',
+                  ),
+                  Expanded(child: Column(children: [
+                    const Icon(Icons.flight_rounded,
+                      color: Color(0xFF087E8B), size: 25),
+                    const SizedBox(height: 5),
+                    Row(children: [
+                      for (var i = 0; i < 8; i++) ...[
+                        Expanded(child: Container(
+                          height: 2, margin: const EdgeInsets.symmetric(horizontal: 2),
+                          color: const Color(0xFFAFD5DC))),
+                      ],
+                    ]),
+                  ])),
+                  _Stop(
+                    icon: Icons.flag_outlined,
+                    label: 'Explore',
+                    caption: 'Make it yours',
+                  ),
+                ]),
+                const Spacer(),
+                const Row(children: [
+                  Icon(Icons.check_circle_outline_rounded,
+                    color: Color(0xFF087E8B), size: 15),
+                  SizedBox(width: 6),
+                  Expanded(child: Text('One trip. All the best moments.',
+                    style: TextStyle(color: Color(0xFF16425B),
+                      fontSize: 11, fontWeight: FontWeight.w600))),
+                ]),
+              ]),
+            ),
           ),
-        )),
-        if (animated)
-          const Positioned(bottom: 0, child: SizedBox(width: 92,
-            child: LinearProgressIndicator(color: Color(0xFF087E8B),
-              backgroundColor: Color(0xFFD7EDF1), borderRadius: BorderRadius.all(Radius.circular(5))))),
-      ]),
-    ))),
+          Positioned(
+            right: 5, top: 0,
+            child: Container(
+              width: 40, height: 40,
+              decoration: BoxDecoration(
+                color: const Color(0xFF16425B),
+                borderRadius: BorderRadius.circular(13),
+                border: Border.all(color: Colors.white, width: 3)),
+              child: const Icon(Icons.auto_awesome_rounded,
+                color: Color(0xFFFFD79C), size: 19),
+            ),
+          ),
+          if (animated)
+            const Positioned(
+              left: 32, right: 32, bottom: 6,
+              child: LinearProgressIndicator(
+                color: Color(0xFF087E8B),
+                backgroundColor: Color(0xFFDCE9ED),
+                minHeight: 3,
+                borderRadius: BorderRadius.all(Radius.circular(3)),
+              ),
+            ),
+        ]),
+      ),
+    )),
   );
 }
 
-class _Pin extends StatelessWidget {
-  const _Pin({required this.color});
-  final Color color;
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 36, height: 36,
-    decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle,
-      boxShadow: [BoxShadow(color: color.withValues(alpha: .18), blurRadius: 10,
-        offset: const Offset(0, 4))]),
-    child: Icon(Icons.location_on_rounded, color: color, size: 24),
-  );
-}
+class _Stop extends StatelessWidget {
+  const _Stop({required this.icon, required this.label, required this.caption});
 
-class _GlobePainter extends CustomPainter {
-  const _GlobePainter();
+  final IconData icon;
+  final String label;
+  final String caption;
+
   @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    const radius = 84.0;
-    final rect = Rect.fromCircle(center: center, radius: radius);
-    canvas.drawCircle(center.translate(0, 5), radius + 10,
-      Paint()..color = const Color(0xFFBBDDE4).withValues(alpha: .45));
-    canvas.drawCircle(center, radius, Paint()..shader = const LinearGradient(
-      begin: Alignment.topLeft, end: Alignment.bottomRight,
-      colors: [Color(0xFFBDE4E8), Color(0xFF78BCC5), Color(0xFF4199A7)],
-    ).createShader(rect));
-    canvas.save();
-    canvas.clipPath(Path()..addOval(rect));
-    final grid = Paint()..color = Colors.white.withValues(alpha: .6)
-      ..style = PaintingStyle.stroke..strokeWidth = 1.2;
-    canvas.drawOval(Rect.fromCenter(center: center, width: 84, height: 168), grid);
-    canvas.drawOval(Rect.fromCenter(center: center, width: 144, height: 168), grid);
-    canvas.drawLine(center.translate(-radius, 0), center.translate(radius, 0), grid);
-    for (final dy in [-39.0, 39.0]) {
-      canvas.drawArc(Rect.fromCenter(center: center.translate(0, dy), width: 168, height: 32),
-        0, math.pi * 2, false, grid);
-    }
-    canvas.restore();
-    final orbit = Path()..moveTo(34, 68)..cubicTo(62, -4, 220, 26, 258, 110)
-      ..cubicTo(285, 172, 146, 221, 62, 174);
-    final line = Paint()..color = const Color(0xFF087E8B).withValues(alpha: .75)
-      ..style = PaintingStyle.stroke..strokeWidth = 2..strokeCap = StrokeCap.round;
-    for (final metric in orbit.computeMetrics()) {
-      for (double at = 0; at < metric.length; at += 11) {
-        canvas.drawPath(metric.extractPath(at, math.min(at + 5, metric.length)), line);
-      }
-    }
-  }
-  @override
-  bool shouldRepaint(covariant _GlobePainter oldDelegate) => false;
+  Widget build(BuildContext context) => Column(children: [
+    Container(
+      width: 34, height: 34,
+      decoration: BoxDecoration(
+        color: const Color(0xFFD5EBEF),
+        borderRadius: BorderRadius.circular(11)),
+      child: Icon(icon, color: const Color(0xFF087E8B), size: 19),
+    ),
+    const SizedBox(height: 5),
+    Text(label, style: const TextStyle(
+      color: Color(0xFF16425B), fontSize: 11,
+      fontWeight: FontWeight.w800)),
+    Text(caption, style: const TextStyle(
+      color: Color(0xFF527487), fontSize: 9)),
+  ]);
 }
