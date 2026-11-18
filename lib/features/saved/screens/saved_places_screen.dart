@@ -35,14 +35,20 @@ class _SavedPlacesScreenState extends State<SavedPlacesScreen> {
   }
 
   void _recordLiveLabel(String id, Map<String, dynamic>? data) {
-    if (data == null) return;
+    if (data == null) {
+      return;
+    }
     final label = [
       data['name']?.toString() ?? '',
       data['address']?.toString() ?? '',
     ].join(' ');
-    if (_liveLabels[id] == label) return;
+    if (_liveLabels[id] == label) {
+      return;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _liveLabels[id] == label) return;
+      if (!mounted || _liveLabels[id] == label) {
+        return;
+      }
       setState(() => _liveLabels[id] = label);
     });
   }
