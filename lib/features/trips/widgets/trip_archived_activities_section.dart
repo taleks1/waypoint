@@ -113,14 +113,21 @@ class _TripArchivedActivitiesSectionState
       stream: _activities,
       builder: (context, snapshot) {
         final items = snapshot.data ?? <ItineraryActivity>[];
+        // Secondary section: don't reserve space when there is no archive.
+        if (snapshot.hasData && items.isEmpty) return const SizedBox.shrink();
+        if (!snapshot.hasData && !snapshot.hasError) {
+          return const SizedBox.shrink();
+        }
         return Container(
-          margin: const EdgeInsets.fromLTRB(14, 16, 14, 0),
-          decoration: TripUiStyle.card(radius: 14),
+          margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          decoration: TripUiStyle.card(radius: 11),
           clipBehavior: Clip.antiAlias,
           child: ExpansionTile(
             key: const PageStorageKey('itinerary-archived-activities'),
-            tilePadding: const EdgeInsets.symmetric(horizontal: 14),
-            childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+            tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+            childrenPadding: const EdgeInsets.fromLTRB(11, 0, 11, 8),
+            visualDensity: VisualDensity.compact,
+            minTileHeight: 40,
             shape: const Border(),
             collapsedShape: const Border(),
             iconColor: TripUiStyle.accent,
@@ -128,11 +135,11 @@ class _TripArchivedActivitiesSectionState
             title: Row(children: [
               const Expanded(child: Text('Archived activities',
                 style: TextStyle(color: TripUiStyle.ink,
-                  fontWeight: FontWeight.w700, fontSize: 14))),
+                  fontWeight: FontWeight.w600, fontSize: 12))),
               if (snapshot.hasData)
-                Text('${items.length} ${items.length == 1 ? 'place' : 'places'}',
+                Text('${items.length}',
                   style: const TextStyle(
-                    color: TripUiStyle.muted, fontSize: 11)),
+                    color: TripUiStyle.muted, fontSize: 10)),
             ]),
             children: [
               const Divider(height: 1, color: TripUiStyle.border),
