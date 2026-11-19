@@ -16,7 +16,9 @@ Destination? tripCoverDestination(Trip trip) {
   final country = trip.country?.trim().isNotEmpty == true
       ? trip.country!.trim() : (parts.length > 1 ? parts.last.trim() : '');
   if (lat == null || lng == null || !lat.isFinite || !lng.isFinite ||
-      city.isEmpty || country.isEmpty) return null;
+      city.isEmpty || country.isEmpty) {
+    return null;
+  }
   return Destination(city: city, country: country,
     countryCode: trip.countryCode ?? '', latitude: lat, longitude: lng);
 }
@@ -76,8 +78,10 @@ class _DestinationCoverState extends State<DestinationCover> {
     future: _photo,
     builder: (context, snapshot) {
       // FutureBuilder can retain old data when the destination changes.
-      final url = snapshot.connectionState == ConnectionState.done
-          ? snapshot.data?['photoUrl']?.toString() ?? '' : '';
+      final data = snapshot.connectionState == ConnectionState.done
+          ? snapshot.data
+          : null;
+      final url = data?['photoUrl']?.toString() ?? '';
       final hasPhoto = url.startsWith('https://');
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

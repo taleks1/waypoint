@@ -18,7 +18,9 @@ class NativeGooglePlacesService {
     required double latitude, required double longitude,
   }) {
     if (!supported || city.trim().isEmpty || country.trim().isEmpty ||
-        !latitude.isFinite || !longitude.isFinite) return Future.value(null);
+        !latitude.isFinite || !longitude.isFinite) {
+      return Future.value(null);
+    }
     final key = '${city.trim().toLowerCase()}|${country.trim().toLowerCase()}|$latitude|$longitude';
     final pending = _pendingDestinationPhotos[key];
     if (pending != null) return pending;
