@@ -2,13 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../services/native_google_places_service.dart';
+import '../services/wikimedia_photo_service.dart';
 
 /// Live display only: Google details are never copied to saved trip models.
 class LivePlaceData extends StatefulWidget {
   const LivePlaceData({super.key, required this.name, required this.latitude,
     required this.longitude, required this.address, required this.builder,
-    this.active = true, this.googlePlaceId});
-  final String name, address;
+    this.active = true, this.googlePlaceId, this.category = ''});
+  final String name, address, category;
   final String? googlePlaceId;
   final double? latitude, longitude;
   final bool active;
@@ -38,6 +39,12 @@ class _LivePlaceDataState extends State<LivePlaceData> {
       : _fetch(lat!, lon!);
     _photoDetails = _details!.then((data) async {
       if (data == null) return null;
+      if (WikimediaPhotoService.eligibleCategory(widget.category) &&
+          lat != null && lon != null) {
+        final wiki = await WikimediaPhotoService.photo(name: widget.name,
+          latitude: lat, longitude: lon);
+        if (wiki != null) return {...data, ...wiki};
+      }
       final token = data['photoToken']?.toString() ?? '';
       if (token.isEmpty) return data;
       final photo = await NativeGooglePlacesService().detailPhoto(token);
@@ -75,7 +82,7 @@ class _LivePlaceDataState extends State<LivePlaceData> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.name != widget.name || oldWidget.latitude != widget.latitude ||
         oldWidget.longitude != widget.longitude || oldWidget.address != widget.address ||
-        oldWidget.active != widget.active ||
+        oldWidget.active != widget.active || oldWidget.category != widget.category ||
         oldWidget.googlePlaceId != widget.googlePlaceId) {
       _load();
     }

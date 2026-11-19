@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../explore/services/native_google_places_service.dart';
+import '../../explore/services/wikimedia_photo_service.dart';
 import '../../explore/widgets/live_place_preview.dart';
 import '../models/trip.dart';
 import '../services/destination_search_service.dart';
@@ -42,7 +43,14 @@ class _DestinationCoverState extends State<DestinationCover> {
 
   void _load() {
     final d = widget.destination;
-    _photo = d == null ? null : NativeGooglePlacesService().destinationPhoto(
+    _photo = d == null ? null : _loadCover(d);
+  }
+
+  Future<Map<String, dynamic>?> _loadCover(Destination d) async {
+    final wiki = await WikimediaPhotoService.photo(name: d.city,
+      latitude: d.latitude, longitude: d.longitude, country: d.country, city: true);
+    if (wiki != null) return wiki;
+    return NativeGooglePlacesService().destinationPhoto(
       city: d.city, country: d.country, countryCode: d.countryCode,
       latitude: d.latitude, longitude: d.longitude,
     );
@@ -104,7 +112,8 @@ class _DestinationCoverState extends State<DestinationCover> {
                 constraints: const BoxConstraints(maxHeight: 54),
                 child: SingleChildScrollView(
                   primary: false,
-                  child: GoogleCreditStrip(data: data!),
+                  child: GoogleCreditStrip(data: data!,
+                    includeGoogle: data['photoSource'] != 'wikimedia'),
                 ),
               ),
             ),

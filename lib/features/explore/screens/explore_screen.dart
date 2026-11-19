@@ -17,6 +17,7 @@ import '../services/explore_place_service.dart';
 import '../widgets/add_place_to_trip_button.dart';
 import '../widgets/google_place_details_sheet.dart';
 import '../services/native_google_places_service.dart';
+import '../services/wikimedia_photo_service.dart';
 import '../widgets/google_explore_card.dart';
 
 class ExploreScreen extends StatefulWidget {
@@ -1341,8 +1342,20 @@ class _ExploreScreenState extends State<ExploreScreen> {
   Future<Map<String, dynamic>?> _googlePhoto(Map<String, dynamic> place) {
     final session = _googleSession;
     final id = place['id'] as String;
-    if (session == null || place['hasPhoto'] != true) return Future.value(null);
-    return _googlePhotos.putIfAbsent(id, () => _googleService.photo(session, id));
+    if (session == null) return Future.value(null);
+    final label = _customCategoryLabel ?? _selectedCategory.label;
+    return _googlePhotos.putIfAbsent(id, () async {
+      final lat = place['latitude'] as num?;
+      final lon = place['longitude'] as num?;
+      if (WikimediaPhotoService.eligibleCategory(label) && lat != null && lon != null) {
+        final wiki = await WikimediaPhotoService.photo(
+          name: place['name']?.toString() ?? '',
+          latitude: lat.toDouble(), longitude: lon.toDouble());
+        if (wiki != null) return wiki;
+      }
+      if (place['hasPhoto'] != true || session != _googleSession) return null;
+      return _googleService.photo(session, id);
+    });
   }
 
   Future<void> _toggleGoogleSaved(Map<String, dynamic> google) async {
