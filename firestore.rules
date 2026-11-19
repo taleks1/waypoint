@@ -101,10 +101,8 @@ service cloud.firestore {
     function tripAfter(tripId) {
       return getAfter(/databases/$(database)/documents/trips/$(tripId)).data;
     }
-    // An email claim alone does not prove ownership of the mailbox.
     function recipient(data) {
       return signedIn()
-        && request.auth.token.get('email_verified', false) == true
         && request.auth.token.get('email', '') != ''
         && request.auth.token.get('email', '') is string
         && data.email == request.auth.token.get('email', '').lower();

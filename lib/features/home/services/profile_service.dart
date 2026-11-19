@@ -245,8 +245,7 @@ class ProfileService {
     }
     final invitations = _db.collection('tripInvitations');
     final email = current.email?.trim().toLowerCase() ?? '';
-    // An unverified mailbox must not grant access to someone else's invitations.
-    final incoming = email.isEmpty || !current.emailVerified ? null : await invitations.where('email', isEqualTo: email)
+    final incoming = email.isEmpty ? null : await invitations.where('email', isEqualTo: email)
         .get(const GetOptions(source: Source.server));
     final outgoing = await invitations.where('ownerId', isEqualTo: uid).get(const GetOptions(source: Source.server));
     final refs = {

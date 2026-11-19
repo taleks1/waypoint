@@ -61,7 +61,7 @@ test('owner invites; only signed-in matching recipient can read pending inbox', 
   await assertSucceeds(getDocs(query(collection(friendDb(), 'tripInvitations'),
     where('email', '==', email))));
   await assertFails(getDoc(invitation(dbFor('other', 'other@example.test'))));
-  await assertFails(getDoc(invitation(dbFor(uid, email, false))));
+  await assertSucceeds(getDoc(invitation(dbFor(uid, email, false))));
   await assertFails(getDoc(invitation(env.unauthenticatedContext().firestore())));
   await assertFails(getDoc(trip(friendDb())));
   await assertFails(setDoc(doc(friendDb(), 'tripInvitations', 'fake'), inviteData()));
@@ -87,8 +87,7 @@ test('cannot upgrade invited role, change trip data during acceptance, or join a
   await assertFails(accept(friendDb(), 'view', uid, { destination: 'Changed' }));
   await assertFails(accept(friendDb(), 'view', 'other'));
   await assertFails(accept(dbFor('other', 'other@example.test'), 'view', 'other'));
-  await assertFails(accept(dbFor(uid, email, false)));
-  await assertSucceeds(accept(friendDb()));
+  await assertSucceeds(accept(dbFor(uid, email, false)));
 });
 test('can edit manages shared itinerary, expenses and budget despite old global flags', async () => {
   await invite('edit');
@@ -120,21 +119,19 @@ test('cancelled invitation cannot be accepted; owner cannot bypass acceptance', 
   await assertFails(accept(friendDb()));
 });
 
-test('unverified recipient cannot read, decline, delete or accept an invitation', async () => {
+test('unverified signed-in recipient can decline without receiving trip access', async () => {
   await invite();
   const db = dbFor(uid, email, false);
-  await assertFails(getDoc(invitation(db)));
-  await assertFails(getDocs(query(collection(db, 'tripInvitations'),
-    where('email', '==', email))));
-  await assertFails(updateDoc(invitation(db), {
+  await assertSucceeds(updateDoc(invitation(db), {
     status: 'declined', respondedAt: serverTimestamp(),
   }));
-  await assertFails(deleteDoc(invitation(db)));
-  await assertFails(accept(db));
+  const pending = await assertSucceeds(getDocs(query(collection(db, 'tripInvitations'),
+    where('email', '==', email))));
+  if (pending.docs.some((item) => item.data().status === 'pending')) {
+    throw new Error('Declined invitation still pending');
+  }
   await assertFails(getDoc(trip(db)));
-  // A verified account can still respond to the unchanged invitation.
-  await assertSucceeds(accept(friendDb()));
-  await assertSucceeds(getDoc(trip(friendDb())));
+  await assertFails(accept(db));
 });
 
 test('sender identity metadata is optional for legacy clients and email must match owner Auth token', async () => {

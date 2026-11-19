@@ -23,48 +23,20 @@ class TripCollaborationService {
 
   /// Live inbox for the signed-in recipient. This is deliberately
   /// scoped to their email, not a read of all invitation documents.
-  Stream<Map<String, dynamic>> watchInbox() =>
-      _auth.idTokenChanges().asyncExpand((current) {
-        if (current == null) {
-          return Stream<Map<String, dynamic>>.error(StateError('Sign in first.'));
-        }
-        final address = _normalize(current.email);
-        if (address.isEmpty) {
-          return Stream<Map<String, dynamic>>.error(
-            StateError('Your Waypoint account has no email address.'));
-        }
-        if (!current.emailVerified) {
-          return Stream<Map<String, dynamic>>.value({
-            'requiresEmailVerification': true,
-            'invitations': <Map<String, dynamic>>[],
-          });
-        }
-        return _invitations.where('email', isEqualTo: address).snapshots().map(
-          (snapshot) => <String, dynamic>{
-            'invitations': snapshot.docs
-                .where((doc) => doc.data()['status'] == 'pending')
-                .map(_serialize).toList(),
-          },
-        );
-      });
-
-  /// Refresh both the Auth profile and the claims Firestore evaluates.
-  Future<bool> refreshEmailVerification({bool sendLink = false}) async {
+  Stream<Map<String, dynamic>> watchInbox() async* {
     final current = _auth.currentUser;
     if (current == null) throw StateError('Sign in first.');
-    await current.reload();
-    final refreshed = _auth.currentUser;
-    if (refreshed == null || refreshed.uid != current.uid) {
-      throw StateError('Sign in again.');
+    final address = _normalize(current.email);
+    if (address.isEmpty) {
+      throw StateError('Your Waypoint account has no email address.');
     }
-    if (refreshed.emailVerified) {
-      await refreshed.getIdToken(true);
-      return true;
-    }
-    if (sendLink) {
-      await refreshed.sendEmailVerification();
-    }
-    return false;
+    yield* _invitations.where('email', isEqualTo: address).snapshots().map(
+      (snapshot) => {
+        'invitations': snapshot.docs
+            .where((doc) => doc.data()['status'] == 'pending')
+            .map(_serialize).toList(),
+      },
+    );
   }
 
   /// The inviter can read their own private profile. Copy only the name
@@ -174,10 +146,7 @@ class TripCollaborationService {
     if (operation == 'inbox' ||
         operation == 'accept' ||
         operation == 'decline') {
-      if (!await refreshEmailVerification()) {
-        throw StateError('Verify your email address before accessing trip invitations.');
-      }
-      final address = _normalize(_auth.currentUser?.email);
+      final address = _normalize(user.email);
       if (address.isEmpty) {
         throw StateError('Your Waypoint account has no email address.');
       }

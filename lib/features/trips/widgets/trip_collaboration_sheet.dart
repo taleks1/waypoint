@@ -668,8 +668,6 @@ class _TripInvitationEntryState extends State<TripInvitationEntry> {
                 subtitle: Text(
                   snapshot.hasError
                       ? TripCollaborationService.errorMessage(snapshot.error!)
-                      : snapshot.data?['requiresEmailVerification'] == true
-                      ? 'Verify your email to see invitations.'
                       : count > 0
                       ? 'You have a new trip invitation. Tap to respond.'
                       : 'See invitations from your friends',
@@ -722,28 +720,6 @@ class _InvitationInboxState extends State<_InvitationInbox> {
       _inbox = inbox;
       _message = null;
     });
-  }
-
-  Future<void> _verifyEmail({required bool sendLink}) async {
-    if (_busy) return;
-    setState(() => _busy = true);
-    try {
-      final verified = await _service.refreshEmailVerification(sendLink: sendLink);
-      if (!mounted) return;
-      if (verified) {
-        _reload();
-      } else {
-        setState(() => _message = sendLink
-            ? 'Verification link sent. Check your inbox, then tap I verified my email.'
-            : 'Your email is not verified yet. Open the link in your email first.');
-      }
-    } catch (error) {
-      if (mounted) {
-        setState(() => _message = TripCollaborationService.errorMessage(error));
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
   }
 
   Future<void> _respond(String id, bool accept) async {
@@ -806,22 +782,6 @@ class _InvitationInboxState extends State<_InvitationInbox> {
                 const Center(child: CircularProgressIndicator())
               else if (snapshot.hasError)
                 Text(TripCollaborationService.errorMessage(snapshot.error!))
-              else if (snapshot.data?['requiresEmailVerification'] == true) ...[
-                const WaypointEmptyState(
-                  icon: Icons.verified_user_outlined,
-                  title: 'Verify your email',
-                  description: 'Confirm your email address before viewing trip invitations.',
-                  compact: true,
-                ),
-                FilledButton(
-                  onPressed: _busy ? null : () => _verifyEmail(sendLink: true),
-                  child: const Text('Send verification email'),
-                ),
-                TextButton(
-                  onPressed: _busy ? null : () => _verifyEmail(sendLink: false),
-                  child: const Text('I verified my email'),
-                ),
-              ]
               else if (items.isEmpty)
                 const WaypointEmptyState(
                   icon: Icons.notifications_none_rounded,
