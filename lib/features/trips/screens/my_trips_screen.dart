@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/waypoint_design.dart';
 
 import '../models/trip.dart';
 import '../services/trip_service.dart';
@@ -50,7 +51,7 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
     final left = await confirmLeaveTrip(context, trip);
     if (left && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('You left the trip.')));
+        waypointNotice('You left the trip.', kind: WaypointNoticeKind.success));
     }
   }
 
@@ -82,12 +83,12 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
       await _tripService.deleteTrip(trip.id);
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Trip deleted.')));
+          .showSnackBar(waypointNotice('Trip deleted.', kind: WaypointNoticeKind.success));
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('Could not delete trip: $error')));
+      ).showSnackBar(waypointNotice('Could not delete trip: $error', kind: WaypointNoticeKind.error));
     }
   }
 
@@ -118,55 +119,17 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
     return filtered;
   }
 
-  Widget _emptyState(bool allEmpty) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 45),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 82,
-              height: 82,
-              decoration: BoxDecoration(
-                color: teal.withValues(alpha: 0.10),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.luggage_outlined, size: 40, color: teal),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              allEmpty ? 'Your adventures start here' : 'No trips in this list',
-              style: const TextStyle(
-                fontSize: 21,
-                fontWeight: FontWeight.w800,
-                color: darkTeal,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              _filter == 2
-                  ? 'Your completed journeys will appear here.'
-                  : allEmpty
-                      ? 'Create your first trip and keep all your plans together.'
-                      : 'No matching trips yet.',
-              style: const TextStyle(fontSize: 13, color: Color(0xFF527487)),
-              textAlign: TextAlign.center,
-            ),
-            if (_filter != 2) ...[
-              const SizedBox(height: 22),
-              FilledButton.icon(
-                onPressed: _createTrip,
-                icon: const Icon(Icons.add),
-                label: const Text('Plan a trip'),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
+  Widget _emptyState(bool allEmpty) => WaypointEmptyState(
+    icon: Icons.luggage_outlined,
+    title: allEmpty ? 'Your adventures start here' : 'No trips in this list',
+    description: _filter == 2
+        ? 'Your completed journeys will appear here.'
+        : allEmpty
+            ? 'Create your first trip and keep all your plans together.'
+            : 'No matching trips yet.',
+    actionLabel: _filter == 2 ? null : 'Plan a trip',
+    onAction: _filter == 2 ? null : _createTrip,
+  );
 
   @override
   Widget build(BuildContext context) {

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import 'firebase_options.dart';
 import 'shared/widgets/waypoint_form_style.dart';
+import 'shared/widgets/waypoint_design.dart';
 import 'features/splash/screens/welcome_screen.dart';
 
 Future<void> main() async {
@@ -107,6 +108,28 @@ class WaypointApp extends StatelessWidget {
             side: const BorderSide(color: teal),
             minimumSize: const Size(0, 48),
             shape: const StadiumBorder(),
+          ),
+        ),
+        snackBarTheme: SnackBarThemeData(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: WaypointDesign.aqua,
+          contentTextStyle: const TextStyle(
+            color: WaypointDesign.ink, fontFamily: fontFamily,
+            fontSize: 13, fontWeight: FontWeight.w600,
+          ),
+          actionTextColor: WaypointDesign.teal,
+          elevation: 2,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+        ),
+        chipTheme: ChipThemeData(
+          backgroundColor: Colors.white,
+          selectedColor: WaypointDesign.aqua,
+          side: const BorderSide(color: Color(0xFFE0E8EC)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          labelStyle: const TextStyle(
+            color: WaypointDesign.ink, fontSize: 13, fontWeight: FontWeight.w600,
           ),
         ),
         inputDecorationTheme: WaypointFormStyle.theme,

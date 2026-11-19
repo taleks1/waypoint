@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/waypoint_design.dart';
 
 import '../models/trip.dart';
 import 'invitation_sender_details.dart';
@@ -250,11 +251,7 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
       await _refresh();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Invitation created. Your friend can accept it in My Trips.',
-            ),
-          ),
+          waypointNotice('Invitation created. Your friend can accept it in My Trips.', kind: WaypointNoticeKind.success),
         );
       }
     } catch (error) {
@@ -786,7 +783,12 @@ class _InvitationInboxState extends State<_InvitationInbox> {
               else if (snapshot.hasError)
                 Text(TripCollaborationService.errorMessage(snapshot.error!))
               else if (items.isEmpty)
-                const Text('No pending invitations for this email.')
+                const WaypointEmptyState(
+                  icon: Icons.notifications_none_rounded,
+                  title: 'You’re all caught up',
+                  description: 'New trip invitations will appear here.',
+                  compact: true,
+                )
               else
                 for (final item in items)
                   Card(

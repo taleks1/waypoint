@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/waypoint_design.dart';
 
 import '../../trips/models/trip.dart';
 import '../../trips/models/trip_city_schedule.dart';
@@ -37,7 +38,7 @@ class _AddPlaceToTripButtonState extends State<AddPlaceToTripButton> {
 
     if (trips.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Create a trip or ask for Edit access before adding places.')),
+        waypointNotice('Create a trip or ask for Edit access before adding places.', kind: WaypointNoticeKind.warning),
       );
 
       return null;
@@ -176,16 +177,13 @@ class _AddPlaceToTripButtonState extends State<AddPlaceToTripButton> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('${widget.place.name} added to ${_formatDate(selectedDate)} in ${trip.displayTitle}.'),
-          backgroundColor: darkTeal,
-        ),
+        waypointNotice('${widget.place.name} added to ${_formatDate(selectedDate)} in ${trip.displayTitle}.', kind: WaypointNoticeKind.success),
       );
     } catch (error) {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not add place to trip: $error')),
+        waypointNotice('Could not add place to trip: $error', kind: WaypointNoticeKind.error),
       );
     } finally {
       if (mounted) {

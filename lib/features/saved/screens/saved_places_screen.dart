@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/waypoint_design.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../explore/services/explore_place_service.dart';
+import '../../explore/screens/explore_screen.dart';
 import '../../explore/widgets/live_place_preview.dart';
 import '../models/saved_place.dart';
 import '../services/saved_place_service.dart';
@@ -112,7 +114,7 @@ class _SavedPlacesScreenState extends State<SavedPlacesScreen> {
 
   void _showError(String message) {
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+        .showSnackBar(waypointNotice(message, kind: WaypointNoticeKind.error));
   }
 
   Future<void> _remove(SavedPlace place) async {
@@ -335,30 +337,20 @@ class _SavedPlacesScreenState extends State<SavedPlacesScreen> {
                 }
                 final places = snapshot.data!;
                 if (places.isEmpty) {
-                  return const Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.bookmark_border_rounded,
-                          size: 45,
-                          color: teal,
-                        ),
-                        SizedBox(height: 10),
-                        Text(
-                          'No saved places yet',
-                          style: TextStyle(
-                            color: darkTeal,
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        SizedBox(height: 6),
-                        Text(
-                          'Save places from Explore to find them here.',
-                          style: TextStyle(color: muted, fontSize: 12),
-                        ),
-                      ],
+                  return SingleChildScrollView(
+                    child: WaypointEmptyState(
+                      icon: Icons.favorite_border_rounded,
+                      tint: WaypointDesign.pink,
+                      accent: const Color(0xFFAD4269),
+                      title: 'No saved places yet',
+                      description: 'Save places from Explore to find them here.',
+                      actionLabel: 'Explore places',
+                      onAction: () => Navigator.push<void>(
+                        context,
+                        MaterialPageRoute(builder: (_) => const Scaffold(
+                          body: SafeArea(child: ExploreScreen()),
+                        )),
+                      ),
                     ),
                   );
                 }
@@ -372,14 +364,16 @@ class _SavedPlacesScreenState extends State<SavedPlacesScreen> {
                   return place.matchesQuery(_query, liveName: known ?? '');
                 }).toList();
                 if (visible.isEmpty) {
-                  return const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(20),
-                      child: Text(
-                        'No saved places match your search.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: muted, fontSize: 13),
-                      ),
+                  return SingleChildScrollView(
+                    child: WaypointEmptyState(
+                      icon: Icons.search_rounded,
+                      title: 'No saved places match your search.',
+                      description: 'Try a different name or clear your search.',
+                      actionLabel: 'Clear search',
+                      onAction: () {
+                        _searchController.clear();
+                        setState(() => _query = '');
+                      },
                     ),
                   );
                 }

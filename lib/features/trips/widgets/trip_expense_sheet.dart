@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/waypoint_design.dart';
 import '../../../shared/widgets/waypoint_action_dialog.dart';
 
 import '../models/itinerary_activity.dart';
@@ -634,7 +635,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
         _descriptionInvalid = title.isEmpty;
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter an expense and a valid amount.')),
+        waypointNotice('Enter an expense and a valid amount.', kind: WaypointNoticeKind.warning),
       );
       return;
     }
@@ -652,7 +653,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
       } catch (error) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Could not save personal expense: $error')));
+            waypointNotice('Could not save personal expense: $error', kind: WaypointNoticeKind.error));
         }
       } finally {
         if (mounted) setState(() => _saving = false);
@@ -663,7 +664,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
     final selectedIds = _splitIds(members);
     if (selectedIds.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Select at least one person to split.')),
+        waypointNotice('Select at least one person to split.', kind: WaypointNoticeKind.warning),
       );
       return;
     }
@@ -673,7 +674,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
     final peopleCount = _peopleCount(selectedIds);
     if (peopleCount > 100) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('An expense can include at most 100 people.')));
+        waypointNotice('An expense can include at most 100 people.', kind: WaypointNoticeKind.warning));
       return;
     }
     final user = FirebaseAuth.instance.currentUser;
@@ -742,7 +743,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not save expense: $error')),
+        waypointNotice('Could not save expense: $error', kind: WaypointNoticeKind.error),
       );
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -776,7 +777,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not delete expense: $error')),
+        waypointNotice('Could not delete expense: $error', kind: WaypointNoticeKind.error),
       );
     } finally {
       if (mounted) setState(() => _saving = false);

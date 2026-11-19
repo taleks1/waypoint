@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/waypoint_design.dart';
 import '../../saved/widgets/saved_heart_style.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:latlong2/latlong.dart';
@@ -296,13 +297,13 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
       );
       if (!opened && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not open Google Maps.')),
+          waypointNotice('Could not open Google Maps.', kind: WaypointNoticeKind.error),
         );
       }
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open Google Maps.')),
+        waypointNotice('Could not open Google Maps.', kind: WaypointNoticeKind.error),
       );
     }
   }
@@ -400,7 +401,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
       _clearRouteCache();
     });
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('AI itinerary changes saved.')),
+      waypointNotice('AI itinerary changes saved.', kind: WaypointNoticeKind.success),
     );
   }
 
@@ -491,7 +492,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not remove place: $error')),
+        waypointNotice('Could not remove place: $error', kind: WaypointNoticeKind.error),
       );
     }
   }
@@ -512,7 +513,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not update place: $error')),
+        waypointNotice('Could not update place: $error', kind: WaypointNoticeKind.error),
       );
     } finally {
       if (mounted) setState(() => _updatingActivities.remove(activity.id));
@@ -539,13 +540,13 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
       );
       if (!opened && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not open Google Maps.')),
+          waypointNotice('Could not open Google Maps.', kind: WaypointNoticeKind.error),
         );
       }
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open Google Maps.')),
+        waypointNotice('Could not open Google Maps.', kind: WaypointNoticeKind.error),
       );
     }
   }
@@ -602,7 +603,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
             } catch (_) {
               if (!mounted) return;
               ScaffoldMessenger.of(this.context).showSnackBar(
-                const SnackBar(content: Text('Could not update saved place.')),
+                waypointNotice('Could not update saved place.', kind: WaypointNoticeKind.error),
               );
             }
           },
@@ -1063,8 +1064,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(Icons.route_outlined,
-                                    size: 55, color: teal),
+                                const WaypointEmptyIllustration(icon: Icons.route_outlined),
                                 const SizedBox(height: 12),
                                 const Text(
                                   'Nothing planned for this day',

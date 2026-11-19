@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/waypoint_design.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../explore/services/google_top_places_service.dart';
@@ -182,7 +183,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (trips.isEmpty) {
       if (!mounted) return null;
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Create a trip first.')));
+          .showSnackBar(waypointNotice('Create a trip first.', kind: WaypointNoticeKind.warning));
       return null;
     }
 
@@ -558,29 +559,14 @@ class _HomeScreenState extends State<HomeScreen> {
         if (trips.isEmpty) {
           return Material(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(18),
-            child: InkWell(
-              onTap: _createTrip,
-              borderRadius: BorderRadius.circular(18),
-              child: const SizedBox(
-                height: 125,
-                child: Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.add_circle_outline, color: teal, size: 30),
-                      SizedBox(height: 10),
-                      Text(
-                        'Create your first trip',
-                        style: TextStyle(
-                          color: darkTeal,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+            borderRadius: BorderRadius.circular(20),
+            child: WaypointEmptyState(
+              icon: Icons.luggage_outlined,
+              title: 'Create your first trip',
+              description: 'Your next adventure starts here.',
+              actionLabel: 'Plan a trip',
+              onAction: _createTrip,
+              compact: true,
             ),
           );
         }
@@ -617,7 +603,7 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not open Google Maps.')),
+          waypointNotice('Could not open Google Maps.', kind: WaypointNoticeKind.error),
         );
       }
     }

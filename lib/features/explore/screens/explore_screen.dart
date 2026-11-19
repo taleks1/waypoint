@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/waypoint_design.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../saved/models/saved_place.dart';
@@ -556,9 +557,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   Future<void> _changeSaved(SavedPlace place) async {
     if (!_savedReady) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Saved Places is still loading. Try again.'),
-        ),
+        waypointNotice('Saved Places is still loading. Try again.', kind: WaypointNoticeKind.warning),
       );
       return;
     }
@@ -574,16 +573,15 @@ class _ExploreScreenState extends State<ExploreScreen> {
       }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            removing ? 'Removed from Saved Places.' : 'Added to Saved Places.',
-          ),
+        waypointNotice(
+          removing ? 'Removed from Saved Places.' : 'Added to Saved Places.',
+          kind: WaypointNoticeKind.success,
         ),
       );
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not update Saved Places.')),
+          waypointNotice('Could not update Saved Places.', kind: WaypointNoticeKind.error),
         );
       }
     } finally {
@@ -1658,7 +1656,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     if (!mounted) return null;
     if (trips.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Create a trip before adding places.')),
+        waypointNotice('Create a trip before adding places.', kind: WaypointNoticeKind.warning),
       );
       return null;
     }
@@ -1756,12 +1754,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
       }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Place added to itinerary.')),
+        waypointNotice('Place added to itinerary.', kind: WaypointNoticeKind.success),
       );
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not add this place: $error')),
+        waypointNotice('Could not add this place: $error', kind: WaypointNoticeKind.error),
       );
     }
   }

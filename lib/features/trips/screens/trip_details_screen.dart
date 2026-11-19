@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/waypoint_design.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/services.dart';
 import '../../../shared/widgets/waypoint_action_dialog.dart';
@@ -165,7 +166,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not delete trip: $error')),
+        waypointNotice('Could not delete trip: $error', kind: WaypointNoticeKind.error),
       );
     }
   }
@@ -209,12 +210,12 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
       await Clipboard.setData(ClipboardData(text: lines.join('\n')));
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Trip plan copied. Share it in any app.')),
+        waypointNotice('Trip plan copied. Share it in any app.', kind: WaypointNoticeKind.success),
       );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not copy the trip plan.')),
+        waypointNotice('Could not copy the trip plan.', kind: WaypointNoticeKind.error),
       );
     }
   }
@@ -329,7 +330,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
       await TripService().updateTravelerCount(trip.id, count);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Traveler count updated.')),
+          waypointNotice('Traveler count updated.', kind: WaypointNoticeKind.success),
         );
       }
     } catch (error) {

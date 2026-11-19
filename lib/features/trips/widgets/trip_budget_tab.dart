@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/waypoint_design.dart';
 
 import '../../../shared/widgets/waypoint_action_dialog.dart';
 
@@ -172,7 +173,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not update the currency.')),
+        waypointNotice('Could not update the currency.', kind: WaypointNoticeKind.error),
       );
     }
   }
@@ -237,7 +238,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('Could not save budget: $error')));
+      ).showSnackBar(waypointNotice('Could not save budget: $error', kind: WaypointNoticeKind.error));
     }
   }
 
@@ -264,7 +265,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not delete expense: $error')),
+        waypointNotice('Could not delete expense: $error', kind: WaypointNoticeKind.error),
       );
     }
   }
@@ -527,9 +528,7 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
               } catch (_) {
                 if (!sheetContext.mounted) return;
                 ScaffoldMessenger.of(sheetContext).showSnackBar(
-                  const SnackBar(
-                    content: Text('Could not update payment status.'),
-                  ),
+                  waypointNotice('Could not update payment status.', kind: WaypointNoticeKind.error),
                 );
               }
             }
@@ -1372,18 +1371,16 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
       setState(() => _personalCurrency = currency);
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Personal budget saved.')));
+      ).showSnackBar(waypointNotice('Personal budget saved.', kind: WaypointNoticeKind.success));
     } on FirebaseException catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Could not save your personal budget (${error.code}).'),
-        ),
+        waypointNotice('Could not save your personal budget (${error.code}).', kind: WaypointNoticeKind.error),
       );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not save your personal budget.')),
+        waypointNotice('Could not save your personal budget.', kind: WaypointNoticeKind.error),
       );
     } finally {
       if (mounted) setState(() => _savingPersonalTarget = false);
@@ -1674,15 +1671,17 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                                 ),
                               ),
                             if (rows.isEmpty)
-                              Padding(
-                                padding: const EdgeInsets.all(24),
-                                child: Center(
-                                  child: Text(
-                                    filter != null
-                                        ? 'No expenses match this city.'
-                                        : 'No expenses yet.',
-                                  ),
-                                ),
+                              WaypointEmptyState(
+                                icon: Icons.account_balance_wallet_outlined,
+                                tint: WaypointDesign.green,
+                                accent: const Color(0xFF427A4D),
+                                title: filter != null
+                                    ? 'No expenses match this city.'
+                                    : 'No expenses yet.',
+                                description: filter != null
+                                    ? 'Clear the city filter to see other expenses.'
+                                    : 'Keep track of what you spend on your trip.',
+                                compact: true,
                               )
                             else
                               Padding(
@@ -2880,35 +2879,12 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                                       ),
                                     )
                                   else if (ordered.isEmpty)
-                                    const Padding(
-                                      padding: EdgeInsets.fromLTRB(
-                                        22,
-                                        42,
-                                        22,
-                                        20,
-                                      ),
-                                      child: Column(
-                                        children: [
-                                          Icon(
-                                            Icons.receipt_long_outlined,
-                                            color: teal,
-                                            size: 42,
-                                          ),
-                                          SizedBox(height: 12),
-                                          Text(
-                                            'No expenses yet',
-                                            style: TextStyle(
-                                              color: darkTeal,
-                                              fontWeight: FontWeight.w800,
-                                            ),
-                                          ),
-                                          SizedBox(height: 8),
-                                          Text(
-                                            'Add expenses from Budget or your itinerary.',
-                                            style: TextStyle(color: muted),
-                                          ),
-                                        ],
-                                      ),
+                                    const WaypointEmptyState(
+                                      icon: Icons.receipt_long_outlined,
+                                      tint: WaypointDesign.green,
+                                      accent: Color(0xFF427A4D),
+                                      title: 'No expenses yet',
+                                      description: 'Add expenses from Budget or your itinerary.',
                                     )
                                   else
                                     Padding(

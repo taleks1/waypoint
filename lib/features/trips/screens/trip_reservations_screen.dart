@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/waypoint_design.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../shared/widgets/waypoint_time_picker.dart';
@@ -167,7 +168,7 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
     );
     if (mounted && saved == true) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Reservation added to My reservations.')),
+        waypointNotice('Reservation added to My reservations.', kind: WaypointNoticeKind.success),
       );
     }
   }
@@ -198,22 +199,20 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
       }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              widget.options ? 'Option removed.' : 'Reservation deleted.',
-            ),
+          waypointNotice(
+            widget.options ? 'Option removed.' : 'Reservation deleted.',
+            kind: WaypointNoticeKind.success,
           ),
         );
       }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              widget.options
-                  ? 'Could not remove option.'
-                  : 'Could not delete reservation.',
-            ),
+          waypointNotice(
+            widget.options
+                ? 'Could not remove option.'
+                : 'Could not delete reservation.',
+            kind: WaypointNoticeKind.error,
           ),
         );
       }
@@ -234,7 +233,7 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
     }
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open booking link.')),
+        waypointNotice('Could not open booking link.', kind: WaypointNoticeKind.error),
       );
     }
   }
@@ -681,38 +680,23 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
                         ),
                       if (bookings.isEmpty)
                         Container(
-                          padding: const EdgeInsets.all(25),
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: const Color(0xFFE0E8EC)),
                           ),
-                          child: Column(
-                            children: [
-                              const Icon(
-                                Icons.confirmation_number_outlined,
-                                color: _teal,
-                                size: 44,
-                              ),
-                              const SizedBox(height: 12),
-                              Text(
-                                widget.options
-                                    ? 'No saved options yet'
-                                    : 'No reservations yet',
-                                style: const TextStyle(
-                                  color: _dark,
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 17,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                widget.options
-                                    ? 'Save a flight or hotel link to compare later.'
-                                    : 'Add your flights, stays, transport or tours.',
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(color: _muted),
-                              ),
-                            ],
+                          child: WaypointEmptyState(
+                            icon: Icons.confirmation_number_outlined,
+                            tint: WaypointDesign.lavender,
+                            accent: const Color(0xFF694D9A),
+                            title: widget.options
+                                ? 'No saved options yet'
+                                : 'No reservations yet',
+                            description: widget.options
+                                ? 'Save a flight or hotel link to compare later.'
+                                : 'Add your flights, stays, transport or tours.',
+                            actionLabel: widget.options ? 'Save option' : 'Add reservation',
+                            onAction: trip.canEdit ? () => _edit(trip) : null,
                           ),
                         )
                       else
@@ -798,7 +782,7 @@ class IntercityTransferCard extends StatelessWidget {
     }
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open directions.')),
+        waypointNotice('Could not open directions.', kind: WaypointNoticeKind.error),
       );
     }
   }
@@ -1415,11 +1399,7 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Could not extract the booking. Try again or enter details manually.',
-            ),
-          ),
+          waypointNotice('Could not extract the booking. Try again or enter details manually.', kind: WaypointNoticeKind.error),
         );
       }
     } finally {
@@ -1555,7 +1535,7 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
         costText.isNotEmpty &&
         (cost == null || !cost.isFinite || cost <= 0)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter a valid positive cost.')),
+        waypointNotice('Enter a valid positive cost.', kind: WaypointNoticeKind.warning),
       );
       return;
     }
