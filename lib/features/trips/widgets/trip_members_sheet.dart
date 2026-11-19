@@ -52,7 +52,7 @@ class TripMembersSheet extends StatelessWidget {
           const Padding(
             padding: EdgeInsets.fromLTRB(22, 0, 22, 16),
             child: Text(
-              'Choose who paid and split expenses with your travelmates.',
+              'Choose who paid and split expenses with your tripmates.',
               style: TextStyle(color: muted, fontSize: 12, height: 1.5),
             ),
           ),
@@ -72,10 +72,14 @@ class TripMembersSheet extends StatelessWidget {
                 }
 
                 final data = snapshot.data?.data();
-                if (data == null || !Trip.fromMap(trip.id, data).canReadExpenses) {
-                  return const Center(child: Text('Expenses are private to the trip owner.'));
+                if (data == null ||
+                    !Trip.fromMap(trip.id, data).canReadExpenses) {
+                  return const Center(
+                    child: Text('Expenses are private to the trip owner.'),
+                  );
                 }
-                final members = TripMembersService().fromTripData(data)
+                final members = TripMembersService()
+                    .fromTripData(data)
                     .where((member) => member.accountUid != null)
                     .toList();
                 return ListView.separated(
@@ -109,13 +113,17 @@ class TripMembersSheet extends StatelessWidget {
                             Text(member.email!),
                           const SizedBox(height: 3),
                           Text(
-                            !member.isActive ? 'Former tripmate'
-                                : member.isOwner ? 'Trip owner' : 'Tripmate',
+                            !member.isActive
+                                ? 'Former tripmate'
+                                : member.isOwner
+                                ? 'Trip owner'
+                                : 'Tripmate',
                             style: const TextStyle(color: muted, fontSize: 12),
                           ),
                         ],
                       ),
-                      isThreeLine: member.accountUid != null && member.email != null,
+                      isThreeLine:
+                          member.accountUid != null && member.email != null,
                     );
                   },
                 );

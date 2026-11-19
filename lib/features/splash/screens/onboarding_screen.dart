@@ -17,17 +17,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   static const _pages = [
     (
-      image: 'assets/images/11.jpg',
+      image: 'assets/images/24.jpg',
       title: 'Your journey, beautifully planned.',
       description: 'Create personalized itineraries, organize your reservations and manage every detail of your trip with ease.',
     ),
     (
-      image: 'assets/images/12.jpg',
+      image: 'assets/images/21.jpg',
       title: 'Discover more. Experience more.',
       description: 'Explore new destinations, uncover hidden gems and save the places you dream of visiting.',
     ),
     (
-      image: 'assets/images/13.jpg',
+      image: 'assets/images/23.jpg',
       title: 'Great journeys are better shared.',
       description: 'Plan with your favorite people, share itineraries, split expenses and create unforgettable memories together.',
     ),
@@ -206,9 +206,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             height: 6,
                             width: i == _page ? 24 : 7,
                             decoration: BoxDecoration(
-                              color: i == _page
-                                  ? Colors.white
-                                  : Colors.white38,
+                              color: i == _page ? Colors.white : Colors.white38,
                               borderRadius: BorderRadius.circular(5),
                             ),
                           ),

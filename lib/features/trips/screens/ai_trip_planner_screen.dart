@@ -367,21 +367,6 @@ class _AiTripPlannerScreenState extends State<AiTripPlannerScreen> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(22, 12, 22, 32),
         children: [
-          Center(
-            child: Container(
-              width: 72,
-              height: 72,
-              decoration: const BoxDecoration(
-                color: Color(0xFFD7EDF1),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.auto_awesome_rounded,
-                color: _teal,
-                size: 37,
-              ),
-            ),
-          ),
           const SizedBox(height: 16),
           const Text(
             'Where to next?',

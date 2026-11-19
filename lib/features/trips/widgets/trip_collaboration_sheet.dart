@@ -309,7 +309,7 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Invite travelmates',
+                          'Invite tripmates',
                           style: TextStyle(
                             color: Color(0xFF16425B),
                             fontSize: 23,
@@ -483,7 +483,7 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
                 ),
               const SizedBox(height: 20),
               Text(
-                'Accepted travelmates · ${members.length}',
+                'Accepted tripmates · ${members.length}',
                 style: const TextStyle(
                   color: Color(0xFF16425B),
                   fontWeight: FontWeight.w800,
