@@ -271,6 +271,26 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       backgroundColor: cream,
       body: SafeArea(child: _pageForTab()),
+      floatingActionButtonLocation: const _CreateTripButtonLocation(),
+      floatingActionButton: ExcludeSemantics(
+        child: Material(
+          color: teal,
+          shape: const CircleBorder(),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: _createTrip,
+            child: const SizedBox(
+              width: 52,
+              height: 52,
+              child: Icon(
+                Icons.add_rounded,
+                color: Colors.white,
+                size: 30,
+              ),
+            ),
+          ),
+        ),
+      ),
       bottomNavigationBar: StreamBuilder<Map<String, dynamic>>(
         stream: _invitationStream,
         builder: (context, snapshot) {
@@ -283,91 +303,58 @@ class _HomeScreenState extends State<HomeScreen> {
             builder: (context, paymentSnapshot) {
               final hasPaymentAttention =
                   notificationEnabled(profile) && paymentSnapshot.data == true;
-              return Stack(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(top: 10),
-                    child: NavigationBar(
-                      selectedIndex: _selectedTab >= 2
-                          ? _selectedTab + 1
-                          : _selectedTab,
-                      height: 66,
-                      elevation: 0,
-                      onDestinationSelected: (index) {
-                        if (index == 2) {
-                          _createTrip();
-                          return;
-                        }
-                        setState(() => _selectedTab = index > 2 ? index - 1 : index);
-                      },
-                      destinations: [
-                        const NavigationDestination(
-                          icon: Icon(Icons.home_outlined),
-                          selectedIcon: Icon(Icons.home_rounded),
-                          label: 'Home',
-                        ),
-                        NavigationDestination(
-                          icon: TripInvitationNavIcon(
-                            pendingCount: pendingCount,
-                            hasPaymentAttention: hasPaymentAttention,
-                          ),
-                          selectedIcon: TripInvitationNavIcon(
-                            pendingCount: pendingCount,
-                            hasPaymentAttention: hasPaymentAttention,
-                            selected: true,
-                          ),
-                          label: 'My trips',
-                        ),
-                        const NavigationDestination(
-                          icon: SizedBox(width: 24, height: 24),
-                          label: 'Create',
-                        ),
-                        const NavigationDestination(
-                          icon: Icon(Icons.favorite_border_rounded),
-                          selectedIcon: Icon(Icons.favorite_rounded),
-                          label: 'Saved',
-                        ),
-                        NavigationDestination(
-                          icon: ProfileAvatar(
-                            profile: profile ?? {},
-                            user: FirebaseAuth.instance.currentUser,
-                            size: 30,
-                          ),
-                          selectedIcon: ProfileAvatar(
-                            profile: profile ?? {},
-                            user: FirebaseAuth.instance.currentUser,
-                            size: 32,
-                          ),
-                          label: 'Profile',
-                        ),
-                      ],
-                    ),
+              return NavigationBar(
+                selectedIndex: _selectedTab >= 2
+                    ? _selectedTab + 1
+                    : _selectedTab,
+                height: 66,
+                elevation: 0,
+                onDestinationSelected: (index) {
+                  if (index == 2) {
+                    _createTrip();
+                    return;
+                  }
+                  setState(() => _selectedTab = index > 2 ? index - 1 : index);
+                },
+                destinations: [
+                  const NavigationDestination(
+                    icon: Icon(Icons.home_outlined),
+                    selectedIcon: Icon(Icons.home_rounded),
+                    label: 'Home',
                   ),
-                  Positioned(
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    child: Center(
-                      child: ExcludeSemantics(
-                        child: Material(
-                          color: teal,
-                          shape: const CircleBorder(),
-                          child: InkWell(
-                            customBorder: const CircleBorder(),
-                            onTap: _createTrip,
-                            child: const SizedBox(
-                              width: 52,
-                              height: 52,
-                              child: Icon(
-                                Icons.add_rounded,
-                                color: Colors.white,
-                                size: 30,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
+                  NavigationDestination(
+                    icon: TripInvitationNavIcon(
+                      pendingCount: pendingCount,
+                      hasPaymentAttention: hasPaymentAttention,
                     ),
+                    selectedIcon: TripInvitationNavIcon(
+                      pendingCount: pendingCount,
+                      hasPaymentAttention: hasPaymentAttention,
+                      selected: true,
+                    ),
+                    label: 'My trips',
+                  ),
+                  const NavigationDestination(
+                    icon: SizedBox(width: 24, height: 24),
+                    label: 'Create',
+                  ),
+                  const NavigationDestination(
+                    icon: Icon(Icons.favorite_border_rounded),
+                    selectedIcon: Icon(Icons.favorite_rounded),
+                    label: 'Saved',
+                  ),
+                  NavigationDestination(
+                    icon: ProfileAvatar(
+                      profile: profile ?? {},
+                      user: FirebaseAuth.instance.currentUser,
+                      size: 30,
+                    ),
+                    selectedIcon: ProfileAvatar(
+                      profile: profile ?? {},
+                      user: FirebaseAuth.instance.currentUser,
+                      size: 32,
+                    ),
+                    label: 'Profile',
                   ),
                 ],
               );
@@ -858,6 +845,22 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         );
       },
+    );
+  }
+}
+
+// Float only the round button above the bar. The body fills the space
+// behind it rather than reserving a full-width spacer.
+class _CreateTripButtonLocation extends FloatingActionButtonLocation {
+  const _CreateTripButtonLocation();
+
+  @override
+  Offset getOffset(ScaffoldPrelayoutGeometry scaffoldGeometry) {
+    final docked =
+        FloatingActionButtonLocation.centerDocked.getOffset(scaffoldGeometry);
+    return docked.translate(
+      0,
+      scaffoldGeometry.floatingActionButtonSize.height / 2 - 10,
     );
   }
 }
