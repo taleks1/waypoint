@@ -54,8 +54,8 @@ class MainActivity : FlutterActivity() {
                         } else {
                             try {
                                 lookup(name, lat, lng, deferPhoto, result)
-                            } catch (_: Exception) {
-                                result.error("places_unavailable", "Google Places is unavailable.", null)
+                            } catch (error: Exception) {
+                                reportSetupFailure("lookup setup", error, result)
                             }
                         }
                     }
@@ -83,8 +83,8 @@ class MainActivity : FlutterActivity() {
                         } else {
                             try {
                                 fetchDetails(placesClient(), id, deferPhoto, result)
-                            } catch (_: Exception) {
-                                result.error("places_unavailable", "Google Places is unavailable.", null)
+                            } catch (error: Exception) {
+                                reportSetupFailure("details setup", error, result)
                             }
                         }
                     }
@@ -102,8 +102,8 @@ class MainActivity : FlutterActivity() {
                         } else {
                             try {
                                 search(query, lat, lng, session, countryCode, includedType, categorical, result)
-                            } catch (_: Exception) {
-                                result.error("places_unavailable", "Google Places is unavailable.", null)
+                            } catch (error: Exception) {
+                                reportSetupFailure("search setup", error, result)
                             }
                         }
                     }
@@ -143,11 +143,23 @@ class MainActivity : FlutterActivity() {
         client?.let { return it }
         val key = packageManager.getApplicationInfo(packageName, PackageManager.GET_META_DATA)
             .metaData?.getString("com.google.android.geo.API_KEY").orEmpty()
-        require(key.isNotBlank() && key != "YOUR_API_KEY")
+        require(key.isNotBlank() && key != "YOUR_API_KEY") { "WAYPOINT_MAPS_API_KEY is missing in the Android build." }
         if (!Places.isInitialized()) {
             Places.initializeWithNewPlacesApiEnabled(applicationContext, key, Locale.ENGLISH)
         }
         return Places.createClient(applicationContext).also { client = it }
+    }
+
+    private fun reportSetupFailure(operation: String, error: Exception, result: MethodChannel.Result) {
+        val missingKey = error.message == "WAYPOINT_MAPS_API_KEY is missing in the Android build."
+        if (missingKey) {
+            Log.w("WaypointPlaces", "WAYPOINT_MAPS_API_KEY is missing in the Android build.")
+            result.error("places_key_missing", "Google Places API key is missing.", null)
+        } else {
+            // Use the existing redacted SDK diagnostic.
+            logFailure(operation, error)
+            result.error("places_unavailable", "Google Places is unavailable.", (error as? ApiException)?.statusCode)
+        }
     }
 
     private fun normalized(text: String): String =

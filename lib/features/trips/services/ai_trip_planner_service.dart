@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/ai_trip_preferences.dart';
 import '../models/trip_city_schedule.dart';
+import 'ai_failure.dart';
 import 'destination_search_service.dart';
 
 class AiTripPlannerService {
@@ -152,18 +153,7 @@ class AiTripPlannerService {
     } on StateError {
       rethrow;
     } catch (error) {
-      final details = error.toString().toLowerCase();
-      if (details.contains('429') || details.contains('quota') ||
-          details.contains('resource_exhausted')) {
-        throw StateError('AI free quota reached. Try again later.');
-      }
-      if (details.contains('403') || details.contains('app check') ||
-          details.contains('appcheck') || details.contains('permission_denied')) {
-        throw StateError('AI access denied. Check Firebase AI Logic and App Check setup.');
-      }
-      // Avoid logging prompts, credentials or full provider responses.
-      debugPrint('AI trip planner failed: ${error.runtimeType}');
-      throw StateError('Could not prepare your trip. Please try again.');
+      throw StateError(AiFailure.message(error, operation: 'AI trip planner'));
     }
   }
 }

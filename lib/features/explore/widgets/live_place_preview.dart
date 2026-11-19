@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../services/native_google_places_service.dart';
@@ -23,6 +24,22 @@ class LivePlaceData extends StatefulWidget {
 class _LivePlaceDataState extends State<LivePlaceData> {
   Future<Map<String, dynamic>?>? _details;
   Future<Map<String, dynamic>?>? _photoDetails;
+  static final _lastFailureLog = <String, DateTime>{};
+
+  // Log only safe native error codes; avoid flooding logcat for every card.
+  static void _logPlacesFailure(Object error) {
+    final code = error is PlatformException ? error.code : error.runtimeType.toString();
+    final status = error is PlatformException && error.details is int
+        ? ' status=${error.details}' : '';
+    final key = '$code$status';
+    final now = DateTime.now();
+    final previous = _lastFailureLog[key];
+    if (previous != null && now.difference(previous) < const Duration(seconds: 30)) {
+      return;
+    }
+    _lastFailureLog[key] = now;
+    debugPrint('Google Places unavailable: code=$code$status');
+  }
 
   void _load() {
     final lat = widget.latitude, lon = widget.longitude;
@@ -59,7 +76,7 @@ class _LivePlaceDataState extends State<LivePlaceData> {
     try {
       return await NativeGooglePlacesService().detailsById(googleId);
     } catch (error) {
-      debugPrint('Google ID lookup unavailable: ${error.runtimeType}');
+      _logPlacesFailure(error);
       return null;
     }
   }
@@ -69,7 +86,7 @@ class _LivePlaceDataState extends State<LivePlaceData> {
       return await NativeGooglePlacesService().details(name: widget.name,
         latitude: lat, longitude: lon, address: widget.address, deferPhoto: true);
     } catch (error) {
-      debugPrint('Google place details unavailable: ${error.runtimeType}');
+      _logPlacesFailure(error);
       return null;
     }
   }

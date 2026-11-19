@@ -4,13 +4,13 @@ import 'dart:convert';
 import 'package:firebase_ai/firebase_ai.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart';
 
 import '../../explore/models/explore_place.dart';
 import '../models/ai_itinerary_plan.dart';
 import '../models/ai_trip_preferences.dart';
 import '../models/itinerary_activity.dart';
 import '../models/trip_pace.dart';
+import 'ai_failure.dart';
 import 'ai_trip_planner_service.dart';
 
 class AiItineraryService {
@@ -145,17 +145,7 @@ class AiItineraryService {
     } on StateError {
       rethrow;
     } catch (error) {
-      final details = error.toString().toLowerCase();
-      if (details.contains('429') || details.contains('quota') ||
-          details.contains('resource_exhausted')) {
-        throw StateError('AI free quota reached. Try again later or use manual planning.');
-      }
-      if (details.contains('403') || details.contains('appcheck') ||
-          details.contains('permission_denied')) {
-        throw StateError('AI access denied. Check Firebase AI Logic and App Check.');
-      }
-      debugPrint('AI itinerary failed: ${error.runtimeType}');
-      throw StateError('Could not build your AI itinerary. Please try again.');
+      throw StateError(AiFailure.message(error, operation: 'AI itinerary'));
     }
   }
 }
