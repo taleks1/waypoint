@@ -7,6 +7,7 @@ import '../services/profile_push_service.dart';
 import '../services/profile_service.dart';
 import '../widgets/profile_settings_style.dart';
 import '../widgets/contact_phone_field.dart';
+import '../../../shared/widgets/waypoint_action_dialog.dart';
 
 String _errorMessage(Object error) {
   if (error is FirebaseAuthException) {
@@ -274,6 +275,7 @@ class _AccountValueScreenState extends State<_AccountValueScreen> {
   final _form = GlobalKey<FormState>();
   late String _value;
   bool _busy = false;
+  String? _serverError;
   @override
   void initState() {
     super.initState();
@@ -293,7 +295,11 @@ class _AccountValueScreenState extends State<_AccountValueScreen> {
       await widget.onSave(value);
       if (mounted && ModalRoute.of(context)?.isCurrent == true) Navigator.pop(context, true);
     } catch (error) {
-      if (mounted) _message(context, _errorMessage(error));
+      if (mounted) {
+        final message = _errorMessage(error);
+        setState(() => _serverError = message);
+        _message(context, message);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -307,8 +313,14 @@ class _AccountValueScreenState extends State<_AccountValueScreen> {
       ProfileCard(child: Form(key: _form, child: TextFormField(
         initialValue: _value, enabled: !_busy, keyboardType: widget.keyboard,
         style: profileInputStyle,
-        decoration: profileFieldDecoration(widget.label),
-        onChanged: (v) => _value = v,
+        decoration: profileFieldDecoration(widget.label, isRequired: true)
+          .copyWith(errorText: _serverError),
+        onChanged: (v) {
+          _value = v;
+          if (_serverError != null) {
+            setState(() => _serverError = null);
+          }
+        },
         validator: (v) => widget.validator(v ?? ''),
       ))),
     ],
@@ -329,6 +341,8 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   final _form = GlobalKey<FormState>();
   String _current = '', _next = '';
   bool _busy = false;
+  String? _currentPasswordError;
+  String? _newPasswordError;
   bool _showCurrent = false, _showNext = false, _showConfirm = false;
 
   Future<void> _save() async {
@@ -339,7 +353,20 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       await widget.onSave(_current, _next);
       if (mounted && ModalRoute.of(context)?.isCurrent == true) Navigator.pop(context, true);
     } catch (error) {
-      if (mounted) _message(context, _errorMessage(error));
+      if (mounted) {
+        final message = _errorMessage(error);
+        if (error is FirebaseAuthException) {
+          setState(() {
+            if (error.code == 'wrong-password' ||
+                error.code == 'invalid-credential') {
+              _currentPasswordError = message;
+            } else if (error.code == 'weak-password') {
+              _newPasswordError = message;
+            }
+          });
+        }
+        _message(context, message);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -349,16 +376,17 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     required String label, required String keyName, required bool visible,
     required VoidCallback toggle, required ValueChanged<String> onChanged,
     required String? Function(String?) validator, required String autofillHint,
+    String? serverError,
   }) => TextFormField(
     key: Key(keyName), enabled: !_busy, obscureText: !visible,
     autocorrect: false, enableSuggestions: false,
     autofillHints: [autofillHint], style: profileInputStyle,
-    decoration: profileFieldDecoration(label, suffix: IconButton(
+    decoration: profileFieldDecoration(label, isRequired: true, suffix: IconButton(
       tooltip: visible ? 'Hide password' : 'Show password',
       icon: Icon(visible ? Icons.visibility_off_outlined : Icons.visibility_outlined,
         color: profileMuted),
       onPressed: _busy ? null : toggle,
-    )),
+    )).copyWith(errorText: serverError),
     onChanged: onChanged, validator: validator,
   );
 
@@ -376,13 +404,27 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
           if (widget.hasPassword) ...[
             _passwordField(label: 'Current password', keyName: 'current-password',
               visible: _showCurrent, toggle: () => setState(() => _showCurrent = !_showCurrent),
-              onChanged: (v) => _current = v, autofillHint: AutofillHints.password,
+              onChanged: (v) {
+                _current = v;
+                if (_currentPasswordError != null) {
+                  setState(() => _currentPasswordError = null);
+                }
+              },
+              autofillHint: AutofillHints.password,
+              serverError: _currentPasswordError,
               validator: (v) => v == null || v.isEmpty ? 'Enter your current password.' : null),
             const SizedBox(height: 20),
           ],
           _passwordField(label: 'New password', keyName: 'new-password',
             visible: _showNext, toggle: () => setState(() => _showNext = !_showNext),
-            onChanged: (v) => _next = v, autofillHint: AutofillHints.newPassword,
+            onChanged: (v) {
+              _next = v;
+              if (_newPasswordError != null) {
+                setState(() => _newPasswordError = null);
+              }
+            },
+            autofillHint: AutofillHints.newPassword,
+            serverError: _newPasswordError,
             validator: (v) {
               if ((v ?? '').length < 6) return 'Use at least 6 characters.';
               if (widget.hasPassword && v == _current) return 'Choose a different password.';
@@ -425,79 +467,32 @@ class _DeleteDialogFrame extends StatelessWidget {
   final VoidCallback? onConfirm;
 
   @override
-  Widget build(BuildContext context) {
-    return Dialog(
-      backgroundColor: Colors.white,
-      surfaceTintColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 400),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(child: Container(
-                width: 56, height: 56,
-                decoration: const BoxDecoration(
-                  color: _deleteSoft, shape: BoxShape.circle),
-                child: Icon(icon, color: _deleteRed, size: 27),
-              )),
-              const SizedBox(height: 18),
-              Text(title, textAlign: TextAlign.center, style: const TextStyle(
-                color: profileDark, fontWeight: FontWeight.w800, fontSize: 22)),
-              const SizedBox(height: 12),
-              ...children,
-              const SizedBox(height: 24),
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: _deleteRed,
-                  foregroundColor: Colors.white,
-                  disabledBackgroundColor: const Color(0xFFE9EDF0),
-                  disabledForegroundColor: const Color(0xFF89949B),
-                  minimumSize: const Size.fromHeight(50),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14)),
-                ),
-                onPressed: onConfirm,
-                child: Text(primaryLabel,
-                  style: const TextStyle(fontWeight: FontWeight.w700)),
-              ),
-              const SizedBox(height: 6),
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                style: TextButton.styleFrom(
-                  foregroundColor: profileMuted,
-                  minimumSize: const Size.fromHeight(44)),
-                child: const Text('Cancel',
-                  style: TextStyle(fontWeight: FontWeight.w600)),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => WaypointActionDialog(
+    key: const ValueKey('account-deletion-dialog'),
+    icon: icon,
+    title: title,
+    primaryLabel: primaryLabel,
+    destructive: true,
+    onConfirm: onConfirm,
+    children: children,
+  );
 }
 
-InputDecoration _deleteInputDecoration({Widget? suffix}) => InputDecoration(
-  filled: true,
+InputDecoration _deleteInputDecoration({Widget? suffix, String? errorText}) => InputDecoration(
+  errorText: errorText,
+  filled: false,
   fillColor: const Color(0xFFF6F9FA),
-  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+  contentPadding: const EdgeInsets.fromLTRB(0, 14, 0, 5),
   suffixIcon: suffix,
-  border: OutlineInputBorder(
-    borderRadius: BorderRadius.circular(13),
-    borderSide: const BorderSide(color: Color(0xFFDCE8ED)),
+  border: UnderlineInputBorder(borderSide: const BorderSide(color: Color(0xFFDCE8ED)),
   ),
-  enabledBorder: OutlineInputBorder(
-    borderRadius: BorderRadius.circular(13),
-    borderSide: const BorderSide(color: Color(0xFFDCE8ED)),
+  enabledBorder: UnderlineInputBorder(borderSide: const BorderSide(color: Color(0xFFDCE8ED)),
   ),
-  focusedBorder: OutlineInputBorder(
-    borderRadius: BorderRadius.circular(13),
-    borderSide: const BorderSide(color: profileTeal, width: 1.5),
+  focusedBorder: UnderlineInputBorder(borderSide: const BorderSide(color: profileTeal, width: 1.5),
+  ),
+  errorBorder: UnderlineInputBorder(borderSide: const BorderSide(color: Color(0xFFD83232), width: 1.6),
+  ),
+  focusedErrorBorder: UnderlineInputBorder(borderSide: const BorderSide(color: Color(0xFFD83232), width: 2),
   ),
 );
 
@@ -558,8 +553,12 @@ class _DeleteUsernameConfirmationState extends State<DeleteUsernameConfirmation>
             textInputAction: TextInputAction.done,
             style: profileInputStyle,
             decoration: _deleteInputDecoration(
+              errorText: _typed.trim().isNotEmpty && !matches
+                ? 'Username does not match' : null,
               suffix: matches ? const Icon(Icons.check_circle_outline,
-                color: profileTeal, size: 21) : null),
+                color: profileTeal, size: 21) : null)
+              .copyWith(labelText: 'Confirm username *',
+                floatingLabelBehavior: FloatingLabelBehavior.always),
             onChanged: (value) => setState(() => _typed = value),
             onFieldSubmitted: (_) {
               if (matches) Navigator.pop(context, true);
@@ -612,7 +611,8 @@ class _DeletePasswordConfirmationState extends State<DeletePasswordConfirmation>
               icon: Icon(_visible ? Icons.visibility_off_outlined : Icons.visibility_outlined,
                 color: profileMuted),
             ),
-          ),
+          ).copyWith(labelText: 'Current password *',
+            floatingLabelBehavior: FloatingLabelBehavior.always),
           onChanged: (value) => setState(() => _password = value),
           onFieldSubmitted: (_) {
             if (_password.isNotEmpty) Navigator.pop(context, _password);

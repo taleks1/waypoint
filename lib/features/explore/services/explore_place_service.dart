@@ -33,6 +33,7 @@ class ExplorePlaceService {
     bool inferCategory = false,
     String? expectedCountryCode,
     bool strictLocation = false,
+    bool prioritizeQuality = false,
   }) async {
     final apiKey = _apiKey;
 
@@ -50,7 +51,7 @@ class ExplorePlaceService {
         'categories': categories.join(','),
         'filter': 'circle:$longitude,$latitude,$searchRadius',
         'bias': 'proximity:$longitude,$latitude',
-        'limit': '80',
+        'limit': prioritizeQuality ? '160' : '80',
         'lang': 'en',
         if (nameQuery != null && nameQuery.trim().isNotEmpty)
           'name': nameQuery.trim(),
@@ -75,6 +76,7 @@ class ExplorePlaceService {
       final features = data['features'] as List<dynamic>? ?? [];
 
       final placesById = <String, ExplorePlace>{};
+      final qualityById = <String, int>{};
 
       for (final feature in features) {
         if (strictLocation && !_matchesLocal(feature, latitude, longitude,
@@ -91,13 +93,99 @@ class ExplorePlaceService {
 
         if (place != null) {
           placesById[place.id] = place;
+          if (prioritizeQuality) {
+            qualityById[place.id] = _qualityScore(feature, place);
+          }
         }
       }
 
-      return placesById.values.toList();
+      final result = placesById.values.toList();
+      if (prioritizeQuality) {
+        final originalOrder = {for (var i = 0; i < result.length; i++) result[i].id: i};
+        result.sort((a, b) {
+          final quality = (qualityById[b.id] ?? 0).compareTo(qualityById[a.id] ?? 0);
+          return quality != 0 ? quality : originalOrder[a.id]!.compareTo(originalOrder[b.id]!);
+        });
+      }
+      return result;
     } catch (error) {
       debugPrint('GEOAPIFY ERROR: $error');
       rethrow;
+    }
+  }
+
+  // Independent OSM/Geoapify signals, not invented star ratings.
+  // Distance remains the tie-breaker through the original provider order.
+  int _qualityScore(dynamic feature, ExplorePlace place) {
+    final p = (feature as Map)['properties'] as Map;
+    final source = p['datasource'];
+    final raw = source is Map && source['raw'] is Map
+        ? source['raw'] as Map : const <String, dynamic>{};
+    final media = p['wiki_and_media'];
+    bool present(Object? value) => value != null && value.toString().trim().isNotEmpty;
+    final categories = p['categories'];
+    bool has(String prefix) => categories is List && categories.whereType<String>()
+        .any((value) => value == prefix || value.startsWith('$prefix.'));
+    var score = 0;
+    if (has('heritage.unesco') || raw['heritage']?.toString() == '1') score += 40;
+    if (present(raw['wikipedia']) || (media is Map && present(media['wikipedia']))) score += 24;
+    if (present(raw['wikidata']) || (media is Map && present(media['wikidata']))) score += 12;
+    if (has('tourism.attraction') || raw['tourism'] == 'attraction') score += 12;
+    if (has('entertainment.museum') || has('tourism.sights.castle')) score += 10;
+    if (present(raw['website']) || present(raw['contact:website']) || present(p['website'])) score += 3;
+    if (present(raw['opening_hours']) || present(p['opening_hours'])) score += 3;
+    if (RegExp(r'^\d+$').hasMatch(place.name.trim())) score -= 8;
+    return score;
+  }
+
+  /// A second independent search path for landmarks missing from Places.
+  /// Require verified details, country, radius and category before returning.
+  Future<List<ExplorePlace>> findNamedPlaces({
+    required String name, required String city, required String countryCode,
+    required double latitude, required double longitude,
+    required List<String> categories, int radius = 12000,
+  }) async {
+    if (_apiKey.isEmpty || name.trim().isEmpty || countryCode.length != 2) return [];
+    final uri = Uri.https('api.geoapify.com', '/v1/geocode/search', {
+      'text': '$name, $city',
+      'filter': 'circle:$longitude,$latitude,$radius|countrycode:${countryCode.toLowerCase()}',
+      'bias': 'proximity:$longitude,$latitude',
+      'format': 'geojson', 'limit': '5', 'lang': 'en', 'apiKey': _apiKey,
+    });
+    try {
+      final response = await _client.get(uri).timeout(const Duration(seconds: 12));
+      if (response.statusCode != 200) return [];
+      final decoded = jsonDecode(response.body);
+      final features = decoded is Map ? decoded['features'] : null;
+      if (features is! List) return [];
+      final found = <String, ExplorePlace>{};
+      for (final feature in features) {
+        if (feature is! Map || feature['properties'] is! Map) continue;
+        final p = feature['properties'] as Map;
+        final id = p['place_id']?.toString() ?? '';
+        final type = p['result_type'];
+        if (id.isEmpty || (type != 'amenity' && type != 'building' && type != 'unknown')) {
+          continue;
+        }
+        final detailUri = Uri.parse(_detailsUrl).replace(queryParameters: {
+          'id': id, 'features': 'details', 'lang': 'en', 'apiKey': _apiKey,
+        });
+        final detail = await _client.get(detailUri).timeout(const Duration(seconds: 12));
+        if (detail.statusCode != 200) continue;
+        final data = jsonDecode(detail.body);
+        final rows = data is Map ? data['features'] : null;
+        if (rows is! List) continue;
+        for (final row in rows) {
+          if (!_matchesLocal(row, latitude, longitude, radius, countryCode, categories)) continue;
+          final place = _parsePlace(row, ExplorePlaceCategory.attractions,
+            AttractionFilter.all, null, inferCategory: true);
+          if (place != null) found[place.id] = place;
+        }
+      }
+      return found.values.toList();
+    } catch (error) {
+      debugPrint('Named place geocoding unavailable: ${error.runtimeType}');
+      return [];
     }
   }
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../explore/services/explore_place_service.dart';
+import '../../explore/widgets/live_place_preview.dart';
 import '../models/itinerary_activity.dart';
 import '../services/route_service.dart';
 import 'place_opening_hours_label.dart';
@@ -30,203 +31,176 @@ class TripTimelinePlaceCard extends StatelessWidget {
   static const muted = Color(0xFF527487);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LivePlaceData(
+    key: ValueKey(activity.id), name: activity.title, latitude: activity.latitude,
+    longitude: activity.longitude, address: activity.address ?? '',
+    googlePlaceId: activity.googlePlaceId,
+    active: active && activity.reservationId == null,
+    builder: (context, details, photoDetails) => _buildCard(context, details, photoDetails),
+  );
+
+  Widget _buildCard(BuildContext context, Future<Map<String, dynamic>?>? details,
+      Future<Map<String, dynamic>?>? photoDetails) {
     final imageUrl = activity.imageUrl?.trim() ?? '';
     final displayCost = cost;
-    return Container(
-      margin: EdgeInsets.symmetric(horizontal: horizontalInset, vertical: 2),
+    return FutureBuilder<Map<String, dynamic>?>(
+      future: details,
+      builder: (context, snapshot) {
+        final current = snapshot.data;
+        final liveName = current?['name']?.toString().trim() ?? '';
+        final liveAddress = current?['address']?.toString().trim() ?? '';
+        final shownTitle = liveName.isNotEmpty ? liveName : activity.title;
+        final shownAddress = liveAddress.isNotEmpty
+          ? liveAddress : (activity.address ?? '');
+        return Container(
+      margin: EdgeInsets.symmetric(horizontal: horizontalInset, vertical: 4),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(21),
+        borderRadius: BorderRadius.circular(15),
         border: Border.all(
           color: activity.visited
-              ? const Color(0xFFBBDDE4)
-              : const Color(0xFFE5EEF2),
-        ),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x09000000),
-            offset: Offset(0, 3),
-            blurRadius: 12,
-          ),
-        ],
+            ? const Color(0xFFBBDDE4) : const Color(0xFFE0E8EC)),
       ),
       child: AnimatedSize(
-        duration: const Duration(milliseconds: 220),
+        duration: const Duration(milliseconds: 180),
         curve: Curves.easeInOut,
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(10),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               InkWell(
-                borderRadius: BorderRadius.circular(13),
+                key: ValueKey('itinerary-place-${activity.id}'),
+                borderRadius: BorderRadius.circular(11),
                 onTap: onToggle,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 3),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      CircleAvatar(
-                        radius: 17,
-                        backgroundColor: activity.visited
-                            ? const Color(0xFFE2EDF1)
-                            : teal,
-                        child: activity.visited
-                            ? const Icon(
-                                Icons.check_rounded,
-                                color: darkTeal,
-                                size: 20,
-                              )
-                            : Text(
-                                '${index + 1}',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                      ),
-                      const SizedBox(width: 11),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              activity.title,
-                              style: const TextStyle(
-                                color: darkTeal,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            const SizedBox(height: 7),
-                            if (activity.reservationId != null)
-                              Row(children: [
-                                const Icon(Icons.confirmation_number_outlined, size: 15, color: muted),
-                                const SizedBox(width: 5),
-                                Expanded(child: Text(
-                                  activity.time.isEmpty ? 'Reservation' : 'Reservation · ${activity.time}',
-                                  style: const TextStyle(color: teal, fontSize: 12, fontWeight: FontWeight.w700),
-                                )),
-                              ])
-                            else
-                            Row(
-                              children: [
-                                const Icon(
-                                  Icons.schedule_outlined,
-                                  size: 15,
-                                  color: muted,
-                                ),
-                                const SizedBox(width: 5),
-                                Expanded(
-                                  child: PlaceOpeningHoursLabel(
-                                    key: ValueKey(activity.id),
-                                    tripId: tripId,
-                                    activityId: activity.id,
-                                    placeId: activity.placeId,
-                                    date: activity.date,
-                                    service: placesService,
-                                    active: active,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            if (activity.category?.isNotEmpty == true) ...[
-                              const SizedBox(height: 7),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 9,
-                                  vertical: 5,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFE9F2F5),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  activity.category!,
-                                  style: const TextStyle(
-                                    color: muted,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                            ],
-                            if (displayCost != null) ...[
-                              const SizedBox(height: 6),
-                              Text(
-                                displayCost,
-                                maxLines: 2,
-                                style: const TextStyle(
-                                  color: teal,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ],
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Stack(children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: LivePlacePreview(
+                          details: photoDetails,
+                          fallbackUrl: imageUrl,
+                          fallbackImage: activity.placeId?.isNotEmpty == true && active
+                            ? () => placesService.getPlaceImage(activity.placeId!)
+                            : null,
+                          width: 76, height: 76,
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      Stack(
-                        children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(13),
-                            child: SizedBox(
-                              width: 88,
-                              height: 97,
-                              child: imageUrl.isEmpty
-                                  ? const ColoredBox(
-                                      color: Color(0xFFE4F1F4),
-                                      child: Icon(
-                                        Icons.place_outlined,
-                                        size: 32,
-                                        color: teal,
-                                      ),
-                                    )
-                                  : Image.network(
-                                      imageUrl,
-                                      fit: BoxFit.cover,
-                                      errorBuilder: (_, _, _) =>
-                                          const ColoredBox(
-                                        color: Color(0xFFE4F1F4),
-                                        child: Icon(
-                                          Icons.place_outlined,
-                                          color: teal,
-                                        ),
-                                      ),
-                                    ),
+                      if (activity.visited)
+                        Positioned(
+                          left: 3, bottom: 3,
+                          child: Container(
+                            width: 23, height: 23,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: darkTeal,
+                              borderRadius: BorderRadius.circular(7),
+                              border: Border.all(color: Colors.white, width: 1.5),
                             ),
+                            child: const Icon(Icons.check_rounded,
+                              size: 15, color: Colors.white),
                           ),
-                          Positioned(
-                            right: 2,
-                            top: 2,
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.9),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                expanded
-                                    ? Icons.keyboard_arrow_up_rounded
-                                    : Icons.keyboard_arrow_down_rounded,
-                                color: darkTeal,
-                                size: 22,
-                              ),
-                            ),
-                          ),
+                        ),
+                    ]),
+                    const SizedBox(width: 11),
+                    Expanded(child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(shownTitle, maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: darkTeal, fontSize: 14,
+                            fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 5),
+                        Text(
+                          activity.category?.isNotEmpty == true
+                            ? activity.category!
+                            : activity.reservationId != null
+                              ? 'Reservation' : 'Place',
+                          maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: muted, fontSize: 11)),
+                        if (activity.time.isNotEmpty) ...[
+                          const SizedBox(height: 5),
+                          Row(children: [
+                            const Icon(Icons.schedule_outlined,
+                              size: 13, color: muted),
+                            const SizedBox(width: 4),
+                            Expanded(child: Text(activity.time,
+                              maxLines: 1, overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: muted,
+                                fontSize: 11, fontWeight: FontWeight.w600))),
+                          ]),
                         ],
-                      ),
-                    ],
-                  ),
+                        if (activity.visited) ...[
+                          const SizedBox(height: 5),
+                          const Text('Visited', style: TextStyle(
+                            color: teal, fontSize: 11,
+                            fontWeight: FontWeight.w700)),
+                        ],
+                      ],
+                    )),
+                    const SizedBox(width: 6),
+                    Icon(expanded ? Icons.keyboard_arrow_up_rounded
+                      : Icons.keyboard_arrow_down_rounded,
+                      color: muted, size: 21),
+                  ],
                 ),
               ),
-              if (expanded) ...details,
+              LivePlaceCredits(details: details, photoDetails: photoDetails),
+              if (expanded) ...[
+                const SizedBox(height: 9),
+                const Divider(height: 1, color: Color(0xFFE0E8EC)),
+                const SizedBox(height: 7),
+                LivePlaceRating(details: details),
+                if (shownAddress.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Icon(Icons.location_on_outlined,
+                      size: 15, color: muted),
+                    const SizedBox(width: 6),
+                    Expanded(child: Text(shownAddress,
+                      style: const TextStyle(color: muted, fontSize: 12))),
+                  ]),
+                ],
+                if (activity.reservationId == null) ...[
+                  const SizedBox(height: 6),
+                  Row(crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(Icons.schedule_outlined,
+                        color: muted, size: 15),
+                      const SizedBox(width: 6),
+                      Expanded(child: PlaceOpeningHoursLabel(
+                        key: ValueKey(activity.id),
+                        tripId: tripId,
+                        activityId: activity.id,
+                        placeId: activity.placeId,
+                        date: activity.date,
+                        service: placesService,
+                        active: active,
+                        liveDetails: details,
+                      )),
+                    ],
+                  ),
+                ] else if (activity.time.isEmpty)
+                  const Text('Reservation',
+                    style: TextStyle(color: muted, fontSize: 12)),
+                if (displayCost != null) ...[
+                  const SizedBox(height: 6),
+                  Text(displayCost, maxLines: 2,
+                    style: const TextStyle(color: teal,
+                      fontSize: 12, fontWeight: FontWeight.w700)),
+                ],
+                ...this.details,
+              ],
             ],
           ),
         ),
       ),
+    );
+      },
     );
   }
 }
@@ -263,34 +237,42 @@ class TripTimelineTravelRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.symmetric(horizontal: horizontalInset),
-    child: InkWell(
-      onTap: onSelect,
-      borderRadius: BorderRadius.circular(14),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6),
-        child: Row(
-          children: [
-            Icon(tripTransportIcon(mode), color: teal, size: 19),
-            const SizedBox(width: 10),
-            Expanded(child: Text(label, style: const TextStyle(
-              color: darkTeal, fontSize: 12, fontWeight: FontWeight.w600))),
+    padding: EdgeInsets.symmetric(horizontal: horizontalInset, vertical: 5),
+    child: Row(children: [
+      Expanded(child: InkWell(
+        onTap: onSelect,
+        borderRadius: BorderRadius.circular(10),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
+          child: Row(children: [
+            Icon(tripTransportIcon(mode), color: teal, size: 17),
+            const SizedBox(width: 6),
+            Text(mode.label, style: const TextStyle(
+              color: teal, fontSize: 11, fontWeight: FontWeight.w800)),
+            const SizedBox(width: 5),
+            Expanded(child: Text(label,
+              maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: darkTeal,
+                fontSize: 11, fontWeight: FontWeight.w500))),
             if (onSelect != null)
-              const Icon(Icons.keyboard_arrow_down_rounded, color: teal, size: 18),
-            if (onDirections != null)
-              TextButton(
-                onPressed: onDirections,
-                style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 5),
-                  minimumSize: const Size(0, 28),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                child: const Text('Directions', style: TextStyle(fontSize: 11)),
-              ),
-          ],
+              const Icon(Icons.keyboard_arrow_down_rounded,
+                color: teal, size: 17),
+          ]),
         ),
-      ),
-    ),
+      )),
+      if (onDirections != null)
+        TextButton(
+          onPressed: onDirections,
+          style: TextButton.styleFrom(
+            foregroundColor: teal,
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.symmetric(horizontal: 5),
+            minimumSize: const Size(0, 28),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          child: const Text('Directions', style: TextStyle(fontSize: 10)),
+        ),
+    ]),
   );
 }
 
@@ -304,7 +286,7 @@ Future<RouteTransportMode?> showTripTransportPicker(
   isScrollControlled: true,
   useSafeArea: true,
   showDragHandle: true,
-  backgroundColor: const Color(0xFFF0F7FA),
+  backgroundColor: const Color(0xFFF8FAFB),
   builder: (sheetContext) => SafeArea(
     child: SingleChildScrollView(
       key: const Key('trip-transport-picker-scroll'),

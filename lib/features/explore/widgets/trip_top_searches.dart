@@ -5,6 +5,7 @@ import '../../trips/models/trip.dart';
 import '../models/explore_place.dart';
 import '../services/explore_place_service.dart';
 import '../services/google_top_places_service.dart';
+import 'live_place_preview.dart';
 
 class TripTopSearches extends StatefulWidget {
   const TripTopSearches({
@@ -191,36 +192,6 @@ class _TripTopSearchesState extends State<TripTopSearches> {
     return '$value';
   }
 
-  void _openAttribution(GoogleAttribution attribution) {
-    final uri = Uri.tryParse(attribution.url);
-    if (uri != null && uri.scheme == 'https') _open(uri);
-  }
-
-  Widget _photoCredit(GoogleAttribution author) {
-    return InkWell(
-      onTap: author.url.isEmpty ? null : () => _openAttribution(author),
-      child: Row(
-        children: [
-          if (author.avatar.startsWith('https://')) ...[
-            ClipOval(
-              child: Image.network(author.avatar, width: 14, height: 14,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => const Icon(Icons.person, size: 14)),
-            ),
-            const SizedBox(width: 4),
-          ],
-          Expanded(child: Text(
-            author.name.isEmpty ? 'Photo contributor' : author.name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 10, color: muted,
-              decoration: TextDecoration.underline),
-          )),
-        ],
-      ),
-    );
-  }
-
   Widget _googleCard(GoogleTopPlace place) {
     final choice = choices.firstWhere((item) => item.$1 == _selected);
     final category = place.category;
@@ -302,40 +273,24 @@ class _TripTopSearchesState extends State<TripTopSearches> {
                       if (place.priceLabel.isNotEmpty)
                         Text(place.priceLabel, maxLines: 1,
                           style: const TextStyle(color: darkTeal, fontSize: 11)),
-                      const Spacer(),
-                      const Text('Google Maps', style: TextStyle(
-                        color: muted, fontSize: 12, fontWeight: FontWeight.w600)),
-                      if (place.photoUrl.isNotEmpty && place.photoAuthors.isNotEmpty)
-                        _photoCredit(place.photoAuthors.first),
-                      if (place.photoAuthors.length > 1)
-                        InkWell(
-                          onTap: () => showModalBottomSheet<void>(
-                            context: context,
-                            showDragHandle: true,
-                            builder: (_) => SafeArea(
-                              child: ListView(
-                                shrinkWrap: true,
-                                padding: const EdgeInsets.all(20),
-                                children: [
-                                  const Text('Photo credits'),
-                                  const SizedBox(height: 12),
-                                  for (final author in place.photoAuthors)
-                                    ListTile(
-                                      leading: author.avatar.startsWith('https://')
-                                          ? CircleAvatar(backgroundImage: NetworkImage(author.avatar))
-                                          : null,
-                                      title: Text(author.name.isEmpty
-                                          ? 'Photo contributor' : author.name),
-                                      onTap: () => _openAttribution(author),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          child: const Text('All photo credits',
-                            style: TextStyle(fontSize: 10, color: teal,
-                              decoration: TextDecoration.underline)),
+                      const SizedBox(height: 5),
+                      Flexible(
+                        child: SingleChildScrollView(
+                          primary: false,
+                          child: GoogleCreditStrip(data: {
+                            'mapsUrl': place.mapsUrl,
+                            'photoUrl': place.photoUrl,
+                            'authors': [
+                              for (final author in place.photoAuthors)
+                                {'name': author.name, 'url': author.url},
+                            ],
+                            'credits': [
+                              for (final credit in place.attributions)
+                                {'name': credit.name, 'url': credit.url},
+                            ],
+                          }),
                         ),
+                      ),
                     ],
                   ),
                 ),
@@ -352,10 +307,6 @@ class _TripTopSearchesState extends State<TripTopSearches> {
     final google = _googlePlaces;
     final nearby = widget.nearbyPlaces.take(8).toList();
     final configured = _canUseGoogle;
-    final attributions = <String, String>{
-      for (final place in google ?? <GoogleTopPlace>[])
-        for (final item in place.attributions) item.name: item.url,
-    };
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -405,16 +356,6 @@ class _TripTopSearchesState extends State<TripTopSearches> {
               child: const Text('More results on Google Maps'),
             ),
           ),
-          for (final entry in attributions.entries)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: TextButton(
-                onPressed: entry.value.startsWith('https://')
-                    ? () => _open(Uri.parse(entry.value))
-                    : null,
-                child: Text(entry.key),
-              ),
-            ),
         ] else ...[
           if (_error != null)
             Padding(

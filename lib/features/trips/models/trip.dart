@@ -80,12 +80,12 @@ class Trip {
 
   String? get _uid => FirebaseAuth.instance.currentUser?.uid;
   bool get isOwner => _uid == userId;
-  bool get canEdit => isOwner || (tripmateAccess == 'edit' &&
+  /// Accepted individual roles are authoritative for shared trip content.
+  /// Personal expenses are stored separately under /users/{uid}.
+  bool get canEdit => isOwner || (_uid != null && collaboratorIds.contains(_uid) &&
       collaborators[_uid] is Map && collaborators[_uid]['role'] == 'edit');
-  bool get canReadExpenses => isOwner || (_uid != null &&
-      (collaboratorIds.contains(_uid) || collaborators.containsKey(_uid)) &&
-      expenseAccess != 'owner');
-  bool get canEditExpenses => isOwner || (canEdit && expenseAccess == 'edit');
+  bool get canReadExpenses => isOwner || (_uid != null && collaboratorIds.contains(_uid));
+  bool get canEditExpenses => canEdit;
 
   // Дополнителни информации за избраната дестинација.
   final int? geocodingId;

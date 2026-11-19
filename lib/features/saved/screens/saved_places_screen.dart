@@ -1,216 +1,307 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../../explore/services/explore_place_service.dart';
+import '../../explore/widgets/live_place_preview.dart';
 import '../models/saved_place.dart';
 import '../services/saved_place_service.dart';
+import '../widgets/saved_heart_style.dart';
 
-class SavedPlacesScreen extends StatelessWidget {
+class SavedPlacesScreen extends StatefulWidget {
   const SavedPlacesScreen({super.key});
 
-  static const Color teal = Color(0xFF087E8B);
-  static const Color darkTeal = Color(0xFF16425B);
-  static const Color cream = Color(0xFFF0F7FA);
-  static const Color gold = Color(0xFFFFB86B);
+  @override
+  State<SavedPlacesScreen> createState() => _SavedPlacesScreenState();
+}
+
+class _SavedPlacesScreenState extends State<SavedPlacesScreen> {
+  static const teal = Color(0xFF087E8B);
+  static const darkTeal = Color(0xFF16425B);
+  static const muted = Color(0xFF527487);
+  static const canvas = Color(0xFFF8FAFB);
+  static const line = Color(0xFFDCE8ED);
+
+  final _service = SavedPlaceService();
+  final _placeService = ExplorePlaceService();
+  final Map<String, Future<String?>> _images = {};
+  final _searchController = TextEditingController();
+  final _liveLabels = <String, String>{};
+  late final Stream<List<SavedPlace>> _savedStream;
+  String _query = '';
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      color: cream,
-      child: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 22, 20, 6),
-              child: Text(
-                'Saved Places',
-                style: TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.w700,
-                  color: darkTeal,
+  void initState() {
+    super.initState();
+    _savedStream = _service.getSavedPlaces();
+  }
+
+  void _recordLiveLabel(String id, Map<String, dynamic>? data) {
+    if (data == null) {
+      return;
+    }
+    final label = [
+      data['name']?.toString() ?? '',
+      data['address']?.toString() ?? '',
+    ].join(' ');
+    if (_liveLabels[id] == label) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _liveLabels[id] == label) {
+        return;
+      }
+      setState(() => _liveLabels[id] = label);
+    });
+  }
+
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _placeService.dispose();
+    _images.clear();
+    super.dispose();
+  }
+
+  Future<String?> _image(SavedPlace place) {
+    if (place.googlePlaceId?.isNotEmpty == true &&
+        !place.imageUrl.startsWith('https://')) {
+      return Future.value(null);
+    }
+    if (place.imageUrl.startsWith('https://')) {
+      return Future.value(place.imageUrl);
+    }
+    if (place.id.isEmpty) {
+      return Future.value(null);
+    }
+    return _images.putIfAbsent(place.id, () => _placeService.getPlaceImage(place.id));
+  }
+
+  Future<void> _openInGoogle(SavedPlace place) async {
+    final preciseLocation = place.address.trim().isNotEmpty
+        ? place.address : place.locationLabel;
+    final query = [
+      place.name,
+      if (preciseLocation != 'Location not available') preciseLocation,
+    ].where((part) => part.trim().isNotEmpty).join(', ');
+    final location = query.trim().isNotEmpty ? query
+        : place.latitude != null && place.longitude != null
+          ? '${place.latitude},${place.longitude}' : place.name;
+    final url = Uri.https('www.google.com', '/maps/search/', {
+      'api': '1',
+      'query': place.googlePlaceId?.isNotEmpty == true
+        ? 'Google Maps place' : location,
+      if (place.googlePlaceId?.isNotEmpty == true)
+        'query_place_id': place.googlePlaceId!,
+    });
+    try {
+      if (!await launchUrl(url, mode: LaunchMode.externalApplication) && mounted) {
+        _showError('Could not open Google Maps.');
+      }
+    } catch (_) {
+      if (mounted) _showError('Could not open Google Maps.');
+    }
+  }
+
+  void _showError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _remove(SavedPlace place) async {
+    try {
+      await _service.removePlace(place.id);
+      _images.remove(place.id);
+    } catch (_) {
+      if (mounted) _showError('Could not remove the place.');
+    }
+  }
+
+  Widget _savedCard(SavedPlace place) => LivePlaceData(
+    key: ValueKey('live-saved-${place.id}'),
+    name: place.name,
+    latitude: place.latitude,
+    longitude: place.longitude,
+    address: place.address,
+    googlePlaceId: place.googlePlaceId,
+    category: place.description.split(' • ').first,
+    builder: (context, googleDetails, googlePhoto) =>
+      FutureBuilder<Map<String, dynamic>?>(
+        future: googleDetails,
+        builder: (context, snapshot) {
+          final live = snapshot.data;
+          _recordLiveLabel(place.id, live);
+          final liveName = live?['name']?.toString().trim() ?? '';
+          final liveAddress = live?['address']?.toString().trim() ?? '';
+          final title = liveName.isEmpty ? place.name : liveName;
+          final location = place.city.trim().isNotEmpty &&
+                  place.country.trim().isNotEmpty
+            ? place.locationLabel
+            : liveAddress.isNotEmpty
+              ? liveAddress.split(',').map((part) => part.trim())
+                  .where((part) => part.isNotEmpty).toList().length >= 2
+                ? liveAddress.split(',').map((part) => part.trim())
+                    .where((part) => part.isNotEmpty).toList()
+                    .reversed.take(2).toList().reversed.join(', ')
+                : liveAddress
+              : place.locationLabel;
+          return Material(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            child: InkWell(
+              key: ValueKey('saved-place-${place.id}'),
+              borderRadius: BorderRadius.circular(16),
+              onTap: () => _openInGoogle(place),
+              child: Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: line)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(children: [
+                      LivePlacePreview(
+                        details: googlePhoto,
+                        fallbackUrl: place.imageUrl,
+                        fallbackImage: () => _image(place),
+                        width: 72, height: 72,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(title, maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: darkTeal,
+                              fontSize: 13, fontWeight: FontWeight.w800)),
+                          const SizedBox(height: 6),
+                          Row(children: [
+                            const Icon(Icons.location_on_outlined,
+                              color: muted, size: 14),
+                            const SizedBox(width: 3),
+                            Expanded(child: Text(location, maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: muted,
+                                fontSize: 11))),
+                          ]),
+
+                        ],
+                      )),
+                      IconButton(
+                        tooltip: 'Remove from Saved',
+                        onPressed: () => _remove(place),
+                        icon: const Icon(Icons.favorite_rounded,
+                          size: 21, color: SavedHeartStyle.color),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ]),
+                    LivePlaceCredits(
+                      details: googleDetails, photoDetails: googlePhoto),
+                  ],
                 ),
               ),
             ),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 0, 20, 20),
-              child: Text(
-                'Your favorite destinations, all in one place.',
-                style: TextStyle(fontSize: 14, color: Colors.black54),
-              ),
-            ),
-            Expanded(
-              child: StreamBuilder<List<SavedPlace>>(
-                stream: SavedPlaceService().getSavedPlaces(),
-                builder: (context, snapshot) {
-                  if (snapshot.hasError) {
-                    return const Center(
-                      child: Text(
-                        'Could not load saved places.',
-                        textAlign: TextAlign.center,
-                      ),
-                    );
-                  }
-
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Center(
-                      child: CircularProgressIndicator(color: teal),
-                    );
-                  }
-
-                  final places = snapshot.data ?? [];
-
-                  if (places.isEmpty) {
-                    return Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(30),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.favorite_border_rounded,
-                              size: 58,
-                              color: gold,
-                            ),
-                            const SizedBox(height: 16),
-                            const Text(
-                              'No saved places yet',
-                              style: TextStyle(
-                                fontSize: 19,
-                                fontWeight: FontWeight.w700,
-                                color: darkTeal,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            const Text(
-                              'Explore destinations on Home and '
-                              'tap the heart to save your favorites.',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: Colors.black54,
-                                height: 1.5,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  }
-
-                  return ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-                    itemCount: places.length,
-                    separatorBuilder: (_, index) => const SizedBox(height: 14),
-                    itemBuilder: (context, index) {
-                      final place = places[index];
-
-                      return Container(
-                        height: 120,
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(20),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.04),
-                              blurRadius: 12,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: Row(
-                          children: [
-                            SizedBox(
-                              width: 120,
-                              height: 120,
-                              child: place.imageUrl.isEmpty
-                                  ? const Icon(
-                                      Icons.location_city_rounded,
-                                      size: 40,
-                                      color: teal,
-                                    )
-                                  : Image.network(
-                                      place.imageUrl,
-                                      fit: BoxFit.cover,
-                                      errorBuilder:
-                                          (context, error, stackTrace) {
-                                            return const Icon(
-                                              Icons.location_city_rounded,
-                                              size: 40,
-                                              color: teal,
-                                            );
-                                          },
-                                    ),
-                            ),
-                            Expanded(
-                              child: Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  14,
-                                  12,
-                                  4,
-                                  12,
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Text(
-                                      place.name,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: 17,
-                                        fontWeight: FontWeight.w700,
-                                        color: darkTeal,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 5),
-                                    Text(
-                                      place.country,
-                                      style: const TextStyle(
-                                        fontSize: 13,
-                                        color: Colors.black54,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            IconButton(
-                              tooltip: 'Remove from saved places',
-                              onPressed: () async {
-                                try {
-                                  await SavedPlaceService().removePlace(
-                                    place.id,
-                                  );
-                                } catch (_) {
-                                  if (!context.mounted) return;
-
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text(
-                                        'Could not remove the place.',
-                                      ),
-                                    ),
-                                  );
-                                }
-                              },
-                              icon: const Icon(
-                                Icons.favorite_rounded,
-                                color: teal,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                          ],
-                        ),
-                      );
-                    },
-                  );
-                },
-              ),
-            ),
-          ],
-        ),
+          );
+        },
       ),
-    );
-  }
+  );
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: canvas,
+    child: SafeArea(child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Padding(
+          padding: EdgeInsets.fromLTRB(20, 17, 20, 2),
+          child: Text('Saved Places', style: TextStyle(
+            fontSize: 24, fontWeight: FontWeight.w800, color: darkTeal)),
+        ),
+        const Padding(
+          padding: EdgeInsets.fromLTRB(20, 0, 20, 12),
+          child: Text('Your favorite places, ready to explore.',
+            style: TextStyle(fontSize: 12, color: muted)),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 13),
+          child: TextField(
+            key: const ValueKey('saved-places-search'),
+            controller: _searchController,
+            onChanged: (value) => setState(() => _query = value),
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              labelText: 'Search saved places',
+              floatingLabelBehavior: FloatingLabelBehavior.always,
+              prefixIcon: const Icon(Icons.search_rounded, color: teal),
+              suffixIcon: _query.isEmpty ? null : IconButton(
+                tooltip: 'Clear saved search',
+                onPressed: () {
+                  _searchController.clear();
+                  setState(() => _query = '');
+                },
+                icon: const Icon(Icons.close_rounded, size: 19),
+              ),
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 13, vertical: 12),
+              filled: false,
+              fillColor: Colors.white,
+              border: UnderlineInputBorder(borderSide: const BorderSide(color: line)),
+              enabledBorder: UnderlineInputBorder(borderSide: const BorderSide(color: line)),
+              focusedBorder: UnderlineInputBorder(borderSide: const BorderSide(color: teal, width: 1.5)),
+            ),
+          ),
+        ),
+        Expanded(child: StreamBuilder<List<SavedPlace>>(
+          stream: _savedStream,
+          builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return const Center(child: Text('Could not load saved places.'));
+            }
+            if (!snapshot.hasData) {
+              return const Center(child: CircularProgressIndicator(color: teal));
+            }
+            final places = snapshot.data!;
+            if (places.isEmpty) {
+              return const Center(child: Column(
+                mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.bookmark_border_rounded, size: 45, color: teal),
+                  SizedBox(height: 10),
+                  Text('No saved places yet', style: TextStyle(
+                    color: darkTeal, fontSize: 17, fontWeight: FontWeight.w800)),
+                  SizedBox(height: 6),
+                  Text('Save places from Explore to find them here.',
+                    style: TextStyle(color: muted, fontSize: 12)),
+                ],
+              ));
+            }
+            final visible = places.where((place) {
+              final known = _liveLabels[place.id];
+              if (known == null && _query.trim().isNotEmpty &&
+                  place.googlePlaceId?.isNotEmpty == true) {
+                // Keep a Google-only record visible until its live label
+                // loads, without triggering another API search.
+                return true;
+              }
+              return place.matchesQuery(_query, liveName: known ?? '');
+            }).toList();
+            if (visible.isEmpty) {
+              return const Center(child: Padding(
+                padding: EdgeInsets.all(20),
+                child: Text('No saved places match your search.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: muted, fontSize: 13)),
+              ));
+            }
+            return ListView.separated(
+              padding: const EdgeInsets.fromLTRB(18, 0, 18, 25),
+              itemCount: visible.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 7),
+              itemBuilder: (context, index) => _savedCard(visible[index]),
+            );
+          },
+        )),
+      ],
+    )),
+  );
 }

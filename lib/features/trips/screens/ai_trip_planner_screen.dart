@@ -20,7 +20,7 @@ class _AiTripPlannerScreenState extends State<AiTripPlannerScreen> {
   static const _teal = Color(0xFF087E8B);
   static const _dark = Color(0xFF16425B);
   static const _muted = Color(0xFF527487);
-  static const _background = Color(0xFFF0F7FA);
+  static const _background = Color(0xFFF8FAFB);
   static const _examples = [
     'A romantic weekend in Paris for two.',
     '5 days in Rome with a €600 budget, museums and Italian food.',
@@ -251,9 +251,11 @@ class _AiTripPlannerScreenState extends State<AiTripPlannerScreen> {
           textCapitalization: TextCapitalization.sentences,
           onChanged: (_) => setState(() => _error = null),
           decoration: InputDecoration(
-            hintText: 'I want to visit Rome for 5 days with my friends...',
-            filled: true, fillColor: Colors.white,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: BorderSide.none),
+            labelText: 'Trip description *',
+            errorText: _prompt.text.isNotEmpty && _prompt.text.trim().length < 10
+              ? 'Enter at least 10 characters to generate a trip.' : null,
+            filled: false, fillColor: Colors.white,
+            border: UnderlineInputBorder(borderSide: BorderSide(color: Color(0xFFC9D7DC))),
           ),
         ),
         const SizedBox(height: 8),

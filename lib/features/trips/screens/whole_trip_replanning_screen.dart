@@ -17,7 +17,7 @@ class _WholeTripReplanningScreenState extends State<WholeTripReplanningScreen> {
   static const _teal = Color(0xFF087E8B);
   static const _dark = Color(0xFF16425B);
   static const _muted = Color(0xFF527487);
-  static const _background = Color(0xFFF0F7FA);
+  static const _background = Color(0xFFF8FAFB);
 
   final _service = AiReplanningService();
   final _controller = TextEditingController();
@@ -49,13 +49,6 @@ class _WholeTripReplanningScreenState extends State<WholeTripReplanningScreen> {
     _controller.dispose();
     super.dispose();
   }
-
-  String get _hint => switch (_action) {
-    WholeTripAction.move => '',
-    WholeTripAction.reorganize => 'e.g. Group nearby activities and balance the days.',
-    WholeTripAction.relax => 'e.g. Keep mornings free and make afternoons less busy.',
-    WholeTripAction.add => 'e.g. More beaches or nightlife.',
-  };
 
   IconData _icon(WholeTripAction action) => switch (action) {
     WholeTripAction.move => Icons.swap_horiz_rounded,
@@ -195,8 +188,8 @@ class _WholeTripReplanningScreenState extends State<WholeTripReplanningScreen> {
           DropdownButtonFormField<int>(
             initialValue: _selectedCity,
             isExpanded: true,
-            decoration: InputDecoration(labelText: 'City', filled: true, fillColor: Colors.white,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(16))),
+            decoration: InputDecoration(labelText: 'City', filled: false, fillColor: Colors.white,
+              border: UnderlineInputBorder()),
             items: [for (final i in _remainingCities)
               DropdownMenuItem(value: i, child: Text(widget.trip.citySchedule!.destinations[i].displayName))],
             onChanged: _busy ? null : (value) => setState(() { _cityIndex = value; _error = null; }),
@@ -208,8 +201,8 @@ class _WholeTripReplanningScreenState extends State<WholeTripReplanningScreen> {
         DropdownButtonFormField<ReplanPlaceType>(
           initialValue: _type,
           isExpanded: true,
-          decoration: InputDecoration(filled: true, fillColor: Colors.white,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(16))),
+          decoration: InputDecoration(filled: false, fillColor: Colors.white,
+            border: UnderlineInputBorder()),
           items: [
             for (final type in ReplanPlaceType.values)
               DropdownMenuItem(value: type, child: Text(type.label)),
@@ -230,9 +223,9 @@ class _WholeTripReplanningScreenState extends State<WholeTripReplanningScreen> {
         TextField(
           controller: _controller, enabled: !_busy, maxLength: 1000, maxLines: 4,
           onChanged: (_) => setState(() => _error = null),
-          decoration: InputDecoration(hintText: _hint, filled: true,
+          decoration: InputDecoration(labelText: 'Preferences (optional)', filled: false,
             fillColor: Colors.white, counterText: '',
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(16))),
+            border: UnderlineInputBorder()),
         ),
       ],
       _errorText(),
@@ -252,8 +245,8 @@ class _WholeTripReplanningScreenState extends State<WholeTripReplanningScreen> {
         isExpanded: true,
         decoration: InputDecoration(
           labelText: 'Destination day',
-          filled: true, fillColor: Colors.white,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(16))),
+          filled: false, fillColor: Colors.white,
+          border: UnderlineInputBorder()),
         items: [
           DropdownMenuItem(value: 0, child: Text(allowAuto ? 'Let AI choose' : 'Choose a day')),
           for (var day = draft.firstDay; day <= draft.trip.durationInDays; day++)

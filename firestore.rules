@@ -7,7 +7,7 @@ service cloud.firestore {
       return signedIn() && request.auth.uid in data.get('collaboratorIds', []);
     }
     function editor(data) {
-      return member(data) && data.get('tripmateAccess', 'edit') == 'edit'
+      return member(data)
         && data.get('collaborators', {}).get(request.auth.uid, {}).get('role', 'view') == 'edit';
     }
     // Departure is stored as a local calendar midnight timestamp.
@@ -121,11 +121,13 @@ service cloud.firestore {
     function invitePath(id) {
       return /databases/$(database)/documents/tripInvitations/$(id);
     }
+    // Shared expenses are visible to accepted tripmates; only editors write.
+    // Private purchases remain isolated under the owner's /users/{uid} path.
     function expenseRead(data) {
-      return owner(data) || (member(data) && data.get('expenseAccess', 'view') != 'owner');
+      return owner(data) || member(data);
     }
     function expenseWrite(data) {
-      return owner(data) || (editor(data) && data.get('expenseAccess', 'view') == 'edit');
+      return owner(data) || editor(data);
     }
     // Owner may change/remove existing collaborators, not grant membership
     // directly. Adding oneself requires the paired invitation acceptance.
@@ -232,7 +234,9 @@ service cloud.firestore {
       ]) && data.keys().hasOnly([
         'type', 'title', 'date', 'endDate', 'startTime', 'endTime',
         'provider', 'reference', 'from', 'to', 'address', 'url', 'notes',
-        'addToItinerary', 'createdAt', 'updatedAt', 'intercity'
+        'addToItinerary', 'createdAt', 'updatedAt', 'intercity',
+        'flightNumber', 'departureAirport', 'arrivalAirport', 'departureTerminal', 'arrivalTerminal',
+        'roomType', 'guestDetails'
       ])
       && data.type in ['flight', 'accommodation', 'trainBus', 'carRental', 'taxi', 'otherTransport', 'restaurant', 'activity', 'other']
       && data.title is string && data.title.size() > 0 && data.title.size() <= 160
@@ -248,7 +252,23 @@ service cloud.firestore {
       && data.get('intercity', false) is bool
       && (!data.get('intercity', false) || (data.type in ['flight', 'trainBus', 'carRental', 'taxi', 'otherTransport']
         && data.from.size() > 0 && data.to.size() > 0))
+      && validReservationText(data.get('flightNumber', ''), 40)
+      && validReservationText(data.get('departureTerminal', ''), 40)
+      && validReservationText(data.get('arrivalTerminal', ''), 40)
+      && validReservationAirport(data.get('departureAirport', ''))
+      && validReservationAirport(data.get('arrivalAirport', ''))
+      && validReservationText(data.get('roomType', ''), 160)
+      && validReservationText(data.get('guestDetails', ''), 160)
+      && (data.type == 'flight' || (
+        data.get('flightNumber', '') == '' && data.get('departureAirport', '') == ''
+        && data.get('arrivalAirport', '') == '' && data.get('departureTerminal', '') == ''
+        && data.get('arrivalTerminal', '') == ''))
+      && (data.type == 'accommodation' || (
+        data.get('roomType', '') == '' && data.get('guestDetails', '') == ''))
       && data.createdAt is timestamp && data.updatedAt == request.time;
+    }
+    function validReservationAirport(value) {
+      return value is string && (value == '' || value.matches('[A-Z]{3}'));
     }
     function validReservationDay(value) {
       return value is string && value.matches('[0-9]{4}-((01|03|05|07|08|10|12)-(0[1-9]|[12][0-9]|3[01])|(04|06|09|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-9]))');
@@ -358,6 +378,52 @@ service cloud.firestore {
       match /savedPlaces/{placeId} {
         allow read, write: if signedIn() && request.auth.uid == userId;
       }
+      match /personalExpenses/{expenseId} {
+        allow read, delete: if signedIn() && request.auth.uid == userId;
+        allow create, update: if signedIn() && request.auth.uid == userId
+          && request.resource.data.keys().hasOnly([
+            'tripId', 'title', 'amount', 'currency', 'category', 'note',
+            'date', 'createdAt', 'updatedAt', 'activityId'
+          ])
+          && request.resource.data.keys().hasAll([
+            'tripId', 'title', 'amount', 'currency', 'category', 'note',
+            'date', 'createdAt', 'updatedAt'
+          ])
+          && request.resource.data.tripId is string
+          && request.resource.data.tripId.size() > 0
+          && request.resource.data.title is string
+          && request.resource.data.title.size() > 0
+          && request.resource.data.title.size() <= 300
+          && request.resource.data.amount is number
+          && request.resource.data.amount > 0
+          && request.resource.data.amount <= 1000000000
+          && request.resource.data.currency is string
+          && request.resource.data.currency.matches('^[A-Z]{3}$')
+          && request.resource.data.category is string
+          && request.resource.data.category.size() <= 80
+          && request.resource.data.note is string
+          && request.resource.data.note.size() <= 10000
+          && request.resource.data.date is timestamp
+          && request.resource.data.createdAt is timestamp
+          && request.resource.data.updatedAt is timestamp
+          && (!request.resource.data.keys().hasAny(['activityId']) ||
+            request.resource.data.activityId is string)
+          && (resource == null || request.resource.data.tripId == resource.data.tripId);
+      }
+      match /personalTripBudgets/{tripId} {
+        allow read, delete: if signedIn() && request.auth.uid == userId;
+        allow create, update: if signedIn() && request.auth.uid == userId
+          && request.resource.data.keys().hasOnly(['currency', 'targets'])
+          && request.resource.data.keys().hasAll(['currency', 'targets'])
+          && request.resource.data.currency is string
+          && request.resource.data.currency.matches('^[A-Z]{3}$')
+          && request.resource.data.targets is map
+          && request.resource.data.targets.size() <= 200
+          && request.resource.data.targets.keys().hasAll([request.resource.data.currency])
+          && request.resource.data.targets[request.resource.data.currency] is number
+          && request.resource.data.targets[request.resource.data.currency] >= 0
+          && request.resource.data.targets[request.resource.data.currency] <= 1000000000;
+      }
     }
     match /usernames/{username} {
       allow get: if signedIn();
@@ -443,18 +509,27 @@ service cloud.firestore {
           && request.resource.data.createdAt == resource.data.createdAt;
         allow delete: if owner(tripData(tripId)) || editor(tripData(tripId));
       }
-      // Budget targets and currency are private when expense access is owner-only.
+      // Editors can edit shared targets and currency, never legacy personal targets.
+      // Private per-user limits live under /users/{uid}/personalTripBudgets.
       match /budget/{settingsId} {
         allow read: if settingsId == 'settings' && expenseRead(tripData(tripId));
-        allow create, update, delete: if settingsId == 'settings' && owner(tripData(tripId));
+        allow create: if settingsId == 'settings' && (
+          owner(tripData(tripId)) ||
+          (editor(tripData(tripId)) &&
+            request.resource.data.keys().hasOnly([
+              'budgetCurrency', 'budgetTargets', 'budgetTargetEUR'
+            ])));
+        allow update: if settingsId == 'settings' && (
+          owner(tripData(tripId)) ||
+          (editor(tripData(tripId)) &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'budgetCurrency', 'budgetTargets', 'budgetTargetEUR'
+            ])));
+        allow delete: if settingsId == 'settings' && owner(tripData(tripId));
       }
       match /expenses/{expenseId} {
         allow read: if expenseRead(tripData(tripId));
-        allow create, delete: if expenseWrite(tripData(tripId));
-        allow update: if expenseWrite(tripData(tripId))
-          || (expenseRead(tripData(tripId)) &&
-            (reportOwnPayment(resource.data, request.resource.data)
-              || confirmOwnExpense(resource.data, request.resource.data)));
+        allow create, update, delete: if expenseWrite(tripData(tripId));
       }
     }
     match /tripInvitations/{invitationId} {

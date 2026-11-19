@@ -24,6 +24,15 @@ void main() {
     ActivityDetailsResult? result;
     await open(tester, notesOnly: true, onResult: (value) => result = value);
     expect(find.byKey(const ValueKey('activity-title')), findsNothing);
+    expect(find.text('Edit note'), findsOneWidget);
+    expect(find.text('Notes (optional)'), findsNothing);
+    final notesField = tester.widget<TextField>(find.descendant(
+      of: find.byKey(const ValueKey('activity-notes')),
+      matching: find.byType(TextField),
+    ));
+    expect(notesField.decoration?.labelText, 'Notes');
+    expect(notesField.decoration?.floatingLabelBehavior,
+      FloatingLabelBehavior.always);
     await tester.enterText(find.byKey(const ValueKey('activity-notes')), '  New note  ');
     await tester.ensureVisible(find.text('Save notes'));
     await tester.tap(find.text('Save notes'));
@@ -37,6 +46,15 @@ void main() {
     ActivityDetailsResult? result;
     await open(tester, notesOnly: false, onResult: (value) => result = value);
     final title = find.byKey(const ValueKey('activity-title'));
+    expect(find.text('Edit place'), findsOneWidget);
+    expect(find.text('Notes (optional)'), findsNothing);
+    final titleField = tester.widget<TextField>(find.descendant(
+      of: title,
+      matching: find.byType(TextField),
+    ));
+    expect(titleField.decoration?.labelText, 'Place name *');
+    expect(titleField.decoration?.floatingLabelBehavior,
+      FloatingLabelBehavior.always);
     await tester.enterText(title, ' ');
     await tester.ensureVisible(find.text('Save changes'));
     await tester.tap(find.text('Save changes'));

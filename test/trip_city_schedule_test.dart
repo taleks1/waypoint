@@ -27,6 +27,13 @@ void main() {
     expect(schedule.destinationForDay(5), florence);
     expect(schedule.destinationForDay(9), venice);
     expect(schedule.destinationForDay(10), isNull);
+    expect(schedule.cityIndexForDay(0), isNull);
+    expect(schedule.cityIndexForDay(4), 0);
+    expect(schedule.cityIndexForDay(5), 1);
+    expect(schedule.cityIndexForDay(9), 2);
+    expect(schedule.cityIndexForDay(10), isNull);
+    expect(schedule.datesForCity(DateTime(2026, 12, 29), 1),
+      [DateTime(2027, 1, 2), DateTime(2027, 1, 3)]);
     expect(TripCitySchedule.fromMap(schedule.toMap(), cities, 9)?.days, [4, 2, 3]);
     expect(TripCitySchedule.fromMap(schedule.toMap(), cities.reversed.toList(), 9), isNull);
     expect(TripCitySchedule.fromMap(schedule.toMap(), cities, 8), isNull);

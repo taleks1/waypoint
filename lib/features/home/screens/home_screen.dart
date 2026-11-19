@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../explore/services/google_top_places_service.dart';
+import '../../explore/widgets/live_place_preview.dart';
 
 import '../../explore/screens/explore_screen.dart';
 import '../../saved/screens/saved_places_screen.dart';
@@ -15,9 +18,12 @@ import '../../trips/services/trip_payment_attention_service.dart';
 import '../../trips/services/trip_collaboration_service.dart';
 import '../../trips/widgets/trip_invitation_nav_icon.dart';
 import '../../trips/widgets/trip_preview_card.dart';
+import '../../trips/widgets/destination_cover.dart';
+import '../../trips/services/destination_search_service.dart';
 import 'profile_screen.dart';
 import '../services/profile_service.dart';
 import '../services/profile_push_service.dart';
+import '../widgets/profile_avatar.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -29,33 +35,28 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   static const Color teal = Color(0xFF087E8B);
   static const Color darkTeal = Color(0xFF16425B);
-  static const Color cream = Color(0xFFF0F7FA);
+  static const Color cream = Color(0xFFF8FAFB);
 
   final TripService _tripService = TripService();
   late final Stream<List<Trip>> _tripsStream;
   late final Stream<Map<String, dynamic>> _invitationStream;
   late final Stream<bool> _paymentAttentionStream;
-  late final Stream<DocumentSnapshot<Map<String, dynamic>>> _profileStream;
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _profileSubscription;
+  Map<String, dynamic>? _profileData;
 
   int _selectedTab = 0;
   Future<List<GoogleTopPlace>>? _popularPlaces;
 
   static const _destinations = [
-    (
-      'Santorini',
-      'Greece',
-      'https://images.unsplash.com/photo-1570077188670-e3a8d69ac5ff?w=700',
-    ),
-    (
-      'Barcelona',
-      'Spain',
-      'https://images.unsplash.com/photo-1583422409516-2895a77efded?w=700',
-    ),
-    (
-      'New York',
-      'United States',
-      'https://images.unsplash.com/photo-1485871981521-5b1fd3805eee?w=700',
-    ),
+    Destination(city: 'Santorini', country: 'Greece', countryCode: 'GR', latitude: 36.3932, longitude: 25.4615),
+    Destination(city: 'Barcelona', country: 'Spain', countryCode: 'ES', latitude: 41.3874, longitude: 2.1686),
+    Destination(city: 'New York', country: 'United States', countryCode: 'US', latitude: 40.7128, longitude: -74.0060),
+    Destination(city: 'Paris', country: 'France', countryCode: 'FR', latitude: 48.8566, longitude: 2.3522),
+    Destination(city: 'Rome', country: 'Italy', countryCode: 'IT', latitude: 41.9028, longitude: 12.4964),
+    Destination(city: 'Tokyo', country: 'Japan', countryCode: 'JP', latitude: 35.6762, longitude: 139.6503),
+    Destination(city: 'London', country: 'United Kingdom', countryCode: 'GB', latitude: 51.5072, longitude: -0.1276),
+    Destination(city: 'Amsterdam', country: 'Netherlands', countryCode: 'NL', latitude: 52.3676, longitude: 4.9041),
+    Destination(city: 'Dubai', country: 'United Arab Emirates', countryCode: 'AE', latitude: 25.2048, longitude: 55.2708),
   ];
 
   @override
@@ -64,7 +65,15 @@ class _HomeScreenState extends State<HomeScreen> {
     _tripsStream = _tripService.getMyTrips();
     _invitationStream = TripCollaborationService().watchInbox();
     _paymentAttentionStream = TripPaymentAttentionService().watch(_tripsStream);
-    _profileStream = ProfileService().profile.snapshots();
+    // Keep one listener alive across tab changes; broadcast snapshots do not
+    // replay their last value to a newly mounted Home header.
+    _profileSubscription = ProfileService().profile.snapshots().listen((snapshot) {
+      if (!mounted) return;
+      setState(() => _profileData = snapshot.data());
+    }, onError: (Object error) {
+      // Keep the last known profile during temporary connection failures.
+      debugPrint('Profile listener unavailable: ${error.runtimeType}');
+    });
     _setupProfile();
     _repairSentInvitations();
     if (GoogleTopPlacesService.isConfigured) {
@@ -192,15 +201,18 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   @override
+  void dispose() {
+    _profileSubscription?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final profile = _profileData;
     return Scaffold(
       backgroundColor: cream,
       body: SafeArea(child: _pageForTab()),
-      bottomNavigationBar: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-        stream: _profileStream,
-        builder: (context, profileSnapshot) {
-          final profile = profileSnapshot.data?.data();
-          return StreamBuilder<Map<String, dynamic>>(
+      bottomNavigationBar: StreamBuilder<Map<String, dynamic>>(
         stream: _invitationStream,
         builder: (context, snapshot) {
           final pendingCount = snapshot.hasError || !notificationEnabled(profile)
@@ -252,16 +264,22 @@ class _HomeScreenState extends State<HomeScreen> {
                     selectedIcon: Icon(Icons.favorite_rounded),
                     label: 'Saved',
                   ),
-                  const NavigationDestination(
-                    icon: Icon(Icons.person_outline_rounded),
-                    selectedIcon: Icon(Icons.person_rounded),
+                  NavigationDestination(
+                    icon: ProfileAvatar(
+                      profile: profile ?? {},
+                      user: FirebaseAuth.instance.currentUser,
+                      size: 30,
+                    ),
+                    selectedIcon: ProfileAvatar(
+                      profile: profile ?? {},
+                      user: FirebaseAuth.instance.currentUser,
+                      size: 32,
+                    ),
                     label: 'Profile',
                   ),
                 ],
               );
             },
-          );
-        },
           );
         },
       ),
@@ -285,21 +303,17 @@ class _HomeScreenState extends State<HomeScreen> {
         const SizedBox(height: 28),
         _sectionHeader('Popular destinations'),
         const SizedBox(height: 13),
+        _destinationPreviews(),
         FutureBuilder<List<GoogleTopPlace>>(
           future: _popularPlaces,
           builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const SizedBox(height: 180, child: Center(child: CircularProgressIndicator()));
-            }
             final places = snapshot.data;
-            if (places != null && places.isNotEmpty) return _googleDestinations(places);
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Suggested destinations', style: TextStyle(color: darkTeal, fontSize: 12)),
-                const SizedBox(height: 8),
-                _destinationPreviews(),
-              ],
+            if (places == null || places.isEmpty) {
+              return const SizedBox.shrink();
+            }
+            return Padding(
+              padding: const EdgeInsets.only(top: 22),
+              child: _googleDestinations(places),
             );
           },
         ),
@@ -349,29 +363,8 @@ class _HomeScreenState extends State<HomeScreen> {
         const SizedBox(width: 10),
         GestureDetector(
           onTap: () => setState(() => _selectedTab = 3),
-          child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-            stream: _profileStream,
-            builder: (context, snapshot) {
-              final data = snapshot.data?.data() ?? {};
-              final bytes = data['photoBytes'];
-              final url = data.containsKey('photoUrl')
-                  ? data['photoUrl']?.toString() ?? '' : user?.photoURL ?? '';
-              final name = (data['name']?.toString() ?? user?.displayName ?? '').trim();
-              final parts = name.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
-              final initials = parts.isEmpty ? 'W' : (parts.length == 1
-                  ? parts.first[0] : '${parts.first[0]}${parts.last[0]}').toUpperCase();
-              return ClipOval(child: SizedBox(width: 46, height: 46,
-                child: Stack(fit: StackFit.expand, children: [
-                  ColoredBox(color: teal.withValues(alpha: 0.12),
-                    child: Center(child: Text(initials, style: const TextStyle(
-                      color: teal, fontSize: 19, fontWeight: FontWeight.w800)))),
-                  if (bytes is Blob)
-                    Image.memory(bytes.bytes, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink())
-                  else if (url.isNotEmpty)
-                    Image.network(url, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink()),
-                ]),
-              ));
-            },
+          child: ProfileAvatar(
+            profile: _profileData ?? {}, user: user, size: 46,
           ),
         ),
       ],
@@ -386,7 +379,7 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            Image.asset('assets/images/2.jpg', fit: BoxFit.cover),
+            const ColoredBox(color: Color(0xFF087E8B)),
             const DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
@@ -556,7 +549,7 @@ class _HomeScreenState extends State<HomeScreen> {
           style: TextStyle(color: darkTeal, fontSize: 12)),
         const SizedBox(height: 10),
         SizedBox(
-          height: 345,
+          height: 298,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: places.length,
@@ -596,20 +589,23 @@ class _HomeScreenState extends State<HomeScreen> {
                               Text(place.name, maxLines: 1, overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(fontSize: 11)),
                               if (place.rating != null)
-                                Text('★ ${place.rating!.toStringAsFixed(1)} · Google Maps',
+                                Text('★ ${place.rating!.toStringAsFixed(1)}',
                                   style: const TextStyle(fontSize: 11)),
-                              Expanded(
-                                child: ListView(
-                                  padding: const EdgeInsets.only(top: 4),
-                                  children: [
-                                    for (final credit in [...place.photoAuthors, ...place.attributions])
-                                      InkWell(
-                                        onTap: () => _openGoogleUrl(credit.url),
-                                        child: Text(credit.name, maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(fontSize: 10, decoration: TextDecoration.underline)),
-                                      ),
-                                  ],
+                              Flexible(
+                                child: SingleChildScrollView(
+                                  primary: false,
+                                  child: GoogleCreditStrip(data: {
+                                    'mapsUrl': place.mapsUrl,
+                                    'photoUrl': place.photoUrl,
+                                    'authors': [
+                                      for (final author in place.photoAuthors)
+                                        {'name': author.name, 'url': author.url},
+                                    ],
+                                    'credits': [
+                                      for (final credit in place.attributions)
+                                        {'name': credit.name, 'url': credit.url},
+                                    ],
+                                  }),
                                 ),
                               ),
                               TextButton(
@@ -642,7 +638,7 @@ class _HomeScreenState extends State<HomeScreen> {
         final trips = snapshot.data ?? <Trip>[];
 
         return SizedBox(
-          height: 178,
+          height: 196,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: _destinations.length,
@@ -651,24 +647,18 @@ class _HomeScreenState extends State<HomeScreen> {
               final destination = _destinations[index];
 
               return SizedBox(
-                width: 155,
+                width: 166,
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(20),
                   child: Material(
                     color: darkTeal,
                     child: InkWell(
-                      onTap: () => _openDestination(destination.$1, trips),
-                      child: Stack(
+                      onTap: () => _openDestination(destination.city, trips),
+                      child: DestinationCover(
+                        destination: destination,
+                        foreground: Stack(
                         fit: StackFit.expand,
                         children: [
-                          Image.network(
-                            destination.$3,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => Image.asset(
-                              'assets/images/2.jpg',
-                              fit: BoxFit.cover,
-                            ),
-                          ),
                           const DecoratedBox(
                             decoration: BoxDecoration(
                               gradient: LinearGradient(
@@ -686,7 +676,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  destination.$1,
+                                  destination.city,
                                   style: const TextStyle(
                                     color: Colors.white,
                                     fontSize: 17,
@@ -695,7 +685,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                                 const SizedBox(height: 3),
                                 Text(
-                                  destination.$2,
+                                  destination.country,
                                   style: const TextStyle(
                                     color: Colors.white70,
                                     fontSize: 11,
@@ -705,6 +695,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ),
                         ],
+                        ),
                       ),
                     ),
                   ),

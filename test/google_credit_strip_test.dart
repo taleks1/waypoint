@@ -1,0 +1,47 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:waypoint/features/explore/widgets/live_place_preview.dart';
+
+void main() {
+  const data = <String, dynamic>{
+    'photoUrl': 'https://example.com/photo.jpg',
+    'photoCredit': {
+      'text': 'Photo Author',
+      'links': [
+        {'name': 'Photo Author', 'url': 'https://example.com/author'},
+      ],
+    },
+    'authors': [
+      {'name': 'Photo Author', 'url': 'https://example.com/author'},
+      {'name': 'Another Author', 'url': 'https://example.com/another'},
+    ],
+    'credits': [
+      {'text': 'Independent data provider'},
+    ],
+  };
+
+  test('duplicate credits retain their link and distinct sources remain', () {
+    final credits = GoogleCreditStrip.entries(data);
+    expect(credits.map((item) => item.name), [
+      'Google Maps', 'Photo Author', 'Another Author', 'Independent data provider',
+    ]);
+    expect(credits[1].url, 'https://example.com/author');
+  });
+
+  test('no photo means no photo author credits', () {
+    final credits = GoogleCreditStrip.entries({...data, 'photoUrl': ''});
+    expect(credits.map((item) => item.name), [
+      'Google Maps', 'Independent data provider',
+    ]);
+  });
+
+  testWidgets('credit strip wraps without clipping at small widths', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(body:
+      Align(alignment: Alignment.topLeft, child: SizedBox(width: 180,
+        child: GoogleCreditStrip(data: data))))));
+    expect(find.text('Google Maps'), findsOneWidget);
+    expect(find.text('Photo Author'), findsOneWidget);
+    expect(find.text('Another Author'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+}

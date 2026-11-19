@@ -87,13 +87,21 @@ class TripCitySchedule {
   int firstDay(int index) => days.take(index).fold<int>(1, (a, b) => a + b);
   int lastDay(int index) => firstDay(index) + days[index] - 1;
 
-  Destination? destinationForDay(int day) {
+  int? cityIndexForDay(int day) {
     if (day < 1) return null;
     for (var i = 0; i < days.length; i++) {
-      if (day <= lastDay(i)) return destinations[i];
+      if (day <= lastDay(i)) return i;
     }
     return null;
   }
+
+  Destination? destinationForDay(int day) {
+    final index = cityIndexForDay(day);
+    return index == null ? null : destinations[index];
+  }
+
+  List<DateTime> datesForCity(DateTime start, int index) =>
+      List.generate(days[index], (offset) => dateFor(start, firstDay(index) + offset));
 
   static int dayNumber(DateTime start, DateTime date) =>
       DateTime.utc(date.year, date.month, date.day)

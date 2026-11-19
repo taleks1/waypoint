@@ -1,15 +1,18 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import '../../saved/widgets/saved_heart_style.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../explore/services/explore_place_service.dart';
+import '../../explore/widgets/google_place_details_sheet.dart';
 import '../../saved/models/saved_place.dart';
 import '../../saved/services/saved_place_service.dart';
 import '../models/itinerary_activity.dart';
 import '../models/intercity_leg.dart';
 import '../models/trip.dart';
-import '../screens/archived_trip_activities_screen.dart';
+import '../models/trip_city_schedule.dart';
+import 'trip_archived_activities_section.dart';
 import '../screens/ai_replanning_screen.dart';
 import '../screens/whole_trip_replanning_screen.dart';
 import '../services/ai_replanning_service.dart';
@@ -26,12 +29,13 @@ import 'activity_details_sheet.dart';
 import '../services/trip_route_preferences.dart';
 
 class TripItineraryTab extends StatefulWidget {
-  const TripItineraryTab({super.key, required this.trip, this.active = true, this.routePreferences, this.onDaySelected});
+  const TripItineraryTab({super.key, required this.trip, this.active = true, this.routePreferences, this.onDaySelected, this.selectedDay});
 
   final Trip trip;
   final bool active;
   final TripRoutePreferences? routePreferences;
   final ValueChanged<DateTime>? onDaySelected;
+  final DateTime? selectedDay;
 
   @override
   State<TripItineraryTab> createState() => _TripItineraryTabState();
@@ -41,7 +45,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
   static const teal = Color(0xFF087E8B);
   static const darkTeal = Color(0xFF16425B);
   static const muted = Color(0xFF527487);
-  static const cream = Color(0xFFF0F7FA);
+  static const cream = Color(0xFFF8FAFB);
 
   final _itineraryService = ItineraryService();
   final _routeService = RouteService();
@@ -65,6 +69,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
   void initState() {
     super.initState();
     _routePreferences = widget.routePreferences ?? TripRoutePreferences();
+    _routePreferences.loadForTrip(widget.trip.id);
     _routePreferences.addListener(_onTransportChanged);
     _activitiesStream = _itineraryService.getActivities(widget.trip.id);
     _savedPlacesStream = _savedService.getSavedPlaces();
@@ -73,14 +78,19 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
         .doc(widget.trip.id)
         .collection('expenses')
         .snapshots();
-    _selectedDate = DateUtils.dateOnly(widget.trip.startDate);
+    _selectedDate = _validDay(widget.selectedDay ?? widget.trip.startDate);
   }
 
   @override
   void didUpdateWidget(covariant TripItineraryTab oldWidget) {
     super.didUpdateWidget(oldWidget);
     // A plan revision must refresh route data, not recreate the day picker.
-    _selectedDate = _validDay(_selectedDate);
+    final requested = widget.selectedDay;
+    if (requested != null && !DateUtils.isSameDay(oldWidget.selectedDay, requested)) {
+      _selectedDate = _validDay(requested);
+    } else {
+      _selectedDate = _validDay(_selectedDate);
+    }
     if (oldWidget.trip.planRevision != widget.trip.planRevision) {
       _clearRouteCache();
       _expandedActivities.clear();
@@ -209,19 +219,30 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
           mode: RouteTransportMode.walking,
         );
 
-        if (!mounted || route.legs.length != activities.length - 1) return;
-
+        if (!mounted) return;
         setState(() {
-          for (var i = 0; i < route.legs.length; i++) {
-            _routeLegs[_routeKey(
-              activities[i],
-              activities[i + 1],
-              RouteTransportMode.walking,
-            )] = route.legs[i];
+          for (var i = 0; i < activities.length - 1; i++) {
+            final key = _routeKey(
+              activities[i], activities[i + 1],
+              RouteTransportMode.walking);
+            if (i < route.legs.length) {
+              _routeLegs[key] = route.legs[i];
+              _routeErrors.remove(key);
+            } else {
+              _routeErrors[key] = 'Incomplete walking route';
+            }
           }
         });
       } catch (_) {
         if (!mounted) return;
+        // A failed batch should show "Route unavailable" rather than a
+        // permanent Calculating state. Tapping Walking retries that leg.
+        setState(() {
+          for (var i = 0; i < activities.length - 1; i++) {
+            _routeErrors[_routeKey(activities[i], activities[i + 1],
+              RouteTransportMode.walking)] = 'Walking route unavailable';
+          }
+        });
       }
     });
   }
@@ -241,12 +262,10 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
     ItineraryActivity to,
     RouteTransportMode mode,
   ) async {
-    if (from.latitude == null ||
-        from.longitude == null ||
-        to.latitude == null ||
-        to.longitude == null) {
-      return;
-    }
+    bool canNavigate(ItineraryActivity activity) =>
+      (activity.latitude != null && activity.longitude != null) ||
+      activity.googlePlaceId?.isNotEmpty == true;
+    if (!canNavigate(from) || !canNavigate(to)) return;
 
     final travelMode = switch (mode) {
       RouteTransportMode.walking => 'walking',
@@ -255,10 +274,18 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
       RouteTransportMode.transit => 'transit',
     };
 
+    String location(ItineraryActivity activity) =>
+      activity.latitude != null && activity.longitude != null
+        ? '${activity.latitude},${activity.longitude}'
+        : activity.title == 'Google place' ? 'Google Maps place' : activity.title;
     final url = Uri.https('www.google.com', '/maps/dir/', {
       'api': '1',
-      'origin': '${from.latitude},${from.longitude}',
-      'destination': '${to.latitude},${to.longitude}',
+      'origin': location(from),
+      if (from.googlePlaceId?.isNotEmpty == true)
+        'origin_place_id': from.googlePlaceId!,
+      'destination': location(to),
+      if (to.googlePlaceId?.isNotEmpty == true)
+        'destination_place_id': to.googlePlaceId!,
       'travelmode': travelMode,
     });
 
@@ -377,20 +404,13 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
     );
   }
 
-  Future<void> _openArchivedActivities() async {
-    final restoredDay = await Navigator.push<DateTime>(
-      context,
-      MaterialPageRoute(builder: (_) => ArchivedTripActivitiesScreen(trip: widget.trip)),
-    );
-    if (!mounted || restoredDay == null) return;
+  void _onArchivedActivityRestored(DateTime restoredDay) {
+    if (!mounted) return;
     setState(() {
       _selectedDate = _validDay(restoredDay);
       _clearRouteCache();
     });
     widget.onDaySelected?.call(_selectedDate);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Activity restored to your itinerary.')),
-    );
   }
 
   Future<void> _openPlanner() async {
@@ -531,6 +551,8 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
   }
 
   String _savedId(ItineraryActivity activity) {
+    final googleId = activity.googlePlaceId?.trim() ?? '';
+    if (googleId.isNotEmpty) return 'google_$googleId';
     final id = activity.placeId?.trim() ?? '';
     return id.isNotEmpty ? id : 'activity_${widget.trip.id}_${activity.id}';
   }
@@ -545,12 +567,12 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
           tooltip: saved ? 'Remove from Saved' : 'Save place',
           style: IconButton.styleFrom(
             backgroundColor: saved
-                ? teal.withValues(alpha: 0.16)
+                ? SavedHeartStyle.color.withValues(alpha: 0.10)
                 : const Color(0xFFEAF3F6),
           ),
           icon: Icon(
             saved ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-            color: saved ? teal : muted,
+            color: SavedHeartStyle.color,
             size: 20,
           ),
           onPressed: !snapshot.hasData ? null : () async {
@@ -562,6 +584,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                   id: id,
                   name: activity.title,
                   country: widget.trip.country ?? '',
+                  googlePlaceId: activity.googlePlaceId,
                   imageUrl: activity.imageUrl ?? '',
                   description: [
                     activity.category ?? '',
@@ -603,7 +626,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
         padding: const EdgeInsets.only(left: 22),
         decoration: BoxDecoration(
           color: teal,
-          borderRadius: BorderRadius.circular(21),
+          borderRadius: BorderRadius.circular(15),
         ),
         child: const Row(
           children: [
@@ -619,7 +642,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
         padding: const EdgeInsets.only(right: 22),
         decoration: BoxDecoration(
           color: Colors.red.shade600,
-          borderRadius: BorderRadius.circular(21),
+          borderRadius: BorderRadius.circular(15),
         ),
         child: const Row(
           mainAxisAlignment: MainAxisAlignment.end,
@@ -639,35 +662,6 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
         return false;
       },
       child: child,
-    );
-  }
-
-  Widget _reactionButton(
-    ItineraryActivity activity,
-    String value,
-    IconData icon,
-    String tooltip,
-  ) {
-    final selected = activity.reaction == value;
-
-    return IconButton(
-      tooltip: tooltip,
-      onPressed: !widget.trip.canEdit || _updatingActivities.contains(activity.id)
-          ? null
-          : () => _updateActivityField(
-                activity,
-                {'reaction': selected ? null : value},
-              ),
-      style: IconButton.styleFrom(
-        backgroundColor: selected
-            ? teal.withValues(alpha: 0.16)
-            : const Color(0xFFEAF3F6),
-      ),
-      icon: Icon(
-        icon,
-        color: selected ? teal : muted,
-        size: 20,
-      ),
     );
   }
 
@@ -694,152 +688,111 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
         }
       }),
       details: [
-        const SizedBox(height: 14),
-        if (activity.address?.isNotEmpty == true)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.location_on_outlined,
-                  color: muted,
-                  size: 16,
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    activity.address!,
-                    style: const TextStyle(
-                      color: muted,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: widget.trip.canEdit ? () => _editNote(activity) : null,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 9),
-            child: Text(
-              activity.description.trim().isEmpty
-                  ? (widget.trip.canEdit ? 'Add notes, links, etc.' : 'No notes')
-                  : activity.description,
-              style: TextStyle(
-                color: activity.description.trim().isEmpty
-                    ? muted
-                    : darkTeal,
-                fontSize: 13,
-                height: 1.45,
+        if (activity.description.trim().isNotEmpty || widget.trip.canEdit)
+          InkWell(
+            borderRadius: BorderRadius.circular(9),
+            onTap: widget.trip.canEdit ? () => _editNote(activity) : null,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text(
+                activity.description.trim().isEmpty
+                  ? 'Add notes…' : activity.description,
+                maxLines: 5, overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: activity.description.trim().isEmpty
+                    ? muted : darkTeal,
+                  fontSize: 12, height: 1.4),
               ),
             ),
           ),
-        ),
-        const Divider(height: 15),
+        const Divider(height: 12),
         Wrap(
-          spacing: 5,
+          spacing: 4,
           runSpacing: 1,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             if (widget.trip.canEdit)
-            TextButton.icon(
-              onPressed: busy
-                  ? null
-                  : () => _updateActivityField(
-                        activity,
-                        {'visited': !activity.visited},
-                      ),
-              icon: Icon(
-                activity.visited
-                    ? Icons.close_rounded
-                    : Icons.check_rounded,
-                size: 17,
+              TextButton.icon(
+                onPressed: busy ? null : () => _updateActivityField(
+                    activity, {'visited': !activity.visited}),
+                style: TextButton.styleFrom(
+                  foregroundColor: teal, visualDensity: VisualDensity.compact),
+                icon: Icon(activity.visited
+                  ? Icons.close_rounded : Icons.check_rounded, size: 16),
+                label: Text(activity.visited ? 'Undo visit' : 'Mark visited',
+                  style: const TextStyle(fontSize: 12)),
               ),
-              label: Text(
-                activity.visited
-                    ? 'Mark as not visited'
-                    : 'Mark as visited',
-              ),
-            ),
-            if (widget.trip.canEdit)
-            TextButton.icon(
-              onPressed: () => _editNote(activity),
-              icon: const Icon(Icons.edit_note_rounded, size: 18),
-              label: const Text('Notes'),
-            ),
             if (widget.trip.canEditExpenses)
-            TextButton.icon(
-              onPressed: () => _addCost(activity),
-              icon: const Icon(Icons.attach_money_rounded, size: 18),
-              label: const Text('Add cost'),
-            ),
-            if (activity.reservationId != null)
               TextButton.icon(
-                onPressed: () => Navigator.push(context, MaterialPageRoute(
-                  builder: (_) => TripReservationsScreen(trip: widget.trip),
-                )),
-                icon: const Icon(Icons.confirmation_number_outlined, size: 18),
-                label: const Text('View reservations'),
-              )
-            else
-              TextButton.icon(
-                onPressed: () => _openGooglePlace(activity),
-                icon: const Icon(Icons.star_outline_rounded, size: 18),
-                label: const Text('Google reviews'),
+                onPressed: () => _addCost(activity),
+                style: TextButton.styleFrom(
+                  foregroundColor: teal, visualDensity: VisualDensity.compact),
+                icon: const Icon(Icons.add_rounded, size: 16),
+                label: const Text('Add cost',
+                  style: TextStyle(fontSize: 12)),
               ),
-            if (widget.trip.canEdit && activity.reservationId == null)
+            if (activity.reservationId == null)
+              _savedHeart(activity),
             PopupMenuButton<String>(
-              tooltip: 'Place actions',
-              icon: const Icon(
-                Icons.more_horiz_rounded,
-                color: darkTeal,
-              ),
+              tooltip: 'More activity actions',
               onSelected: (value) {
-                if (value == 'delete') _deleteActivity(activity);
+                if (value == 'notes') _editNote(activity);
                 if (value == 'edit') _editDetails(activity);
+                if (value == 'delete') _deleteActivity(activity);
+                if (value == 'reservations') {
+                  Navigator.push(context, MaterialPageRoute(
+                    builder: (_) =>
+                      TripReservationsScreen(trip: widget.trip)));
+                }
+                if (value == 'details') {
+                  if (activity.googlePlaceId?.isNotEmpty == true) {
+                    showGooglePlaceDetails(
+                      context, name: activity.title,
+                      latitude: activity.latitude ?? 0,
+                      longitude: activity.longitude ?? 0,
+                      googleId: activity.googlePlaceId,
+                      address: activity.address ?? '');
+                  } else if (activity.latitude != null &&
+                      activity.longitude != null) {
+                    showGooglePlaceDetails(
+                      context, name: activity.title,
+                      latitude: activity.latitude!,
+                      longitude: activity.longitude!,
+                      address: activity.address ?? '');
+                  } else {
+                    _openGooglePlace(activity);
+                  }
+                }
               },
-              itemBuilder: (_) => const [
-                PopupMenuItem(
-                  value: 'edit',
-                  child: Text('Edit details'),
-                ),
-                PopupMenuItem(
-                  value: 'delete',
-                  child: Text('Remove place'),
-                ),
+              itemBuilder: (_) => [
+                if (widget.trip.canEdit)
+                  const PopupMenuItem(
+                    value: 'notes', child: Text('Edit notes')),
+                if (widget.trip.canEdit &&
+                    activity.reservationId == null)
+                  const PopupMenuItem(
+                    value: 'edit', child: Text('Edit place')),
+                if (activity.reservationId != null)
+                  const PopupMenuItem(
+                    value: 'reservations',
+                    child: Text('View reservations'))
+                else
+                  const PopupMenuItem(
+                    value: 'details',
+                    child: Text('Google place details')),
+                if (widget.trip.canEdit &&
+                    activity.reservationId == null)
+                  const PopupMenuItem(
+                    value: 'delete', child: Text('Remove place')),
               ],
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 9, vertical: 8),
+                child: Icon(Icons.more_horiz_rounded,
+                  size: 21, color: teal),
+              ),
             ),
           ],
         ),
-        if (activity.reservationId == null) ...[
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              _reactionButton(
-                activity,
-                'like',
-                Icons.thumb_up_alt_rounded,
-                'Like this place',
-              ),
-              const SizedBox(width: 5),
-              _reactionButton(
-                activity,
-                'dislike',
-                Icons.thumb_down_alt_rounded,
-                'Dislike this place',
-              ),
-              const SizedBox(width: 5),
-              _savedHeart(activity),
-            ],
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Google reviews open in Google Maps. '
-            'Google ratings are not yet imported into Waypoint.',
-            style: TextStyle(color: muted, fontSize: 10),
-          ),
-        ],
       ],
     );
   }
@@ -851,59 +804,160 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
     final error = _routeErrors[key];
     final missingCoordinates = from.latitude == null ||
         from.longitude == null || to.latitude == null || to.longitude == null;
+    final navigable = (from.googlePlaceId?.isNotEmpty == true ||
+        (from.latitude != null && from.longitude != null)) &&
+      (to.googlePlaceId?.isNotEmpty == true ||
+        (to.latitude != null && to.longitude != null));
     return TripTimelineTravelRow(
       mode: mode,
-      label: missingCoordinates ? 'Location needed for directions'
-          : _loadingLegs.contains(key) ? 'Calculating ${mode.label.toLowerCase()} route…'
+      label: missingCoordinates
+          ? navigable ? 'Route via Google Maps' : 'Location unavailable'
           : leg != null ? '${tripTravelDuration(leg.durationSeconds)} · ${tripTravelDistance(leg.distanceMeters)}'
-          : error != null ? 'Route unavailable · Tap to retry'
-          : 'Tap for travel time & distance',
-      onSelect: missingCoordinates ? null : () => _selectTransport(from, to),
-      onDirections: missingCoordinates ? null : () => _openGoogleDirections(from, to, mode),
+          : error != null ? 'Route unavailable · tap to retry'
+          : 'Calculating route…',
+      onSelect: navigable ? () => _selectTransport(from, to) : null,
+      onDirections: navigable ? () => _openGoogleDirections(from, to, mode) : null,
+    );
+  }
+
+  void _selectDay(DateTime date) {
+    if (DateUtils.isSameDay(date, _selectedDate)) return;
+    setState(() => _selectedDate = _validDay(date));
+    widget.onDaySelected?.call(_selectedDate);
+  }
+
+  Widget _dayChip(DateTime date) {
+    final selected = DateUtils.isSameDay(date, _selectedDate);
+    final day = TripCitySchedule.dayNumber(widget.trip.startDate, date);
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: 'Day $day, ${_dayLabel(date)}',
+      child: Material(
+        color: selected ? teal : Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          key: ValueKey('itinerary-day-$day'),
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => _selectDay(date),
+          child: Container(
+            width: 72,
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: selected
+                ? teal : const Color(0xFFE0E8EC)),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text('DAY $day', style: TextStyle(
+                  color: selected ? Colors.white70 : muted,
+                  fontSize: 9, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 3),
+                Text(_dayLabel(date),
+                  maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: selected ? Colors.white : darkTeal,
+                    fontSize: 12, fontWeight: FontWeight.w800)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _cityDayPicker(TripCitySchedule schedule, int index) {
+    final city = schedule.destinations[index];
+    final days = schedule.datesForCity(widget.trip.startDate, index);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(
+            child: PopupMenuButton<int>(
+              key: const ValueKey('itinerary-city-selector'),
+              tooltip: 'Choose city',
+              onSelected: (selected) {
+                if (selected == index) return;
+                _selectDay(TripCitySchedule.dateFor(
+                  widget.trip.startDate, schedule.firstDay(selected)));
+              },
+              itemBuilder: (context) => [
+                for (var i = 0; i < schedule.destinations.length; i++)
+                  PopupMenuItem<int>(
+                    value: i,
+                    child: Row(children: [
+                      Expanded(child: Text(schedule.destinations[i].displayName,
+                        maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: darkTeal,
+                          fontSize: 13))),
+                      if (i == index)
+                        const Icon(Icons.check_rounded,
+                          size: 17, color: teal),
+                    ]),
+                  ),
+              ],
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10, vertical: 9),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(11),
+                  border: Border.all(color: const Color(0xFFE0E8EC))),
+                child: Row(children: [
+                  const Icon(Icons.location_on_outlined,
+                    size: 17, color: teal),
+                  const SizedBox(width: 6),
+                  Expanded(child: Text(city.displayName,
+                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: darkTeal,
+                      fontSize: 14, fontWeight: FontWeight.w800))),
+                  const SizedBox(width: 4),
+                  const Icon(Icons.keyboard_arrow_down_rounded,
+                    size: 19, color: teal),
+                ]),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Text('${_dayLabel(days.first)} – ${_dayLabel(days.last)}',
+            style: const TextStyle(color: muted,
+              fontSize: 11, fontWeight: FontWeight.w600)),
+        ]),
+        const SizedBox(height: 10),
+        SizedBox(height: 62, child: ListView.separated(
+          key: PageStorageKey('city-days-${widget.trip.id}-$index'),
+          scrollDirection: Axis.horizontal,
+          itemCount: days.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 7),
+          itemBuilder: (_, i) => _dayChip(days[i]),
+        )),
+      ]),
     );
   }
 
   List<Widget> _dayHeader(List<QueryDocumentSnapshot<Map<String, dynamic>>> expenses,
       bool expensesLoaded) {
     final days = _days;
+    final schedule = widget.trip.citySchedule;
+    final cityIndex = schedule?.cityIndexForDay(TripCitySchedule.dayNumber(widget.trip.startDate, _selectedDate));
     return [
-        const SizedBox(height: 12),
-        SizedBox(
-          height: 59,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 18),
-            itemCount: days.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 8),
-            itemBuilder: (context, index) {
-              final date = days[index];
-              final selected = DateUtils.isSameDay(date, _selectedDate);
-              return ChoiceChip(
-                showCheckmark: false,
-                selected: selected,
-                backgroundColor: Colors.white,
-                selectedColor: teal,
-                labelStyle: TextStyle(
-                  color: selected ? Colors.white : darkTeal,
-                  fontWeight: FontWeight.w700,
-                ),
-                label: Text('Day ${index + 1}  ·  ${_dayLabel(date)}'),
-                onSelected: (_) {
-                   setState(() => _selectedDate = date);
-                   widget.onDaySelected?.call(date);
-                 },
-              );
-            },
+        if (schedule != null && cityIndex != null && schedule.destinations.length > 1)
+          _cityDayPicker(schedule, cityIndex)
+        else ...[
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 64,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              itemCount: days.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 8),
+              itemBuilder: (_, index) => _dayChip(days[index]),
+            ),
           ),
-        ),
-        if (widget.trip.destinationForDate(_selectedDate) != null)
-          Padding(padding: const EdgeInsets.fromLTRB(19, 2, 19, 0),
-            child: Row(children: [
-              const Icon(Icons.location_on_outlined, color: teal, size: 18),
-              const SizedBox(width: 6),
-              Expanded(child: Text(widget.trip.destinationForDate(_selectedDate)!.displayName,
-                style: const TextStyle(color: teal, fontWeight: FontWeight.w700))),
-            ])),
+        ],
         for (final leg in IntercityLeg.forSchedule(widget.trip.citySchedule, widget.trip.startDate))
           if (DateUtils.isSameDay(leg.arrivalDate, _selectedDate))
             Padding(padding: const EdgeInsets.fromLTRB(18, 12, 18, 4),
@@ -919,7 +973,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                   style: TextStyle(
                     color: darkTeal,
                     fontWeight: FontWeight.w800,
-                    fontSize: 19,
+                    fontSize: 17,
                   ),
                 ),
               ),
@@ -938,10 +992,10 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
             AiReplanningService.isConfigured &&
             (widget.trip.destinations.length <= 1 || widget.trip.citySchedule != null) &&
             !DateUtils.dateOnly(widget.trip.endDate).isBefore(DateUtils.dateOnly(DateTime.now()));
-        final activities = (snapshot.data ?? <ItineraryActivity>[])
-            .where((item) => DateUtils.isSameDay(item.date, _selectedDate))
-            .toList()
-          ..sort(ItineraryActivity.compareOrder);
+        final activities = ItineraryActivity.orderForDay(
+          (snapshot.data ?? <ItineraryActivity>[])
+              .where((item) => DateUtils.isSameDay(item.date, _selectedDate)),
+        );
         final canBuildEmpty = widget.trip.isOwner &&
             (widget.trip.citySchedule != null
               ? !DateUtils.dateOnly(_selectedDate).isBefore(DateUtils.dateOnly(DateTime.now())) &&
@@ -953,13 +1007,21 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
         if (activities.length >= 2) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!mounted) return;
-            _loadWalkingRoutes(activities);
+            final batchWalking = activities.length <= 25 &&
+              activities.every((activity) =>
+                activity.latitude != null && activity.longitude != null);
+            if (batchWalking) _loadWalkingRoutes(activities);
             for (var i = 0; i < activities.length - 1; i++) {
               final from = activities[i], to = activities[i + 1];
               final mode = _routePreferences.modeFor(from.id, to.id);
               final key = _routeKey(from, to, mode);
-              if (mode != RouteTransportMode.walking &&
-                  !_routeLegs.containsKey(key) && !_routeErrors.containsKey(key) &&
+              final hasCoordinates = from.latitude != null &&
+                from.longitude != null &&
+                to.latitude != null && to.longitude != null;
+              if (hasCoordinates &&
+                  (mode != RouteTransportMode.walking || !batchWalking) &&
+                  !_routeLegs.containsKey(key) &&
+                  !_routeErrors.containsKey(key) &&
                   !_loadingLegs.contains(key)) {
                 _calculateLeg(from, to, mode);
               }
@@ -1083,20 +1145,15 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                     ],
                     if (snapshot.hasData && !snapshot.hasError)
                       SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(18, 16, 18, 0),
-                          child: Center(
-                            child: TextButton.icon(
-                              onPressed: _openArchivedActivities,
-                              icon: const Icon(Icons.archive_outlined, size: 18),
-                              label: const Text('Archived activities'),
-                            ),
-                          ),
+                        child: TripArchivedActivitiesSection(
+                          key: ValueKey('itinerary-archive-${widget.trip.id}'),
+                          trip: widget.trip,
+                          onRestored: _onArchivedActivityRestored,
                         ),
                       ),
                     SliverToBoxAdapter(
                       child: SizedBox(
-                        height: (canImproveDay ? 224.0 : widget.trip.canEdit ? 156.0 : 88.0) +
+                        height: (canImproveDay ? 178.0 : widget.trip.canEdit ? 125.0 : 88.0) +
                             MediaQuery.paddingOf(context).bottom,
                       ),
                     ),
@@ -1119,27 +1176,27 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                           child: const Icon(Icons.map_outlined),
                         ),
                         if (canImproveDay) ...[
-                          const SizedBox(height: 12),
-                          FloatingActionButton(
+                          const SizedBox(height: 10),
+                          FloatingActionButton.small(
                             heroTag: null,
                             tooltip: 'AI Trip Assistant',
                             backgroundColor: teal,
                             foregroundColor: Colors.white,
                             shape: const CircleBorder(),
                             onPressed: _openAiAssistant,
-                            child: const Icon(Icons.auto_awesome_rounded),
+                            child: const Icon(Icons.auto_awesome_rounded, size: 20),
                           ),
                         ],
                         if (widget.trip.canEdit) ...[
-                          const SizedBox(height: 12),
-                          FloatingActionButton(
+                          const SizedBox(height: 10),
+                          FloatingActionButton.small(
                             heroTag: null,
                             tooltip: 'Add activity',
                             backgroundColor: teal,
                             foregroundColor: Colors.white,
                             shape: const CircleBorder(),
                             onPressed: _openPlanner,
-                            child: const Icon(Icons.add_rounded),
+                            child: const Icon(Icons.add_rounded, size: 21),
                           ),
                         ],
                       ],

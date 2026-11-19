@@ -1,26 +1,20 @@
 import 'package:flutter/material.dart';
 
+import '../../../shared/widgets/waypoint_form_style.dart';
+
 const profileTeal = Color(0xFF087E8B);
 const profileDark = Color(0xFF16425B);
 const profileMuted = Color(0xFF527487);
-const profileBackground = Color(0xFFF0F7FA);
+const profileBackground = Color(0xFFF8FAFB);
 
 String profileDate(DateTime? date) => date == null ? '' :
     '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
 
-InputDecoration profileFieldDecoration(String label, {String? hint, Widget? suffix, String? helper}) =>
-    InputDecoration(
-      labelText: label, hintText: hint, helperText: helper,
-      helperMaxLines: 3, suffixIcon: suffix,
-      floatingLabelBehavior: FloatingLabelBehavior.always,
-      labelStyle: const TextStyle(color: profileMuted, fontSize: 14, fontWeight: FontWeight.w500),
-      hintStyle: const TextStyle(color: profileMuted, fontSize: 15),
-      contentPadding: const EdgeInsets.fromLTRB(0, 14, 0, 13),
-      enabledBorder: const UnderlineInputBorder(borderSide: BorderSide(color: Color(0xFFDCE8ED))),
-      focusedBorder: const UnderlineInputBorder(borderSide: BorderSide(color: profileTeal, width: 1.5)),
-      errorBorder: const UnderlineInputBorder(borderSide: BorderSide(color: Colors.redAccent)),
-      focusedErrorBorder: const UnderlineInputBorder(borderSide: BorderSide(color: Colors.redAccent, width: 1.5)),
-    );
+InputDecoration profileFieldDecoration(String label, {
+  String? hint, Widget? suffix, String? helper, bool isRequired = false,
+}) => WaypointFormStyle.field(isRequired ? '$label *' : label,
+  hint: hint, suffix: suffix, helper: helper,
+);
 
 const profileInputStyle = TextStyle(color: profileDark, fontSize: 16, fontWeight: FontWeight.w500);
 
@@ -84,7 +78,7 @@ class ProfileSettingsScaffold extends StatelessWidget {
 }
 
 class ProfileCard extends StatelessWidget {
-  const ProfileCard({super.key, required this.child, this.padding = const EdgeInsets.all(20)});
+  const ProfileCard({super.key, required this.child, this.padding = WaypointFormStyle.cardPadding});
   final Widget child;
   final EdgeInsetsGeometry padding;
   @override
@@ -123,8 +117,7 @@ class ProfileFieldPicker extends StatelessWidget {
             child: Icon(icon, color: profileTeal, size: 20)),
         ],
       )),
-      child: Text(value.isEmpty ? placeholder : value,
-        style: profileInputStyle.copyWith(color: value.isEmpty ? profileMuted : profileDark)),
+      child: Text(value, style: profileInputStyle),
     ),
   );
 }

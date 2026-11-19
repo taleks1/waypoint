@@ -634,6 +634,10 @@ class TripService {
       throw StateError('Trip not found or access denied.');
     }
     final existing = Trip.fromMap(tripId, data);
+    final dateError = TripEditPlan.dateEditError(
+      oldStart: existing.startDate, oldEnd: existing.endDate,
+      newStart: first, newEnd: last);
+    if (dateError != null) throw StateError(dateError);
     if (travelers != null && (travelers < existing.acceptedTravelerCount || travelers > 100)) {
       throw StateError('Choose between ${existing.acceptedTravelerCount} and 100 travelers.');
     }
@@ -655,9 +659,14 @@ class TripService {
             city != existing.city || country != existing.country ||
             countryCode != existing.countryCode || geocodingId != existing.geocodingId));
     final changesDestinations = destinationChanged || additionalDestinations != null;
-    if (existing.citySchedule != null && (changesDestinations ||
-        TripCitySchedule.dayNumber(first, last) != existing.durationInDays)) {
-      throw StateError('Changing cities or trip duration requires a new city allocation. Use the city schedule editor to redistribute or extend your trip.');
+    final datesChanged = !TripEditPlan.sameDay(first, existing.startDate) ||
+        !TripEditPlan.sameDay(last, existing.endDate);
+    // Every change affecting a multi-city timeline needs a preview and an
+    // atomic migration of its per-city activities, even if duration is equal.
+    if ((existing.citySchedule != null || existing.destinations.length > 1) &&
+        (changesDestinations || datesChanged)) {
+      throw StateError('Changing a multi-city destination or travel date requires '
+          'the city schedule editor. Review the itinerary migration first.');
     }
     if (changesDestinations && !TripEditPlan.canChangeDestination(existing.startDate)) {
       throw StateError('The destination is locked once the trip starts.');
@@ -665,8 +674,6 @@ class TripService {
     if (destinationChanged && !hasSelectedLocation) {
       throw ArgumentError('Select a destination from the search results.');
     }
-    final datesChanged = !TripEditPlan.sameDay(first, existing.startDate) ||
-        !TripEditPlan.sameDay(last, existing.endDate);
     final planChanged = destinationChanged || datesChanged;
 
     final patch = <String, dynamic>{
@@ -705,7 +712,44 @@ class TripService {
       patch['placesToVisit'] = <Map<String, dynamic>>[];
     }
 
+    // Prepare the replacement before changing anything in Firestore. The
+    // existing on-device planner uses the app's established Explore data source;
+    // no additional AI service or provider is required.
+    final replacementPlan = <ItineraryActivity>[];
+    if (destinationChanged) {
+      final target = selectedLocation!;
+      List<ExplorePlace> places;
+      try {
+        places = await _newCityPlaces(target, interests, <String>{})
+            .timeout(const Duration(seconds: 30));
+      } catch (_) {
+        throw StateError('Could not load places in ${target.city}. '
+          'Check your connection. Your existing trip was not changed.');
+      }
+      if (places.isEmpty) {
+        throw StateError('No verified places found in ${target.city}. '
+          'Your existing trip was not changed. Try again when places are available.');
+      }
+      try {
+        replacementPlan.addAll(SmartItineraryService().buildPlan(
+          startDate: first, endDate: last,
+          latitude: target.latitude, longitude: target.longitude,
+          selectedPlaces: const [], recommendations: places,
+          addRecommendedPlaces: true,
+          pace: TripPace.fromName(data['travelStyle'] as String?),
+        ));
+      } catch (_) {
+        throw StateError('Could not build an itinerary for ${target.city}. '
+          'Your existing trip was not changed.');
+      }
+      if (replacementPlan.isEmpty) {
+        throw StateError('No activities could be planned in ${target.city}. '
+          'Your existing trip was not changed.');
+      }
+    }
+
     final candidates = <DocumentReference<Map<String, dynamic>>>[];
+    final reviewedActivities = <String, Map<String, dynamic>>{};
     if (planChanged) {
       final snapshot = await ref.collection('activities').get(const GetOptions(source: Source.server))
           .timeout(const Duration(seconds: 15));
@@ -713,10 +757,13 @@ class TripService {
         final activity = doc.data();
         if (activity['archived'] != true && activity['reservationId'] == null) {
           candidates.add(doc.reference);
+          reviewedActivities[doc.id] = activity;
         }
       }
-      if (candidates.length > 400) {
-        throw StateError('This itinerary is too large to update at once. Archive some activities first.');
+      if (candidates.length > 400 ||
+          candidates.length + replacementPlan.length > 450) {
+        throw StateError('This itinerary is too large to update at once. '
+          'Archive some activities first.');
       }
     }
     final historyRef = ref.collection('planHistory').doc();
@@ -735,13 +782,20 @@ class TripService {
           !TripEditPlan.sameDay(latest.endDate, existing.endDate)) {
         throw StateError('The trip changed while you were editing. Reopen Edit trip and try again.');
       }
+      final latestDateError = TripEditPlan.dateEditError(
+        oldStart: latest.startDate, oldEnd: latest.endDate,
+        newStart: first, newEnd: last);
+      if (latestDateError != null) throw StateError(latestDateError);
       if (changesDestinations && !TripEditPlan.canChangeDestination(latest.startDate)) {
         throw StateError('The destination is locked once the trip starts.');
       }
       final edits = <DocumentReference<Map<String, dynamic>>, Map<String, dynamic>>{};
       for (final candidate in candidates) {
         final current = (await transaction.get(candidate)).data();
-        if (current == null) continue;
+        if (current == null || !_sameValue(current, reviewedActivities[candidate.id])) {
+          throw StateError('The itinerary changed during editing. '
+              'Reopen Edit trip and review your changes.');
+        }
         final activity = ItineraryActivity.fromMap(candidate.id, current);
         final edit = TripEditPlan.activity(
           date: activity.date, oldStart: existing.startDate, oldEnd: existing.endDate,
@@ -769,6 +823,15 @@ class TripService {
       }
       for (final entry in edits.entries) {
         transaction.update(entry.key, entry.value);
+      }
+      for (final activity in replacementPlan) {
+        transaction.set(ref.collection('activities').doc(), activity.toMap());
+      }
+      // Shared editors may update the itinerary, but only owners can add
+      // planning metadata to the parent trip under the current rules.
+      if (replacementPlan.isNotEmpty && latest.isOwner) {
+        patch['planningMethod'] = 'automatic';
+        patch['lastGeneratedPlanAt'] = FieldValue.serverTimestamp();
       }
       transaction.update(ref, patch);
     }, timeout: const Duration(seconds: 30), maxAttempts: 3);

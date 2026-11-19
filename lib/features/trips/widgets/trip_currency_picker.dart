@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../shared/widgets/waypoint_form_style.dart';
+
 const popularTripCurrencies = [
   'MKD', 'EUR', 'USD', 'GBP', 'CHF', 'CAD', 'AUD', 'JPY', 'TRY',
   'RSD', 'ALL', 'BAM', 'BGN', 'CNY', 'AED', 'SEK', 'NOK', 'DKK',
@@ -90,7 +92,7 @@ Future<String?> showTripCurrencyPicker(BuildContext context, String current) {
                       onChanged: (value) => setSheetState(() => query = value),
                       decoration: const InputDecoration(
                         prefixIcon: Icon(Icons.search),
-                        hintText: 'Search currency code or name',
+                        labelText: 'Search currency',
                       ),
                     ),
                   ),
@@ -125,5 +127,35 @@ Future<String?> showTripCurrencyPicker(BuildContext context, String current) {
         },
       );
     },
+  );
+}
+
+class TripCurrencyField extends StatelessWidget {
+  const TripCurrencyField({
+    super.key,
+    required this.currency,
+    required this.onTap,
+  });
+
+  final String currency;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: 'Choose currency',
+    child: InkWell(
+      onTap: onTap,
+      child: InputDecorator(
+        decoration: WaypointFormStyle.field('Currency').copyWith(
+          enabled: onTap != null,
+          suffixIcon: const Icon(Icons.keyboard_arrow_down_rounded, size: 18),
+          suffixIconConstraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+        ),
+        child: Text(currency, style: const TextStyle(
+          fontSize: 16, fontWeight: FontWeight.w500,
+        )),
+      ),
+    ),
   );
 }

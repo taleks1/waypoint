@@ -180,7 +180,7 @@ class TripMembersSheet extends StatelessWidget {
                         style: OutlinedButton.styleFrom(
                           minimumSize: const Size.fromHeight(48),
                           foregroundColor: teal,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          shape: const StadiumBorder(),
                         ),
                       ),
                     ),
@@ -212,16 +212,12 @@ class _BudgetParticipantDialogState extends State<BudgetParticipantDialog> {
   InputDecoration _decoration(String label, IconData icon) => InputDecoration(
     labelText: label,
     prefixIcon: Icon(icon, color: TripMembersSheet.teal, size: 21),
-    filled: true,
+    filled: false,
     fillColor: const Color(0xFFF6F9FA),
-    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-    enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: Color(0xFFDCE8ED)),
+    border: UnderlineInputBorder(),
+    enabledBorder: UnderlineInputBorder(borderSide: const BorderSide(color: Color(0xFFDCE8ED)),
     ),
-    focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: TripMembersSheet.teal, width: 1.5),
+    focusedBorder: UnderlineInputBorder(borderSide: const BorderSide(color: TripMembersSheet.teal, width: 1.5),
     ),
   );
 
@@ -269,7 +265,7 @@ class _BudgetParticipantDialogState extends State<BudgetParticipantDialog> {
                   key: const Key('budget-participant-name'),
                   textCapitalization: TextCapitalization.words,
                   textInputAction: TextInputAction.next,
-                  decoration: _decoration('Full name', Icons.person_outline),
+                  decoration: _decoration('Full name *', Icons.person_outline),
                   onChanged: (value) => setState(() => _name = value),
                   validator: (value) => value == null || value.trim().isEmpty
                       ? 'Enter a name.' : null,
@@ -281,7 +277,7 @@ class _BudgetParticipantDialogState extends State<BudgetParticipantDialog> {
                   textInputAction: TextInputAction.done,
                   autocorrect: false,
                   enableSuggestions: false,
-                  decoration: _decoration('Email address', Icons.alternate_email),
+                  decoration: _decoration('Email address *', Icons.alternate_email),
                   onChanged: (value) => setState(() => _email = value),
                   validator: (value) => !isValidBudgetParticipantEmail(value ?? '')
                       ? 'Enter a valid email address.' : null,
@@ -291,7 +287,7 @@ class _BudgetParticipantDialogState extends State<BudgetParticipantDialog> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF0F7FA), borderRadius: BorderRadius.circular(13)),
+                    color: const Color(0xFFF8FAFB), borderRadius: BorderRadius.circular(13)),
                   child: const Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -311,7 +307,7 @@ class _BudgetParticipantDialogState extends State<BudgetParticipantDialog> {
                   style: FilledButton.styleFrom(
                     backgroundColor: TripMembersSheet.teal,
                     minimumSize: const Size.fromHeight(50),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    shape: const StadiumBorder(),
                   ),
                 ),
                 const SizedBox(height: 6),

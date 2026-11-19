@@ -23,6 +23,26 @@ void main() {
     expect(changes, 2);
   });
 
+  test('stored transport modes restore and keep new in-session choices', () {
+    final preferences = TripRoutePreferences();
+    addTearDown(preferences.dispose);
+    var changes = 0;
+    preferences.addListener(() => changes++);
+    preferences.setMode('a', 'b', RouteTransportMode.transit);
+    preferences.restoreStoredModes({
+      'a|b': 'driving',
+      'b|c': 'cycling',
+      'c|d': 'walking',
+      'bad-key': 'unknown',
+      'broken': 'driving',
+    });
+    expect(preferences.modeFor('a', 'b'), RouteTransportMode.transit);
+    expect(preferences.modeFor('b', 'c'), RouteTransportMode.cycling);
+    expect(preferences.modeFor('c', 'd'), RouteTransportMode.walking);
+    expect(preferences.modeFor('broken', 'key'), RouteTransportMode.walking);
+    expect(changes, 2);
+  });
+
   testWidgets('shared travel row opens mode picker and updates transport icon',
       (tester) async {
     var mode = RouteTransportMode.walking;
@@ -42,6 +62,7 @@ void main() {
       )),
     ));
     expect(find.byIcon(Icons.directions_walk_rounded), findsOneWidget);
+    expect(find.text('Walking'), findsOneWidget);
     await tester.tap(find.text('10 min · 750 m'));
     await tester.pumpAndSettle();
     expect(find.text('How will you travel?'), findsOneWidget);
@@ -49,6 +70,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(mode, RouteTransportMode.driving);
     expect(find.byIcon(Icons.directions_car_rounded), findsOneWidget);
+    expect(find.text('Driving'), findsOneWidget);
     await tester.tap(find.text('Directions'));
     expect(directionsOpened, isTrue);
   });

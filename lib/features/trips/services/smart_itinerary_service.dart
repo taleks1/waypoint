@@ -6,9 +6,11 @@ import 'package:latlong2/latlong.dart';
 
 import '../../explore/models/explore_place.dart';
 import '../../explore/services/explore_place_service.dart';
+import '../../explore/services/google_first_place_discovery.dart';
 import '../models/trip.dart';
 import '../models/trip_pace.dart';
 import 'destination_search_service.dart';
+import 'popular_place_discovery.dart';
 import '../models/itinerary_activity.dart';
 
 class SmartItineraryService {
@@ -110,6 +112,7 @@ class SmartItineraryService {
             description: '',
             date: day,
             placeId: place.id,
+            googlePlaceId: place.googlePlaceId,
             latitude: place.latitude,
             longitude: place.longitude,
             category: place.category,
@@ -215,6 +218,7 @@ class SmartItineraryService {
         longitude: (item['longitude'] as num).toDouble(),
         address: item['address']?.toString() ?? '',
         imageUrl: item['imageUrl']?.toString() ?? '',
+        googlePlaceId: item['googlePlaceId']?.toString(),
       ));
     }
     var recommendations = <ExplorePlace>[];
@@ -223,7 +227,21 @@ class SmartItineraryService {
       try {
         recommendations = await service.getPlaces(
           latitude: latitude, longitude: longitude,
-          category: ExplorePlaceCategory.attractions);
+          category: ExplorePlaceCategory.attractions,
+          expectedCountryCode: trip.countryCode,
+          strictLocation: trip.countryCode?.isNotEmpty == true,
+          prioritizeQuality: true);
+        final preferred = await PopularPlaceDiscovery().find(service: service,
+          city: trip.city ?? trip.destination.split(',').first.trim(),
+          country: trip.country ?? '', countryCode: trip.countryCode ?? '',
+          latitude: latitude, longitude: longitude, interests: ['History']);
+        recommendations = PopularPlaceDiscovery.merge(preferred, recommendations);
+        recommendations = await const GoogleFirstPlaceDiscovery().rank(
+          independent: recommendations,
+          city: trip.city ?? trip.destination.split(',').first.trim(),
+          countryCode: trip.countryCode ?? '',
+          latitude: latitude, longitude: longitude,
+        );
       } catch (_) {
         throw StateError('Could not load recommended places. Check your connection or add places manually.');
       } finally {
@@ -294,6 +312,8 @@ class SmartItineraryService {
         for (final place in places)
           {
             'placeId': place.id,
+            if (place.googlePlaceId?.isNotEmpty == true)
+              'googlePlaceId': place.googlePlaceId,
             'name': place.name,
             'category': place.category,
             'address': place.address,
@@ -329,6 +349,8 @@ class SmartItineraryService {
         for (final place in placesToVisit)
           {
             'placeId': place.id,
+            if (place.googlePlaceId?.isNotEmpty == true)
+              'googlePlaceId': place.googlePlaceId,
             'name': place.name,
             'category': place.category,
             'address': place.address,

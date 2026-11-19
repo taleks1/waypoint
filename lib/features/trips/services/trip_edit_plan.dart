@@ -25,6 +25,38 @@ class TripEditPlan {
   static bool within(DateTime date, DateTime start, DateTime end) =>
       offset(start, date) >= 0 && offset(date, end) >= 0;
 
+  /// Keep historical travel dates fixed and prevent future trips from
+  /// being moved into the past. Ongoing trips can only extend their return.
+  static String? dateEditError({
+    required DateTime oldStart,
+    required DateTime oldEnd,
+    required DateTime newStart,
+    required DateTime newEnd,
+    DateTime? now,
+  }) {
+    final today = day((now ?? DateTime.now()).toLocal());
+    final start = day(newStart);
+    final end = day(newEnd);
+    if (end.isBefore(start)) {
+      return 'Return date cannot be before departure date.';
+    }
+    if (day(oldEnd).isBefore(today)) {
+      return sameDay(start, oldStart) && sameDay(end, oldEnd)
+          ? null : 'Past trips cannot be rescheduled.';
+    }
+    if (day(oldStart).isAfter(today)) {
+      return start.isAfter(today) ? null
+          : 'Choose a future departure date.';
+    }
+    if (!sameDay(start, oldStart)) {
+      return 'Departure is locked once the trip starts.';
+    }
+    if (end.isBefore(day(oldEnd))) {
+      return 'An ongoing trip can only extend its return date.';
+    }
+    return null;
+  }
+
   static TripActivityEdit activity({
     required DateTime date,
     required DateTime oldStart,

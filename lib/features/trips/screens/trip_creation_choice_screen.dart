@@ -49,9 +49,9 @@ class TripCreationChoiceScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: const Color(0xFFF0F7FA),
+    backgroundColor: const Color(0xFFF8FAFB),
     appBar: AppBar(
-      backgroundColor: const Color(0xFFF0F7FA), foregroundColor: _dark,
+      backgroundColor: const Color(0xFFF8FAFB), foregroundColor: _dark,
       title: const Text('Create Trip', style: TextStyle(fontWeight: FontWeight.w800)),
     ),
     body: SafeArea(

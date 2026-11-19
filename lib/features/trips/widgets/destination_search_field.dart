@@ -195,11 +195,6 @@ class _DestinationSearchFieldState extends State<DestinationSearchField> {
                         ? destination.country
                         : '${destination.admin1}, ${destination.country}',
                   ),
-                  trailing: const Icon(
-                    Icons.arrow_outward,
-                    size: 17,
-                    color: Color(0xFF527487),
-                  ),
                   onTap: () => _selectDestination(destination),
                 );
               },

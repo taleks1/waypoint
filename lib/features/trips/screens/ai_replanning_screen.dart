@@ -19,7 +19,7 @@ class _AiReplanningScreenState extends State<AiReplanningScreen> {
   static const teal = Color(0xFF087E8B);
   static const dark = Color(0xFF16425B);
   static const muted = Color(0xFF527487);
-  static const background = Color(0xFFF0F7FA);
+  static const background = Color(0xFFF8FAFB);
 
   final _controller = TextEditingController();
   final _service = AiReplanningService();
@@ -91,14 +91,6 @@ class _AiReplanningScreenState extends State<AiReplanningScreen> {
     ReplanAction.optimize => Icons.route_outlined,
     ReplanAction.relax => Icons.spa_outlined,
     ReplanAction.custom => Icons.edit_note_rounded,
-  };
-
-  String _hint(ReplanAction action) => switch (action) {
-    ReplanAction.replace => 'e.g. a museum or a seaside café',
-    ReplanAction.add => 'e.g. a local seafood restaurant',
-    ReplanAction.optimize => 'e.g. less walking',
-    ReplanAction.relax => 'e.g. keep the museum',
-    ReplanAction.custom => 'What would you like to change?',
   };
 
   void _selectAction(ReplanAction action) {
@@ -303,8 +295,8 @@ class _AiReplanningScreenState extends State<AiReplanningScreen> {
                 key: ValueKey(action),
                 initialValue: _placeType,
                 isExpanded: true,
-                decoration: InputDecoration(filled: true, fillColor: Colors.white,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(16))),
+                decoration: InputDecoration(filled: false, fillColor: Colors.white,
+                  border: UnderlineInputBorder()),
                 items: [
                   for (final type in ReplanPlaceType.values)
                     DropdownMenuItem(value: type, child: Text(type.label)),
@@ -323,8 +315,8 @@ class _AiReplanningScreenState extends State<AiReplanningScreen> {
               maxLines: 3,
               onChanged: (_) => setState(() => _error = null),
               decoration: InputDecoration(
-                hintText: _hint(action), filled: true, fillColor: Colors.white,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+                labelText: action == ReplanAction.custom ? 'Your request' : 'Preferences (optional)', filled: false, fillColor: Colors.white,
+                border: UnderlineInputBorder(),
                 counterText: '',
               ),
             ),

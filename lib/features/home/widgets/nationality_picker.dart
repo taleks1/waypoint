@@ -123,7 +123,7 @@ class _NationalityPickerState extends State<_NationalityPicker> {
                 onChanged: (value) => setState(() => _query = value),
                 decoration: const InputDecoration(
                   prefixIcon: Icon(Icons.search),
-                  hintText: 'Search nationality or country',
+                  labelText: 'Search nationality or country',
                 ),
               ),
             ),

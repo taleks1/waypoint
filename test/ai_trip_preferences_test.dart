@@ -18,6 +18,14 @@ void main() {
     expect(result.withoutBudget().budget, isNull);
   });
 
+  test('recognizes packed style while retaining stored intensive key', () {
+    final result = AiTripPreferences.fromJson(
+      {'travelStyle': 'packed'}, now: DateTime(2026, 11, 14));
+    expect(result.travelStyle, 'intensive');
+    expect(result.remainingWizardSteps(destinationResolved: true),
+      isNot(contains(7)));
+  });
+
   test('skips only confirmed wizard steps', () {
     final preferences = AiTripPreferences.fromJson({
       'destination': 'Rome, Italy', 'durationDays': 5, 'travelers': 5,

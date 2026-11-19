@@ -1,24 +1,30 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../explore/models/explore_place.dart';
 import '../../explore/services/explore_place_service.dart';
+import '../../explore/widgets/live_place_preview.dart';
 import '../models/trip.dart';
 import '../models/ai_trip_preferences.dart';
 import '../models/trip_pace.dart';
 import '../models/trip_city_schedule.dart';
 import '../services/ai_trip_planner_service.dart';
+import '../services/popular_place_discovery.dart';
 import '../services/trip_budget_settings_service.dart';
+import '../services/trip_collaboration_service.dart';
 import '../models/itinerary_activity.dart';
 import '../services/destination_search_service.dart';
 import '../services/ai_itinerary_service.dart';
 import '../services/smart_itinerary_service.dart';
 import '../services/trip_service.dart';
 import '../widgets/destination_search_field.dart';
+import '../widgets/destination_cover.dart';
 import '../widgets/trip_creation_calendar.dart';
 import '../widgets/trip_currency_picker.dart';
 import '../widgets/trip_planning_illustration.dart';
+import '../widgets/trip_pace_selector.dart';
 import 'trip_details_screen.dart';
 
 class CreateTripScreen extends StatefulWidget {
@@ -45,6 +51,11 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
 
   final _destinationController = TextEditingController();
   final _budgetController = TextEditingController();
+  final _inviteEmailController = TextEditingController();
+  final _queuedInvitations = <({String email, String role})>[];
+  String _inviteRole = 'edit';
+  bool _inviteEmailInvalid = false;
+  bool _prepareInvitationEmail = true;
   String _budgetCurrency = 'EUR';
   final _destinationService = DestinationSearchService();
   final _exploreService = ExplorePlaceService();
@@ -69,6 +80,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
   int _travelers = 1;
   TripPace _pace = TripPace.balanced;
   bool _addingDestination = true;
+  bool _budgetInvalid = false;
   bool _findingPopular = false;
   bool _loadingPlaces = false;
   bool _includeMorePlaces = true;
@@ -82,6 +94,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
   String _creationStatus = '';
   String? _loadedPlaceKey;
   List<ExplorePlace> _recommendations = [];
+  final Map<String, int> _popularCounts = {};
 
   static const _popular = [
     ('New York City', 'United States', '🇺🇸'),
@@ -151,6 +164,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
   void dispose() {
     _destinationController.dispose();
     _budgetController.dispose();
+    _inviteEmailController.dispose();
     _destinationService.dispose();
     _exploreService.dispose();
     super.dispose();
@@ -169,32 +183,6 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
       'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
     ];
     return '${months[date.month - 1]} ${date.day}';
-  }
-
-  String? _cityPhoto(String city) {
-    final value = city.toLowerCase();
-    if (value.contains('rome')) {
-      return 'https://images.unsplash.com/photo-1552832230-c0197dd311b5?w=850';
-    }
-    if (value.contains('paris')) {
-      return 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?w=850';
-    }
-    if (value.contains('barcelona')) {
-      return 'https://images.unsplash.com/photo-1583422409516-2895a77efded?w=850';
-    }
-    if (value.contains('new york')) {
-      return 'https://images.unsplash.com/photo-1485871981521-5b1fd3805eee?w=850';
-    }
-    if (value.contains('santorini')) {
-      return 'https://images.unsplash.com/photo-1570077188670-e3a8d69ac5ff?w=850';
-    }
-    if (value.contains('tokyo')) {
-      return 'https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?w=850';
-    }
-    if (value.contains('london')) {
-      return 'https://images.unsplash.com/photo-1513635269975-59663e0ac1ad?w=850';
-    }
-    return null;
   }
 
   void _addDestination(Destination destination) {
@@ -298,8 +286,76 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
     return amount != null && amount.isFinite && amount > 0 && amount <= 10000000;
   }
 
+  bool _queueInviteEmail({bool showError = true}) {
+    final email = _inviteEmailController.text.trim().toLowerCase();
+    if (email.isEmpty) return true;
+    final valid = email.length <= 254 &&
+        RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email) &&
+        email != FirebaseAuth.instance.currentUser?.email?.toLowerCase() &&
+        !_queuedInvitations.any((entry) => entry.email == email) &&
+        _queuedInvitations.length < 19;
+    if (!valid) {
+      setState(() => _inviteEmailInvalid = true);
+      if (showError) _showMessage('Enter a valid, new email address.');
+      return false;
+    }
+    setState(() {
+      _queuedInvitations.add((email: email, role: _inviteRole));
+      _inviteEmailController.clear();
+      _inviteEmailInvalid = false;
+      if (_travelers < _queuedInvitations.length + 1) {
+        _travelers = _queuedInvitations.length + 1;
+      }
+    });
+    return true;
+  }
+
+  Future<int> _sendQueuedInvitations(String tripId) async {
+    if (_queuedInvitations.isEmpty) return 0;
+    final service = TripCollaborationService();
+    var failures = 0;
+    for (final invite in _queuedInvitations) {
+      try {
+        await service.request('invite',
+          tripId: tripId, email: invite.email, role: invite.role);
+      } catch (_) {
+        // Trip creation succeeds independently of invitations.
+        failures++;
+      }
+    }
+    return failures;
+  }
+
+  Future<void> _openInvitationEmailDraft(String tripTitle) async {
+    if (!_prepareInvitationEmail || _queuedInvitations.isEmpty) return;
+    final emails = _queuedInvitations.map((item) => item.email).join(',');
+    final subject = Uri.encodeComponent('Join my Waypoint trip');
+    final body = Uri.encodeComponent(
+      'You are invited to join $tripTitle on Waypoint. '
+      'Sign in with the email address this message was sent to, '
+      'then open My Trips → Invitations to accept.');
+    final bcc = Uri.encodeComponent(emails);
+    final uri = Uri(scheme: 'mailto', query:
+      'bcc=$bcc&subject=$subject&body=$body');
+    try {
+      if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+        if (mounted) {
+          _showMessage(
+            'Invitations created. Open Tripmates to send an email reminder.');
+        }
+      }
+    } catch (_) {
+      if (mounted) {
+        _showMessage(
+          'Invitations created. Open Tripmates to send an email reminder.');
+      }
+    }
+  }
+
   void _nextStep() {
+    if (_step == 2 && !_queueInviteEmail()) return;
     if (_step == 8 && !_validBudget) {
+      setState(() => _budgetInvalid = true);
       _showMessage('Enter a valid budget or leave the amount empty.');
       return;
     }
@@ -372,6 +428,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
     });
 
     try {
+      final popularCounts = <String, int>{};
       Future<List<ExplorePlace>> loadCity(Destination city) async {
       Future<List<ExplorePlace>> places(ExplorePlaceCategory category, {
         AttractionFilter filter = AttractionFilter.all,
@@ -379,10 +436,13 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
       }) => _exploreService.getPlaces(latitude: city.latitude, longitude: city.longitude,
         category: category, attractionFilter: filter,
         overrideCategories: categories, displayCategory: label,
-        strictLocation: cities.length > 1, expectedCountryCode: city.countryCode);
+        strictLocation: city.countryCode.isNotEmpty, expectedCountryCode: city.countryCode,
+        prioritizeQuality: true);
       final requests = <Future<List<ExplorePlace>>>[
-        if (_interests.contains('History'))
+        if (_interests.contains('History')) ...[
           places(ExplorePlaceCategory.attractions, filter: AttractionFilter.historical),
+          places(ExplorePlaceCategory.attractions, categories: ['tourism.sights', 'tourism.attraction'], label: 'Historical Sights'),
+        ],
         if (_interests.contains('Food')) places(ExplorePlaceCategory.restaurants),
         if (_interests.contains('Museums') || _interests.contains('Art'))
           places(ExplorePlaceCategory.attractions, filter: AttractionFilter.museums),
@@ -400,9 +460,13 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
           places(ExplorePlaceCategory.attractions, filter: AttractionFilter.photoSpots),
         if (_interests.contains('Entertainment'))
           places(ExplorePlaceCategory.attractions, filter: AttractionFilter.entertainment),
-        places(ExplorePlaceCategory.attractions),
+        if (_interests.isEmpty)
+          places(ExplorePlaceCategory.attractions),
       ];
 
+      final popular = PopularPlaceDiscovery().find(service: _exploreService,
+        city: city.city, country: city.country, countryCode: city.countryCode,
+        latitude: city.latitude, longitude: city.longitude, interests: sortedInterests);
       final results = await Future.wait(
         requests.map((request) async {
           try {
@@ -422,7 +486,9 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
         }
       }
 
-      return unique.values.take(60).toList();
+      final preferred = await popular;
+      popularCounts[TripCitySchedule.key(city)] = preferred.length;
+      return PopularPlaceDiscovery.merge(preferred, unique.values.toList()).take(60).toList();
       }
       final loaded = <String, List<ExplorePlace>>{};
       final seen = <String>{};
@@ -439,6 +505,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
       }
       setState(() {
         _placesByCity..clear()..addAll(loaded);
+        _popularCounts..clear()..addAll(popularCounts);
         _recommendationCity = 0;
         _recommendations = loaded[TripCitySchedule.key(cities.first)] ?? [];
         _placesError = _recommendations.isEmpty
@@ -511,7 +578,8 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
   // traveler can deselect them rather than losing them silently.
   List<ExplorePlace> get _visibleRecommendations {
     // Keep the provider order stable: checking a place only changes its checkmark.
-    final limit = _cityLimit(_recommendationCity);
+    final selectionLimit = _cityLimit(_recommendationCity);
+    final limit = selectionLimit < 24 ? 24 : selectionLimit;
     final selected = _destinations.length <= 1
         ? _selectedPlaces.values.toList() : _citySelected(_recommendationCity);
     final visible = <String, ExplorePlace>{};
@@ -572,6 +640,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
       return;
     }
     if (!_validBudget) {
+      setState(() => _budgetInvalid = true);
       _showMessage('Enter a valid budget or leave the amount empty.');
       return;
     }
@@ -613,7 +682,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
           final start = schedule == null ? _startDate! : TripCitySchedule.dateFor(_startDate!, schedule.firstDay(i));
           final end = schedule == null ? _endDate! : TripCitySchedule.dateFor(_startDate!, schedule.lastDay(i));
           final chosen = schedule == null ? selected : _citySelected(i).map(_withImage).toList();
-          final recommended = schedule == null ? _visibleRecommendations.map(_withImage).toList()
+          final recommended = schedule == null ? _recommendations.map(_withImage).toList()
               : _cityPlaces(i).map(_withImage).toList();
           if (chosen.isEmpty && !_includeMorePlaces) {
             _completedCityPlans[i] = [];
@@ -692,7 +761,19 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
         if (automatic) 'itineraryGenerator': offline ? 'local' : 'gemini',
       });
 
+      if (mounted) {
+        setState(() => _creationStatus = 'Preparing tripmate invitations');
+      }
+      final invitationFailures = await _sendQueuedInvitations(createdId);
       if (!mounted) return;
+      if (invitationFailures > 0) {
+        _showMessage('$invitationFailures invitation(s) could not be created. '
+          'Retry from Tripmates after opening your trip.');
+      }
+      if (invitationFailures < _queuedInvitations.length) {
+        await _openInvitationEmailDraft(primary.displayName);
+        if (!mounted) return;
+      }
       final trip = Trip(
         id: createdId,
         userId: FirebaseAuth.instance.currentUser!.uid,
@@ -820,21 +901,6 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
     );
   }
 
-  Widget _cityImage(String? url, {double height = 230}) {
-    return SizedBox(
-      height: height,
-      width: double.infinity,
-      child: url == null
-          ? Image.asset('assets/images/2.jpg', fit: BoxFit.cover)
-          : Image.network(
-              url,
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) =>
-                  Image.asset('assets/images/2.jpg', fit: BoxFit.cover),
-            ),
-    );
-  }
-
   void _moveCity(Destination destination, int offset) {
     final index = _destinations.indexOf(destination);
     final next = index + offset;
@@ -864,7 +930,8 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
             ),
             child: Stack(
               children: [
-                _cityImage(_cityPhoto(destination.city), height: 225),
+                SizedBox(height: 225, width: double.infinity,
+                  child: DestinationCover(destination: destination)),
                 Positioned(
                   right: 12,
                   top: 12,
@@ -944,10 +1011,10 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
           DestinationSearchField(
             controller: _destinationController,
             decoration: InputDecoration(
-              hintText: 'e.g. Paris, Tokyo, Rome',
+              labelText: 'Destination *',
               hintStyle: const TextStyle(color: Color(0xFF91A8B3)),
               prefixIcon: const Icon(Icons.search_rounded, color: teal),
-              filled: true,
+              filled: false,
               fillColor: Colors.white.withValues(alpha: 0.75),
               contentPadding: const EdgeInsets.symmetric(
                 vertical: 19,
@@ -1055,93 +1122,190 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
 
   Widget _travelersPage() {
     return ListView(
-      padding: const EdgeInsets.fromLTRB(22, 0, 22, 30),
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 30),
       children: [
-        _title('Invite your\ntripmates',
-            description:
-                'Plan a trip with friends and keep everyone in one place.'),
+        _title('Travel better together',
+          description: 'Choose your group size and invite your tripmates in one place.'),
         Container(
-          padding: const EdgeInsets.all(23),
+          padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.75),
-            border: Border.all(color: Colors.white, width: 2),
-            borderRadius: BorderRadius.circular(22),
+            color: Colors.white,
+            border: Border.all(color: const Color(0xFFDCE8ED)),
+            borderRadius: BorderRadius.circular(18),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Tripmates',
-                style: TextStyle(
-                  color: darkTeal,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 21,
-                ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Container(
+                padding: const EdgeInsets.all(9),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE7F4F6),
+                  borderRadius: BorderRadius.circular(11)),
+                child: const Icon(Icons.group_outlined,
+                  color: teal, size: 21),
               ),
-              const SizedBox(height: 10),
-              const Text(
-                'How many people will be traveling, including you?',
-                style: TextStyle(color: muted, height: 1.5),
-              ),
-              const SizedBox(height: 22),
-              Row(
+              const SizedBox(width: 10),
+              const Expanded(child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.people_outline_rounded,
-                      color: teal, size: 26),
-                  const Spacer(),
-                  IconButton.outlined(
-                    onPressed: _travelers > 1
-                        ? () => setState(() => _travelers--)
-                        : null,
-                    icon: const Icon(Icons.remove),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 18),
-                    child: Text(
-                      '$_travelers',
-                      style: const TextStyle(
-                        color: darkTeal,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 22,
-                      ),
-                    ),
-                  ),
-                  IconButton.outlined(
-                    onPressed: _travelers < 20
-                        ? () => setState(() => _travelers++)
-                        : null,
-                    icon: const Icon(Icons.add),
-                  ),
+                  Text('Travelers', style: TextStyle(color: darkTeal,
+                    fontSize: 15, fontWeight: FontWeight.w800)),
+                  SizedBox(height: 3),
+                  Text('Including you', style: TextStyle(
+                    color: muted, fontSize: 11)),
                 ],
+              )),
+              IconButton.outlined(
+                key: const ValueKey('create-trip-travelers-minus'),
+                tooltip: 'Fewer travelers',
+                onPressed: _travelers > _queuedInvitations.length + 1
+                  ? () => setState(() => _travelers--) : null,
+                constraints: const BoxConstraints.tightFor(
+                  width: 32, height: 32),
+                padding: EdgeInsets.zero,
+                iconSize: 17,
+                style: IconButton.styleFrom(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(9))),
+                icon: const Icon(Icons.remove_rounded),
               ),
-              const SizedBox(height: 24),
-              const Divider(),
+              SizedBox(
+                width: 37,
+                child: Text('$_travelers', textAlign: TextAlign.center,
+                  style: const TextStyle(color: darkTeal,
+                    fontSize: 17, fontWeight: FontWeight.w800))),
+              IconButton.outlined(
+                key: const ValueKey('create-trip-travelers-plus'),
+                tooltip: 'More travelers',
+                onPressed: _travelers < 20
+                  ? () => setState(() => _travelers++) : null,
+                constraints: const BoxConstraints.tightFor(
+                  width: 32, height: 32),
+                padding: EdgeInsets.zero,
+                iconSize: 17,
+                style: IconButton.styleFrom(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(9))),
+                icon: const Icon(Icons.add_rounded),
+              ),
+            ]),
+            const SizedBox(height: 16),
+            const Divider(height: 1, color: Color(0xFFDCE8ED)),
+            const SizedBox(height: 17),
+            const Row(children: [
+              Icon(Icons.mail_outline_rounded, color: teal, size: 19),
+              SizedBox(width: 8),
+              Text('Invite tripmates', style: TextStyle(
+                color: darkTeal, fontSize: 15,
+                fontWeight: FontWeight.w800)),
+            ]),
+            const SizedBox(height: 8),
+            const Text(
+              'Add the email connected to their Waypoint account. '
+              'Invitations will be created when your trip is saved.',
+              style: TextStyle(color: muted, fontSize: 12, height: 1.4)),
+            const SizedBox(height: 16),
+            Row(children: [
+              Expanded(child: TextField(
+                key: const ValueKey('create-trip-invite-email'),
+                controller: _inviteEmailController,
+                keyboardType: TextInputType.emailAddress,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _queueInviteEmail(),
+                onChanged: (_) {
+                  if (_inviteEmailInvalid) {
+                    setState(() => _inviteEmailInvalid = false);
+                  }
+                },
+                decoration: InputDecoration(
+                  labelText: 'Email address',
+                  floatingLabelBehavior: FloatingLabelBehavior.always,
+                  isDense: true,
+                  contentPadding: const EdgeInsets.fromLTRB(0, 14, 0, 5),
+                  border: UnderlineInputBorder(),
+                  enabledBorder: UnderlineInputBorder(borderSide: BorderSide(
+                      color: _inviteEmailInvalid
+                        ? const Color(0xFFD83232)
+                        : const Color(0xFFDCE8ED),
+                      width: _inviteEmailInvalid ? 1.6 : 1)),
+                  errorText: _inviteEmailInvalid
+                    ? 'Enter a valid, new email' : null,
+                  focusedBorder: UnderlineInputBorder(borderSide: const BorderSide(color: teal, width: 1.4)),
+                ),
+              )),
+              const SizedBox(width: 9),
+              FilledButton(
+                onPressed: () => _queueInviteEmail(),
+                style: FilledButton.styleFrom(
+                  backgroundColor: teal,
+                  minimumSize: const Size(0, 43),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  shape: const StadiumBorder()),
+                child: const Text('Add'),
+              ),
+            ]),
+            const SizedBox(height: 13),
+            Row(children: [
+              const Text('Trip access', style: TextStyle(
+                color: muted, fontSize: 12,
+                fontWeight: FontWeight.w600)),
+              const Spacer(),
+              ChoiceChip(
+                label: const Text('Can edit'),
+                selected: _inviteRole == 'edit',
+                onSelected: (_) => setState(() => _inviteRole = 'edit'),
+                visualDensity: VisualDensity.compact,
+                showCheckmark: false,
+                selectedColor: const Color(0xFFDCEFF1),
+                labelStyle: const TextStyle(fontSize: 11),
+              ),
+              const SizedBox(width: 6),
+              ChoiceChip(
+                label: const Text('View only'),
+                selected: _inviteRole == 'view',
+                onSelected: (_) => setState(() => _inviteRole = 'view'),
+                visualDensity: VisualDensity.compact,
+                showCheckmark: false,
+                selectedColor: const Color(0xFFDCEFF1),
+                labelStyle: const TextStyle(fontSize: 11),
+              ),
+            ]),
+            if (_queuedInvitations.isNotEmpty) ...[
               const SizedBox(height: 13),
-              const Row(
+              Wrap(
+                spacing: 7, runSpacing: 7,
                 children: [
-                  Icon(Icons.lock_outline_rounded, color: teal),
-                  SizedBox(width: 11),
-                  Text(
-                    'Private trip',
-                    style: TextStyle(
-                      color: darkTeal,
-                      fontWeight: FontWeight.w800,
+                  for (final invite in _queuedInvitations)
+                    InputChip(
+                      label: Text(invite.email,
+                        style: const TextStyle(fontSize: 11)),
+                      tooltip: invite.role == 'edit'
+                        ? 'Can edit the trip' : 'View only',
+                      visualDensity: VisualDensity.compact,
+                      backgroundColor: const Color(0xFFF0F7FA),
+                      side: const BorderSide(color: Color(0xFFDCE8ED)),
+                      onDeleted: () => setState(
+                        () => _queuedInvitations.remove(invite)),
                     ),
-                  ),
                 ],
               ),
-              const SizedBox(height: 8),
-              const Text(
-                'Only your account can manage this trip for now. '
-                'Invitations and shared editing will be added with collaboration.',
-                style: TextStyle(
-                  color: muted,
-                  fontSize: 12,
-                  height: 1.45,
-                ),
+              const SizedBox(height: 9),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                activeTrackColor: teal,
+                value: _prepareInvitationEmail,
+                onChanged: (value) =>
+                  setState(() => _prepareInvitationEmail = value),
+                title: const Text('Prepare invitation email',
+                  style: TextStyle(color: darkTeal, fontSize: 12,
+                    fontWeight: FontWeight.w700)),
+                subtitle: const Text(
+                  'Open your email app after creating the trip. '
+                  'You choose when to send it.',
+                  style: TextStyle(color: muted, fontSize: 11)),
               ),
             ],
-          ),
+          ]),
         ),
       ],
     );
@@ -1215,58 +1379,60 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
     padding: const EdgeInsets.fromLTRB(22, 0, 22, 32),
     children: [
       _title('Choose your travel pace',
-        description: 'How much do you want to explore each day?'),
-      for (final pace in TripPace.values)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Material(
-            color: _pace == pace ? const Color(0xFFE0F2F3) : Colors.white,
-            borderRadius: BorderRadius.circular(18),
-            child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              leading: Icon(
-                pace == TripPace.relaxed ? Icons.spa_outlined
-                    : pace == TripPace.balanced ? Icons.explore_outlined
-                    : Icons.bolt_rounded,
-                color: teal,
-              ),
-              title: Text(pace.label,
-                style: const TextStyle(color: darkTeal, fontWeight: FontWeight.w800)),
-              subtitle: Text('${pace.description}\nUp to ${pace.placesPerDay} places per day',
-                style: const TextStyle(color: muted, height: 1.5)),
-              trailing: Icon(_pace == pace ? Icons.check_circle_rounded
-                  : Icons.radio_button_unchecked, color: teal),
-              onTap: () => setState(() => _pace = pace),
-            ),
-          ),
-        ),
-      const SizedBox(height: 8),
-      Text('Up to $_placeLimit places for your $_tripDays-day trip.',
-        style: const TextStyle(color: teal, fontWeight: FontWeight.w700)),
+        description: 'How many places would you like to visit each day?'),
+      TripPaceSelector(
+        pace: _pace,
+        onChanged: (selected) {
+          if (_pace == selected) {
+            return;
+          }
+          setState(() => _pace = selected);
+        },
+      ),
+      const SizedBox(height: 16),
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Icon(Icons.info_outline_rounded,
+          color: muted, size: 17),
+        const SizedBox(width: 8),
+        Expanded(child: Text(
+          'Up to $_placeLimit places for your $_tripDays-day trip. '
+          'This is a planning target, and you can adjust each day later.',
+          style: const TextStyle(
+            color: muted, fontSize: 12, height: 1.5),
+        )),
+      ]),
     ],
   );
 
   Widget _budgetPage() => ListView(
     padding: const EdgeInsets.fromLTRB(22, 0, 22, 32),
     children: [
-      _title('Set a trip budget',
-        description: 'Optional. Set a total budget for everyone traveling, or leave it empty.'),
+      _title('Set your trip budget',
+        description: 'Keep your group spending organized in one place.'),
       TextField(
         controller: _budgetController,
+        onChanged: (_) {
+          if (_budgetInvalid) {
+            setState(() => _budgetInvalid = false);
+          }
+        },
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         decoration: InputDecoration(
           labelText: 'Total budget',
-          hintText: '800',
-          filled: true,
+          errorText: _budgetInvalid ? 'Enter a positive amount or leave blank.' : null,
+          floatingLabelBehavior: FloatingLabelBehavior.always,
+          filled: false,
           fillColor: Colors.white,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+          isDense: true,
+          contentPadding: const EdgeInsets.fromLTRB(0, 14, 0, 5),
+          border: UnderlineInputBorder(),
+          errorBorder: UnderlineInputBorder(borderSide: const BorderSide(color: Color(0xFFD83232))),
         ),
       ),
-      const SizedBox(height: 14),
-      OutlinedButton.icon(
-        icon: const Icon(Icons.currency_exchange),
-        label: Text('Currency: $_budgetCurrency'),
-        onPressed: () async {
+      const SizedBox(height: 20),
+      TripCurrencyField(
+        currency: _budgetCurrency,
+        onTap: () async {
           final code = await showTripCurrencyPicker(context, _budgetCurrency);
           if (mounted && code != null) {
             setState(() => _budgetCurrency = code);
@@ -1279,39 +1445,12 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
         'but actual prices are not verified.',
         style: TextStyle(color: muted, height: 1.5),
       ),
-      TextButton(
-        onPressed: () {
-          _budgetController.clear();
-          _nextStep();
-        },
-        child: const Text('Skip for now'),
-      ),
     ],
   );
 
-  Widget _placeThumbnail(ExplorePlace place) {
-    final url = _imageUrls[place.id] ?? place.imageUrl;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
-      child: SizedBox(
-        width: 58,
-        height: 58,
-        child: url.isEmpty
-            ? const ColoredBox(
-                color: Color(0xFFDCEEF2),
-                child: Icon(Icons.place_outlined, color: teal, size: 30),
-              )
-            : Image.network(
-                url,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => const ColoredBox(
-                  color: Color(0xFFDCEEF2),
-                  child: Icon(Icons.place_outlined, color: teal, size: 30),
-                ),
-              ),
-      ),
-    );
-  }
+  Widget _placeThumbnail(ExplorePlace place, Future<Map<String, dynamic>?>? details) =>
+    LivePlacePreview(details: details, fallbackUrl: _imageUrls[place.id] ?? place.imageUrl,
+      fallbackImage: () => _exploreService.getPlaceImage(place.id), width: 88, height: 88);
 
   Future<void> _suggestCityDays() async {
     if (_allocating || _tripDays < _destinations.length) return;
@@ -1382,6 +1521,8 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
 
   Widget _placesPage() {
     final recommendations = _visibleRecommendations;
+    final popularCount = _destinations.isEmpty ? 0 :
+        _popularCounts[TripCitySchedule.key(_destinations[_recommendationCity])] ?? 0;
     return Column(
       children: [
         Padding(
@@ -1421,6 +1562,16 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
             ],
           ),
         ),
+        if (!_loadingPlaces && recommendations.isNotEmpty && popularCount == 0 &&
+            AiTripPlannerService.isConfigured)
+          Padding(padding: const EdgeInsets.fromLTRB(22, 0, 22, 8), child: Row(children: [
+            const Expanded(child: Text('Top picks could not be verified. Showing nearby places instead.',
+              style: TextStyle(color: muted, fontSize: 12))),
+            TextButton(onPressed: () {
+              setState(() => _loadedPlaceKey = null);
+              _loadRecommendations();
+            }, child: const Text('Retry')),
+          ])),
         if (_loadingPlaces)
           const Expanded(
             child: Center(child: CircularProgressIndicator()),
@@ -1460,11 +1611,16 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
             child: ListView.builder(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 25),
               itemCount: recommendations.length,
+              scrollCacheExtent: const .pixels(0),
               itemBuilder: (context, index) {
                 final place = recommendations[index];
                 final selected = _selectedPlaces.containsKey(place.id);
 
-                return Padding(
+                return LivePlaceData(
+                  key: ValueKey(place.id), name: place.name, latitude: place.latitude,
+                  longitude: place.longitude, address: place.address,
+                  category: place.category,
+                  builder: (context, details, photoDetails) => Padding(
                   padding: const EdgeInsets.only(bottom: 7),
                   child: Material(
                     color: selected ? const Color(0xFFE0F2F3) : Colors.white.withValues(alpha: 0.93),
@@ -1474,9 +1630,11 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
                       borderRadius: BorderRadius.circular(18),
                       child: Padding(
                         padding: const EdgeInsets.all(9),
-                        child: Row(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            _placeThumbnail(place),
+                            Row(children: [
+                            _placeThumbnail(place, photoDetails),
                             const SizedBox(width: 10),
                             Expanded(
                               child: Column(
@@ -1501,6 +1659,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
                                       fontSize: 12,
                                     ),
                                   ),
+                                  LivePlaceRating(details: details),
                                   if (place.address.isNotEmpty) ...[
                                     const SizedBox(height: 3),
                                     Text(
@@ -1524,12 +1683,14 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
                               color: selected ? teal : muted,
                               size: 23,
                             ),
+                          ]),
+                          LivePlaceCredits(details: details, photoDetails: photoDetails),
                           ],
                         ),
                       ),
                     ),
                   ),
-                );
+                ));
               },
             ),
           ),
@@ -1765,9 +1926,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
                 ),
                 style: FilledButton.styleFrom(
                   minimumSize: const Size.fromHeight(55),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(24),
-                  ),
+                  shape: const StadiumBorder(),
                 ),
               ),
             ),

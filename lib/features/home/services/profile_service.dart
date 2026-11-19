@@ -256,6 +256,8 @@ class ProfileService {
       await invitation.delete();
     }
     await _deleteCollection(ref.collection('savedPlaces'));
+    await _deleteCollection(ref.collection('personalTripBudgets'));
+    await _deleteCollection(ref.collection('personalExpenses'));
     await _deleteCollection(ref.collection('devices'));
     await _db.runTransaction((tx) async {
       final data = (await tx.get(ref)).data();

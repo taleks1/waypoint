@@ -2,18 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/trip.dart';
-import '../models/trip_reservation.dart';
 import '../services/travel_search_links.dart';
 import '../services/airport_catalog.dart';
 import '../services/destination_search_service.dart';
 import '../widgets/airport_picker.dart';
 import '../widgets/destination_search_field.dart';
-import 'trip_reservations_screen.dart';
 
 const _teal = Color(0xFF087E8B);
 const _dark = Color(0xFF16425B);
 const _muted = Color(0xFF527487);
-const _background = Color(0xFFF0F7FA);
+const _background = Color(0xFFF8FAFB);
 const _border = Color(0xFFE0EBEF);
 
 /// Search real offers on the provider's website, without a paid API.
@@ -202,58 +200,15 @@ class _TripTravelSearchScreenState extends State<TripTravelSearchScreen> {
     if (link != null) await _openProvider(link);
   }
 
-  TripReservation _draft(Uri link) {
-    final from = _origin.text.trim().toUpperCase();
-    final to = _destination.text.trim().toUpperCase();
-    final city = _hotelCity.text.trim();
-    final details = _flights
-        ? '$_adults adult(s) · ${_cabins[_cabin]}'
-          '${_roundTrip ? ' · Return search: ${TripReservation.dayKey(_end)}' : ' · One way'}'
-          '${_direct ? ' · Direct flights only' : ''}'
-        : '$_adults adult(s) · $_rooms room(s)';
-    return TripReservation(
-      id: '', type: _flights ? ReservationType.flight : ReservationType.accommodation,
-      title: _flights ? 'Flight $from → $to' : 'Stay in $city',
-      date: _start,
-      // A round-trip return search date is not the arrival date of a flight.
-      endDate: _flights ? null : _end,
-      provider: _provider,
-      from: _flights ? from : '',
-      to: _flights ? to : '',
-      address: _flights ? '' : city,
-      url: link.toString(),
-      notes: 'Search preferences: $details',
-    );
-  }
-
-  Future<void> _saveOption() async {
-    if (!widget.trip.canEdit) return;
-    final link = _validatedLink();
-    if (link == null) return;
-    final saved = await Navigator.push<bool>(context, MaterialPageRoute(
-      builder: (_) => ReservationEditorScreen(
-        trip: widget.trip, optionMode: true, draft: _draft(link),
-      ),
-    ));
-    if (mounted && saved == true) {
-      _message('Saved to travel options. Not a confirmed booking.');
-    }
-  }
-
-  void _viewOptions() {
-    Navigator.push(context, MaterialPageRoute(
-      builder: (_) => TripReservationsScreen(trip: widget.trip, options: true),
-    ));
-  }
-
   InputDecoration _decoration(String label, {String? hint, IconData? icon}) =>
       InputDecoration(
-        labelText: label, hintText: hint,
+        labelText: label,
+        floatingLabelBehavior: FloatingLabelBehavior.always,
         prefixIcon: icon == null ? null : Icon(icon, color: _teal),
-        filled: true, fillColor: const Color(0xFFF7FAFB),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: _border)),
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: _border)),
-        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: _teal, width: 1.5)),
+        filled: false, fillColor: const Color(0xFFF7FAFB),
+        border: UnderlineInputBorder(borderSide: const BorderSide(color: _border)),
+        enabledBorder: UnderlineInputBorder(borderSide: const BorderSide(color: _border)),
+        focusedBorder: UnderlineInputBorder(borderSide: const BorderSide(color: _teal, width: 1.5)),
       );
 
   Widget _section(String title, List<Widget> children) => Padding(
@@ -264,7 +219,7 @@ class _TripTravelSearchScreenState extends State<TripTravelSearchScreen> {
         child: Text(title, style: const TextStyle(color: _dark, fontWeight: FontWeight.w800, fontSize: 17)),
       ),
       Container(
-        padding: const EdgeInsets.all(15),
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: _border)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
       ),
@@ -278,7 +233,7 @@ class _TripTravelSearchScreenState extends State<TripTravelSearchScreen> {
         controller: controller,
         readOnly: true,
         onTap: () => _chooseAirport(controller, label),
-        decoration: _decoration(label, hint: 'Choose an airport or city', icon: icon).copyWith(
+        decoration: _decoration('$label *', hint: 'Choose an airport or city', icon: icon).copyWith(
           suffixIcon: const Icon(Icons.keyboard_arrow_down_rounded, color: _teal),
         ),
         validator: (value) {
@@ -330,7 +285,7 @@ class _TripTravelSearchScreenState extends State<TripTravelSearchScreen> {
     ]),
     const SizedBox(height: 12),
     _airportField(_origin, 'From', Icons.flight_takeoff_rounded),
-    const SizedBox(height: 8),
+    const SizedBox(height: 18),
     _airportField(_destination, 'To', Icons.flight_land_rounded),
     Text('Trip destination: ${widget.trip.destination}. Choose any airport or metropolitan city from the worldwide list.',
       style: const TextStyle(color: _muted, fontSize: 12, height: 1.4)),
@@ -370,7 +325,7 @@ class _TripTravelSearchScreenState extends State<TripTravelSearchScreen> {
             else _section('Destination', [
               DestinationSearchField(
                 controller: _hotelCity,
-                decoration: _decoration('City or destination', icon: Icons.location_on_outlined),
+                decoration: _decoration('City or destination *', icon: Icons.location_on_outlined),
                 onDestinationSelected: (value) => _selectedHotelCity = value,
                 onDestinationCleared: () => _selectedHotelCity = null,
                 validator: (value) {
@@ -422,30 +377,17 @@ class _TripTravelSearchScreenState extends State<TripTravelSearchScreen> {
             FilledButton.icon(
               onPressed: _opening ? null : _search,
               style: FilledButton.styleFrom(backgroundColor: _teal, foregroundColor: Colors.white,
-                minimumSize: const Size.fromHeight(52), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
+                minimumSize: const Size.fromHeight(52), shape: const StadiumBorder()),
               icon: _opening ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.search_rounded),
               label: Text('Search on $_provider', style: const TextStyle(fontWeight: FontWeight.w800)),
             ),
             const SizedBox(height: 10),
-            if (widget.trip.canEdit)
-              OutlinedButton.icon(
-                onPressed: _saveOption,
-                icon: const Icon(Icons.bookmark_add_outlined),
-                label: const Text('Save search / offer'),
-                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48), foregroundColor: _teal),
-              ),
-            TextButton.icon(
-              onPressed: _viewOptions,
-              icon: const Icon(Icons.bookmarks_outlined),
-              label: const Text('Saved travel options'),
-              style: TextButton.styleFrom(foregroundColor: _teal),
-            ),
             TextButton(
               onPressed: _opening ? null : () => _openProvider(Uri.https(_flights ? 'www.skyscanner.net' : 'www.booking.com', _flights ? '/flights' : '/')),
               child: Text('Open $_provider website instead'),
             ),
             const SizedBox(height: 8),
-            const Text('Waypoint does not sell tickets or reserve rooms. A saved search or offer is not a confirmed reservation. Book on the provider website, then use “I booked this” to record the actual confirmation.',
+            const Text('Waypoint does not sell tickets or reserve rooms. Book on the provider website, then add your confirmed booking in Reservations.',
               textAlign: TextAlign.center, style: TextStyle(color: _muted, fontSize: 12, height: 1.5)),
           ],
         ),
