@@ -104,8 +104,7 @@ class _DestinationCoverState extends State<DestinationCover> {
                 constraints: const BoxConstraints(maxHeight: 54),
                 child: SingleChildScrollView(
                   primary: false,
-                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 5),
-                  child: LivePlaceCredits(details: _photo),
+                  child: GoogleCreditStrip(data: data!),
                 ),
               ),
             ),

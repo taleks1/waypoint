@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../explore/services/google_top_places_service.dart';
+import '../../explore/widgets/live_place_preview.dart';
 
 import '../../explore/screens/explore_screen.dart';
 import '../../saved/screens/saved_places_screen.dart';
@@ -542,7 +543,7 @@ class _HomeScreenState extends State<HomeScreen> {
           style: TextStyle(color: darkTeal, fontSize: 12)),
         const SizedBox(height: 10),
         SizedBox(
-          height: 345,
+          height: 298,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: places.length,
@@ -582,20 +583,23 @@ class _HomeScreenState extends State<HomeScreen> {
                               Text(place.name, maxLines: 1, overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(fontSize: 11)),
                               if (place.rating != null)
-                                Text('★ ${place.rating!.toStringAsFixed(1)} · Google Maps',
+                                Text('★ ${place.rating!.toStringAsFixed(1)}',
                                   style: const TextStyle(fontSize: 11)),
-                              Expanded(
-                                child: ListView(
-                                  padding: const EdgeInsets.only(top: 4),
-                                  children: [
-                                    for (final credit in [...place.photoAuthors, ...place.attributions])
-                                      InkWell(
-                                        onTap: () => _openGoogleUrl(credit.url),
-                                        child: Text(credit.name, maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(fontSize: 10, decoration: TextDecoration.underline)),
-                                      ),
-                                  ],
+                              Flexible(
+                                child: SingleChildScrollView(
+                                  primary: false,
+                                  child: GoogleCreditStrip(data: {
+                                    'mapsUrl': place.mapsUrl,
+                                    'photoUrl': place.photoUrl,
+                                    'authors': [
+                                      for (final author in place.photoAuthors)
+                                        {'name': author.name, 'url': author.url},
+                                    ],
+                                    'credits': [
+                                      for (final credit in place.attributions)
+                                        {'name': credit.name, 'url': credit.url},
+                                    ],
+                                  }),
                                 ),
                               ),
                               TextButton(

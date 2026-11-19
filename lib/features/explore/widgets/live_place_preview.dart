@@ -147,61 +147,114 @@ class LivePlaceRating extends StatelessWidget {
   );
 }
 
-/// Keep all required source and author credits visible, using the card width
-/// instead of forcing names into a narrow thumbnail column.
+/// A compact, readable attribution strip. Keep distinct source links and
+/// complete author names; collapse only genuinely duplicate labels.
+class GoogleCreditStrip extends StatelessWidget {
+  const GoogleCreditStrip({super.key, required this.data,
+    this.includeGoogle = true, this.includePhoto = true,
+    this.includePlaceCredits = true});
+  final Map<String, dynamic> data;
+  final bool includeGoogle, includePhoto, includePlaceCredits;
+
+  static const style = TextStyle(fontSize: 12, color: Color(0xFF5E5E5E),
+    fontWeight: FontWeight.w400, fontStyle: FontStyle.normal,
+    letterSpacing: 0, height: 1.25);
+
+  static List<({String name, String url})> entries(
+    Map<String, dynamic> data, {
+    bool includeGoogle = true, bool includePhoto = true,
+    bool includePlaceCredits = true,
+  }) {
+    final items = <({String name, String url})>[];
+    void add(Object? name, Object? url) {
+      final label = name?.toString().trim() ?? '';
+      final link = url?.toString().trim() ?? '';
+      if (label.isEmpty) return;
+      if (items.any((item) => item.name == label &&
+          (item.url == link || link.isEmpty))) return;
+      if (link.isNotEmpty) {
+        items.removeWhere((item) => item.name == label && item.url.isEmpty);
+      }
+      items.add((name: label, url: link));
+    }
+    void addRaw(Object? raw) {
+      if (raw is! Map) return;
+      final links = (raw['links'] as List? ?? []).whereType<Map>();
+      for (final link in links) {
+        add(link['name'], link['url']);
+      }
+      add(raw['text'], raw['url']);
+      add(raw['name'], raw['url']);
+    }
+    if (includeGoogle) add('Google Maps', data['mapsUrl']);
+    if (includePhoto && (data['photoUrl']?.toString() ?? '').startsWith('https://')) {
+      addRaw(data['photoCredit']);
+      for (final author in (data['authors'] as List? ?? [])) {
+        addRaw(author);
+      }
+    }
+    if (includePlaceCredits) {
+      for (final credit in (data['credits'] as List? ?? [])) {
+        addRaw(credit);
+      }
+    }
+    return items;
+  }
+
+  Future<void> _open(String url) async {
+    final uri = Uri.tryParse(url);
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) return;
+    try {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      // Leave the content visible if a source cannot be opened.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final credits = entries(data, includeGoogle: includeGoogle,
+      includePhoto: includePhoto, includePlaceCredits: includePlaceCredits);
+    if (credits.isEmpty) return const SizedBox.shrink();
+    return ColoredBox(
+      color: const Color(0xFFF8FAFB),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        child: Wrap(spacing: 7, runSpacing: 3, children: [
+          for (final credit in credits)
+            InkWell(
+              onTap: credit.url.startsWith('https://')
+                  ? () => _open(credit.url) : null,
+              child: Text(credit.name,
+                softWrap: credit.name != 'Google Maps',
+                style: style.copyWith(
+                  decoration: credit.name != 'Google Maps' &&
+                    credit.url.startsWith('https://')
+                    ? TextDecoration.underline : TextDecoration.none)),
+            ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Live data credit footer, shared by itinerary, saved places and AI previews.
 class LivePlaceCredits extends StatelessWidget {
   const LivePlaceCredits({super.key, required this.details, this.photoDetails});
   final Future<Map<String, dynamic>?>? details;
   final Future<Map<String, dynamic>?>? photoDetails;
-  static const _style = TextStyle(fontSize: 12, color: Color(0xFF526570));
-
-  Future<void> _open(String? url) async {
-    final uri = Uri.tryParse(url ?? '');
-    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) return;
-    try { await launchUrl(uri, mode: LaunchMode.externalApplication); } catch (_) {}
-  }
-
-  Widget _credit(String name, [String? url]) => InkWell(
-    onTap: url == null || url.isEmpty ? null : () => _open(url),
-    child: Text(name, style: _style.copyWith(
-      decoration: url == null || url.isEmpty ? null : TextDecoration.underline)),
-  );
-
-  List<Widget> _credits(Object? value) {
-    if (value is! Map) return [];
-    final label = value['text']?.toString() ?? '';
-    return [
-      if (label.isNotEmpty) _credit(label),
-      for (final link in (value['links'] as List? ?? []))
-        if (link is Map) _credit(link['name']?.toString() ?? 'Source', link['url']?.toString()),
-    ];
-  }
 
   @override
   Widget build(BuildContext context) => FutureBuilder<Map<String, dynamic>?>(
-    future: details, builder: (context, snapshot) {
+    future: details,
+    builder: (context, snapshot) {
       final base = snapshot.data;
       if (base == null) return const SizedBox.shrink();
       return FutureBuilder<Map<String, dynamic>?>(
         future: photoDetails,
-        builder: (context, photoSnapshot) => _buildCredits(photoSnapshot.data ?? base),
+        builder: (context, photoSnapshot) =>
+            GoogleCreditStrip(data: {...base, ...?photoSnapshot.data}),
       );
     },
   );
-
-  Widget _buildCredits(Map<String, dynamic> data) {
-      final hasPhoto = (data['photoUrl']?.toString() ?? '').startsWith('https://');
-      return Padding(padding: const EdgeInsets.only(top: 5),
-        child: Wrap(spacing: 8, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            _credit('Google Maps', data['mapsUrl']?.toString()),
-            if (hasPhoto) ...[
-              ..._credits(data['photoCredit']),
-              for (final author in (data['authors'] as List? ?? []))
-                if (author is Map) _credit(author['name']?.toString() ?? 'Photo contributor',
-                  author['url']?.toString()),
-            ],
-            for (final credit in (data['credits'] as List? ?? [])) ..._credits(credit),
-          ]));
-  }
 }

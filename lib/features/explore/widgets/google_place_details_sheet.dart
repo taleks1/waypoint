@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../services/native_google_places_service.dart';
+import 'live_place_preview.dart';
 
 const _teal = Color(0xFF087E8B);
 const _dark = Color(0xFF16425B);
@@ -63,18 +64,6 @@ class _GooglePlaceDetailsState extends State<_GooglePlaceDetails> {
     if (widget.googleId != null) 'query_place_id': widget.googleId!,
   }).toString();
 
-  List<Widget> _credit(Object? raw) {
-    if (raw is! Map) return [];
-    final text = raw['text']?.toString() ?? '';
-    return [
-      if (text.isNotEmpty) Text(text, style: const TextStyle(fontSize: 12)),
-      for (final link in (raw['links'] as List? ?? []))
-        if (link is Map)
-          TextButton(onPressed: () => _open(link['url']?.toString()),
-            child: Text(link['name']?.toString() ?? 'Source')),
-    ];
-  }
-
   @override
   Widget build(BuildContext context) => SafeArea(top: false, child: FractionallySizedBox(
     heightFactor: .85,
@@ -97,22 +86,13 @@ class _GooglePlaceDetailsState extends State<_GooglePlaceDetails> {
                 ? 'Google details are unavailable or the daily quota has been reached. Your original place remains available.'
                 : 'No confidently matching Google place was found. Your original place remains available.'),
           if (data != null) ...[
-            const Text('Google Maps', style: TextStyle(color: Color(0xFF5E5E5E), fontSize: 12, fontWeight: FontWeight.w400)),
-            const SizedBox(height: 8),
             if (photo != null && photo.startsWith('https://')) ...[
               ClipRRect(borderRadius: BorderRadius.circular(16), child: Image.network(photo,
                 height: 220, width: double.infinity, fit: BoxFit.cover,
                 errorBuilder: (_, _, _) => const SizedBox.shrink())),
-              ..._credit(data['photoCredit']),
-              for (final author in (data['authors'] as List? ?? []))
-                if (author is Map)
-                  ListTile(contentPadding: EdgeInsets.zero, dense: true,
-                    leading: (author['avatar']?.toString() ?? '').startsWith('https://')
-                        ? CircleAvatar(backgroundImage: NetworkImage(author['avatar'].toString()))
-                        : const Icon(Icons.person_outline),
-                    title: Text(author['name']?.toString() ?? 'Photo contributor'),
-                    onTap: () => _open(author['url']?.toString())),
             ],
+            GoogleCreditStrip(data: data),
+            const SizedBox(height: 6),
             if (rating != null) Row(children: [
               const Icon(Icons.star_rounded, color: Colors.amber),
               const SizedBox(width: 5),
@@ -130,7 +110,6 @@ class _GooglePlaceDetailsState extends State<_GooglePlaceDetails> {
               for (final hour in hours) Padding(padding: const EdgeInsets.only(bottom: 5), child: Text(hour)),
               const Text('Holiday or special hours may differ.', style: TextStyle(fontSize: 12)),
             ],
-            for (final credit in (data['credits'] as List? ?? [])) ..._credit(credit),
           ],
           const SizedBox(height: 12),
           OutlinedButton.icon(onPressed: () => _open(data?['mapsUrl']?.toString() ?? _fallback),

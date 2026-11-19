@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import 'google_place_details_sheet.dart';
+import 'live_place_preview.dart';
 
 /// Live Google results only. The add callback must save independent data.
 class GoogleExploreCard extends StatefulWidget {
@@ -32,28 +32,6 @@ class _GoogleExploreCardState extends State<GoogleExploreCard> {
   void initState() {
     super.initState();
     _photo = widget.loadPhoto();
-  }
-
-  Future<void> _open(String? link) async {
-    final uri = Uri.tryParse(link ?? '');
-    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) return;
-    try {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } catch (_) {
-      // Keep the user in Explore if a source link cannot open.
-    }
-  }
-
-  List<Widget> _credits(Object? raw) {
-    if (raw is! Map) return [];
-    final text = raw['text']?.toString() ?? '';
-    return [
-      if (text.isNotEmpty) Text(text, style: const TextStyle(fontSize: 12)),
-      for (final link in (raw['links'] as List? ?? []))
-        if (link is Map) InkWell(onTap: () => _open(link['url']?.toString()),
-          child: Text(link['name']?.toString() ?? 'Source',
-            style: const TextStyle(fontSize: 12, color: _teal, decoration: TextDecoration.underline))),
-    ];
   }
 
   void _details() {
@@ -104,16 +82,8 @@ class _GoogleExploreCardState extends State<GoogleExploreCard> {
                         errorBuilder: (_, _, _) => _placeholder(false))
                     : _placeholder(snapshot.connectionState == ConnectionState.waiting),
               )),
-              if (url.startsWith('https://'))
-                Padding(padding: const EdgeInsets.fromLTRB(14, 5, 14, 0), child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    ..._credits(data?['photoCredit']),
-                    for (final author in (data?['authors'] as List? ?? []))
-                      if (author is Map) InkWell(onTap: () => _open(author['url']?.toString()),
-                        child: Text(author['name']?.toString() ?? 'Photo contributor',
-                          style: const TextStyle(fontSize: 12, decoration: TextDecoration.underline))),
-                  ],
-                )),
+              GoogleCreditStrip(data: {...p, ...?data},
+                includeGoogle: false),
             ]);
           },
         ),
@@ -176,7 +146,6 @@ class _GoogleExploreCardState extends State<GoogleExploreCard> {
                 Expanded(child: Text(hours.first, style: const TextStyle(color: _teal))),
               ])),
             ],
-            for (final credit in (p['credits'] as List? ?? [])) ..._credits(credit),
             if (!widget.compact) ...[
               const SizedBox(height: 8),
               _footer(),
