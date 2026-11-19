@@ -31,6 +31,12 @@ void main() {
 
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
     expect(app.title, 'Waypoint');
+    expect(app.theme!.textTheme.bodyMedium!.fontFamily, 'Plus Jakarta Sans');
+    expect(app.theme!.textTheme.titleLarge!.fontFamily, 'Plus Jakarta Sans');
+    expect(app.theme!.dialogTheme.titleTextStyle!.fontFamily,
+        'Plus Jakarta Sans');
+    expect(app.theme!.navigationBarTheme.labelTextStyle!.resolve({})!.fontFamily,
+        'Plus Jakarta Sans');
     expect(tester.takeException(), isNull);
   });
 

@@ -2,6 +2,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'firebase_options.dart';
 import 'shared/widgets/waypoint_form_style.dart';
@@ -9,6 +10,10 @@ import 'features/splash/screens/welcome_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  LicenseRegistry.addLicense(() async* {
+    final license = await rootBundle.loadString('assets/fonts/OFL.txt');
+    yield LicenseEntryWithLineBreaks(['Plus Jakarta Sans'], license);
+  });
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   // Configure attestation only on the supported mobile platforms.
   // Debug tokens must be registered in the Firebase console and kept private.
@@ -34,6 +39,7 @@ Future<void> main() async {
 class WaypointApp extends StatelessWidget {
   const WaypointApp({super.key});
 
+  static const fontFamily = 'Plus Jakarta Sans';
   static const Color teal = Color(0xFF087E8B);
   static const Color darkTeal = Color(0xFF16425B);
   static const Color cream = Color(0xFFF8FAFB);
@@ -53,7 +59,7 @@ class WaypointApp extends StatelessWidget {
         useMaterial3: true,
         colorScheme: colorScheme,
         scaffoldBackgroundColor: cream,
-        fontFamily: 'Roboto',
+        fontFamily: fontFamily,
         appBarTheme: const AppBarTheme(
           backgroundColor: cream,
           foregroundColor: darkTeal,
@@ -73,9 +79,11 @@ class WaypointApp extends StatelessWidget {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(24)),
           titleTextStyle: const TextStyle(
+            fontFamily: fontFamily,
             color: darkTeal, fontSize: 21,
             fontWeight: FontWeight.w800, height: 1.2),
           contentTextStyle: const TextStyle(
+            fontFamily: fontFamily,
             color: Color(0xFF61717D), fontSize: 14, height: 1.5),
         ),
         cardTheme: CardThemeData(
@@ -119,6 +127,7 @@ class WaypointApp extends StatelessWidget {
           indicatorColor: teal.withValues(alpha: 0.12),
           labelTextStyle: WidgetStateProperty.resolveWith((states) {
             return TextStyle(
+              fontFamily: fontFamily,
               color: states.contains(WidgetState.selected)
                   ? teal
                   : const Color(0xFF527487),
