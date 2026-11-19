@@ -323,7 +323,7 @@ class MainActivity : FlutterActivity() {
                         it.businessStatus?.name != "CLOSED_PERMANENTLY"
                 }.distinctBy { it.id }.take(15).map { place ->
                     val id = place.id!!
-                    val photo = place.photoMetadatas?.firstOrNull()
+                    val photo = selectPhoto(place.photoMetadatas)
                     if (photo != null) searchPhotosBySession[session]?.put(id, photo)
                     mapOf("id" to id, "name" to place.displayName,
                         "latitude" to place.location!!.latitude, "longitude" to place.location!!.longitude,
@@ -344,8 +344,27 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    // Rank metadata only: no extra photo requests or image downloads.
+    // Prefer a useful landscape crop at card resolution; keep provider order
+    // as a tie-breaker and tolerate photos whose dimensions are not supplied.
+    private fun selectPhoto(photos: List<PhotoMetadata>?): PhotoMetadata? {
+        return photos?.maxByOrNull { photo ->
+            val width = photo.width.toDouble()
+            val height = photo.height.toDouble()
+            if (width <= 0 || height <= 0) 0.0
+            else {
+                val usableWidth = minOf(width, height * 1.65)
+                val resolution = minOf(usableWidth / 1200.0, 1.0)
+                val ratio = width / height
+                val crop = minOf(ratio / 1.65, 1.65 / ratio)
+                resolution * 5.0 + crop * 3.0 +
+                    if (ratio >= 1.15) 1.0 else 0.0
+            }
+        }
+    }
+
     private fun fetchSearchPhoto(photo: PhotoMetadata, result: MethodChannel.Result) {
-        val request = FetchResolvedPhotoUriRequest.builder(photo).setMaxWidth(640).setMaxHeight(480).build()
+        val request = FetchResolvedPhotoUriRequest.builder(photo).setMaxWidth(960).setMaxHeight(720).build()
         placesClient().fetchResolvedPhotoUri(request).addOnSuccessListener { image ->
             result.success(mapOf(
                 "photoUrl" to image.uri.toString(),
@@ -400,13 +419,13 @@ class MainActivity : FlutterActivity() {
             }
         }
         fun show(place: Place) {
-            val photo = place.photoMetadatas?.firstOrNull()
+            val photo = selectPhoto(place.photoMetadatas)
             if (photo == null) {
                 result.success(null)
                 return
             }
             val request = FetchResolvedPhotoUriRequest.builder(photo)
-                .setMaxWidth(640).setMaxHeight(480).build()
+                .setMaxWidth(1600).setMaxHeight(1200).build()
             sdk.fetchResolvedPhotoUri(request).addOnSuccessListener { image ->
                 result.success(mapOf(
                     "photoUrl" to image.uri.toString(),
@@ -475,7 +494,7 @@ class MainActivity : FlutterActivity() {
             "mapsUrl" to place.googleMapsUri?.toString(),
             "credits" to (place.attributions ?: emptyList<String>()).map { credits(it) }
         )
-        val photo = place.photoMetadatas?.firstOrNull()
+        val photo = selectPhoto(place.photoMetadatas)
         if (photo == null) {
             result.success(data)
         } else if (deferPhoto) {
@@ -485,7 +504,7 @@ class MainActivity : FlutterActivity() {
             data["photoToken"] = token
             result.success(data)
         } else {
-            val request = FetchResolvedPhotoUriRequest.builder(photo).setMaxWidth(640).setMaxHeight(480).build()
+            val request = FetchResolvedPhotoUriRequest.builder(photo).setMaxWidth(960).setMaxHeight(720).build()
             sdk.fetchResolvedPhotoUri(request).addOnSuccessListener { image ->
                 data["photoUrl"] = image.uri.toString()
                 data["photoCredit"] = credits(photo.attributions)
