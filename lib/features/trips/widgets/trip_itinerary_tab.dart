@@ -1169,8 +1169,8 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                         FloatingActionButton(
                           heroTag: null,
                           tooltip: 'Map and route optimization',
-                          backgroundColor: const Color(0xFF007C9C),
-                          foregroundColor: Colors.white,
+                          backgroundColor: Colors.blue.shade100,
+                          foregroundColor: Colors.blue.shade900,
                           shape: const CircleBorder(),
                           onPressed: _openRouteMap,
                           child: const Icon(Icons.map_outlined),
@@ -1180,8 +1180,8 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                           FloatingActionButton.small(
                             heroTag: null,
                             tooltip: 'AI Trip Assistant',
-                            backgroundColor: const Color(0xFF7C3AED),
-                            foregroundColor: Colors.white,
+                            backgroundColor: Colors.deepPurple.shade100,
+                            foregroundColor: Colors.deepPurple.shade900,
                             shape: const CircleBorder(),
                             onPressed: _openAiAssistant,
                             child: const Icon(Icons.auto_awesome_rounded, size: 20),
@@ -1192,8 +1192,8 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                           FloatingActionButton.small(
                             heroTag: null,
                             tooltip: 'Add activity',
-                            backgroundColor: const Color(0xFFE64D76),
-                            foregroundColor: Colors.white,
+                            backgroundColor: Colors.pink.shade100,
+                            foregroundColor: Colors.pink.shade900,
                             shape: const CircleBorder(),
                             onPressed: _openPlanner,
                             child: const Icon(Icons.add_rounded, size: 21),

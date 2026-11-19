@@ -33,22 +33,23 @@ class _TripRouteMapState extends State<TripRouteMap> {
   static const Color cream = Color(0xFFF0F7FA);
 
   // Keep each day's color consistent between the pins and day selector.
-  static const _dayColors = <Color>[
-    Color(0xFFEC407A), // pink
-    Color(0xFFF5C518), // yellow
-    Color(0xFF00A896), // turquoise
-    Color(0xFF8B5CF6), // violet
-    Color(0xFFF97316), // orange
-    Color(0xFF2563EB), // blue
-    Color(0xFF65A30D), // green
-    Color(0xFFDC2626), // red
-    Color(0xFF0891B2), // cyan
-    Color(0xFFA21CAF), // magenta
-    Color(0xFF92400E), // brown
-    Color(0xFF475569), // slate
+  static const _dayColors = <MaterialColor>[
+    Colors.pink,
+    Colors.yellow,
+    Colors.teal,
+    Colors.deepPurple,
+    Colors.orange,
+    Colors.blue,
+    Colors.lightGreen,
+    Colors.red,
+    Colors.cyan,
+    Colors.purple,
+    Colors.brown,
+    Colors.blueGrey,
   ];
 
-  Color _dayColor(int day) => _dayColors[(day - 1) % _dayColors.length];
+  MaterialColor _dayColor(int day) =>
+      _dayColors[(day - 1) % _dayColors.length];
 
   final RouteService _routeService = RouteService();
   final Map<String, Future<CalculatedRoute>> _timelineRoutes = {};
@@ -617,7 +618,15 @@ class _TripRouteMapState extends State<TripRouteMap> {
             return Padding(
               padding: const EdgeInsets.only(right: 8),
               child: ChoiceChip(
-                avatar: Icon(Icons.circle, color: _dayColor(day), size: 14),
+                avatar: Container(
+                  width: 14,
+                  height: 14,
+                  decoration: BoxDecoration(
+                    color: _dayColor(day).shade100,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: _dayColor(day).shade600),
+                  ),
+                ),
                 label: Text('Day $day'),
                 selected: _selectedDay == day,
                 showCheckmark: false,
@@ -1454,7 +1463,7 @@ class _TripRouteMapState extends State<TripRouteMap> {
 class _TripPlacePinPainter extends CustomPainter {
   const _TripPlacePinPainter(this.color);
 
-  final Color color;
+  final MaterialColor color;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1466,17 +1475,17 @@ class _TripPlacePinPainter extends CustomPainter {
       ..cubicTo(29, 2, size.width - 2, 8, size.width - 2, 18)
       ..cubicTo(size.width - 2, 27, 23, 39, center.dx, size.height - 2)
       ..close();
-    canvas.drawShadow(pin, Colors.black54, 3, false);
-    canvas.drawPath(pin, Paint()..color = color);
+    canvas.drawShadow(pin, Colors.black26, 2, false);
+    canvas.drawPath(pin, Paint()..color = color.shade100);
     canvas.drawPath(
       pin,
       Paint()
-        ..color = Colors.white
+        ..color = color.shade600
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.5
+        ..strokeWidth = 1.8
         ..strokeJoin = StrokeJoin.round,
     );
-    canvas.drawCircle(center, 6, Paint()..color = Colors.white);
+    canvas.drawCircle(center, 6, Paint()..color = color.shade600);
   }
 
   @override
