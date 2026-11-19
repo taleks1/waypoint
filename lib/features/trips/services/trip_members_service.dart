@@ -28,7 +28,7 @@ class TripMember {
       uid != null && (accountUid == uid || (isOwner && id == uid));
   String labelFor(String? uid) =>
       '$name${isCurrentUser(uid) ? ' (You)' : isOwner ? ' (Owner)' : ''}'
-      '${isActive ? '' : ' (Former tripmate)'}';
+      '${isActive ? '' : accountUid == null ? ' (Historical participant)' : ' (Former tripmate)'}';
   String get initial => name.isEmpty ? '?' : name.substring(0, 1).toUpperCase();
 
   Map<String, dynamic> toMap() => {
@@ -69,6 +69,8 @@ List<TripMember> buildTripMembers(
       TripMember(id: ownerId, name: ownerName, email: ownerEmail.isEmpty ? null : ownerEmail,
           isOwner: true, accountUid: ownerId),
   ];
+  // Read old manual records only so historical expense IDs remain valid.
+  // They cannot participate in new expenses unless linked to an actual tripmate.
   final manual = data['budgetMembers'];
   if (manual is List) {
     for (final item in manual) {
@@ -77,7 +79,7 @@ List<TripMember> buildTripMembers(
       final email = clean(item['email']);
       if (id.isEmpty || members.any((member) => member.matchesId(id))) continue;
       members.add(TripMember(id: id, name: display(item['name'], email, 'Tripmate'),
-          email: email.isEmpty ? null : email));
+          email: email.isEmpty ? null : email, isActive: false));
     }
   }
   final active = data['collaborators'] as Map? ?? {};
@@ -137,38 +139,5 @@ class TripMembersService {
     final user = _auth.currentUser;
     return buildTripMembers(data, currentUid: user?.uid,
         currentName: user?.displayName, currentEmail: user?.email);
-  }
-
-  Future<void> addMember({
-    required String tripId,
-    required String name,
-  }) async {
-    final currentUser = _auth.currentUser;
-    if (currentUser == null) throw StateError('Sign in first.');
-
-    final trimmedName = name.trim();
-    if (trimmedName.isEmpty) {
-      throw ArgumentError('Enter a name for this participant.');
-    }
-
-    final tripRef = _db.collection('trips').doc(tripId);
-    final member = TripMember(
-      id: _db.collection('_ids').doc().id,
-      name: trimmedName,
-    );
-    await _db.runTransaction((transaction) async {
-      final data = (await transaction.get(tripRef)).data();
-      if (data == null || data['userId'] != currentUser.uid) {
-        throw StateError('Only the trip owner can manage these members.');
-      }
-      if (fromTripData(data).any(
-        (existing) => existing.name.trim().toLowerCase() == trimmedName.toLowerCase(),
-      )) {
-        throw StateError('A participant with this name is already on this trip. Use a distinct name.');
-      }
-      transaction.update(tripRef, {
-        'budgetMembers': FieldValue.arrayUnion([member.toMap()]),
-      });
-    });
   }
 }

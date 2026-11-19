@@ -28,10 +28,10 @@ write using getAfter. The recipient cannot read the private trip before
 acceptance. Pending invitations can be cancelled; the owner can change or
 revoke a collaborator's permissions. Historical budget entries are retained
 after revocation. Invitations are in-app only; the account email identifies the recipient.
-Budget-only participants require only a name and do not grant trip access.
-Legacy email-linked expense records remain readable; new name-only participants
-are not automatically linked to future accepted tripmates. Payment reminders
-are in-app indicators only.
+New expense participants must be accepted tripmates (or the owner).
+Legacy manually added records are retained for historical expense IDs and
+balances, but are inactive unless linked to an accepted tripmate. Payment
+reminders are in-app indicators only.
 
 Expense access is independent of trip access: owner only, read for tripmates,
 or edit for allowed editors. Trip metadata, including personal budget targets
