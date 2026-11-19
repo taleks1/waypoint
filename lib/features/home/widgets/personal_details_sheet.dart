@@ -109,8 +109,9 @@ class _PersonalDetailsSheetState extends State<PersonalDetailsSheet> {
     setState(() => _saving = true);
     try {
       await widget.onSave?.call(result);
-      if (mounted && ModalRoute.of(context)?.isCurrent == true)
+      if (mounted && ModalRoute.of(context)?.isCurrent == true) {
         Navigator.pop(context, result);
+      }
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

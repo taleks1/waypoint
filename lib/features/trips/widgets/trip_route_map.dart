@@ -918,8 +918,9 @@ class _TripRouteMapState extends State<TripRouteMap> {
             return '${tripTravelDuration(leg.durationSeconds)} · ${tripTravelDistance(leg.distanceMeters)}';
           }
           if (!canCalculate) return 'Open directions';
-          if (snapshot.hasError || route != null)
+          if (snapshot.hasError || route != null) {
             return 'Route unavailable · Tap to retry';
+          }
           return 'Calculating ${modes[index].label.toLowerCase()} route…';
         }
 
@@ -1017,8 +1018,9 @@ class _TripRouteMapState extends State<TripRouteMap> {
     LatLng? origin,
     List<QueryDocumentSnapshot<Map<String, dynamic>>> expenses,
   ) {
-    if (activities.isEmpty)
+    if (activities.isEmpty) {
       return [const Text('No places added for this day yet.')];
+    }
     if (_selectedDay != null) {
       return [
         _dayTimeline(

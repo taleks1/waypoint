@@ -215,8 +215,9 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
       );
       await _refresh();
     } catch (error) {
-      if (mounted)
+      if (mounted) {
         setState(() => _error = TripCollaborationService.errorMessage(error));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -240,11 +241,12 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
         );
       }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(
           () => _error =
               'Invitation created. Open your email app to notify your friend.',
         );
+      }
     }
   }
 
@@ -287,8 +289,9 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
       debugPrint(
         'Trip invitation failed: ${error is FirebaseException ? error.code : error.runtimeType}',
       );
-      if (mounted)
+      if (mounted) {
         setState(() => _error = TripCollaborationService.errorMessage(error));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

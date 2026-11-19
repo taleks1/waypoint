@@ -23,7 +23,6 @@ import '../widgets/destination_search_field.dart';
 import '../widgets/destination_cover.dart';
 import '../widgets/trip_creation_calendar.dart';
 import '../widgets/trip_currency_picker.dart';
-import '../widgets/trip_planning_illustration.dart';
 import '../widgets/trip_pace_selector.dart';
 import 'trip_details_screen.dart';
 
@@ -732,8 +731,9 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
         if ((_destinations.length <= 1
                 ? _selectedPlaces.length
                 : _citySelected(_recommendationCity).length) >=
-            cap)
+            cap) {
           break;
+        }
         _selectedPlaces[place.id] = place;
       }
     });
@@ -1746,8 +1746,9 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
         setState(() => _cityDays = days);
       }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         _showMessage('Could not get AI days. Adjust your allocation manually.');
+      }
     } finally {
       if (mounted) setState(() => _allocating = false);
     }

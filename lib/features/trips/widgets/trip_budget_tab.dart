@@ -697,8 +697,9 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
 
   bool _matchesFilters(Map<String, dynamic> data, List<TripMember> members) {
     if (_categoryFilter != null &&
-        (data['category'] ?? 'Other') != _categoryFilter)
+        (data['category'] ?? 'Other') != _categoryFilter) {
       return false;
+    }
     if (_payerFilter != null) {
       final payer = canonicalTripMemberId(
         members,
@@ -855,8 +856,9 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                       lastDate: last,
                       initialDateRange: validInitial,
                     );
-                    if (selected != null && context.mounted)
+                    if (selected != null && context.mounted) {
                       update(() => range = selected);
+                    }
                   },
                 ),
                 const SizedBox(height: 10),
@@ -2402,8 +2404,9 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
           return const Center(child: CircularProgressIndicator());
         }
         final visibleTrip = tripSnapshot.data?.data();
-        if (visibleTrip == null)
+        if (visibleTrip == null) {
           return const Center(child: Text('Trip unavailable.'));
+        }
         final liveTrip = Trip.fromMap(widget.trip.id, visibleTrip);
         _liveTrip = liveTrip;
         if (!liveTrip.canReadExpenses) {
@@ -2604,8 +2607,9 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                                         context,
                                         _currency,
                                       );
-                                      if (code != null && mounted)
+                                      if (code != null && mounted) {
                                         await _changeCurrency(code);
+                                      }
                                     },
                                     onEditTarget: _currentTrip.canEditExpenses
                                         ? () => _editBudget(budget)
@@ -2827,8 +2831,9 @@ class _TripBudgetTabState extends State<TripBudgetTab> {
                                             ),
                                           ],
                                           onChanged: (value) {
-                                            if (value != null)
+                                            if (value != null) {
                                               setState(() => _sort = value);
+                                            }
                                           },
                                         ),
                                       ],

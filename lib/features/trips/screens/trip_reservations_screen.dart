@@ -226,8 +226,9 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
       if (await launchUrl(
         Uri.parse(value),
         mode: LaunchMode.externalApplication,
-      ))
+      )) {
         return;
+      }
     } catch (_) {
       // Report unavailable links below.
     }
@@ -559,14 +560,16 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
             : StreamBuilder<List<TripReservation>>(
                 stream: _bookings,
                 builder: (context, snapshot) {
-                  if (snapshot.hasError)
+                  if (snapshot.hasError) {
                     return const Center(
                       child: Text('Could not load reservations.'),
                     );
-                  if (!snapshot.hasData)
+                  }
+                  if (!snapshot.hasData) {
                     return const Center(
                       child: CircularProgressIndicator(color: _teal),
                     );
+                  }
                   final bookings = snapshot.data!;
                   Widget list(
                     List<QueryDocumentSnapshot<Map<String, dynamic>>> expenses,
@@ -722,8 +725,9 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
                           ),
                     ],
                   );
-                  if (widget.options || !trip.canReadExpenses)
+                  if (widget.options || !trip.canReadExpenses) {
                     return list([], false, false);
+                  }
                   return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                     stream: _expenses,
                     builder: (context, costs) => list(
@@ -786,8 +790,9 @@ class IntercityTransferCard extends StatelessWidget {
       if (await launchUrl(
         leg.directions(driving: driving),
         mode: LaunchMode.externalApplication,
-      ))
+      )) {
         return;
+      }
     } catch (_) {
       // A failed external launch is reported below.
     }
@@ -1099,11 +1104,12 @@ class _ItineraryIntercityTransferState
   Widget build(BuildContext context) => StreamBuilder<List<TripReservation>>(
     stream: _bookings,
     builder: (context, snapshot) {
-      if (snapshot.hasError)
+      if (snapshot.hasError) {
         return const Text(
           'Could not load transport reservations.',
           style: TextStyle(color: _muted),
         );
+      }
       if (!snapshot.hasData) return const LinearProgressIndicator();
       return IntercityTransferCard(
         trip: widget.trip,
@@ -1359,17 +1365,20 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
         if (result.title.isNotEmpty) _title.text = result.title;
         if (result.provider.isNotEmpty) _provider.text = result.provider;
         if (_type == ReservationType.flight) {
-          if (result.flightNumber.isNotEmpty)
+          if (result.flightNumber.isNotEmpty) {
             _flightNumber.text = result.flightNumber;
+          }
           if (result.departureAirport.isNotEmpty) {
-            if (_departureAirport.text != result.departureAirport)
+            if (_departureAirport.text != result.departureAirport) {
               _departureTerminal.clear();
+            }
             _departureAirport.text = result.departureAirport;
             if (!_intercity) _from.text = result.departureAirport;
           }
           if (result.arrivalAirport.isNotEmpty) {
-            if (_arrivalAirport.text != result.arrivalAirport)
+            if (_arrivalAirport.text != result.arrivalAirport) {
               _arrivalTerminal.clear();
+            }
             _arrivalAirport.text = result.arrivalAirport;
             if (!_intercity) _to.text = result.arrivalAirport;
           }
@@ -1521,8 +1530,9 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
     if (_saving ||
         _importing ||
         (_converting && !_confirmed) ||
-        !_form.currentState!.validate())
+        !_form.currentState!.validate()) {
       return;
+    }
     if (_quick &&
         _type == ReservationType.flight &&
         !_intercity &&
@@ -1671,8 +1681,9 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
         final text = value?.trim() ?? '';
         if (isRequired && text.isEmpty) return 'Required';
         if (text.length > max) return 'Enter at most $max characters';
-        if (url && !TripReservation.validUrl(text))
+        if (url && !TripReservation.validUrl(text)) {
           return 'Enter a valid web link';
+        }
         return null;
       },
     ),

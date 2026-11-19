@@ -265,8 +265,9 @@ class _AiReplanningScreenState extends State<AiReplanningScreen> {
 
   Future<void> _apply() async {
     final preview = _preview;
-    if (preview == null || _busy || !preview.order.hasChanges(preview.before))
+    if (preview == null || _busy || !preview.order.hasChanges(preview.before)) {
       return;
+    }
     setState(() {
       _applying = true;
       _error = null;
@@ -722,8 +723,9 @@ class _AiReplanningScreenState extends State<AiReplanningScreen> {
     return PopScope(
       canPop: !_applying && preview == null && _suggestions == null,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && !_applying && (preview != null || _suggestions != null))
+        if (!didPop && !_applying && (preview != null || _suggestions != null)) {
           _discard();
+        }
       },
       child: Scaffold(
         backgroundColor: background,

@@ -372,8 +372,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final request = ++_placesRequest;
     final previousSession = _googleSession;
     _googleSession = null;
-    if (previousSession != null)
+    if (previousSession != null) {
       await _googleService.releaseSearch(previousSession);
+    }
     if (!mounted || request != _placesRequest) return;
     final countryCode =
         _selectedDestination?.countryCode ?? widget.trip?.countryCode;
