@@ -20,6 +20,7 @@ import '../services/ai_itinerary_service.dart';
 import '../services/smart_itinerary_service.dart';
 import '../services/trip_service.dart';
 import '../widgets/destination_search_field.dart';
+import '../widgets/destination_cover.dart';
 import '../widgets/trip_creation_calendar.dart';
 import '../widgets/trip_currency_picker.dart';
 import '../widgets/trip_planning_illustration.dart';
@@ -182,32 +183,6 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
       'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
     ];
     return '${months[date.month - 1]} ${date.day}';
-  }
-
-  String? _cityPhoto(String city) {
-    final value = city.toLowerCase();
-    if (value.contains('rome')) {
-      return 'https://images.unsplash.com/photo-1552832230-c0197dd311b5?w=850';
-    }
-    if (value.contains('paris')) {
-      return 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?w=850';
-    }
-    if (value.contains('barcelona')) {
-      return 'https://images.unsplash.com/photo-1583422409516-2895a77efded?w=850';
-    }
-    if (value.contains('new york')) {
-      return 'https://images.unsplash.com/photo-1485871981521-5b1fd3805eee?w=850';
-    }
-    if (value.contains('santorini')) {
-      return 'https://images.unsplash.com/photo-1570077188670-e3a8d69ac5ff?w=850';
-    }
-    if (value.contains('tokyo')) {
-      return 'https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?w=850';
-    }
-    if (value.contains('london')) {
-      return 'https://images.unsplash.com/photo-1513635269975-59663e0ac1ad?w=850';
-    }
-    return null;
   }
 
   void _addDestination(Destination destination) {
@@ -926,21 +901,6 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
     );
   }
 
-  Widget _cityImage(String? url, {double height = 230}) {
-    return SizedBox(
-      height: height,
-      width: double.infinity,
-      child: url == null
-          ? Image.asset('assets/images/2.jpg', fit: BoxFit.cover)
-          : Image.network(
-              url,
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) =>
-                  Image.asset('assets/images/2.jpg', fit: BoxFit.cover),
-            ),
-    );
-  }
-
   void _moveCity(Destination destination, int offset) {
     final index = _destinations.indexOf(destination);
     final next = index + offset;
@@ -970,7 +930,8 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
             ),
             child: Stack(
               children: [
-                _cityImage(_cityPhoto(destination.city), height: 225),
+                SizedBox(height: 225, width: double.infinity,
+                  child: DestinationCover(destination: destination)),
                 Positioned(
                   right: 12,
                   top: 12,

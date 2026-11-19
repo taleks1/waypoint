@@ -15,6 +15,8 @@ import '../../trips/services/trip_payment_attention_service.dart';
 import '../../trips/services/trip_collaboration_service.dart';
 import '../../trips/widgets/trip_invitation_nav_icon.dart';
 import '../../trips/widgets/trip_preview_card.dart';
+import '../../trips/widgets/destination_cover.dart';
+import '../../trips/services/destination_search_service.dart';
 import 'profile_screen.dart';
 import '../services/profile_service.dart';
 import '../services/profile_push_service.dart';
@@ -42,33 +44,15 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<List<GoogleTopPlace>>? _popularPlaces;
 
   static const _destinations = [
-    (
-      'Santorini',
-      'Greece',
-      'https://images.unsplash.com/photo-1570077188670-e3a8d69ac5ff?w=700',
-    ),
-    (
-      'Barcelona',
-      'Spain',
-      'https://images.unsplash.com/photo-1583422409516-2895a77efded?w=700',
-    ),
-    (
-      'New York',
-      'United States',
-      'https://images.unsplash.com/photo-1485871981521-5b1fd3805eee?w=700',
-    ),
-    ('Paris', 'France',
-      'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?w=700'),
-    ('Rome', 'Italy',
-      'https://images.unsplash.com/photo-1552832230-c0197dd311b5?w=700'),
-    ('Tokyo', 'Japan',
-      'https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?w=700'),
-    ('London', 'United Kingdom',
-      'https://images.unsplash.com/photo-1513635269975-59663e0ac1ad?w=700'),
-    ('Amsterdam', 'Netherlands',
-      'https://images.unsplash.com/photo-1534351590666-13e3e30e4e24?w=700'),
-    ('Dubai', 'United Arab Emirates',
-      'https://images.unsplash.com/photo-1512453979798-5ea266f8880c?w=700'),
+    Destination(city: 'Santorini', country: 'Greece', countryCode: 'GR', latitude: 36.3932, longitude: 25.4615),
+    Destination(city: 'Barcelona', country: 'Spain', countryCode: 'ES', latitude: 41.3874, longitude: 2.1686),
+    Destination(city: 'New York', country: 'United States', countryCode: 'US', latitude: 40.7128, longitude: -74.0060),
+    Destination(city: 'Paris', country: 'France', countryCode: 'FR', latitude: 48.8566, longitude: 2.3522),
+    Destination(city: 'Rome', country: 'Italy', countryCode: 'IT', latitude: 41.9028, longitude: 12.4964),
+    Destination(city: 'Tokyo', country: 'Japan', countryCode: 'JP', latitude: 35.6762, longitude: 139.6503),
+    Destination(city: 'London', country: 'United Kingdom', countryCode: 'GB', latitude: 51.5072, longitude: -0.1276),
+    Destination(city: 'Amsterdam', country: 'Netherlands', countryCode: 'NL', latitude: 52.3676, longitude: 4.9041),
+    Destination(city: 'Dubai', country: 'United Arab Emirates', countryCode: 'AE', latitude: 25.2048, longitude: 55.2708),
   ];
 
   @override
@@ -388,7 +372,7 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            Image.asset('assets/images/2.jpg', fit: BoxFit.cover),
+            const ColoredBox(color: Color(0xFF087E8B)),
             const DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
@@ -659,18 +643,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Material(
                     color: darkTeal,
                     child: InkWell(
-                      onTap: () => _openDestination(destination.$1, trips),
-                      child: Stack(
+                      onTap: () => _openDestination(destination.city, trips),
+                      child: DestinationCover(
+                        destination: destination,
+                        foreground: Stack(
                         fit: StackFit.expand,
                         children: [
-                          Image.network(
-                            destination.$3,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => Image.asset(
-                              'assets/images/2.jpg',
-                              fit: BoxFit.cover,
-                            ),
-                          ),
                           const DecoratedBox(
                             decoration: BoxDecoration(
                               gradient: LinearGradient(
@@ -688,7 +666,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  destination.$1,
+                                  destination.city,
                                   style: const TextStyle(
                                     color: Colors.white,
                                     fontSize: 17,
@@ -697,7 +675,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                                 const SizedBox(height: 3),
                                 Text(
-                                  destination.$2,
+                                  destination.country,
                                   style: const TextStyle(
                                     color: Colors.white70,
                                     fontSize: 11,
@@ -707,6 +685,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ),
                         ],
+                        ),
                       ),
                     ),
                   ),

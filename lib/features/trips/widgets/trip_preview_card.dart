@@ -2,33 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/trip.dart';
 import 'trip_payment_reminder.dart';
-
-String? tripDestinationPhotoUrl(Trip trip) {
-  final destination = '${trip.city ?? ''} ${trip.destination}'.toLowerCase();
-
-  if (destination.contains('santorini')) {
-    return 'https://images.unsplash.com/photo-1570077188670-e3a8d69ac5ff?w=1000';
-  }
-  if (destination.contains('london')) {
-    return 'https://images.unsplash.com/photo-1513635269975-59663e0ac1ad?w=1200&fit=crop';
-  }
-  if (destination.contains('tokyo')) {
-    return 'https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?w=1200&fit=crop';
-  }
-  if (destination.contains('barcelona')) {
-    return 'https://images.unsplash.com/photo-1583422409516-2895a77efded?w=1000';
-  }
-  if (destination.contains('new york')) {
-    return 'https://images.unsplash.com/photo-1485871981521-5b1fd3805eee?w=1000';
-  }
-  if (destination.contains('rome') || destination.contains('roma')) {
-    return 'https://images.unsplash.com/photo-1552832230-c0197dd311b5?w=1000';
-  }
-  if (destination.contains('paris')) {
-    return 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?w=1000';
-  }
-  return null;
-}
+import 'destination_cover.dart';
 
 class TripPreviewCard extends StatelessWidget {
   const TripPreviewCard({
@@ -79,8 +53,6 @@ class TripPreviewCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final photoUrl = tripDestinationPhotoUrl(trip);
-
     return SizedBox(
       width: width,
       height: height,
@@ -90,19 +62,11 @@ class TripPreviewCard extends StatelessWidget {
           color: darkTeal,
           child: InkWell(
             onTap: onTap,
-            child: Stack(
+            child: DestinationCover(
+              destination: tripCoverDestination(trip),
+              foreground: Stack(
               fit: StackFit.expand,
               children: [
-                photoUrl == null
-                    ? Image.asset('assets/images/2.jpg', fit: BoxFit.cover)
-                    : Image.network(
-                        photoUrl,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => Image.asset(
-                          'assets/images/2.jpg',
-                          fit: BoxFit.cover,
-                        ),
-                      ),
                 const DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
@@ -257,6 +221,7 @@ class TripPreviewCard extends StatelessWidget {
                   ),
                 ),
               ],
+              ),
             ),
           ),
         ),

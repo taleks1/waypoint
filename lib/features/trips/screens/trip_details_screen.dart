@@ -18,7 +18,7 @@ import '../widgets/trip_budget_tab.dart';
 import '../widgets/trip_itinerary_tab.dart';
 import '../widgets/trip_route_map.dart';
 import '../widgets/trip_collaboration_sheet.dart';
-import '../widgets/trip_preview_card.dart';
+import '../widgets/destination_cover.dart';
 import '../widgets/trip_member_avatars.dart';
 import '../services/trip_member_profile_service.dart';
 import '../widgets/trip_payment_reminder.dart';
@@ -431,28 +431,13 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
   }
 
   Widget _tripHeader() {
-    final photo = tripDestinationPhotoUrl(trip);
-    return Stack(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
-          height: 148,
-          child: ColoredBox(
-            color: darkTeal,
-            child: photo == null
-                ? Image.asset('assets/images/2.jpg', fit: BoxFit.cover)
-                : Image.network(
-                    photo,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) =>
-                        Image.asset('assets/images/2.jpg', fit: BoxFit.cover),
-                  ),
-          ),
-        ),
+        SizedBox(height: 148,
+          child: DestinationCover(destination: tripCoverDestination(trip))),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 88, 16, 8),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
           child: Material(
             color: Colors.white,
             elevation: 0,
