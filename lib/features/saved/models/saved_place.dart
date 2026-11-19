@@ -24,6 +24,15 @@ class SavedPlace {
     this.description = '',
   });
 
+  /// Match the stored document ID or an explicit, stable Google Place ID.
+  bool matchesIdentity({required String placeId, String? googleId}) {
+    if (placeId.isNotEmpty && id == placeId) return true;
+    final stableId = googleId?.trim() ?? '';
+    if (stableId.isEmpty) return false;
+    return googlePlaceId == stableId || id == 'google_$stableId' ||
+        id == stableId;
+  }
+
   String get locationLabel {
     // Existing saved documents may have an address only inside description.
     final rawAddress = address.isNotEmpty ? address

@@ -5,6 +5,7 @@ import '../../explore/services/explore_place_service.dart';
 import '../../explore/widgets/live_place_preview.dart';
 import '../models/saved_place.dart';
 import '../services/saved_place_service.dart';
+import '../widgets/saved_heart_style.dart';
 
 class SavedPlacesScreen extends StatefulWidget {
   const SavedPlacesScreen({super.key});
@@ -189,7 +190,7 @@ class _SavedPlacesScreenState extends State<SavedPlacesScreen> {
                         tooltip: 'Remove from Saved',
                         onPressed: () => _remove(place),
                         icon: const Icon(Icons.favorite_rounded,
-                          size: 21, color: teal),
+                          size: 21, color: SavedHeartStyle.color),
                         visualDensity: VisualDensity.compact,
                       ),
                     ]),

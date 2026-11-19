@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../saved/widgets/saved_heart_style.dart';
 import 'google_place_details_sheet.dart';
 import 'live_place_preview.dart';
 
@@ -109,7 +110,7 @@ class _GoogleExploreCardState extends State<GoogleExploreCard> {
                         child: CircularProgressIndicator(strokeWidth: 2))
                     : Icon(widget.saved
                         ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                        color: widget.saved ? _teal : const Color(0xFF71838D)),
+                        color: SavedHeartStyle.color),
                 ),
             ]),
             Text(widget.category, style: const TextStyle(color: _teal, fontWeight: FontWeight.w600)),

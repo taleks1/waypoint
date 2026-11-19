@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../saved/models/saved_place.dart';
 import '../../saved/services/saved_place_service.dart';
+import '../../saved/widgets/saved_heart_style.dart';
 import '../../trips/models/trip.dart';
 import '../../trips/models/trip_city_schedule.dart';
 import '../../trips/services/itinerary_service.dart';
@@ -56,7 +59,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
   final DestinationSearchService _destinationService =
       DestinationSearchService();
   final SavedPlaceService _savedService = SavedPlaceService();
-  late final Stream<List<SavedPlace>> _savedPlacesStream;
+  StreamSubscription<List<SavedPlace>>? _savedSubscription;
+  List<SavedPlace> _savedPlaces = const [];
+  bool _savedReady = false;
+  final Set<String> _pendingSaves = {};
 
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
@@ -205,7 +211,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   @override
   void initState() {
     super.initState();
-    _savedPlacesStream = _savedService.getSavedPlaces();
+    _listenToSavedPlaces();
     _selectedCategory = widget.initialCategory;
     _selectedAttractionFilter = widget.initialFilter;
     _customCategories = widget.initialCustomCategories;
@@ -251,6 +257,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
   @override
   void didUpdateWidget(covariant ExploreScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!oldWidget.active && widget.active && !_savedReady) {
+      _listenToSavedPlaces();
+    }
     if (!oldWidget.active && widget.active && _pendingPlacesLoad) {
       _reloadSelectedPlaces();
     }
@@ -502,48 +511,75 @@ class _ExploreScreenState extends State<ExploreScreen> {
     }
   }
 
-  Future<void> _toggleSaved(ExplorePlace place) async {
-    try {
-      final imageUrl = await _placeService.getPlaceImage(place.id);
-
-      final savedPlace = SavedPlace(
-        id: place.id,
-        name: place.name,
-        city: _selectedDestination?.city ?? widget.trip?.city ?? '',
-        country: _selectedDestination?.country ?? widget.trip?.country ?? '',
-        address: place.address,
-        latitude: place.latitude,
-        longitude: place.longitude,
-        imageUrl: imageUrl ?? '',
-        description: [
-          place.category,
-          place.address,
-          place.description,
-        ].where((value) => value.isNotEmpty).join(' • '),
-      );
-
-      await _savedService.toggleSavedPlace(savedPlace);
-
+  void _listenToSavedPlaces() {
+    _savedSubscription?.cancel();
+    _savedSubscription = _savedService.getSavedPlaces().listen((places) {
       if (!mounted) return;
+      setState(() {
+        _savedPlaces = places;
+        _savedReady = true;
+      });
+    }, onError: (Object error) {
+      if (mounted) setState(() => _savedReady = false);
+    });
+  }
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('${place.name} updated in Saved Places.'),
-          backgroundColor: darkTeal,
-          duration: const Duration(seconds: 2),
-        ),
-      );
-    } catch (error) {
-      if (!mounted) return;
+  List<SavedPlace> _matchingSaved(String id, {String? googleId}) =>
+      _savedPlaces.where((place) => place.matchesIdentity(
+        placeId: id, googleId: googleId)).toList();
 
+  String _saveKey(String id, String? googleId) =>
+      googleId?.isNotEmpty == true ? 'google_$googleId' : id;
+
+  Future<void> _changeSaved(SavedPlace place) async {
+    if (!_savedReady) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not update saved place.')),
-      );
+        const SnackBar(content: Text('Saved Places is still loading. Try again.')));
+      return;
     }
+    final key = _saveKey(place.id, place.googlePlaceId);
+    if (!_pendingSaves.add(key)) return;
+    final existing = _matchingSaved(place.id, googleId: place.googlePlaceId);
+    final removing = existing.isNotEmpty;
+    try {
+      if (removing) {
+        await _savedService.removePlaces(existing.map((item) => item.id));
+      } else {
+        await _savedService.savePlace(place);
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
+        removing ? 'Removed from Saved Places.' : 'Added to Saved Places.')));
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not update Saved Places.')));
+      }
+    } finally {
+      _pendingSaves.remove(key);
+    }
+  }
+
+  Future<void> _toggleSaved(ExplorePlace place) async {
+    final savedPlace = SavedPlace(
+      id: place.id,
+      name: place.name,
+      city: _selectedDestination?.city ?? widget.trip?.city ?? '',
+      country: _selectedDestination?.country ?? widget.trip?.country ?? '',
+      address: place.address,
+      latitude: place.latitude,
+      longitude: place.longitude,
+      imageUrl: place.imageUrl,
+      googlePlaceId: place.googlePlaceId,
+      description: [place.category, place.address, place.description]
+        .where((value) => value.isNotEmpty).join(' • '),
+    );
+    await _changeSaved(savedPlace);
   }
 
   @override
   void dispose() {
+    _savedSubscription?.cancel();
     final session = _googleSession;
     if (session != null) { _googleService.releaseSearch(session); }
     _googlePhotos.clear();
@@ -709,13 +745,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   Widget _tripPlaceCarousel({List<ExplorePlace>? backupPlaces}) {
     final google = _googlePlaces.isNotEmpty;
     final places = backupPlaces ?? _places;
-    return StreamBuilder<List<SavedPlace>>(
-      stream: _savedPlacesStream,
-      builder: (context, savedSnapshot) {
-        final savedIds = {
-          for (final place in savedSnapshot.data ?? <SavedPlace>[]) place.id,
-        };
-        return LayoutBuilder(builder: (context, constraints) {
+    return LayoutBuilder(builder: (context, constraints) {
       final width = (constraints.maxWidth * .72).clamp(220.0, 290.0).toDouble();
       final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
       final height = 330.0 + (scale > 1 ? (scale - 1) * 160 : 0);
@@ -742,18 +772,18 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 onAdd: widget.trip == null || widget.trip!.canEdit
                   ? () => _addGooglePlace(place) : null,
                 onSave: () => _toggleGoogleSaved(place),
-                saved: savedIds.contains('google_${place['id']}'),
+                saved: _matchingSaved('google_${place['id']}',
+                  googleId: place['id']?.toString()).isNotEmpty,
               ));
             }
             return SizedBox(width: width,
               child: _tripBackupCard(places[index],
-                isSaved: savedIds.contains(places[index].id)));
+                isSaved: _matchingSaved(places[index].id,
+                  googleId: places[index].googlePlaceId).isNotEmpty));
           },
         ),
       );
     });
-      },
-    );
   }
 
   Widget _tripBackupCard(ExplorePlace place, {required bool isSaved}) {
@@ -796,7 +826,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
             onPressed: () => _toggleSaved(place),
             icon: Icon(isSaved
               ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-              color: isSaved ? teal : Colors.black38),
+              color: SavedHeartStyle.color),
           ),
         ])),
       ]),
@@ -1326,18 +1356,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
       country: '',
       googlePlaceId: googleId,
     );
-    try {
-      await _savedService.toggleSavedPlace(savedPlace);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Saved Places updated.')));
-      }
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not update Saved Places.')));
-      }
-    }
+    await _changeSaved(savedPlace);
   }
 
   Future<Trip?> _chooseGoogleTrip() async {

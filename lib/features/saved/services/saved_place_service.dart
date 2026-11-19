@@ -43,6 +43,17 @@ class SavedPlaceService {
     await _savedPlacesRef().doc(placeId).delete();
   }
 
+  /// Delete all document aliases of a saved identity, without creating a
+  /// second copy when an older document used a different key.
+  Future<void> removePlaces(Iterable<String> placeIds) async {
+    final collection = _savedPlacesRef();
+    final batch = _firestore.batch();
+    for (final id in placeIds.toSet()) {
+      batch.delete(collection.doc(id));
+    }
+    await batch.commit();
+  }
+
   Future<void> toggleSavedPlace(SavedPlace place) async {
     final document = _savedPlacesRef().doc(place.id);
 
