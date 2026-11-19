@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../shared/widgets/waypoint_design.dart';
 import '../models/ai_trip_preferences.dart';
 import '../models/trip_pace.dart';
 import '../widgets/trip_currency_picker.dart';
@@ -21,7 +22,6 @@ class _AiTripPlannerScreenState extends State<AiTripPlannerScreen> {
   static const _teal = Color(0xFF087E8B);
   static const _dark = Color(0xFF16425B);
   static const _muted = Color(0xFF527487);
-  static const _background = Color(0xFFF8FAFB);
   static const _examples = [
     'A romantic weekend in Paris for two.',
     '5 days in Rome with a €600 budget, museums and Italian food.',
@@ -341,160 +341,169 @@ class _AiTripPlannerScreenState extends State<AiTripPlannerScreen> {
   );
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: _background,
-    appBar: AppBar(
-      backgroundColor: _background,
-      foregroundColor: _dark,
-      leading: IconButton(
-        tooltip: 'Back to planning options',
-        icon: const Icon(Icons.arrow_back_rounded),
-        onPressed: _loading
-            ? null
-            : () => Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const TripCreationChoiceScreen(),
-                ),
-              ),
-      ),
-      title: const Text(
-        'Plan with AI',
-        style: TextStyle(fontWeight: FontWeight.w800),
-      ),
+  Widget build(BuildContext context) => DecoratedBox(
+    key: const Key('ai-planner-background'),
+    decoration: const BoxDecoration(
+      gradient: WaypointDesign.tripPlanningGradient,
     ),
-    body: SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(22, 12, 22, 32),
-        children: [
-          const SizedBox(height: 16),
-          const Text(
-            'Where to next?',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: _dark,
-              fontSize: 28,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Describe your destination, dates, budget and interests. We will prepare a trip you can review.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: _muted, height: 1.5),
-          ),
-          const SizedBox(height: 24),
-          TextField(
-            controller: _prompt,
-            enabled: !_loading,
-            minLines: 1,
-            maxLines: null,
-            keyboardType: TextInputType.multiline,
-            maxLength: 2000,
-            textCapitalization: TextCapitalization.sentences,
-            onChanged: (_) => setState(() => _error = null),
-            decoration: InputDecoration(
-              labelText: 'Trip description *',
-              errorText:
-                  _prompt.text.isNotEmpty && _prompt.text.trim().length < 10
-                  ? 'Enter at least 10 characters to generate a trip.'
-                  : null,
-              filled: false,
-              fillColor: Colors.white,
-              border: UnderlineInputBorder(
-                borderSide: BorderSide(color: Color(0xFFC9D7DC)),
+    child: Scaffold(
+      backgroundColor: Colors.transparent,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        foregroundColor: _dark,
+        leading: IconButton(
+          tooltip: 'Back to planning options',
+          icon: const Icon(Icons.arrow_back_rounded),
+          onPressed: _loading
+              ? null
+              : () => Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const TripCreationChoiceScreen(),
+                  ),
+                ),
+        ),
+        title: const Text(
+          'Plan with AI',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(22, 12, 22, 32),
+          children: [
+            const SizedBox(height: 16),
+            const Text(
+              'Where to next?',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: _dark,
+                fontSize: 28,
+                fontWeight: FontWeight.w800,
               ),
             ),
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Try an example',
-            style: TextStyle(color: _dark, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 9),
-          for (final example in _examples)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 9),
-              child: Material(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(15),
-                child: ListTile(
-                  leading: const Icon(
-                    Icons.auto_awesome_outlined,
-                    color: _teal,
-                  ),
-                  title: Text(
-                    example,
-                    style: const TextStyle(color: _dark, fontSize: 14),
-                  ),
-                  trailing: const Icon(
-                    Icons.north_east_rounded,
-                    color: _muted,
-                    size: 17,
-                  ),
-                  onTap: _loading
-                      ? null
-                      : () => setState(() {
-                          _prompt.text = example;
-                          _error = null;
-                        }),
+            const SizedBox(height: 8),
+            const Text(
+              'Describe your destination, dates, budget and interests. We will prepare a trip you can review.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: _muted, height: 1.5),
+            ),
+            const SizedBox(height: 24),
+            TextField(
+              controller: _prompt,
+              enabled: !_loading,
+              minLines: 1,
+              maxLines: null,
+              keyboardType: TextInputType.multiline,
+              maxLength: 2000,
+              textCapitalization: TextCapitalization.sentences,
+              onChanged: (_) => setState(() => _error = null),
+              decoration: InputDecoration(
+                labelText: 'Trip description *',
+                errorText:
+                    _prompt.text.isNotEmpty && _prompt.text.trim().length < 10
+                    ? 'Enter at least 10 characters to generate a trip.'
+                    : null,
+                filled: false,
+                fillColor: Colors.white,
+                border: UnderlineInputBorder(
+                  borderSide: BorderSide(color: Color(0xFFC9D7DC)),
                 ),
               ),
             ),
-          const SizedBox(height: 12),
-          if (!_configured)
-            const Padding(
-              padding: EdgeInsets.only(bottom: 12),
-              child: Text(
-                'AI planning is currently available on Android and iOS. You can still plan your trip manually.',
-                style: TextStyle(color: _muted),
-              ),
+            const SizedBox(height: 8),
+            const Text(
+              'Try an example',
+              style: TextStyle(color: _dark, fontWeight: FontWeight.w800),
             ),
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Text(
-                _error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-            ),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              onPressed:
-                  _configured && !_loading && _prompt.text.trim().length >= 10
-                  ? _generate
-                  : null,
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(54),
-                backgroundColor: _teal,
-              ),
-              icon: _loading
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : const Icon(Icons.auto_awesome_rounded),
-              label: Text(
-                _loading ? 'Preparing your trip...' : 'Generate my trip',
-              ),
-            ),
-          ),
-          const SizedBox(height: 14),
-          TextButton(
-            onPressed: _loading
-                ? null
-                : () => Navigator.pushReplacement(
-                    context,
-                    MaterialPageRoute(builder: (_) => const CreateTripScreen()),
+            const SizedBox(height: 9),
+            for (final example in _examples)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 9),
+                child: Material(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(15),
+                  child: ListTile(
+                    leading: const Icon(
+                      Icons.auto_awesome_outlined,
+                      color: _teal,
+                    ),
+                    title: Text(
+                      example,
+                      style: const TextStyle(color: _dark, fontSize: 14),
+                    ),
+                    trailing: const Icon(
+                      Icons.north_east_rounded,
+                      color: _muted,
+                      size: 17,
+                    ),
+                    onTap: _loading
+                        ? null
+                        : () => setState(() {
+                            _prompt.text = example;
+                            _error = null;
+                          }),
                   ),
-            child: const Text('Plan manually instead'),
-          ),
-        ],
+                ),
+              ),
+            const SizedBox(height: 12),
+            if (!_configured)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 12),
+                child: Text(
+                  'AI planning is currently available on Android and iOS. You can still plan your trip manually.',
+                  style: TextStyle(color: _muted),
+                ),
+              ),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(
+                  _error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed:
+                    _configured && !_loading && _prompt.text.trim().length >= 10
+                    ? _generate
+                    : null,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(54),
+                  backgroundColor: _teal,
+                ),
+                icon: _loading
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.auto_awesome_rounded),
+                label: Text(
+                  _loading ? 'Preparing your trip...' : 'Generate my trip',
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            TextButton(
+              onPressed: _loading
+                  ? null
+                  : () => Navigator.pushReplacement(
+                      context,
+                      MaterialPageRoute(builder: (_) => const CreateTripScreen()),
+                    ),
+              child: const Text('Plan manually instead'),
+            ),
+          ],
+        ),
       ),
     ),
   );

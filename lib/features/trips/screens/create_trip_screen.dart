@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../shared/widgets/waypoint_design.dart';
 import '../../explore/models/explore_place.dart';
 import '../../explore/services/explore_place_service.dart';
 import '../../explore/widgets/live_place_preview.dart';
@@ -977,25 +978,6 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
         _step = 6;
       });
     }
-  }
-
-  Widget _gradientBackground(Widget child) {
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color(0xFFD7EEE8),
-            Color(0xFFEDF4E7),
-            Color(0xFFF8F5EC),
-            Color(0xFFE3F0EC),
-          ],
-          stops: [0, 0.36, 0.7, 1],
-        ),
-      ),
-      child: child,
-    );
   }
 
   Widget _topBar() {
@@ -2473,8 +2455,11 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
       canPop: !_isSaving,
       child: Scaffold(
         backgroundColor: cream,
-        body: _gradientBackground(
-          SafeArea(
+        body: DecoratedBox(
+          decoration: const BoxDecoration(
+            gradient: WaypointDesign.tripPlanningGradient,
+          ),
+          child: SafeArea(
             bottom: false,
             child: Column(
               children: [

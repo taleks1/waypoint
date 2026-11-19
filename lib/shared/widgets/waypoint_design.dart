@@ -9,6 +9,18 @@ abstract final class WaypointDesign {
   static const ink = Color(0xFF16425B);
   static const muted = Color(0xFF527487);
   static const teal = Color(0xFF087E8B);
+
+  static const tripPlanningGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [
+      Color(0xFFD7EEE8),
+      Color(0xFFEDF4E7),
+      Color(0xFFF8F5EC),
+      Color(0xFFE3F0EC),
+    ],
+    stops: [0, 0.36, 0.7, 1],
+  );
 }
 
 class WaypointEmptyIllustration extends StatelessWidget {
