@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import '../../saved/widgets/saved_heart_style.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -566,12 +567,12 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
           tooltip: saved ? 'Remove from Saved' : 'Save place',
           style: IconButton.styleFrom(
             backgroundColor: saved
-                ? teal.withValues(alpha: 0.16)
+                ? SavedHeartStyle.color.withValues(alpha: 0.10)
                 : const Color(0xFFEAF3F6),
           ),
           icon: Icon(
             saved ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-            color: saved ? teal : muted,
+            color: SavedHeartStyle.color,
             size: 20,
           ),
           onPressed: !snapshot.hasData ? null : () async {
