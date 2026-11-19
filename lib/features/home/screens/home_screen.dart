@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -39,7 +41,8 @@ class _HomeScreenState extends State<HomeScreen> {
   late final Stream<List<Trip>> _tripsStream;
   late final Stream<Map<String, dynamic>> _invitationStream;
   late final Stream<bool> _paymentAttentionStream;
-  late final Stream<DocumentSnapshot<Map<String, dynamic>>> _profileStream;
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _profileSubscription;
+  Map<String, dynamic>? _profileData;
 
   int _selectedTab = 0;
   Future<List<GoogleTopPlace>>? _popularPlaces;
@@ -62,7 +65,15 @@ class _HomeScreenState extends State<HomeScreen> {
     _tripsStream = _tripService.getMyTrips();
     _invitationStream = TripCollaborationService().watchInbox();
     _paymentAttentionStream = TripPaymentAttentionService().watch(_tripsStream);
-    _profileStream = ProfileService().profile.snapshots();
+    // Keep one listener alive across tab changes; broadcast snapshots do not
+    // replay their last value to a newly mounted Home header.
+    _profileSubscription = ProfileService().profile.snapshots().listen((snapshot) {
+      if (!mounted) return;
+      setState(() => _profileData = snapshot.data());
+    }, onError: (Object error) {
+      // Keep the last known profile during temporary connection failures.
+      debugPrint('Profile listener unavailable: ${error.runtimeType}');
+    });
     _setupProfile();
     _repairSentInvitations();
     if (GoogleTopPlacesService.isConfigured) {
@@ -190,15 +201,18 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   @override
+  void dispose() {
+    _profileSubscription?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final profile = _profileData;
     return Scaffold(
       backgroundColor: cream,
       body: SafeArea(child: _pageForTab()),
-      bottomNavigationBar: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-        stream: _profileStream,
-        builder: (context, profileSnapshot) {
-          final profile = profileSnapshot.data?.data();
-          return StreamBuilder<Map<String, dynamic>>(
+      bottomNavigationBar: StreamBuilder<Map<String, dynamic>>(
         stream: _invitationStream,
         builder: (context, snapshot) {
           final pendingCount = snapshot.hasError || !notificationEnabled(profile)
@@ -266,8 +280,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               );
             },
-          );
-        },
           );
         },
       ),
@@ -351,14 +363,8 @@ class _HomeScreenState extends State<HomeScreen> {
         const SizedBox(width: 10),
         GestureDetector(
           onTap: () => setState(() => _selectedTab = 3),
-          child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-            stream: _profileStream,
-            builder: (context, snapshot) {
-              final data = snapshot.data?.data() ?? {};
-              return ProfileAvatar(
-                profile: data, user: user, size: 46,
-              );
-            },
+          child: ProfileAvatar(
+            profile: _profileData ?? {}, user: user, size: 46,
           ),
         ),
       ],
