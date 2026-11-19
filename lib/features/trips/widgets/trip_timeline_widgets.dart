@@ -286,7 +286,7 @@ Future<RouteTransportMode?> showTripTransportPicker(
   isScrollControlled: true,
   useSafeArea: true,
   showDragHandle: true,
-  backgroundColor: const Color(0xFFF0F7FA),
+  backgroundColor: const Color(0xFFF8FAFB),
   builder: (sheetContext) => SafeArea(
     child: SingleChildScrollView(
       key: const Key('trip-transport-picker-scroll'),
