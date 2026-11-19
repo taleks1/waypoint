@@ -70,7 +70,7 @@ class _ActivityDetailsSheetState extends State<_ActivityDetailsSheet> {
     filled: false,
     fillColor: Colors.white,
     isDense: true,
-    contentPadding: const EdgeInsets.fromLTRB(0, 14, 0, 9),
+    contentPadding: const EdgeInsets.fromLTRB(0, 14, 0, 5),
     border: UnderlineInputBorder(borderSide: const BorderSide(color: Color(0xFFDCE7EB)),
     ),
     enabledBorder: UnderlineInputBorder(borderSide: const BorderSide(color: Color(0xFFDCE7EB)),

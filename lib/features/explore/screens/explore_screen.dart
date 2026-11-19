@@ -906,7 +906,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     ),
               filled: false,
               fillColor: Colors.white,
-              contentPadding: const EdgeInsets.fromLTRB(0, 14, 0, 9),
+              contentPadding: const EdgeInsets.fromLTRB(0, 14, 0, 5),
               border: UnderlineInputBorder(borderSide: BorderSide(color: Color(0xFFC9D7DC))),
               enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: teal.withValues(alpha: 0.10)),
               ),

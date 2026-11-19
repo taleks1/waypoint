@@ -18,7 +18,7 @@ void main() {
     expect(field.enabledBorder, theme.enabledBorder);
     expect(field.errorBorder, theme.errorBorder);
     expect(field.contentPadding, theme.contentPadding);
-    expect(field.contentPadding, const EdgeInsets.fromLTRB(0, 14, 0, 9));
+    expect(field.contentPadding, const EdgeInsets.fromLTRB(0, 14, 0, 5));
   });
 
   testWidgets('Waypoint opens with its welcome screen', (tester) async {

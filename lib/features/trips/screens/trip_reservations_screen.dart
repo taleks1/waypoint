@@ -1039,7 +1039,7 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
           prefixIcon: compact ? null : Icon(icon, color: _teal, size: 18),
           prefixIconConstraints: const BoxConstraints(minWidth: 32),
           suffixIconConstraints: const BoxConstraints(minWidth: 32),
-          contentPadding: const EdgeInsets.fromLTRB(0, 14, 0, 9),
+          contentPadding: const EdgeInsets.fromLTRB(0, 14, 0, 5),
           suffixIcon: clear == null
               ? const Icon(Icons.expand_more_rounded, color: _teal)
               : IconButton(tooltip: 'Clear $label', onPressed: _saving || _importing ? null : clear,

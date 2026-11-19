@@ -1259,7 +1259,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
                   labelText: 'Email address',
                   floatingLabelBehavior: FloatingLabelBehavior.always,
                   isDense: true,
-                  contentPadding: const EdgeInsets.fromLTRB(0, 14, 0, 9),
+                  contentPadding: const EdgeInsets.fromLTRB(0, 14, 0, 5),
                   border: UnderlineInputBorder(),
                   enabledBorder: UnderlineInputBorder(borderSide: BorderSide(
                       color: _inviteEmailInvalid
@@ -1463,7 +1463,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
           filled: false,
           fillColor: Colors.white,
           isDense: true,
-          contentPadding: const EdgeInsets.fromLTRB(0, 14, 0, 9),
+          contentPadding: const EdgeInsets.fromLTRB(0, 14, 0, 5),
           border: UnderlineInputBorder(),
           errorBorder: UnderlineInputBorder(borderSide: const BorderSide(color: Color(0xFFD83232))),
         ),

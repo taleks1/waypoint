@@ -792,7 +792,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
     labelText: label,
     filled: false,
     fillColor: const Color(0xFFF7FAFB),
-    contentPadding: const EdgeInsets.fromLTRB(0, 14, 0, 9),
+    contentPadding: const EdgeInsets.fromLTRB(0, 14, 0, 5),
     border: UnderlineInputBorder(borderSide: const BorderSide(color: _line),
     ),
     enabledBorder: UnderlineInputBorder(borderSide: const BorderSide(color: _line),
