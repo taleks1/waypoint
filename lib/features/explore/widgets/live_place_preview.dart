@@ -37,14 +37,17 @@ class _LivePlaceDataState extends State<LivePlaceData> {
     _details = knownId.isNotEmpty
       ? _fetchById(knownId)
       : _fetch(lat!, lon!);
+    final name = widget.name;
+    final useWiki = WikimediaPhotoService.eligibleCategory(widget.category);
     _photoDetails = _details!.then((data) async {
-      if (data == null) return null;
-      if (WikimediaPhotoService.eligibleCategory(widget.category) &&
-          lat != null && lon != null) {
-        final wiki = await WikimediaPhotoService.photo(name: widget.name,
+      if (useWiki && lat != null && lon != null) {
+        final wiki = await WikimediaPhotoService.photo(name: name,
           latitude: lat, longitude: lon);
-        if (wiki != null) return {...data, ...wiki};
+        if (wiki != null) {
+          return <String, dynamic>{...?data, ...wiki};
+        }
       }
+      if (data == null) return null;
       final token = data['photoToken']?.toString() ?? '';
       if (token.isEmpty) return data;
       final photo = await NativeGooglePlacesService().detailPhoto(token);
@@ -258,11 +261,14 @@ class LivePlaceCredits extends StatelessWidget {
     future: details,
     builder: (context, snapshot) {
       final base = snapshot.data;
-      if (base == null) return const SizedBox.shrink();
       return FutureBuilder<Map<String, dynamic>?>(
         future: photoDetails,
-        builder: (context, photoSnapshot) =>
-            GoogleCreditStrip(data: {...base, ...?photoSnapshot.data}),
+        builder: (context, photoSnapshot) {
+          final photo = photoSnapshot.data;
+          if (base == null && photo == null) return const SizedBox.shrink();
+          return GoogleCreditStrip(data: {...?base, ...?photo},
+            includeGoogle: base != null);
+        },
       );
     },
   );

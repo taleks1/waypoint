@@ -105,14 +105,14 @@ class _DestinationCoverState extends State<DestinationCover> {
               if (widget.foreground != null) widget.foreground!,
             ],
           )),
-          if (hasPhoto)
+          if (data != null && hasPhoto)
             ColoredBox(
               color: Colors.white,
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxHeight: 54),
                 child: SingleChildScrollView(
                   primary: false,
-                  child: GoogleCreditStrip(data: data!,
+                  child: GoogleCreditStrip(data: data,
                     includeGoogle: data['photoSource'] != 'wikimedia'),
                 ),
               ),

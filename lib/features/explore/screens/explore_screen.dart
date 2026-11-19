@@ -1343,7 +1343,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final session = _googleSession;
     final id = place['id'] as String;
     if (session == null) return Future.value(null);
-    final label = _customCategoryLabel ?? _selectedCategory.label;
+    final label = _customCategoryLabel ??
+        (_selectedCategory == ExplorePlaceCategory.attractions &&
+          _selectedAttractionFilter != AttractionFilter.all
+          ? _selectedAttractionFilter.label : _selectedCategory.label);
     return _googlePhotos.putIfAbsent(id, () async {
       final lat = place['latitude'] as num?;
       final lon = place['longitude'] as num?;

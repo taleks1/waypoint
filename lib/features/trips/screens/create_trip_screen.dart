@@ -1619,6 +1619,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
                 return LivePlaceData(
                   key: ValueKey(place.id), name: place.name, latitude: place.latitude,
                   longitude: place.longitude, address: place.address,
+                  category: place.category,
                   builder: (context, details, photoDetails) => Padding(
                   padding: const EdgeInsets.only(bottom: 7),
                   child: Material(

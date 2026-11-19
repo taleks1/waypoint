@@ -18,7 +18,7 @@ class WikimediaPhotoService {
 
   static bool eligibleCategory(String category) {
     final value = category.toLowerCase();
-    if (RegExp(r'restaurant|cafe|café|coffee|bar\b|nightclub|hotel|shopping|food|accommodation|entertainment').hasMatch(value)) {
+    if (RegExp(r'restaurant|cafe|café|coffee|bar\b|nightclub|hotel|shopping|food|accommodation|entertainment|photo spots').hasMatch(value)) {
       return false;
     }
     return RegExp(r'attraction|sight|museum|history|historic|heritage|monument|landmark|religious|church|mosque|temple|tourism|nature|top places').hasMatch(value);
@@ -61,31 +61,38 @@ class WikimediaPhotoService {
       return entry is Map ? entry['value']?.toString().trim() ?? '' : '';
     }
     if (field('NonFree').toLowerCase() == 'true' ||
-        field('Restrictions').isNotEmpty) return null;
+        field('Restrictions').isNotEmpty) {
+      return null;
+    }
     final license = field('LicenseShortName');
     final licenseUrl = field('LicenseUrl');
     // Use a conservative subset of free licenses with explicit URLs.
     if (!RegExp(r'^CC BY(?:-SA)? (?:2\.0|2\.5|3\.0|4\.0)$').hasMatch(license) &&
-        license != 'CC0') return null;
+        license != 'CC0') {
+      return null;
+    }
     if (!_host(licenseUrl, 'creativecommons.org')) return null;
     final author = _plain(field('Attribution').isNotEmpty
         ? field('Attribution') : field('Artist'));
     final url = info['thumburl']?.toString() ?? '';
     final source = info['descriptionurl']?.toString() ?? '';
     final width = info['width'], height = info['height'];
-    if (author.isEmpty || author.length > 180 || author.contains(RegExp(r'&[#a-zA-Z]+;')) ||
+    if (author.isEmpty || author.length > 180 || author.contains(RegExp(r'&[#a-zA-Z0-9]+;')) ||
         !_host(url, 'upload.wikimedia.org') ||
         !_host(source, 'commons.wikimedia.org') ||
         !RegExp(r'\.jpe?g$', caseSensitive: false).hasMatch(filename) ||
         info['mime'] != 'image/jpeg' ||
         width is! num || height is! num || width < 1000 || height < 500 ||
-        width / height < 1.15 || width / height > 3.0) return null;
+        width / height < 1.15 || width / height > 3.0) {
+      return null;
+    }
     return {
       'photoSource': 'wikimedia',
       'photoUrl': url,
       'photoCredit': {
         'links': [
           {'name': 'Wikimedia Commons', 'url': source},
+          {'name': filename, 'url': source},
           {'name': author, 'url': source},
           {'name': license, 'url': licenseUrl},
         ],

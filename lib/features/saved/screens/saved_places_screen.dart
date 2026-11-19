@@ -123,6 +123,7 @@ class _SavedPlacesScreenState extends State<SavedPlacesScreen> {
     longitude: place.longitude,
     address: place.address,
     googlePlaceId: place.googlePlaceId,
+    category: place.description.split(' • ').first,
     builder: (context, googleDetails, googlePhoto) =>
       FutureBuilder<Map<String, dynamic>?>(
         future: googleDetails,
