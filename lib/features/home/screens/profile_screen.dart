@@ -42,9 +42,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void _message(String message, {
     WaypointNoticeKind kind = WaypointNoticeKind.error,
   }) {
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-      waypointNotice(message, kind: kind),
-    );
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        waypointNotice(message, kind: kind),
+      );
+    }
   }
 
   Future<void> _run(Future<void> Function() action, {String? success}) async {
