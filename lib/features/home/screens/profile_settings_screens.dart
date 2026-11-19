@@ -109,7 +109,14 @@ class _ContactDetailsScreenState extends State<ContactDetailsScreen> {
             const SizedBox(height: 20),
             ContactPhoneField(
               country: _country, initialNumber: _phone, enabled: !_busy,
-              onCountryChanged: (country) => setState(() => _country = country),
+              onCountryChanged: (country) {
+                setState(() => _country = country);
+                if (_phone.trim().isNotEmpty) {
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted) _form.currentState?.validate();
+                  });
+                }
+              },
               onNumberChanged: (number) => _phone = number,
             ),
           ],

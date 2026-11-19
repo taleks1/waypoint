@@ -6,6 +6,7 @@ import 'package:image/image.dart' as img;
 
 import '../../trips/services/trip_member_profile_service.dart';
 import '../../trips/services/trip_service.dart';
+import 'contact_phone_number.dart';
 
 class ProfileService {
   final _auth = FirebaseAuth.instance;
@@ -130,7 +131,7 @@ class ProfileService {
 
   Future<void> savePhone(String phone, {required String countryCode}) async {
     final value = phone.trim();
-    if (value.isNotEmpty && !RegExp(r'^\+[1-9][0-9]{6,14}$').hasMatch(value)) {
+    if (!isValidSavedContactPhone(value, countryCode)) {
       throw StateError('Enter a valid international phone number.');
     }
     await profile.set({

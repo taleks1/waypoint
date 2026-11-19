@@ -41,6 +41,7 @@ dependencies:
   cloud_firestore: ^6.10.0
   image_picker: ^1.2.0
   country_picker: ^2.0.28
+  dlibphonenumber: ^1.1.71
   image: ^4.5.4
   google_maps_flutter: ^2.18.2
   geolocator: ^14.1.2
