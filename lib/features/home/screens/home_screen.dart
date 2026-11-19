@@ -282,11 +282,7 @@ class _HomeScreenState extends State<HomeScreen> {
             child: const SizedBox(
               width: 52,
               height: 52,
-              child: Icon(
-                Icons.add_rounded,
-                color: Colors.white,
-                size: 30,
-              ),
+              child: Icon(Icons.add_rounded, color: Colors.white, size: 30),
             ),
           ),
         ),
@@ -470,7 +466,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 gradient: LinearGradient(
                   begin: Alignment.centerLeft,
                   end: Alignment.centerRight,
-                  colors: [Color(0xEF16425B), Color(0x9916425B)],
+                  colors: [Color(0x8016425B), Color(0x2016425B)],
                 ),
               ),
             ),
@@ -798,43 +794,40 @@ class _HomeScreenState extends State<HomeScreen> {
                         children: [
                           _destinationPhoto(destination.city),
                           const DecoratedBox(
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                  colors: [
-                                    Color(0x00000000),
-                                    Color(0xB516425B),
-                                  ],
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [Color(0x00000000), Color(0xB516425B)],
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            left: 12,
+                            right: 12,
+                            bottom: 13,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  destination.city,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w800,
+                                  ),
                                 ),
-                              ),
-                            ),
-                            Positioned(
-                              left: 12,
-                              right: 12,
-                              bottom: 13,
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    destination.city,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.w800,
-                                    ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  destination.country,
+                                  style: const TextStyle(
+                                    color: Colors.white70,
+                                    fontSize: 11,
                                   ),
-                                  const SizedBox(height: 3),
-                                  Text(
-                                    destination.country,
-                                    style: const TextStyle(
-                                      color: Colors.white70,
-                                      fontSize: 11,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
+                          ),
                         ],
                       ),
                     ),
@@ -856,8 +849,9 @@ class _CreateTripButtonLocation extends FloatingActionButtonLocation {
 
   @override
   Offset getOffset(ScaffoldPrelayoutGeometry scaffoldGeometry) {
-    final docked =
-        FloatingActionButtonLocation.centerDocked.getOffset(scaffoldGeometry);
+    final docked = FloatingActionButtonLocation.centerDocked.getOffset(
+      scaffoldGeometry,
+    );
     return docked.translate(
       0,
       scaffoldGeometry.floatingActionButtonSize.height / 2 - 10,
