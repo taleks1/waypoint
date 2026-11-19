@@ -1091,8 +1091,8 @@ class _TripRouteMapState extends State<TripRouteMap> {
     final day = _dayNumber(activity.date);
     return Marker(
       point: LatLng(activity.latitude!, activity.longitude!),
-      width: 38,
-      height: 48,
+      width: 28,
+      height: 35,
       alignment: Alignment.bottomCenter,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -1467,13 +1467,15 @@ class _TripPlacePinPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, 18);
+    canvas.save();
+    canvas.scale(size.width / 38, size.height / 48);
+    const center = Offset(19, 18);
     final pin = Path()
-      ..moveTo(center.dx, size.height - 2)
+      ..moveTo(center.dx, 46)
       ..cubicTo(15, 39, 2, 27, 2, 18)
       ..cubicTo(2, 8, 9, 2, center.dx, 2)
-      ..cubicTo(29, 2, size.width - 2, 8, size.width - 2, 18)
-      ..cubicTo(size.width - 2, 27, 23, 39, center.dx, size.height - 2)
+      ..cubicTo(29, 2, 36, 8, 36, 18)
+      ..cubicTo(36, 27, 23, 39, center.dx, 46)
       ..close();
     canvas.drawShadow(pin, Colors.black26, 2, false);
     canvas.drawPath(pin, Paint()..color = color.shade100);
@@ -1486,6 +1488,7 @@ class _TripPlacePinPainter extends CustomPainter {
         ..strokeJoin = StrokeJoin.round,
     );
     canvas.drawCircle(center, 6, Paint()..color = color.shade600);
+    canvas.restore();
   }
 
   @override
