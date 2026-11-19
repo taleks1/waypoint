@@ -737,18 +737,12 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _destinationPhoto(String city) {
-    final photo = destinationPhotos[city];
-    if (photo == null) return const ColoredBox(color: darkTeal);
-    // Bundled images take priority. The fixed URL is only a fallback for
-    // developer checkouts before the one-time asset download.
+    final asset = popularDestinationImages[city];
+    if (asset == null) return const ColoredBox(color: darkTeal);
     return Image.asset(
-      photo.asset,
+      asset,
       fit: BoxFit.cover,
-      errorBuilder: (_, _, _) => Image.network(
-        photo.url,
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => const ColoredBox(color: darkTeal),
-      ),
+      errorBuilder: (_, _, _) => const ColoredBox(color: darkTeal),
     );
   }
 
