@@ -1,4 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 class TripMember {
@@ -132,7 +131,6 @@ String? canonicalTripMemberId(List<TripMember> members, String? id) {
 }
 
 class TripMembersService {
-  final _db = FirebaseFirestore.instance;
   final _auth = FirebaseAuth.instance;
 
   List<TripMember> fromTripData(Map<String, dynamic> data) {
