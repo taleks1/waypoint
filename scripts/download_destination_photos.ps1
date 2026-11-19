@@ -3,15 +3,15 @@ $ErrorActionPreference = 'Stop'
 $assetDir = Join-Path (Split-Path -Parent $PSScriptRoot) 'assets/images'
 New-Item -ItemType Directory -Path $assetDir -Force | Out-Null
 $photos = @(
-  @{ Name = 'santorini.jpg'; Url = 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/86/Oia_Santorini_Blue_Domes.jpg/960px-Oia_Santorini_Blue_Domes.jpg'; Original = 'https://commons.wikimedia.org/wiki/Special:FilePath/Oia_Santorini_Blue_Domes.jpg' },
-  @{ Name = 'barcelona.jpg'; Url = 'https://commons.wikimedia.org/wiki/Special:FilePath/Facade_of_the_Sagrada_Familia%2C_Barcelona%2C_Spain.jpg?width=960'; Original = 'https://commons.wikimedia.org/wiki/Special:FilePath/Facade_of_the_Sagrada_Familia%2C_Barcelona%2C_Spain.jpg' },
-  @{ Name = 'new_york.jpg'; Url = 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f8/New_York_City%2C_Skyline.jpg/1024px-New_York_City%2C_Skyline.jpg'; Original = 'https://commons.wikimedia.org/wiki/Special:FilePath/New_York_City%2C_Skyline.jpg' },
-  @{ Name = 'paris.jpg'; Url = 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/53/Eiffel_tower_from_trocadero.jpg/960px-Eiffel_tower_from_trocadero.jpg'; Original = 'https://commons.wikimedia.org/wiki/Special:FilePath/Eiffel_tower_from_trocadero.jpg' },
-  @{ Name = 'rome.jpg'; Url = 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b8/Colosseum%2C_Rome.jpg/960px-Colosseum%2C_Rome.jpg'; Original = 'https://commons.wikimedia.org/wiki/Special:FilePath/Colosseum%2C_Rome.jpg' },
-  @{ Name = 'tokyo.jpg'; Url = 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/23/Tokyo_Tower_10.jpg/960px-Tokyo_Tower_10.jpg'; Original = 'https://commons.wikimedia.org/wiki/Special:FilePath/Tokyo_Tower_10.jpg' },
-  @{ Name = 'london.jpg'; Url = 'https://upload.wikimedia.org/wikipedia/commons/e/ec/Big_ben_london.jpg'; Original = 'https://commons.wikimedia.org/wiki/Special:FilePath/Big_ben_london.jpg' },
-  @{ Name = 'amsterdam.jpg'; Url = 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e9/Amsterdam_houses_2017.jpg/1024px-Amsterdam_houses_2017.jpg'; Original = 'https://commons.wikimedia.org/wiki/Special:FilePath/Amsterdam_houses_2017.jpg' },
-  @{ Name = 'dubai.jpg'; Url = 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/14/Dubai_from_Burj_Khalifa.jpg/1024px-Dubai_from_Burj_Khalifa.jpg'; Original = 'https://commons.wikimedia.org/wiki/Special:FilePath/Dubai_from_Burj_Khalifa.jpg' }
+  @{ Name = 'destination_v2_santorini.jpg'; Url = 'https://unsplash.com/photos/E2XzMe-XmiE/download?force=true&w=1000'; Original = 'https://unsplash.com/photos/E2XzMe-XmiE/download?force=true' },
+  @{ Name = 'destination_v2_barcelona.jpg'; Url = 'https://images.pexels.com/photos/10467478/pexels-photo-10467478.jpeg?auto=compress&cs=tinysrgb&w=1000'; Original = 'https://images.pexels.com/photos/10467478/pexels-photo-10467478.jpeg' },
+  @{ Name = 'destination_v2_new_york.jpg'; Url = 'https://unsplash.com/photos/Zmod14qJWws/download?force=true&w=1000'; Original = 'https://unsplash.com/photos/Zmod14qJWws/download?force=true' },
+  @{ Name = 'destination_v2_paris.jpg'; Url = 'https://unsplash.com/photos/6XZd6BCEQpE/download?force=true&w=1000'; Original = 'https://unsplash.com/photos/6XZd6BCEQpE/download?force=true' },
+  @{ Name = 'destination_v2_rome.jpg'; Url = 'https://unsplash.com/photos/VhGjLwi5l1k/download?force=true&w=1000'; Original = 'https://unsplash.com/photos/VhGjLwi5l1k/download?force=true' },
+  @{ Name = 'destination_v2_tokyo.jpg'; Url = 'https://unsplash.com/photos/g_fAndUiSMg/download?force=true&w=1000'; Original = 'https://unsplash.com/photos/g_fAndUiSMg/download?force=true' },
+  @{ Name = 'destination_v2_london.jpg'; Url = 'https://unsplash.com/photos/bwaHnl_AnN4/download?force=true&w=1000'; Original = 'https://unsplash.com/photos/bwaHnl_AnN4/download?force=true' },
+  @{ Name = 'destination_v2_amsterdam.jpg'; Url = 'https://unsplash.com/photos/N9gOzfplhO8/download?force=true&w=1000'; Original = 'https://unsplash.com/photos/N9gOzfplhO8/download?force=true' },
+  @{ Name = 'destination_v2_dubai.jpg'; Url = 'https://unsplash.com/photos/kBhgMwDKyzc/download?force=true&w=1000'; Original = 'https://unsplash.com/photos/kBhgMwDKyzc/download?force=true' }
 )
 $agent = 'WaypointDesktopAssetSetup/1.0 (https://github.com/taleks1/waypoint)'
 $failed = @()

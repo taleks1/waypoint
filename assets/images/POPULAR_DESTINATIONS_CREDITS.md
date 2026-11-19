@@ -1,6 +1,20 @@
-# Popular destination photo sources
+# Popular destination photos (version 2)
 
-Run `powershell -ExecutionPolicy Bypass -File .\scripts\download_destination_photos.ps1` from the repository root to download the fixed JPEG files. Existing photos are never overwritten. The Home cards prefer local assets; the fixed network URLs are a fallback for development checkouts. Check all photos before distributing the app. Images are resized/cropped at display time with a gradient; the respective image licenses apply to these photos, not the app code. Credits and source/license links are also available in Home.
+Run `powershell -ExecutionPolicy Bypass -File .\scripts\download_destination_photos.ps1` from the repository root to download the new JPEGs. Existing files are preserved. New filenames ensure the earlier collection is not reused. Home prefers bundled assets; fixed URLs are a fallback. Inspect the images before distribution; third-party rights may apply independently of the photo license. Source and license links are also available in Profile.
+
+| Asset | Photographer | Source | License |
+|---|---|---|---|
+| destination_v2_santorini.jpg | Xuan Nguyen | [Santorini](https://unsplash.com/photos/santorini-dome-chapel-greece-E2XzMe-XmiE) | [Unsplash License](https://unsplash.com/license) |
+| destination_v2_barcelona.jpg | Valeriya Kobzar | [Barcelona](https://www.pexels.com/photo/low-angle-view-of-sagrada-familia-10467478/) | [Pexels License](https://www.pexels.com/license/) |
+| destination_v2_new_york.jpg | Yilei (Jerry) Bao | [New York](https://unsplash.com/photos/new-york-city-skyline-at-sunset-with-empire-state-building-Zmod14qJWws) | [Unsplash License](https://unsplash.com/license) |
+| destination_v2_paris.jpg | Unsplash contributor | [Paris](https://unsplash.com/photos/eiffel-tower-framed-by-blooming-cherry-blossom-trees-6XZd6BCEQpE) | [Unsplash License](https://unsplash.com/license) |
+| destination_v2_rome.jpg | Karina Syrotiuk | [Rome](https://unsplash.com/photos/colosseum-in-rome-at-golden-hour-VhGjLwi5l1k) | [Unsplash License](https://unsplash.com/license) |
+| destination_v2_tokyo.jpg | james chan | [Tokyo](https://unsplash.com/photos/tokyo-tower-is-framed-by-blooming-cherry-blossoms-g_fAndUiSMg) | [Unsplash License](https://unsplash.com/license) |
+| destination_v2_london.jpg | notreniev | [London](https://unsplash.com/photos/a-red-double-decker-bus-driving-past-a-tall-clock-tower-bwaHnl_AnN4) | [Unsplash License](https://unsplash.com/license) |
+| destination_v2_amsterdam.jpg | Sebastian Jacobsen | [Amsterdam](https://unsplash.com/photos/amsterdams-canals-with-buildings-and-flowers-in-the-foreground-N9gOzfplhO8) | [Unsplash License](https://unsplash.com/license) |
+| destination_v2_dubai.jpg | Unsplash contributor | [Dubai](https://unsplash.com/photos/burj-khalifa-towers-over-dubais-cityscape-at-sunset-kBhgMwDKyzc) | [Unsplash License](https://unsplash.com/license) |
+
+## Previous collection (retained assets)
 
 | Asset | Photographer | Source | License |
 |---|---|---|---|
