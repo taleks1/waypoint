@@ -12,7 +12,6 @@ class OnboardingScreen extends StatefulWidget {
 class _OnboardingScreenState extends State<OnboardingScreen> {
   static const teal = Color(0xFF087E8B);
   static const ink = Color(0xFF16425B);
-  static const muted = Color(0xFF527487);
   final _controller = PageController();
   int _page = 0;
 
@@ -61,119 +60,140 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: Colors.white,
-    body: SafeArea(
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 8, 16, 12),
-                child: Row(
+    backgroundColor: ink,
+    body: Stack(
+      fit: StackFit.expand,
+      children: [
+        PageView.builder(
+          controller: _controller,
+          itemCount: _pages.length,
+          onPageChanged: (value) => setState(() => _page = value),
+          itemBuilder: (context, index) {
+            final page = _pages[index];
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                Image.asset(
+                  page.image,
+                  fit: BoxFit.cover,
+                  alignment: Alignment.center,
+                  errorBuilder: (_, _, _) => const ColoredBox(color: ink),
+                ),
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Color(0x9910202B),
+                        Color(0x0010202B),
+                        Color(0x1510202B),
+                        Color(0xC410202B),
+                        Color(0xF2102B3D),
+                      ],
+                      stops: [0.0, 0.23, 0.45, 0.78, 1.0],
+                    ),
+                  ),
+                ),
+                SafeArea(
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 520),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(28, 76, 28, 112),
+                        child: LayoutBuilder(
+                          builder: (context, constraints) =>
+                              SingleChildScrollView(
+                                reverse: true,
+                                child: ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                    minHeight: constraints.maxHeight,
+                                  ),
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.end,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      Text(
+                                        page.title,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 32,
+                                          height: 1.12,
+                                          letterSpacing: -.8,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 12),
+                                      Text(
+                                        page.description,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 15,
+                                          height: 1.5,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+        SafeArea(
+          bottom: false,
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: SizedBox(
+                height: 64,
+                width: double.infinity,
+                child: Stack(
+                  alignment: Alignment.center,
                   children: [
                     const Text(
                       'waypoint',
                       style: TextStyle(
-                        color: ink,
-                        fontSize: 25,
+                        color: Colors.white,
+                        fontSize: 29,
                         fontWeight: FontWeight.w800,
                         letterSpacing: -1,
                       ),
                     ),
-                    const Spacer(),
                     if (!_last)
-                      TextButton(
-                        onPressed: _finish,
-                        style: TextButton.styleFrom(foregroundColor: muted),
-                        child: const Text('Skip'),
-                      )
-                    else
-                      const SizedBox(height: 48),
+                      Positioned(
+                        right: 16,
+                        child: TextButton(
+                          onPressed: _finish,
+                          style: TextButton.styleFrom(
+                            foregroundColor: Colors.white,
+                          ),
+                          child: const Text('Skip'),
+                        ),
+                      ),
                   ],
                 ),
               ),
-              Expanded(
-                child: PageView.builder(
-                  controller: _controller,
-                  itemCount: _pages.length,
-                  onPageChanged: (value) => setState(() => _page = value),
-                  itemBuilder: (context, index) {
-                    final page = _pages[index];
-                    return LayoutBuilder(
-                      builder: (context, constraints) => SingleChildScrollView(
-                        padding: const EdgeInsets.symmetric(horizontal: 24),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(30),
-                              child: SizedBox(
-                                width: double.infinity,
-                                height: (constraints.maxHeight * .64)
-                                    .clamp(100.0, 400.0)
-                                    .toDouble(),
-                                child: Stack(
-                                  fit: StackFit.expand,
-                                  children: [
-                                    Image.asset(
-                                      page.image,
-                                      fit: BoxFit.cover,
-                                      errorBuilder: (_, _, _) =>
-                                          const ColoredBox(
-                                            color: Color(0xFFDCEFF1),
-                                          ),
-                                    ),
-                                    const DecoratedBox(
-                                      decoration: BoxDecoration(
-                                        gradient: RadialGradient(
-                                          center: Alignment.center,
-                                          radius: 0.65,
-                                          colors: [
-                                            Color(0x00000000),
-                                            Color(0x00000000),
-                                            Color(0x6016425B),
-                                          ],
-                                          stops: [0.0, 0.40, 1.0],
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 24),
-                            Text(
-                              page.title,
-                              style: const TextStyle(
-                                color: ink,
-                                fontSize: 32,
-                                height: 1.1,
-                                letterSpacing: -.8,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            Text(
-                              page.description,
-                              style: const TextStyle(
-                                color: muted,
-                                fontSize: 15,
-                                height: 1.5,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 12, 24, 22),
+            ),
+          ),
+        ),
+        Align(
+          alignment: Alignment.bottomCenter,
+          child: SafeArea(
+            top: false,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(28, 0, 28, 22),
                 child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Row(
@@ -187,20 +207,20 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             width: i == _page ? 24 : 7,
                             decoration: BoxDecoration(
                               color: i == _page
-                                  ? teal
-                                  : const Color(0xFFD7E7EB),
+                                  ? Colors.white
+                                  : Colors.white38,
                               borderRadius: BorderRadius.circular(5),
                             ),
                           ),
                       ],
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 16),
                     FilledButton(
                       onPressed: _next,
                       style: FilledButton.styleFrom(
                         backgroundColor: teal,
                         foregroundColor: Colors.white,
-                        minimumSize: const Size(0, 50),
+                        minimumSize: const Size(0, 52),
                         shape: const StadiumBorder(),
                       ),
                       child: Text(
@@ -211,10 +231,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   ],
                 ),
               ),
-            ],
+            ),
           ),
         ),
-      ),
+      ],
     ),
   );
 }
