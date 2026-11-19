@@ -95,24 +95,47 @@ class TripCreationChoiceScreen extends StatelessWidget {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(22),
-            child: Image.asset(
-              'assets/images/6.jpg',
+            child: SizedBox(
               width: double.infinity,
               height: 220,
-              fit: BoxFit.cover,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Image.asset('assets/images/6.jpg', fit: BoxFit.cover),
+                  const DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Color(0x00000000),
+                          Color(0x30000000),
+                          Color(0xDD16425B),
+                        ],
+                        stops: [0.0, 0.45, 1.0],
+                      ),
+                    ),
+                  ),
+                  const Positioned(
+                    left: 20,
+                    right: 20,
+                    bottom: 20,
+                    child: Text(
+                      'Your next adventure starts here',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 27,
+                        height: 1.1,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 24),
-          const Text(
-            'Your next adventure starts here',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: _dark,
-              fontSize: 27,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 10),
           const Text(
             'How would you like to plan your trip?',
             textAlign: TextAlign.center,
