@@ -2071,6 +2071,49 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
     );
   }
 
+  Widget _journeyCover(String title) => ClipRRect(
+    borderRadius: BorderRadius.circular(22),
+    child: SizedBox(
+      width: double.infinity,
+      height: 220,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Image.asset('assets/images/6.jpg', fit: BoxFit.cover),
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Color(0x00000000),
+                  Color(0x30000000),
+                  Color(0xDD16425B),
+                ],
+                stops: [0.0, 0.45, 1.0],
+              ),
+            ),
+          ),
+          Positioned(
+            left: 20,
+            right: 20,
+            bottom: 20,
+            child: Text(
+              title,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 27,
+                height: 1.1,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
   Widget _itineraryChoicePage() {
     return ListView(
       padding: const EdgeInsets.fromLTRB(22, 0, 22, 30),
@@ -2081,33 +2124,12 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
               ? 'AI will organize your selected places into daily routes for the entire trip. Choose your planning method once for all destinations. You can edit every stop afterward.'
               : 'Create a manual trip or use the local route planner.',
         ),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(22),
-          child: Image.asset(
-            'assets/images/6.jpg',
-            width: double.infinity,
-            height: 220,
-            fit: BoxFit.cover,
-          ),
-        ),
+        _journeyCover('Your places, one beautiful journey'),
         const SizedBox(height: 24),
-        const SizedBox(height: 8),
         Center(
           child: Text(
             '${_pace.label} · Up to ${_pace.placesPerDay} places per day',
             style: const TextStyle(color: teal, fontWeight: FontWeight.w700),
-          ),
-        ),
-        const SizedBox(height: 12),
-        const Center(
-          child: Text(
-            'Your places, one beautiful journey',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: darkTeal,
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
-            ),
           ),
         ),
         const SizedBox(height: 18),
@@ -2116,14 +2138,6 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
             'Total budget: $_budgetAmount $_budgetCurrency',
             textAlign: TextAlign.center,
             style: const TextStyle(color: darkTeal),
-          ),
-        if (AiItineraryService.isConfigured)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 8),
-            child: Text(
-              'Your trip dates, preferences, places and optional budget are sent to AI to build the itinerary.',
-              style: TextStyle(color: muted, fontSize: 12, height: 1.4),
-            ),
           ),
         SwitchListTile.adaptive(
           value: _includeMorePlaces,
@@ -2243,30 +2257,12 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(22),
-            child: Image.asset(
-              'assets/images/6.jpg',
-              width: double.infinity,
-              height: 220,
-              fit: BoxFit.cover,
-            ),
-          ),
-          const SizedBox(height: 24),
-          const SizedBox(height: 18),
-          Text(
+          _journeyCover(
             _automaticPlanning
                 ? 'Your adventure is coming together'
                 : 'Get ready to explore',
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: darkTeal,
-              fontSize: 29,
-              height: 1.15,
-              fontWeight: FontWeight.w900,
-            ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 24),
           Text(
             _destinations.isEmpty
                 ? 'Waypoint'

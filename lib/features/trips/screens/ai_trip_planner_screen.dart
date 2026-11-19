@@ -268,11 +268,6 @@ class _AiTripPlannerScreenState extends State<AiTripPlannerScreen> {
                         style: TextStyle(color: _muted, fontSize: 12),
                       ),
                   ],
-                  const SizedBox(height: 6),
-                  const Text(
-                    'No trip is saved yet. Edit your prompt if any confirmed detail is incorrect.',
-                    style: TextStyle(color: _muted, fontSize: 12, height: 1.4),
-                  ),
                 ],
               ),
               actions: [
@@ -403,18 +398,13 @@ class _AiTripPlannerScreenState extends State<AiTripPlannerScreen> {
             textAlign: TextAlign.center,
             style: TextStyle(color: _muted, height: 1.5),
           ),
-          const SizedBox(height: 8),
-          const Text(
-            'Your prompt is sent to AI. Do not include private documents or payment details.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: _muted, fontSize: 12),
-          ),
           const SizedBox(height: 24),
           TextField(
             controller: _prompt,
             enabled: !_loading,
-            minLines: 5,
-            maxLines: 8,
+            minLines: 1,
+            maxLines: null,
+            keyboardType: TextInputType.multiline,
             maxLength: 2000,
             textCapitalization: TextCapitalization.sentences,
             onChanged: (_) => setState(() => _error = null),
