@@ -1,6 +1,8 @@
-# Popular destination photos (version 2)
+# Popular destination artwork (version 3)
 
-All nine current photos use Pexels image CDN URLs. Run `powershell -ExecutionPolicy Bypass -File .\scripts\download_destination_photos.ps1` from the repository root. The script preserves existing JPEGs (including Barcelona) and retries missing files. Home prefers local assets; fixed URLs are a fallback. Inspect images before distributing the app; independent third-party rights may apply. Source and license links are available in Profile.
+The nine currently displayed, bundled `destination_v3_*.jpg` images are AI-generated travel illustrations created with OpenAI image generation, cropped for the Waypoint cards. They are not documentary photographs. No remote photo request is needed. The script `scripts/download_destination_photos.ps1` now checks that these local assets exist.
+
+## Historical photo credits (removed from current bundle)
 
 | Asset | Photographer | Source | License |
 |---|---|---|---|
@@ -14,7 +16,7 @@ All nine current photos use Pexels image CDN URLs. Run `powershell -ExecutionPol
 | destination_v2_amsterdam.jpg | Abraham Ruiz | [Amsterdam](https://www.pexels.com/photo/canal-and-waterfront-houses-in-amsterdam-in-spring-6640768/) | [Pexels License](https://www.pexels.com/license/) |
 | destination_v2_dubai.jpg | Lloyd Alozie | [Dubai](https://www.pexels.com/photo/aerial-view-of-burj-khalifa-and-dubai-s-skyline-33687811/) | [Pexels License](https://www.pexels.com/license/) |
 
-## Previous collection (retained assets)
+## Earlier Wikimedia collection (removed assets)
 
 | Asset | Photographer | Source | License |
 |---|---|---|---|
@@ -27,3 +29,4 @@ All nine current photos use Pexels image CDN URLs. Run `powershell -ExecutionPol
 | london.jpg | Coolsepideh | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Big_ben_london.jpg) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | amsterdam.jpg | Linguaddict | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Amsterdam_houses_2017.jpg) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | dubai.jpg | Abubakr87 | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Dubai_from_Burj_Khalifa.jpg) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+
