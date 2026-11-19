@@ -27,8 +27,11 @@ pending invitation, owner ID, role, precise membership changes, and the paired
 write using getAfter. The recipient cannot read the private trip before
 acceptance. Pending invitations can be cancelled; the owner can change or
 revoke a collaborator's permissions. Historical budget entries are retained
-after revocation. Email notification is optional via the pending invitation's
-Open invitation email menu; it opens a composer and does not send automatically.
+after revocation. Invitations are in-app only; the account email identifies the recipient.
+Budget-only participants require only a name and do not grant trip access.
+Legacy email-linked expense records remain readable; new name-only participants
+are not automatically linked to future accepted tripmates. Payment reminders
+are in-app indicators only.
 
 Expense access is independent of trip access: owner only, read for tripmates,
 or edit for allowed editors. Trip metadata, including personal budget targets

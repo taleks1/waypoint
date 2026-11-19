@@ -76,26 +76,34 @@ void main() {
     expect(members.last.initial, 'T');
   });
 
-  test('budget participant email is required and must have a valid format', () {
-    for (final email in ['', ' ', 'elena', 'elena@', 'a b@example.com', 'a@b']) {
-      expect(isValidBudgetParticipantEmail(email), isFalse);
-    }
-    expect(isValidBudgetParticipantEmail(' Elena+trip@example.com '), isTrue);
+  test('name-only budget participants keep distinct IDs and no email', () {
+    final members = buildTripMembers({
+      'userId': 'owner',
+      'budgetMembers': [
+        {'id': 'manual', 'name': 'Elena'},
+      ],
+      'collaborators': {
+        'friend': {'name': 'Elena', 'email': 'elena@example.com'},
+      },
+    });
+    expect(members.map((member) => member.id), ['owner', 'manual', 'friend']);
+    expect(members[1].email, isNull);
+    expect(members[1].accountUid, isNull);
+    expect(members[1].toMap(), {'id': 'manual', 'name': 'Elena'});
   });
 
-  testWidgets('budget participant dialog requires both name and email', (tester) async {
+  testWidgets('budget participant dialog needs only a name', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: Scaffold(body: BudgetParticipantDialog())));
     final button = find.widgetWithText(FilledButton, 'Add participant');
     expect(tester.widget<FilledButton>(button).onPressed, isNull);
+    expect(find.byType(TextFormField), findsOneWidget);
+    expect(find.byKey(const Key('budget-participant-email')), findsNothing);
     await tester.enterText(find.byKey(const Key('budget-participant-name')), 'Elena');
     await tester.pump();
-    expect(tester.widget<FilledButton>(button).onPressed, isNull);
-    await tester.enterText(find.byKey(const Key('budget-participant-email')), 'invalid');
-    await tester.pump();
-    expect(tester.widget<FilledButton>(button).onPressed, isNull);
-    await tester.enterText(find.byKey(const Key('budget-participant-email')), 'elena@example.com');
-    await tester.pump();
     expect(tester.widget<FilledButton>(button).onPressed, isNotNull);
+    await tester.enterText(find.byKey(const Key('budget-participant-name')), '   ');
+    await tester.pump();
+    expect(tester.widget<FilledButton>(button).onPressed, isNull);
     expect(tester.takeException(), isNull);
   });
 

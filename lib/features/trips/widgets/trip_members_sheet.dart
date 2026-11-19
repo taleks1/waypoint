@@ -27,7 +27,7 @@ class TripMembersSheet extends StatelessWidget {
   static const muted = Color(0xFF527487);
 
   Future<void> _addMember(BuildContext context) async {
-    final result = await showDialog<({String name, String email})>(
+    final result = await showDialog<String>(
       context: context,
       builder: (_) => const BudgetParticipantDialog(),
     );
@@ -36,8 +36,7 @@ class TripMembersSheet extends StatelessWidget {
     try {
       await TripMembersService().addMember(
         tripId: trip.id,
-        name: result.name,
-        email: result.email,
+        name: result,
       );
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -137,7 +136,8 @@ class TripMembersSheet extends StatelessWidget {
                       subtitle: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (member.email != null) Text(member.email!),
+                          if (member.accountUid != null && member.email != null)
+                            Text(member.email!),
                           const SizedBox(height: 3),
                           Text(
                             !member.isActive ? 'Former tripmate'
@@ -147,7 +147,7 @@ class TripMembersSheet extends StatelessWidget {
                           ),
                         ],
                       ),
-                      isThreeLine: member.email != null,
+                      isThreeLine: member.accountUid != null && member.email != null,
                     );
                   },
                 );
@@ -166,8 +166,8 @@ class TripMembersSheet extends StatelessWidget {
                       width: double.infinity,
                       child: FilledButton.icon(
                         onPressed: () => showTripCollaborators(context, trip),
-                        icon: const Icon(Icons.mail_outline),
-                        label: const Text('Invite tripmate by email'),
+                        icon: const Icon(Icons.person_add_alt_1_outlined),
+                        label: const Text('Invite tripmate'),
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -207,7 +207,6 @@ class BudgetParticipantDialog extends StatefulWidget {
 class _BudgetParticipantDialogState extends State<BudgetParticipantDialog> {
   final _formKey = GlobalKey<FormState>();
   String _name = '';
-  String _email = '';
 
   InputDecoration _decoration(String label, IconData icon) => InputDecoration(
     labelText: label,
@@ -223,12 +222,12 @@ class _BudgetParticipantDialogState extends State<BudgetParticipantDialog> {
 
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
-    Navigator.pop(context, (name: _name.trim(), email: _email.trim().toLowerCase()));
+    Navigator.pop(context, _name.trim());
   }
 
   @override
   Widget build(BuildContext context) {
-    final valid = _name.trim().isNotEmpty && isValidBudgetParticipantEmail(_email);
+    final valid = _name.trim().isNotEmpty;
     return Dialog(
       backgroundColor: Colors.white,
       surfaceTintColor: Colors.transparent,
@@ -264,24 +263,12 @@ class _BudgetParticipantDialogState extends State<BudgetParticipantDialog> {
                 TextFormField(
                   key: const Key('budget-participant-name'),
                   textCapitalization: TextCapitalization.words,
-                  textInputAction: TextInputAction.next,
+                  textInputAction: TextInputAction.done,
                   decoration: _decoration('Full name *', Icons.person_outline),
+                  onFieldSubmitted: (_) => _submit(),
                   onChanged: (value) => setState(() => _name = value),
                   validator: (value) => value == null || value.trim().isEmpty
                       ? 'Enter a name.' : null,
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  key: const Key('budget-participant-email'),
-                  keyboardType: TextInputType.emailAddress,
-                  textInputAction: TextInputAction.done,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  decoration: _decoration('Email address *', Icons.alternate_email),
-                  onChanged: (value) => setState(() => _email = value),
-                  validator: (value) => !isValidBudgetParticipantEmail(value ?? '')
-                      ? 'Enter a valid email address.' : null,
-                  onFieldSubmitted: (_) => _submit(),
                 ),
                 const SizedBox(height: 16),
                 Container(
@@ -294,7 +281,7 @@ class _BudgetParticipantDialogState extends State<BudgetParticipantDialog> {
                       Icon(Icons.info_outline, color: TripMembersSheet.teal, size: 19),
                       SizedBox(width: 9),
                       Expanded(child: Text(
-                        'No invitation is sent and no trip access is granted. If they join later with the same email, their expenses stay linked.',
+                        'This participant is included in expense splitting only and does not gain access to the trip.',
                         style: TextStyle(color: TripMembersSheet.muted, fontSize: 12, height: 1.5))),
                     ],
                   ),

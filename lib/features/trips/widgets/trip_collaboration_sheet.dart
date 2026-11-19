@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../models/trip.dart';
 import 'invitation_sender_details.dart';
@@ -223,33 +222,6 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
     }
   }
 
-  Future<void> _sendEmail(String email) async {
-    final uri = Uri(
-      scheme: 'mailto',
-      path: email,
-      query: [
-        'subject=${Uri.encodeComponent('Join my Waypoint trip')}',
-        'body=${Uri.encodeComponent('You are invited to ${widget.trip.displayTitle}. Sign in to Waypoint with this email address, then open My Trips → Invitations and accept the invitation.')}',
-      ].join('&'),
-    );
-    try {
-      final opened = await launchUrl(uri);
-      if (!opened && mounted) {
-        setState(
-          () => _error =
-              'Invitation created. Open your email app to notify your friend.',
-        );
-      }
-    } catch (_) {
-      if (mounted) {
-        setState(
-          () => _error =
-              'Invitation created. Open your email app to notify your friend.',
-        );
-      }
-    }
-  }
-
   Future<void> _invite() async {
     if (_busy) return;
     final email = _email.text.trim();
@@ -375,7 +347,7 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
                     ),
                     const SizedBox(height: 7),
                     const Text(
-                      'Use the email address on your friend’s Waypoint account.',
+                      'Enter your friend’s Waypoint account email. The invitation appears in My Trips.',
                       style: TextStyle(
                         color: Color(0xFF527487),
                         fontSize: 13,
@@ -576,21 +548,11 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
                   ),
                   trailing: PopupMenuButton<String>(
                     enabled: !_busy,
-                    onSelected: (value) {
-                      if (value == 'email') {
-                        _sendEmail(invitation['email'].toString());
-                      } else {
-                        _action(
-                          'cancel',
-                          invitationId: invitation['id'].toString(),
-                        );
-                      }
-                    },
+                    onSelected: (_) => _action(
+                      'cancel',
+                      invitationId: invitation['id'].toString(),
+                    ),
                     itemBuilder: (_) => const [
-                      PopupMenuItem(
-                        value: 'email',
-                        child: Text('Open invitation email'),
-                      ),
                       PopupMenuItem(
                         value: 'cancel',
                         child: Text('Cancel invitation'),
