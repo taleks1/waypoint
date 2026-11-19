@@ -57,6 +57,21 @@ class TripEditPlan {
     return null;
   }
 
+  /// Extra ordinal days, excluding days that have already started.
+  static List<DateTime> addedDays({
+    required DateTime oldStart, required DateTime oldEnd,
+    required DateTime newStart, required DateTime newEnd, DateTime? now,
+  }) {
+    final previousDays = offset(oldStart, oldEnd) + 1;
+    final nextDays = offset(newStart, newEnd) + 1;
+    final today = day(now ?? DateTime.now());
+    return [
+      for (var i = previousDays; i < nextDays; i++)
+        if (DateTime(newStart.year, newStart.month, newStart.day + i).isAfter(today))
+          DateTime(newStart.year, newStart.month, newStart.day + i),
+    ];
+  }
+
   static TripActivityEdit activity({
     required DateTime date,
     required DateTime oldStart,

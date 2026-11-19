@@ -483,7 +483,7 @@ class _EditTripScreenState extends State<EditTripScreen> {
         _titleController.text, _automaticTitle,
       );
       final previousTitle = widget.trip.title?.trim();
-      await _tripService.updateTrip(
+      final result = await _tripService.updateTrip(
         tripId: widget.trip.id,
         destination: _destinationController.text,
         startDate: _startDate,
@@ -498,6 +498,7 @@ class _EditTripScreenState extends State<EditTripScreen> {
         longitude: _selectedDestination?.longitude,
         additionalDestinations: _extrasChanged || destinationChanged ? _additionalDestinations : null,
         expectedTrip: widget.trip,
+        generateNewDays: _generateNewCities,
         updateTitle: customTitle !=
             (previousTitle == null || previousTitle.isEmpty ? null : previousTitle),
         title: customTitle,
@@ -508,7 +509,11 @@ class _EditTripScreenState extends State<EditTripScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(destinationChanged
           ? 'Trip updated. A new itinerary was generated for ${location?.city ?? _destinationController.text.trim()}.'
-          : 'Trip updated successfully!')),
+          : result.unfilledDays > 0
+             ? 'Trip updated. ${result.unfilledDays} new day(s) could not be filled. Use Generate this day or Explore.'
+             : result.generatedCount > 0
+               ? 'Trip updated. ${result.generatedCount} new activities were added.'
+               : 'Trip updated successfully!')),
       );
 
       Navigator.pop(context, true);
@@ -905,7 +910,7 @@ class _EditTripScreenState extends State<EditTripScreen> {
                 const Divider(height: 20, color: TripUiStyle.border),
                 _cityAllocation(),
               ],
-              if (_usesAllocation && _hasNewCities) ...[
+              if (_usesAllocation && (_hasNewCities || _totalDays > widget.trip.durationInDays)) ...[
                 const Divider(height: 20, color: TripUiStyle.border),
                 SwitchListTile.adaptive(
                   contentPadding: EdgeInsets.zero,
@@ -941,7 +946,20 @@ class _EditTripScreenState extends State<EditTripScreen> {
                     ? () => _pickDate(isStart: false) : null,
                 )),
               ]),
-              if (_isHappening && _canEditReturn) ...[
+              if (!_usesAllocation && _totalDays > widget.trip.durationInDays) ...[
+                 const Divider(height: 20, color: TripUiStyle.border),
+                 SwitchListTile.adaptive(
+                   contentPadding: EdgeInsets.zero,
+                   value: _generateNewCities,
+                   title: const Text('Generate itinerary for new days',
+                     style: TextStyle(color: darkTeal, fontSize: 14, fontWeight: FontWeight.w700)),
+                   subtitle: const Text('Keep existing activities and suggest places for added days only.',
+                     style: TextStyle(color: TripUiStyle.muted, fontSize: 12)),
+                   onChanged: _isSaving ? null
+                     : (value) => setState(() => _generateNewCities = value),
+                 ),
+               ],
+               if (_isHappening && _canEditReturn) ...[
                 const SizedBox(height: 5),
                 const Text('Departure is fixed · Return can be extended',
                   style: TextStyle(color: TripUiStyle.muted, fontSize: 11)),

@@ -337,13 +337,13 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
     );
   }
 
-  Future<void> _buildEmptyItinerary() async {
+  Future<void> _buildEmptyItinerary({bool wholeTrip = false}) async {
     if (_buildingItinerary || !widget.trip.isOwner) return;
     setState(() => _buildingItinerary = true);
     try {
-      final count = widget.trip.citySchedule != null
-          ? await TripService().buildEmptyScheduledDay(widget.trip.id, _selectedDate)
-          : await SmartItineraryService().generateForEmptyTrip(widget.trip.id);
+      final count = wholeTrip
+          ? await SmartItineraryService().generateForEmptyTrip(widget.trip.id)
+          : await TripService().buildEmptyScheduledDay(widget.trip.id, _selectedDate);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Your itinerary is ready · $count places')));
@@ -996,13 +996,15 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
           (snapshot.data ?? <ItineraryActivity>[])
               .where((item) => DateUtils.isSameDay(item.date, _selectedDate)),
         );
+        final wholeTripEmpty = widget.trip.citySchedule == null &&
+            widget.trip.destinations.length <= 1 &&
+            (snapshot.data ?? <ItineraryActivity>[]).every((item) => item.reservationId != null);
         final canBuildEmpty = widget.trip.isOwner &&
+            !DateUtils.dateOnly(_selectedDate).isBefore(DateUtils.dateOnly(DateTime.now())) &&
             (widget.trip.citySchedule != null
-              ? !DateUtils.dateOnly(_selectedDate).isBefore(DateUtils.dateOnly(DateTime.now())) &&
-                  widget.trip.destinationForDate(_selectedDate) != null &&
-                  activities.every((activity) => activity.reservationId != null)
-              : widget.trip.destinations.length <= 1 &&
-                  (snapshot.data ?? <ItineraryActivity>[]).every((activity) => activity.reservationId != null));
+              ? widget.trip.destinationForDate(_selectedDate) != null
+              : widget.trip.destinations.length <= 1) &&
+            activities.every((activity) => activity.reservationId != null);
 
         if (activities.length >= 2) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1083,13 +1085,12 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                                 if (canBuildEmpty) ...[
                                   const SizedBox(height: 16),
                                   FilledButton.icon(
-                                    onPressed: _buildingItinerary ? null : _buildEmptyItinerary,
+                                    onPressed: _buildingItinerary ? null : () => _buildEmptyItinerary(wholeTrip: wholeTripEmpty),
                                     icon: _buildingItinerary
                                         ? const SizedBox(width: 18, height: 18,
                                             child: CircularProgressIndicator(strokeWidth: 2))
                                         : const Icon(Icons.auto_awesome_rounded),
-                                    label: Text(_buildingItinerary ? 'Building…' : widget.trip.citySchedule != null
-                                      ? 'Generate this day' : 'Build daily itinerary'),
+                                    label: Text(_buildingItinerary ? 'Building…' : wholeTripEmpty ? 'Build daily itinerary' : 'Generate this day'),
                                   ),
                                 ],
                                 if (widget.trip.canEdit && snapshot.data!.isNotEmpty &&
@@ -1112,10 +1113,9 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                           child: Padding(
                             padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
                             child: FilledButton.icon(
-                              onPressed: _buildingItinerary ? null : _buildEmptyItinerary,
+                              onPressed: _buildingItinerary ? null : () => _buildEmptyItinerary(wholeTrip: wholeTripEmpty),
                               icon: const Icon(Icons.auto_awesome_rounded),
-                              label: Text(_buildingItinerary ? 'Building…' : widget.trip.citySchedule != null
-                                      ? 'Generate this day' : 'Build daily itinerary'),
+                              label: Text(_buildingItinerary ? 'Building…' : wholeTripEmpty ? 'Build daily itinerary' : 'Generate this day'),
                             ),
                           ),
                         ),

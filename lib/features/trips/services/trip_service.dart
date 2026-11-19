@@ -439,7 +439,10 @@ class TripService {
     if (!trip.isOwner || day.isBefore(TripEditPlan.day(DateTime.now()))) {
       throw StateError('Only the owner can plan today or a future day.');
     }
-    final city = trip.destinationForDate(day);
+    final cities = _routeCities(trip);
+    final city = trip.destinationForDate(day) ??
+        (trip.citySchedule == null && cities.length == 1 &&
+            TripEditPlan.within(day, trip.startDate, trip.endDate) ? cities.single : null);
     if (city == null) throw StateError('This day has no scheduled city.');
     final originals = await _activeDocuments(tripId);
     final all = originals.entries.map((entry) =>
@@ -464,6 +467,7 @@ class TripService {
         latitude: city.latitude, longitude: city.longitude, selectedPlaces: const [],
         recommendations: places, addRecommendedPlaces: true, pace: pace);
     }
+    if (plan.isEmpty) throw StateError('No activities could be planned. Try Explore.');
     if (!_sameValue(await _activeDocuments(tripId), originals)) {
       throw StateError('The itinerary changed. Try again.');
     }
@@ -600,7 +604,7 @@ class TripService {
     });
   }
 
-  Future<void> updateTrip({
+  Future<({int generatedCount, int unfilledDays})> updateTrip({
     required String tripId,
     required String destination,
     required DateTime startDate,
@@ -617,6 +621,7 @@ class TripService {
     bool updateTitle = false,
     String? title,
     Trip? expectedTrip,
+    bool generateNewDays = true,
   }) async {
     final first = TripEditPlan.day(startDate);
     final last = TripEditPlan.day(endDate);
@@ -750,14 +755,105 @@ class TripService {
 
     final candidates = <DocumentReference<Map<String, dynamic>>>[];
     final reviewedActivities = <String, Map<String, dynamic>>{};
+    final activeActivities = <String, Map<String, dynamic>>{};
+    var unfilledDays = 0;
+    var extensionGenerated = false;
     if (planChanged) {
       final snapshot = await ref.collection('activities').get(const GetOptions(source: Source.server))
           .timeout(const Duration(seconds: 15));
       for (final doc in snapshot.docs) {
         final activity = doc.data();
+        if (activity['archived'] != true) activeActivities[doc.id] = activity;
         if (activity['archived'] != true && activity['reservationId'] == null) {
           candidates.add(doc.reference);
           reviewedActivities[doc.id] = activity;
+        }
+      }
+      if (!destinationChanged && generateNewDays && datesChanged) {
+        final extraDays = TripEditPlan.addedDays(
+          oldStart: existing.startDate, oldEnd: existing.endDate,
+          newStart: first, newEnd: last,
+        );
+        final occupied = <DateTime>{};
+        final excluded = <String>{};
+        final nextPositions = <DateTime, int>{};
+        for (final entry in activeActivities.entries) {
+          final item = ItineraryActivity.fromMap(entry.key, entry.value);
+          final edit = TripEditPlan.activity(
+            date: item.date, oldStart: existing.startDate, oldEnd: existing.endDate,
+            newStart: first, newEnd: last, destinationChanged: false,
+            visited: item.visited, linkedReservation: item.reservationId != null,
+          );
+          if (edit.kind == TripActivityEditKind.archive) continue;
+          final date = TripEditPlan.day(edit.date ?? item.date);
+          if (item.reservationId == null) occupied.add(date);
+          if (item.placeId != null) excluded.add(item.placeId!);
+          if (item.position >= (nextPositions[date] ?? 0)) {
+            nextPositions[date] = item.position + 1;
+          }
+        }
+        final pending = extraDays.where((date) => !occupied.contains(date)).toList();
+        final cities = _routeCities(existing);
+        if (pending.isNotEmpty && cities.length != 1) {
+          unfilledDays = pending.length;
+        } else if (pending.isNotEmpty) {
+          final target = cities.single;
+          final pace = TripPace.fromName(data['travelStyle'] as String?);
+          final runs = <List<DateTime>>[];
+          for (final date in pending) {
+            if (runs.isEmpty || TripEditPlan.offset(runs.last.last, date) != 1) {
+              runs.add([date]);
+            } else {
+              runs.last.add(date);
+            }
+          }
+          for (final run in runs) {
+            try {
+              final places = await _newCityPlaces(target, interests, excluded)
+                  .timeout(const Duration(seconds: 30));
+              if (places.isEmpty) {
+                unfilledDays += run.length;
+                continue;
+              }
+              List<ItineraryActivity> plan;
+              try {
+                if (!AiItineraryService.isConfigured) throw StateError('AI unavailable');
+                plan = await AiItineraryService().generate(
+                  destination: target.displayName, startDate: run.first, endDate: run.last,
+                  travelers: travelers ?? existing.effectiveTravelers,
+                  interests: interests, pace: pace, selectedPlaces: const [],
+                  recommendations: places, addRecommendedPlaces: true,
+                );
+                final covered = plan.map((item) => TripEditPlan.day(item.date)).toSet();
+                if (!covered.containsAll(run)) throw StateError('AI skipped days');
+              } catch (_) {
+                plan = SmartItineraryService().buildPlan(
+                  startDate: run.first, endDate: run.last,
+                  latitude: target.latitude, longitude: target.longitude,
+                  selectedPlaces: const [], recommendations: places,
+                  addRecommendedPlaces: true, pace: pace,
+                );
+              }
+              final filled = <DateTime>{};
+              for (final item in plan) {
+                final date = TripEditPlan.day(item.date);
+                if (!run.contains(date) || item.placeId == null ||
+                    !excluded.add(item.placeId!)) {
+                  continue;
+                }
+                final position = nextPositions[date] ?? 0;
+                nextPositions[date] = position + 1;
+                replacementPlan.add(ItineraryActivity.fromMap('', {
+                  ...item.toMap(), 'position': position,
+                }));
+                filled.add(date);
+              }
+              unfilledDays += run.where((date) => !filled.contains(date)).length;
+            } catch (_) {
+              unfilledDays += run.length;
+            }
+          }
+          extensionGenerated = replacementPlan.isNotEmpty;
         }
       }
       if (candidates.length > 400 ||
@@ -765,6 +861,10 @@ class TripService {
         throw StateError('This itinerary is too large to update at once. '
           'Archive some activities first.');
       }
+    }
+    if (extensionGenerated &&
+        !_sameValue(await _activeDocuments(tripId), activeActivities)) {
+      throw StateError('The itinerary changed during planning. Reopen Edit trip.');
     }
     final historyRef = ref.collection('planHistory').doc();
     await _firestore.runTransaction((transaction) async {
@@ -812,6 +912,19 @@ class TripService {
           edits[candidate] = {'date': Timestamp.fromDate(edit.date!)};
         }
       }
+      if (extensionGenerated) {
+        for (final entry in activeActivities.entries) {
+          if (entry.value['reservationId'] == null) continue;
+          final current = (await transaction.get(ref.collection('activities').doc(entry.key))).data();
+          if (!_sameValue(current, entry.value)) {
+            throw StateError('Reservations changed. Reopen Edit trip.');
+          }
+        }
+        if (replacementPlan.any((item) =>
+            !TripEditPlan.day(item.date).isAfter(TripEditPlan.day(DateTime.now())))) {
+          throw StateError('A new day has already started. Reopen Edit trip.');
+        }
+      }
       // All reads precede writes. The trip and its changed plan commit together.
       final previousPlaces = latestData['placesToVisit'];
       if (destinationChanged && previousPlaces is List && previousPlaces.isNotEmpty) {
@@ -830,11 +943,12 @@ class TripService {
       // Shared editors may update the itinerary, but only owners can add
       // planning metadata to the parent trip under the current rules.
       if (replacementPlan.isNotEmpty && latest.isOwner) {
-        patch['planningMethod'] = 'automatic';
+        if (destinationChanged) patch['planningMethod'] = 'automatic';
         patch['lastGeneratedPlanAt'] = FieldValue.serverTimestamp();
       }
       transaction.update(ref, patch);
     }, timeout: const Duration(seconds: 30), maxAttempts: 3);
+    return (generatedCount: replacementPlan.length, unfilledDays: unfilledDays);
   }
 
   void _validateTrip({

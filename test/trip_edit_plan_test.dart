@@ -88,4 +88,27 @@ void main() {
     expect(TripEditPlan.canChangeDestination(DateTime(2027, 5, 10, 18),
         now: DateTime(2027, 5, 10, 8)), isFalse);
   });
+  test('extension plans only additional ordinal days across DST', () {
+    expect(TripEditPlan.addedDays(
+      oldStart: DateTime(2027, 3, 26), oldEnd: DateTime(2027, 3, 28),
+      newStart: DateTime(2027, 3, 26), newEnd: DateTime(2027, 3, 30),
+      now: DateTime(2027, 3, 25),
+    ), [DateTime(2027, 3, 29), DateTime(2027, 3, 30)]);
+  });
+
+  test('rescheduling without extension adds no days', () {
+    expect(TripEditPlan.addedDays(
+      oldStart: DateTime(2027, 3, 26), oldEnd: DateTime(2027, 3, 28),
+      newStart: DateTime(2027, 4, 1), newEnd: DateTime(2027, 4, 3),
+      now: DateTime(2027, 3, 25),
+    ), isEmpty);
+  });
+
+  test('rescheduling and extending plans only extra day number', () {
+    expect(TripEditPlan.addedDays(
+      oldStart: DateTime(2027, 3, 26), oldEnd: DateTime(2027, 3, 28),
+      newStart: DateTime(2027, 4, 1), newEnd: DateTime(2027, 4, 4),
+      now: DateTime(2027, 3, 25),
+    ), [DateTime(2027, 4, 4)]);
+  });
 }
