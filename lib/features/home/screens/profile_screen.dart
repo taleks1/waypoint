@@ -9,6 +9,7 @@ import '../widgets/personal_details_sheet.dart';
 import '../services/profile_push_service.dart';
 import '../widgets/profile_settings_style.dart';
 import '../widgets/profile_avatar.dart';
+import '../widgets/destination_photo_credits.dart';
 import 'profile_settings_screens.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -286,6 +287,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const Divider(height: 1, indent: 16, endIndent: 16),
               _menuRow(Icons.delete_outline, 'Delete account', _delete, danger: true),
             ]),
+          ),
+          const SizedBox(height: 16),
+          Center(
+            child: TextButton(
+              onPressed: () => showDestinationPhotoCredits(context),
+              style: TextButton.styleFrom(
+                foregroundColor: muted,
+                textStyle: const TextStyle(fontSize: 11),
+              ),
+              child: const Text('Image licenses'),
+            ),
           ),
         ],
       )));
