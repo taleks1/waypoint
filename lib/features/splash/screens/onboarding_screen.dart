@@ -18,19 +18,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   static const _pages = [
     (
-      image: 'assets/images/3.png',
-      title: 'Every trip starts with a plan.',
-      description: 'Build your itinerary and keep every detail of your journey in one place.',
+      image: 'assets/images/10.jpg',
+      title: 'Your journey, beautifully planned.',
+      description: 'Create personalized itineraries, organize your reservations and manage every detail of your trip with ease.',
     ),
     (
-      image: 'assets/images/4.jpg',
-      title: 'Discover places worth exploring.',
-      description: 'Find new destinations, save your favorites and make every day your own.',
+      image: 'assets/images/8.jpg',
+      title: 'Discover more. Experience more.',
+      description: 'Explore new destinations, uncover hidden gems and save the places you dream of visiting.',
     ),
     (
-      image: 'assets/images/5.jpg',
-      title: 'Better journeys, together.',
-      description: 'Share your plans, invite your friends and enjoy the adventure.',
+      image: 'assets/images/9.jpg',
+      title: 'Great journeys are better shared.',
+      description: 'Plan with your favorite people, share itineraries, split expenses and create unforgettable memories together.',
     ),
   ];
 
@@ -71,18 +71,28 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(24, 8, 16, 12),
-                child: Row(children: [
-                  const Text('waypoint', style: TextStyle(
-                    color: ink, fontSize: 25, fontWeight: FontWeight.w800,
-                    letterSpacing: -1)),
-                  const Spacer(),
-                  if (!_last)
-                    TextButton(onPressed: _finish,
-                      style: TextButton.styleFrom(foregroundColor: muted),
-                      child: const Text('Skip'))
-                  else
-                    const SizedBox(height: 48),
-                ]),
+                child: Row(
+                  children: [
+                    const Text(
+                      'waypoint',
+                      style: TextStyle(
+                        color: ink,
+                        fontSize: 25,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -1,
+                      ),
+                    ),
+                    const Spacer(),
+                    if (!_last)
+                      TextButton(
+                        onPressed: _finish,
+                        style: TextButton.styleFrom(foregroundColor: muted),
+                        child: const Text('Skip'),
+                      )
+                    else
+                      const SizedBox(height: 48),
+                  ],
+                ),
               ),
               Expanded(
                 child: PageView.builder(
@@ -91,8 +101,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   onPageChanged: (value) => setState(() => _page = value),
                   itemBuilder: (context, index) {
                     final page = _pages[index];
-                    return LayoutBuilder(builder: (context, constraints) =>
-                      SingleChildScrollView(
+                    return LayoutBuilder(
+                      builder: (context, constraints) => SingleChildScrollView(
                         padding: const EdgeInsets.symmetric(horizontal: 24),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -102,19 +112,57 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                               child: SizedBox(
                                 width: double.infinity,
                                 height: (constraints.maxHeight * .64)
-                                  .clamp(100.0, 400.0).toDouble(),
-                                child: Image.asset(page.image, fit: BoxFit.cover,
-                                  errorBuilder: (_, _, _) => const ColoredBox(
-                                    color: Color(0xFFDCEFF1))),
+                                    .clamp(100.0, 400.0)
+                                    .toDouble(),
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    Image.asset(
+                                      page.image,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, _, _) =>
+                                          const ColoredBox(
+                                            color: Color(0xFFDCEFF1),
+                                          ),
+                                    ),
+                                    const DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        gradient: RadialGradient(
+                                          center: Alignment.center,
+                                          radius: 0.65,
+                                          colors: [
+                                            Color(0x00000000),
+                                            Color(0x00000000),
+                                            Color(0x6016425B),
+                                          ],
+                                          stops: [0.0, 0.40, 1.0],
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                             const SizedBox(height: 24),
-                            Text(page.title, style: const TextStyle(
-                              color: ink, fontSize: 32, height: 1.1,
-                              letterSpacing: -.8, fontWeight: FontWeight.w800)),
+                            Text(
+                              page.title,
+                              style: const TextStyle(
+                                color: ink,
+                                fontSize: 32,
+                                height: 1.1,
+                                letterSpacing: -.8,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
                             const SizedBox(height: 10),
-                            Text(page.description, style: const TextStyle(
-                              color: muted, fontSize: 15, height: 1.5)),
+                            Text(
+                              page.description,
+                              style: const TextStyle(
+                                color: muted,
+                                fontSize: 15,
+                                height: 1.5,
+                              ),
+                            ),
                             const SizedBox(height: 12),
                           ],
                         ),
@@ -128,18 +176,24 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Row(mainAxisAlignment: MainAxisAlignment.center,
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         for (var i = 0; i < _pages.length; i++)
                           AnimatedContainer(
                             duration: const Duration(milliseconds: 200),
                             margin: const EdgeInsets.symmetric(horizontal: 4),
-                            height: 6, width: i == _page ? 24 : 7,
+                            height: 6,
+                            width: i == _page ? 24 : 7,
                             decoration: BoxDecoration(
-                              color: i == _page ? teal : const Color(0xFFD7E7EB),
-                              borderRadius: BorderRadius.circular(5)),
+                              color: i == _page
+                                  ? teal
+                                  : const Color(0xFFD7E7EB),
+                              borderRadius: BorderRadius.circular(5),
+                            ),
                           ),
-                      ]),
+                      ],
+                    ),
                     const SizedBox(height: 20),
                     FilledButton(
                       onPressed: _next,
@@ -147,9 +201,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         backgroundColor: teal,
                         foregroundColor: Colors.white,
                         minimumSize: const Size(0, 50),
-                        shape: const StadiumBorder()),
-                      child: Text(_last ? 'Get started' : 'Continue',
-                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                        shape: const StadiumBorder(),
+                      ),
+                      child: Text(
+                        _last ? 'Get started' : 'Continue',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
                     ),
                   ],
                 ),

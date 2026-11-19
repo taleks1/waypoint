@@ -44,7 +44,6 @@ class _TripRouteMapState extends State<TripRouteMap> {
   int? _selectedDay;
   int _requestNumber = 0;
 
-
   bool _optimizeByDistance = false;
   bool _calculating = false;
   bool _findingLocation = false;
@@ -65,7 +64,11 @@ class _TripRouteMapState extends State<TripRouteMap> {
     _routePreferences = widget.routePreferences ?? TripRoutePreferences();
     _routePreferences.loadForTrip(widget.trip.id);
     _routePreferences.addListener(_onTransportChanged);
-    _expensesStream = FirebaseFirestore.instance.collection('trips').doc(trip.id).collection('expenses').snapshots();
+    _expensesStream = FirebaseFirestore.instance
+        .collection('trips')
+        .doc(trip.id)
+        .collection('expenses')
+        .snapshots();
     _activitiesStream = ItineraryService().getActivities(trip.id);
   }
 
@@ -612,8 +615,10 @@ class _TripRouteMapState extends State<TripRouteMap> {
     );
   }
 
-
-  Widget _transportSelector(List<ItineraryActivity> activities, LatLng? origin) {
+  Widget _transportSelector(
+    List<ItineraryActivity> activities,
+    LatLng? origin,
+  ) {
     final ids = _stopIds(activities, origin);
     final modes = _modesFor(activities, origin);
     return SingleChildScrollView(
@@ -624,17 +629,23 @@ class _TripRouteMapState extends State<TripRouteMap> {
             Padding(
               padding: const EdgeInsets.only(right: 8),
               child: ChoiceChip(
-                label: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(tripTransportIcon(mode), size: 17),
-                  const SizedBox(width: 5),
-                  Text(mode.label),
-                ]),
-                selected: modes.isNotEmpty && modes.every((value) => value == mode),
-                onSelected: ids.length < 2 ? null : (_) {
-                  final hadRoute = _route != null;
-                  _routePreferences.setModes(ids, mode);
-                  if (hadRoute) _showRoute(activities);
-                },
+                label: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(tripTransportIcon(mode), size: 17),
+                    const SizedBox(width: 5),
+                    Text(mode.label),
+                  ],
+                ),
+                selected:
+                    modes.isNotEmpty && modes.every((value) => value == mode),
+                onSelected: ids.length < 2
+                    ? null
+                    : (_) {
+                        final hadRoute = _route != null;
+                        _routePreferences.setModes(ids, mode);
+                        if (hadRoute) _showRoute(activities);
+                      },
               ),
             ),
         ],
@@ -720,17 +731,9 @@ class _TripRouteMapState extends State<TripRouteMap> {
               style: const TextStyle(color: Colors.deepOrange, fontSize: 12),
             ),
           ),
-
-        const Text(
-          'Your GPS location is sent to Geoapify for '
-          'routing and is not saved to Firestore.',
-          style: TextStyle(color: Colors.black54, fontSize: 11),
-        ),
       ],
     );
   }
-
-
 
   static const _gpsId = 'current-location';
 
@@ -739,7 +742,10 @@ class _TripRouteMapState extends State<TripRouteMap> {
     for (final place in places) place.id,
   ];
 
-  List<RouteTransportMode> _modesFor(List<ItineraryActivity> places, LatLng? origin) {
+  List<RouteTransportMode> _modesFor(
+    List<ItineraryActivity> places,
+    LatLng? origin,
+  ) {
     final ids = _stopIds(places, origin);
     return [
       for (var i = 0; i < ids.length - 1; i++)
@@ -750,46 +756,68 @@ class _TripRouteMapState extends State<TripRouteMap> {
   String _timelineKey(List<LatLng> stops, List<RouteTransportMode> modes) =>
       '${modes.map((m) => m.name).join(',')}:${stops.map((p) => '${p.latitude},${p.longitude}').join('|')}';
 
-  Future<CalculatedRoute> _routeForModes(List<LatLng> stops, List<RouteTransportMode> modes) =>
-      _timelineRoutes.putIfAbsent(_timelineKey(stops, modes), () async {
-        if (modes.isEmpty || stops.length != modes.length + 1) {
-          throw ArgumentError('A route needs at least two stops.');
-        }
-        if (modes.every((mode) => mode == modes.first)) {
-          return _routeService.calculateRoute(stops: stops, mode: modes.first);
-        }
-        // Each leg may use a different mode; combine actual routed geometry.
-        final routes = await Future.wait([
-          for (var i = 0; i < modes.length; i++)
-            _routeForModes([stops[i], stops[i + 1]], [modes[i]]),
-        ]);
-        return CalculatedRoute(
-          coordinates: [for (final route in routes) ...route.coordinates],
-          distanceMeters: routes.fold<double>(0, (total, route) => total + route.distanceMeters),
-          durationSeconds: routes.fold<double>(0, (total, route) => total + route.durationSeconds),
-          legs: [
-            for (final route in routes)
-              RouteLegInfo(distanceMeters: route.distanceMeters, durationSeconds: route.durationSeconds),
-          ],
-        );
-      });
+  Future<CalculatedRoute> _routeForModes(
+    List<LatLng> stops,
+    List<RouteTransportMode> modes,
+  ) => _timelineRoutes.putIfAbsent(_timelineKey(stops, modes), () async {
+    if (modes.isEmpty || stops.length != modes.length + 1) {
+      throw ArgumentError('A route needs at least two stops.');
+    }
+    if (modes.every((mode) => mode == modes.first)) {
+      return _routeService.calculateRoute(stops: stops, mode: modes.first);
+    }
+    // Each leg may use a different mode; combine actual routed geometry.
+    final routes = await Future.wait([
+      for (var i = 0; i < modes.length; i++)
+        _routeForModes([stops[i], stops[i + 1]], [modes[i]]),
+    ]);
+    return CalculatedRoute(
+      coordinates: [for (final route in routes) ...route.coordinates],
+      distanceMeters: routes.fold<double>(
+        0,
+        (total, route) => total + route.distanceMeters,
+      ),
+      durationSeconds: routes.fold<double>(
+        0,
+        (total, route) => total + route.durationSeconds,
+      ),
+      legs: [
+        for (final route in routes)
+          RouteLegInfo(
+            distanceMeters: route.distanceMeters,
+            durationSeconds: route.durationSeconds,
+          ),
+      ],
+    );
+  });
 
   void _forgetRoute(List<LatLng> stops, List<RouteTransportMode> modes) {
     _timelineRoutes.remove(_timelineKey(stops, modes));
     for (var i = 0; i < modes.length; i++) {
-      _timelineRoutes.remove(_timelineKey([stops[i], stops[i + 1]], [modes[i]]));
+      _timelineRoutes.remove(
+        _timelineKey([stops[i], stops[i + 1]], [modes[i]]),
+      );
     }
   }
 
-  Future<void> _selectLeg(List<ItineraryActivity> places, LatLng? origin,
-      int index, List<LatLng> stops, List<RouteTransportMode> modes) async {
+  Future<void> _selectLeg(
+    List<ItineraryActivity> places,
+    LatLng? origin,
+    int index,
+    List<LatLng> stops,
+    List<RouteTransportMode> modes,
+  ) async {
     final ids = _stopIds(places, origin);
     final names = [
       if (origin != null) 'My current location',
       for (final place in places) place.title,
     ];
-    final selected = await showTripTransportPicker(context,
-      from: names[index], to: names[index + 1], current: modes[index]);
+    final selected = await showTripTransportPicker(
+      context,
+      from: names[index],
+      to: names[index + 1],
+      current: modes[index],
+    );
     if (!mounted || selected == null) return;
     final hadRoute = _route != null;
     if (selected == modes[index]) {
@@ -802,23 +830,40 @@ class _TripRouteMapState extends State<TripRouteMap> {
 
   String _modeSummary(List<ItineraryActivity> places, LatLng? origin) {
     final modes = _modesFor(places, origin).toSet();
-    return modes.isEmpty ? 'Travel routes' : modes.length == 1
-        ? modes.first.label : 'Mixed transport';
+    return modes.isEmpty
+        ? 'Travel routes'
+        : modes.length == 1
+        ? modes.first.label
+        : 'Mixed transport';
   }
 
-  String? _activityCost(String id, List<QueryDocumentSnapshot<Map<String, dynamic>>> expenses) {
+  String? _activityCost(
+    String id,
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> expenses,
+  ) {
     final totals = <String, double>{};
     for (final expense in expenses) {
       final data = expense.data();
       if (data['activityId'] != id) continue;
       final currency = tripExpenseCurrency(data);
-      totals.update(currency, (value) => value + tripExpenseAmount(data),
-        ifAbsent: () => tripExpenseAmount(data));
+      totals.update(
+        currency,
+        (value) => value + tripExpenseAmount(data),
+        ifAbsent: () => tripExpenseAmount(data),
+      );
     }
-    return totals.isEmpty ? null : totals.entries.map((e) => formatTripMoney(e.value, e.key)).join(' · ');
+    return totals.isEmpty
+        ? null
+        : totals.entries
+              .map((e) => formatTripMoney(e.value, e.key))
+              .join(' · ');
   }
 
-  Future<void> _directions(LatLng from, LatLng to, RouteTransportMode mode) async {
+  Future<void> _directions(
+    LatLng from,
+    LatLng to,
+    RouteTransportMode mode,
+  ) async {
     final travelMode = switch (mode) {
       RouteTransportMode.walking => 'walking',
       RouteTransportMode.driving => 'driving',
@@ -843,8 +888,8 @@ class _TripRouteMapState extends State<TripRouteMap> {
     }
   }
 
-
-  Widget _dayTimeline(List<ItineraryActivity> places, {
+  Widget _dayTimeline(
+    List<ItineraryActivity> places, {
     required int firstNumber,
     required List<QueryDocumentSnapshot<Map<String, dynamic>>> expenses,
     LatLng? origin,
@@ -858,24 +903,33 @@ class _TripRouteMapState extends State<TripRouteMap> {
     final canCalculate = stops.length >= 2 && stops.length <= 25;
     return FutureBuilder<CalculatedRoute>(
       key: ValueKey('$firstNumber:${_timelineKey(stops, modes)}'),
-      future: canCalculate && calculated == null ? _routeForModes(stops, modes) : null,
+      future: canCalculate && calculated == null
+          ? _routeForModes(stops, modes)
+          : null,
       builder: (context, snapshot) {
-        final route = calculated ?? (snapshot.connectionState == ConnectionState.done ? snapshot.data : null);
+        final route =
+            calculated ??
+            (snapshot.connectionState == ConnectionState.done
+                ? snapshot.data
+                : null);
         String label(int index) {
           if (route != null && route.legs.length == stops.length - 1) {
             final leg = route.legs[index];
             return '${tripTravelDuration(leg.durationSeconds)} · ${tripTravelDistance(leg.distanceMeters)}';
           }
           if (!canCalculate) return 'Open directions';
-          if (snapshot.hasError || route != null) return 'Route unavailable · Tap to retry';
+          if (snapshot.hasError || route != null)
+            return 'Route unavailable · Tap to retry';
           return 'Calculating ${modes[index].label.toLowerCase()} route…';
         }
+
         Widget leg(int index) => TripTimelineTravelRow(
           horizontalInset: 6,
           mode: modes[index],
           label: label(index),
           onSelect: () => _selectLeg(places, origin, index, stops, modes),
-          onDirections: () => _directions(stops[index], stops[index + 1], modes[index]),
+          onDirections: () =>
+              _directions(stops[index], stops[index + 1], modes[index]),
         );
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -883,8 +937,14 @@ class _TripRouteMapState extends State<TripRouteMap> {
             if (origin != null && places.isNotEmpty) ...[
               const Padding(
                 padding: EdgeInsets.all(8),
-                child: Text('My current location', style: TextStyle(
-                  color: darkTeal, fontWeight: FontWeight.w600))),
+                child: Text(
+                  'My current location',
+                  style: TextStyle(
+                    color: darkTeal,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
               leg(0),
             ],
             for (var i = 0; i < places.length; i++) ...[
@@ -904,18 +964,37 @@ class _TripRouteMapState extends State<TripRouteMap> {
                 details: [
                   if (places[i].address?.isNotEmpty == true) ...[
                     const SizedBox(height: 14),
-                    Row(children: [
-                      const Icon(Icons.location_on_outlined, size: 16, color: Color(0xFF527487)),
-                      const SizedBox(width: 6),
-                      Expanded(child: Text(places[i].address!, style: const TextStyle(
-                        color: Color(0xFF527487), fontSize: 12))),
-                    ]),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.location_on_outlined,
+                          size: 16,
+                          color: Color(0xFF527487),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            places[i].address!,
+                            style: const TextStyle(
+                              color: Color(0xFF527487),
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ],
                   if (places[i].description.trim().isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 9),
-                      child: Text(places[i].description, style: const TextStyle(
-                        color: darkTeal, fontSize: 13, height: 1.45)),
+                      child: Text(
+                        places[i].description,
+                        style: const TextStyle(
+                          color: darkTeal,
+                          fontSize: 13,
+                          height: 1.45,
+                        ),
+                      ),
                     ),
                   TextButton.icon(
                     onPressed: () => _showPlaceDetails(places[i]),
@@ -932,13 +1011,24 @@ class _TripRouteMapState extends State<TripRouteMap> {
     );
   }
 
-  List<Widget> _placesOnMap(List<ItineraryActivity> activities,
-      CalculatedRoute? visibleRoute, LatLng? origin,
-      List<QueryDocumentSnapshot<Map<String, dynamic>>> expenses) {
-    if (activities.isEmpty) return [const Text('No places added for this day yet.')];
+  List<Widget> _placesOnMap(
+    List<ItineraryActivity> activities,
+    CalculatedRoute? visibleRoute,
+    LatLng? origin,
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> expenses,
+  ) {
+    if (activities.isEmpty)
+      return [const Text('No places added for this day yet.')];
     if (_selectedDay != null) {
-      return [_dayTimeline(activities, firstNumber: 1, origin: origin,
-        calculated: visibleRoute, expenses: expenses)];
+      return [
+        _dayTimeline(
+          activities,
+          firstNumber: 1,
+          origin: origin,
+          calculated: visibleRoute,
+          expenses: expenses,
+        ),
+      ];
     }
     final groups = <int, List<ItineraryActivity>>{};
     for (final activity in activities) {
@@ -950,8 +1040,14 @@ class _TripRouteMapState extends State<TripRouteMap> {
       widgets.addAll([
         Padding(
           padding: const EdgeInsets.only(top: 12, bottom: 6),
-          child: Text('Day ${entry.key} · ${_formatDate(entry.value.first.date)}',
-            style: const TextStyle(color: darkTeal, fontWeight: FontWeight.w700))),
+          child: Text(
+            'Day ${entry.key} · ${_formatDate(entry.value.first.date)}',
+            style: const TextStyle(
+              color: darkTeal,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
         _dayTimeline(entry.value, firstNumber: number, expenses: expenses),
         const SizedBox(height: 10),
       ]);
@@ -1038,7 +1134,8 @@ class _TripRouteMapState extends State<TripRouteMap> {
 
             final allMapped = snapshot.data!.where((activity) {
               final day = _dayNumber(activity.date);
-              return day >= 1 && day <= _daysCount &&
+              return day >= 1 &&
+                  day <= _daysCount &&
                   _validCoordinates(activity.latitude, activity.longitude);
             }).toList();
 
@@ -1047,7 +1144,9 @@ class _TripRouteMapState extends State<TripRouteMap> {
                   _dayNumber(activity.date) == _selectedDay;
             }).toList()..sort(_compareScheduled);
 
-            final origin = _selectedDay != null && _useCurrentLocation ? _currentLocation : null;
+            final origin = _selectedDay != null && _useCurrentLocation
+                ? _currentLocation
+                : null;
 
             final activities = _selectedDay != null && _optimizeByDistance
                 ? _optimizeRespectingTime(scheduled, origin)
@@ -1213,11 +1312,16 @@ class _TripRouteMapState extends State<TripRouteMap> {
                   ),
                 ),
 
-
                 const SizedBox(height: 16),
                 if (_selectedDay != null) ...[
-                  const Text('Plan a route', style: TextStyle(
-                    fontSize: 17, color: darkTeal, fontWeight: FontWeight.bold)),
+                  const Text(
+                    'Plan a route',
+                    style: TextStyle(
+                      fontSize: 17,
+                      color: darkTeal,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                   const SizedBox(height: 8),
                   _transportSelector(activities, origin),
                   _locationSelector(),
@@ -1229,57 +1333,107 @@ class _TripRouteMapState extends State<TripRouteMap> {
                       style: FilledButton.styleFrom(backgroundColor: teal),
                       onPressed: canRoute ? () => _showRoute(activities) : null,
                       icon: _calculating
-                          ? const SizedBox(height: 17, width: 17,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                          ? const SizedBox(
+                              height: 17,
+                              width: 17,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
                           : const Icon(Icons.route),
-                      label: Text(_calculating ? 'Calculating...' : 'Show Route'),
+                      label: Text(
+                        _calculating ? 'Calculating...' : 'Show Route',
+                      ),
                     ),
                   ),
                   if (activities.length < (fromHere ? 1 : 2))
-                    const Padding(padding: EdgeInsets.only(top: 7),
-                      child: Text('Add more places to calculate a route.')),
+                    const Padding(
+                      padding: EdgeInsets.only(top: 7),
+                      child: Text('Add more places to calculate a route.'),
+                    ),
                   if (activities.length > (fromHere ? 24 : 25))
-                    const Padding(padding: EdgeInsets.only(top: 7),
-                      child: Text('Too many stops for one route.')),
+                    const Padding(
+                      padding: EdgeInsets.only(top: 7),
+                      child: Text('Too many stops for one route.'),
+                    ),
                   if (_error != null)
-                    Padding(padding: const EdgeInsets.only(top: 8),
-                      child: Text(_error!, style: const TextStyle(color: Colors.redAccent))),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        _error!,
+                        style: const TextStyle(color: Colors.redAccent),
+                      ),
+                    ),
                   if (visibleRoute != null)
                     Container(
                       margin: const EdgeInsets.only(top: 12),
                       padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(color: teal.withValues(alpha: 0.09),
-                        borderRadius: BorderRadius.circular(14)),
-                      child: Row(children: [
-                        const Icon(Icons.route, color: teal),
-                        const SizedBox(width: 12),
-                        Expanded(child: Text(
-                          '${_distanceText(visibleRoute.distanceMeters)} · '
-                          '${_durationText(visibleRoute.durationSeconds)}',
-                          style: const TextStyle(color: darkTeal, fontWeight: FontWeight.bold))),
-                      ]),
+                      decoration: BoxDecoration(
+                        color: teal.withValues(alpha: 0.09),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.route, color: teal),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              '${_distanceText(visibleRoute.distanceMeters)} · '
+                              '${_durationText(visibleRoute.durationSeconds)}',
+                              style: const TextStyle(
+                                color: darkTeal,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  if (_modesFor(activities, origin).contains(RouteTransportMode.transit))
-                    const Padding(padding: EdgeInsets.only(top: 9),
-                      child: Text('Transit (beta): estimates only, not live timetables.',
-                        style: TextStyle(fontSize: 12, color: Colors.black54))),
+                  if (_modesFor(
+                    activities,
+                    origin,
+                  ).contains(RouteTransportMode.transit))
+                    const Padding(
+                      padding: EdgeInsets.only(top: 9),
+                      child: Text(
+                        'Transit (beta): estimates only, not live timetables.',
+                        style: TextStyle(fontSize: 12, color: Colors.black54),
+                      ),
+                    ),
                   const SizedBox(height: 20),
                 ],
-                const Text('Places on this map', style: TextStyle(
-                  color: darkTeal, fontSize: 17, fontWeight: FontWeight.bold)),
+                const Text(
+                  'Places on this map',
+                  style: TextStyle(
+                    color: darkTeal,
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
                 const SizedBox(height: 6),
-                Text('${activities.length} places · '
+                Text(
+                  '${activities.length} places · '
                   '${_selectedDay == null ? 'Routes by day' : _modeSummary(activities, origin)}',
-                  style: const TextStyle(color: Colors.black54, fontSize: 12)),
+                  style: const TextStyle(color: Colors.black54, fontSize: 12),
+                ),
                 const SizedBox(height: 10),
                 StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                   stream: trip.canReadExpenses ? _expensesStream : null,
                   builder: (context, expenseSnapshot) {
-                    final expenses = (trip.canReadExpenses ? expenseSnapshot.data?.docs : null) ??
+                    final expenses =
+                        (trip.canReadExpenses
+                            ? expenseSnapshot.data?.docs
+                            : null) ??
                         <QueryDocumentSnapshot<Map<String, dynamic>>>[];
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: _placesOnMap(activities, visibleRoute, origin, expenses),
+                      children: _placesOnMap(
+                        activities,
+                        visibleRoute,
+                        origin,
+                        expenses,
+                      ),
                     );
                   },
                 ),

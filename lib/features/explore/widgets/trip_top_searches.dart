@@ -56,12 +56,13 @@ class _TripTopSearchesState extends State<TripTopSearches> {
     if (!oldWidget.active && widget.active) _loadWhenVisible();
   }
 
-  bool get _canUseGoogle => GoogleTopPlacesService.isConfigured &&
-      (widget.destinationName == null || widget.destinationName == widget.trip.destination);
+  bool get _canUseGoogle =>
+      GoogleTopPlacesService.isConfigured &&
+      (widget.destinationName == null ||
+          widget.destinationName == widget.trip.destination);
 
   void _loadWhenVisible() {
-    if (!widget.active || !_canUseGoogle ||
-        _googlePlaces != null || _loading) {
+    if (!widget.active || !_canUseGoogle || _googlePlaces != null || _loading) {
       return;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -96,7 +97,11 @@ class _TripTopSearchesState extends State<TripTopSearches> {
 
   Future<void> _search(String category, String label) async {
     if (!_canUseGoogle) {
-      await _open(_mapsSearch('$label in ${(widget.destinationName ?? widget.trip.destination)}'));
+      await _open(
+        _mapsSearch(
+          '$label in ${(widget.destinationName ?? widget.trip.destination)}',
+        ),
+      );
       return;
     }
 
@@ -149,7 +154,11 @@ class _TripTopSearchesState extends State<TripTopSearches> {
                     if (url == null || url.isEmpty) {
                       return const ColoredBox(
                         color: Color(0xFFE4F1F4),
-                        child: Icon(Icons.place_outlined, color: teal, size: 34),
+                        child: Icon(
+                          Icons.place_outlined,
+                          color: teal,
+                          size: 34,
+                        ),
                       );
                     }
                     return Image.network(
@@ -157,7 +166,11 @@ class _TripTopSearchesState extends State<TripTopSearches> {
                       fit: BoxFit.cover,
                       errorBuilder: (_, _, _) => const ColoredBox(
                         color: Color(0xFFE4F1F4),
-                        child: Icon(Icons.place_outlined, color: teal, size: 34),
+                        child: Icon(
+                          Icons.place_outlined,
+                          color: teal,
+                          size: 34,
+                        ),
                       ),
                     );
                   },
@@ -168,12 +181,23 @@ class _TripTopSearchesState extends State<TripTopSearches> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(place.name, maxLines: 2, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w800,
-                            color: darkTeal, fontSize: 14)),
+                    Text(
+                      place.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        color: darkTeal,
+                        fontSize: 14,
+                      ),
+                    ),
                     const SizedBox(height: 5),
-                    Text(place.category, maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: muted, fontSize: 12)),
+                    Text(
+                      place.category,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: muted, fontSize: 12),
+                    ),
                   ],
                 ),
               ),
@@ -207,9 +231,13 @@ class _TripTopSearchesState extends State<TripTopSearches> {
         child: InkWell(
           onTap: () {
             final uri = Uri.tryParse(place.mapsUrl);
-            _open(uri != null && uri.scheme == 'https'
-                ? uri
-                : _mapsSearch('${place.name}, ${(widget.destinationName ?? widget.trip.destination)}'));
+            _open(
+              uri != null && uri.scheme == 'https'
+                  ? uri
+                  : _mapsSearch(
+                      '${place.name}, ${(widget.destinationName ?? widget.trip.destination)}',
+                    ),
+            );
           },
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -227,11 +255,14 @@ class _TripTopSearchesState extends State<TripTopSearches> {
                             _open(_mapsSearch(place.name));
                           }
                         },
-                        child: Image.network(place.photoUrl, fit: BoxFit.cover,
+                        child: Image.network(
+                          place.photoUrl,
+                          fit: BoxFit.cover,
                           errorBuilder: (_, _, _) => ColoredBox(
                             color: const Color(0xFFDFEDF1),
                             child: Icon(choice.$3, color: teal, size: 40),
-                          )),
+                          ),
+                        ),
                       )
                     : ColoredBox(
                         color: const Color(0xFFDFEDF1),
@@ -244,51 +275,91 @@ class _TripTopSearchesState extends State<TripTopSearches> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(place.name, maxLines: 2,
+                      Text(
+                        place.name,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: darkTeal,
-                          fontWeight: FontWeight.w700, fontSize: 15)),
+                        style: const TextStyle(
+                          color: darkTeal,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 15,
+                        ),
+                      ),
                       const SizedBox(height: 7),
                       if (place.rating != null)
-                        Row(children: [
-                          Text(place.rating!.toStringAsFixed(1),
-                            style: const TextStyle(color: muted, fontSize: 12)),
-                          const SizedBox(width: 3),
-                          const Icon(Icons.star_rounded,
-                            color: Color(0xFFE7A52C), size: 16),
-                          if (place.ratingCount != null)
-                            Expanded(child: Text(' (${_count(place.ratingCount!)})',
-                              style: const TextStyle(color: muted, fontSize: 12))),
-                        ]),
+                        Row(
+                          children: [
+                            Text(
+                              place.rating!.toStringAsFixed(1),
+                              style: const TextStyle(
+                                color: muted,
+                                fontSize: 12,
+                              ),
+                            ),
+                            const SizedBox(width: 3),
+                            const Icon(
+                              Icons.star_rounded,
+                              color: Color(0xFFE7A52C),
+                              size: 16,
+                            ),
+                            if (place.ratingCount != null)
+                              Expanded(
+                                child: Text(
+                                  ' (${_count(place.ratingCount!)})',
+                                  style: const TextStyle(
+                                    color: muted,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
                       const SizedBox(height: 4),
                       if (status.isNotEmpty)
-                        Text(status, maxLines: 1, overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 11,
-                            color: place.openNow == true &&
-                              place.businessStatus == 'OPERATIONAL'
-                              ? const Color(0xFF278047) : muted)),
+                        Text(
+                          status,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color:
+                                place.openNow == true &&
+                                    place.businessStatus == 'OPERATIONAL'
+                                ? const Color(0xFF278047)
+                                : muted,
+                          ),
+                        ),
                       if (category.isNotEmpty)
-                        Text(category, maxLines: 1, overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: muted, fontSize: 11)),
+                        Text(
+                          category,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: muted, fontSize: 11),
+                        ),
                       if (place.priceLabel.isNotEmpty)
-                        Text(place.priceLabel, maxLines: 1,
-                          style: const TextStyle(color: darkTeal, fontSize: 11)),
+                        Text(
+                          place.priceLabel,
+                          maxLines: 1,
+                          style: const TextStyle(color: darkTeal, fontSize: 11),
+                        ),
                       const SizedBox(height: 5),
                       Flexible(
                         child: SingleChildScrollView(
                           primary: false,
-                          child: GoogleCreditStrip(data: {
-                            'mapsUrl': place.mapsUrl,
-                            'photoUrl': place.photoUrl,
-                            'authors': [
-                              for (final author in place.photoAuthors)
-                                {'name': author.name, 'url': author.url},
-                            ],
-                            'credits': [
-                              for (final credit in place.attributions)
-                                {'name': credit.name, 'url': credit.url},
-                            ],
-                          }),
+                          child: GoogleCreditStrip(
+                            data: {
+                              'mapsUrl': place.mapsUrl,
+                              'photoUrl': place.photoUrl,
+                              'authors': [
+                                for (final author in place.photoAuthors)
+                                  {'name': author.name, 'url': author.url},
+                              ],
+                              'credits': [
+                                for (final credit in place.attributions)
+                                  {'name': credit.name, 'url': credit.url},
+                              ],
+                            },
+                          ),
                         ),
                       ),
                     ],
@@ -313,9 +384,14 @@ class _TripTopSearchesState extends State<TripTopSearches> {
       children: [
         const Padding(
           padding: EdgeInsets.symmetric(horizontal: 20),
-          child: Text('Top searches', style: TextStyle(
-            color: darkTeal, fontSize: 20, fontWeight: FontWeight.w800,
-          )),
+          child: Text(
+            'Top searches',
+            style: TextStyle(
+              color: darkTeal,
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
         ),
         if (_loading)
           const Padding(
@@ -327,8 +403,11 @@ class _TripTopSearchesState extends State<TripTopSearches> {
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 10),
             child: Text(
               '${choices.firstWhere((item) => item.$1 == _selected).$2} in ${widget.trip.city ?? (widget.destinationName ?? widget.trip.destination)}',
-              style: const TextStyle(color: darkTeal, fontWeight: FontWeight.w700,
-                fontSize: 15),
+              style: const TextStyle(
+                color: darkTeal,
+                fontWeight: FontWeight.w700,
+                fontSize: 15,
+              ),
             ),
           ),
           if (google.isEmpty)
@@ -350,9 +429,11 @@ class _TripTopSearchesState extends State<TripTopSearches> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: TextButton(
-              onPressed: () => _open(_mapsSearch(
-                '${choices.firstWhere((item) => item.$1 == _selected).$2} in ${(widget.destinationName ?? widget.trip.destination)}',
-              )),
+              onPressed: () => _open(
+                _mapsSearch(
+                  '${choices.firstWhere((item) => item.$1 == _selected).$2} in ${(widget.destinationName ?? widget.trip.destination)}',
+                ),
+              ),
               child: const Text('More results on Google Maps'),
             ),
           ),
@@ -367,7 +448,7 @@ class _TripTopSearchesState extends State<TripTopSearches> {
             child: Text(
               configured
                   ? 'Google results are temporarily unavailable.'
-                  : 'Discover nearby places (Geoapify / OpenStreetMap).',
+                  : 'Discover nearby places.',
               style: const TextStyle(color: muted, fontSize: 12),
             ),
           ),
@@ -376,8 +457,16 @@ class _TripTopSearchesState extends State<TripTopSearches> {
             child: TextButton(
               onPressed: () => configured
                   ? _search('attractions', 'Best places to visit')
-                  : _open(_mapsSearch('Best places to visit in ${(widget.destinationName ?? widget.trip.destination)}')),
-              child: Text(configured ? 'Retry Google results' : 'More results on Google Maps'),
+                  : _open(
+                      _mapsSearch(
+                        'Best places to visit in ${(widget.destinationName ?? widget.trip.destination)}',
+                      ),
+                    ),
+              child: Text(
+                configured
+                    ? 'Retry Google results'
+                    : 'More results on Google Maps',
+              ),
             ),
           ),
           if (nearby.isNotEmpty)

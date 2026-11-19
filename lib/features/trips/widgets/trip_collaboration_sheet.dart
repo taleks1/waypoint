@@ -10,7 +10,11 @@ import 'invitation_sender_details.dart';
 import '../../home/services/profile_push_service.dart';
 import '../services/trip_collaboration_service.dart';
 
-Future<void> showTripPreferences(BuildContext context, Trip trip, {bool expensesOnly = false}) {
+Future<void> showTripPreferences(
+  BuildContext context,
+  Trip trip, {
+  bool expensesOnly = false,
+}) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -22,6 +26,7 @@ Future<void> showTripPreferences(BuildContext context, Trip trip, {bool expenses
 
 class _TripPreferences extends StatelessWidget {
   const _TripPreferences({required this.trip});
+
   final Trip trip;
 
   @override
@@ -29,41 +34,63 @@ class _TripPreferences extends StatelessWidget {
     top: false,
     child: Padding(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 25),
-      child: Column(mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Trip permissions', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 16),
-        const ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: Icon(Icons.edit_calendar_outlined, color: Color(0xFF087E8B)),
-          title: Text('Can edit'),
-          subtitle: Text('Plan the trip and manage shared activities, reservations, expenses and group budget.'),
-        ),
-        const ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: Icon(Icons.visibility_outlined, color: Color(0xFF087E8B)),
-          title: Text('Can view'),
-          subtitle: Text('Read the trip, itinerary, reservations and shared costs, without changing them.'),
-        ),
-        const Padding(
-          padding: EdgeInsets.symmetric(vertical: 10),
-          child: Text('Private personal expenses and budgets stay visible only to their owner. '
-            'Invitations, member roles and trip deletion remain owner controls.',
-            style: TextStyle(color: Color(0xFF527487), fontSize: 12, height: 1.4)),
-        ),
-        SizedBox(width: double.infinity, child: FilledButton.icon(
-          onPressed: () async {
-            if (trip.isOwner) {
-              await showTripCollaborators(context, trip);
-            }
-            if (context.mounted) {
-              Navigator.pop(context);
-            }
-          },
-          icon: const Icon(Icons.people_outline_rounded),
-          label: Text(trip.isOwner ? 'Manage tripmates' : 'Done'),
-        )),
-      ]),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Trip permissions',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: 16),
+          const ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(
+              Icons.edit_calendar_outlined,
+              color: Color(0xFF087E8B),
+            ),
+            title: Text('Can edit'),
+            subtitle: Text(
+              'Plan the trip and manage shared activities, reservations, expenses and group budget.',
+            ),
+          ),
+          const ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(Icons.visibility_outlined, color: Color(0xFF087E8B)),
+            title: Text('Can view'),
+            subtitle: Text(
+              'Read the trip, itinerary, reservations and shared costs, without changing them.',
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 10),
+            child: Text(
+              'Private personal expenses and budgets stay visible only to their owner. '
+              'Invitations, member roles and trip deletion remain owner controls.',
+              style: TextStyle(
+                color: Color(0xFF527487),
+                fontSize: 12,
+                height: 1.4,
+              ),
+            ),
+          ),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: () async {
+                if (trip.isOwner) {
+                  await showTripCollaborators(context, trip);
+                }
+                if (context.mounted) {
+                  Navigator.pop(context);
+                }
+              },
+              icon: const Icon(Icons.people_outline_rounded),
+              label: Text(trip.isOwner ? 'Manage tripmates' : 'Done'),
+            ),
+          ),
+        ],
+      ),
     ),
   );
 }
@@ -82,6 +109,7 @@ Future<void> showTripCollaborators(BuildContext context, Trip trip) {
 
 class _TripCollaborators extends StatefulWidget {
   const _TripCollaborators({required this.trip});
+
   final Trip trip;
 
   @override
@@ -102,7 +130,10 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
   @override
   void initState() {
     super.initState();
-    _tripStream = FirebaseFirestore.instance.collection('trips').doc(widget.trip.id).snapshots();
+    _tripStream = FirebaseFirestore.instance
+        .collection('trips')
+        .doc(widget.trip.id)
+        .snapshots();
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) {
       _error = 'Sign in first.';
@@ -112,21 +143,24 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
         .collection('tripInvitations')
         .where('ownerId', isEqualTo: uid)
         .snapshots()
-        .listen((snapshot) {
-          if (!mounted) return;
-          setState(() {
-            _invitations = snapshot.docs
-                .where((doc) => doc.data()['tripId'] == widget.trip.id)
-                .map((doc) => <String, dynamic>{'id': doc.id, ...doc.data()})
-                .toList();
-          });
-        }, onError: (Object error) {
-          if (mounted) {
+        .listen(
+          (snapshot) {
+            if (!mounted) return;
             setState(() {
-              _error = TripCollaborationService.errorMessage(error);
+              _invitations = snapshot.docs
+                  .where((doc) => doc.data()['tripId'] == widget.trip.id)
+                  .map((doc) => <String, dynamic>{'id': doc.id, ...doc.data()})
+                  .toList();
             });
-          }
-        });
+          },
+          onError: (Object error) {
+            if (mounted) {
+              setState(() {
+                _error = TripCollaborationService.errorMessage(error);
+              });
+            }
+          },
+        );
   }
 
   @override
@@ -141,7 +175,8 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
     try {
       await _service.repairPendingSender(widget.trip.id);
     } catch (error) {
-      repairError = 'Could not update sender details: '
+      repairError =
+          'Could not update sender details: '
           '${TripCollaborationService.errorMessage(error)}';
     }
     try {
@@ -149,7 +184,8 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
       if (!mounted) return;
       setState(() {
         _invitations = (data['invitations'] as List? ?? [])
-            .whereType<Map<String, dynamic>>().toList();
+            .whereType<Map<String, dynamic>>()
+            .toList();
         _error = repairError;
       });
     } catch (error) {
@@ -161,32 +197,54 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
     }
   }
 
-  Future<void> _action(String operation, {String? memberId, String? role, String? invitationId}) async {
+  Future<void> _action(
+    String operation, {
+    String? memberId,
+    String? role,
+    String? invitationId,
+  }) async {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      await _service.request(operation, tripId: widget.trip.id,
-          memberId: memberId, role: role, invitationId: invitationId);
+      await _service.request(
+        operation,
+        tripId: widget.trip.id,
+        memberId: memberId,
+        role: role,
+        invitationId: invitationId,
+      );
       await _refresh();
     } catch (error) {
-      if (mounted) setState(() => _error = TripCollaborationService.errorMessage(error));
+      if (mounted)
+        setState(() => _error = TripCollaborationService.errorMessage(error));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
   Future<void> _sendEmail(String email) async {
-    final uri = Uri(scheme: 'mailto', path: email, query: [
-      'subject=${Uri.encodeComponent('Join my Waypoint trip')}',
-      'body=${Uri.encodeComponent('You are invited to ${widget.trip.displayTitle}. Sign in to Waypoint with this email address, then open My Trips → Invitations and accept the invitation.')}',
-    ].join('&'));
+    final uri = Uri(
+      scheme: 'mailto',
+      path: email,
+      query: [
+        'subject=${Uri.encodeComponent('Join my Waypoint trip')}',
+        'body=${Uri.encodeComponent('You are invited to ${widget.trip.displayTitle}. Sign in to Waypoint with this email address, then open My Trips → Invitations and accept the invitation.')}',
+      ].join('&'),
+    );
     try {
       final opened = await launchUrl(uri);
       if (!opened && mounted) {
-        setState(() => _error = 'Invitation created. Open your email app to notify your friend.');
+        setState(
+          () => _error =
+              'Invitation created. Open your email app to notify your friend.',
+        );
       }
     } catch (_) {
-      if (mounted) setState(() => _error = 'Invitation created. Open your email app to notify your friend.');
+      if (mounted)
+        setState(
+          () => _error =
+              'Invitation created. Open your email app to notify your friend.',
+        );
     }
   }
 
@@ -207,19 +265,30 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
       _emailInvalid = false;
     });
     try {
-      await _service.request('invite', tripId: widget.trip.id,
-          email: email, role: _role);
+      await _service.request(
+        'invite',
+        tripId: widget.trip.id,
+        email: email,
+        role: _role,
+      );
       if (!mounted) return;
       _email.clear();
       await _refresh();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Invitation created. Your friend can accept it in My Trips.')),
+          const SnackBar(
+            content: Text(
+              'Invitation created. Your friend can accept it in My Trips.',
+            ),
+          ),
         );
       }
     } catch (error) {
-      debugPrint('Trip invitation failed: ${error is FirebaseException ? error.code : error.runtimeType}');
-      if (mounted) setState(() => _error = TripCollaborationService.errorMessage(error));
+      debugPrint(
+        'Trip invitation failed: ${error is FirebaseException ? error.code : error.runtimeType}',
+      );
+      if (mounted)
+        setState(() => _error = TripCollaborationService.errorMessage(error));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -233,86 +302,219 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
         stream: _tripStream,
         builder: (context, snapshot) {
           final data = snapshot.data?.data() ?? {};
-          final members = Map<String, dynamic>.from(data['collaborators'] as Map? ?? {});
+          final members = Map<String, dynamic>.from(
+            data['collaborators'] as Map? ?? {},
+          );
           return ListView(
-            padding: EdgeInsets.fromLTRB(20, 4, 20,
-                MediaQuery.viewInsetsOf(context).bottom + 24),
+            padding: EdgeInsets.fromLTRB(
+              20,
+              4,
+              20,
+              MediaQuery.viewInsetsOf(context).bottom + 24,
+            ),
             children: [
-              Row(children: [
-                Container(width: 54, height: 54, decoration: BoxDecoration(
-                  color: const Color(0xFFD7EDF1), borderRadius: BorderRadius.circular(18)),
-                  child: const Icon(Icons.group_add_rounded, color: Color(0xFF087E8B), size: 28)),
-                const SizedBox(width: 14),
-                const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Invite travelmates', style: TextStyle(color: Color(0xFF16425B),
-                    fontSize: 23, fontWeight: FontWeight.w800)),
-                  SizedBox(height: 4),
-                  Text('Better journeys, together.', style: TextStyle(color: Color(0xFF527487))),
-                ])),
-              ]),
+              Row(
+                children: [
+                  Container(
+                    width: 54,
+                    height: 54,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFD7EDF1),
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    child: const Icon(
+                      Icons.group_add_rounded,
+                      color: Color(0xFF087E8B),
+                      size: 28,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Invite travelmates',
+                          style: TextStyle(
+                            color: Color(0xFF16425B),
+                            fontSize: 23,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        SizedBox(height: 4),
+                        Text(
+                          'Better journeys, together.',
+                          style: TextStyle(color: Color(0xFF527487)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
               const SizedBox(height: 20),
               Container(
                 padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22),
-                  border: Border.all(color: const Color(0xFFDCE8ED))),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  const Text('Send an invitation', style: TextStyle(color: Color(0xFF16425B),
-                    fontSize: 17, fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 7),
-                  const Text('Use the email address on your friend’s Waypoint account. They can accept in My Trips.',
-                    style: TextStyle(color: Color(0xFF527487), fontSize: 13, height: 1.5)),
-                  const SizedBox(height: 16),
-                  TextField(controller: _email, enabled: !_busy,
-                    keyboardType: TextInputType.emailAddress,
-                    onChanged: (_) {
-                      if (_emailInvalid) {
-                        setState(() => _emailInvalid = false);
-                      }
-                    },
-                    decoration: InputDecoration(
-                      labelText: 'Email address *',
-                      floatingLabelBehavior: FloatingLabelBehavior.always,
-                      errorText: _emailInvalid ? 'Enter a valid email address.' : null,
-                      prefixIcon: const Icon(Icons.alternate_email_rounded, color: Color(0xFF087E8B)),
-                      filled: false, fillColor: const Color(0xFFF6F9FA),
-                      border: UnderlineInputBorder(),
-                      enabledBorder: UnderlineInputBorder(borderSide: const BorderSide(color: Color(0xFFDCE8ED))))),
-                  const SizedBox(height: 16),
-                  const Text('Trip access', style: TextStyle(color: Color(0xFF16425B), fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 8),
-                  for (final option in [('view', 'Can view', 'View trip plans, reservations and shared costs', Icons.visibility_outlined),
-                    ('edit', 'Can edit', 'Edit plans, reservations, shared costs and budget', Icons.edit_calendar_outlined)])
-                    Padding(padding: const EdgeInsets.only(bottom: 8), child: Material(
-                      color: _role == option.$1 ? const Color(0xFFE4F3F5) : const Color(0xFFF6F9FA),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14),
-                        side: BorderSide(color: _role == option.$1 ? const Color(0xFF087E8B) : const Color(0xFFDCE8ED))),
-                      child: ListTile(
-                        dense: true,
-                        leading: Icon(option.$4, color: const Color(0xFF087E8B)),
-                        title: Text(option.$2, style: const TextStyle(color: Color(0xFF16425B), fontWeight: FontWeight.w700)),
-                        subtitle: Text(option.$3, style: const TextStyle(color: Color(0xFF527487), fontSize: 12)),
-                        trailing: Icon(_role == option.$1 ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
-                          color: const Color(0xFF087E8B), size: 21),
-                        onTap: _busy ? null : () => setState(() => _role = option.$1),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: const Color(0xFFDCE8ED)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(
+                      'Send an invitation',
+                      style: TextStyle(
+                        color: Color(0xFF16425B),
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
                       ),
-                    )),
-                  const SizedBox(height: 8),
-                  FilledButton.icon(
-                    onPressed: _busy ? null : _invite,
-                    icon: _busy ? const SizedBox(width: 18, height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.send_rounded, size: 19),
-                    label: Text(_busy ? 'Sending…' : 'Send invitation'),
-                    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50),
-                      shape: const StadiumBorder()),
-                  ),
-                ]),
+                    ),
+                    const SizedBox(height: 7),
+                    const Text(
+                      'Use the email address on your friend’s Waypoint account.',
+                      style: TextStyle(
+                        color: Color(0xFF527487),
+                        fontSize: 13,
+                        height: 1.5,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: _email,
+                      enabled: !_busy,
+                      keyboardType: TextInputType.emailAddress,
+                      onChanged: (_) {
+                        if (_emailInvalid) {
+                          setState(() => _emailInvalid = false);
+                        }
+                      },
+                      decoration: InputDecoration(
+                        labelText: 'Email address *',
+                        floatingLabelBehavior: FloatingLabelBehavior.always,
+                        errorText: _emailInvalid
+                            ? 'Enter a valid email address.'
+                            : null,
+                        prefixIcon: const Icon(
+                          Icons.alternate_email_rounded,
+                          color: Color(0xFF087E8B),
+                        ),
+                        filled: false,
+                        fillColor: const Color(0xFFF6F9FA),
+                        border: UnderlineInputBorder(),
+                        enabledBorder: UnderlineInputBorder(
+                          borderSide: const BorderSide(
+                            color: Color(0xFFDCE8ED),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Trip access',
+                      style: TextStyle(
+                        color: Color(0xFF16425B),
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    for (final option in [
+                      (
+                        'view',
+                        'Can view',
+                        'View trip plans, reservations and shared costs',
+                        Icons.visibility_outlined,
+                      ),
+                      (
+                        'edit',
+                        'Can edit',
+                        'Edit plans, reservations, shared costs and budget',
+                        Icons.edit_calendar_outlined,
+                      ),
+                    ])
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Material(
+                          color: _role == option.$1
+                              ? const Color(0xFFE4F3F5)
+                              : const Color(0xFFF6F9FA),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            side: BorderSide(
+                              color: _role == option.$1
+                                  ? const Color(0xFF087E8B)
+                                  : const Color(0xFFDCE8ED),
+                            ),
+                          ),
+                          child: ListTile(
+                            dense: true,
+                            leading: Icon(
+                              option.$4,
+                              color: const Color(0xFF087E8B),
+                            ),
+                            title: Text(
+                              option.$2,
+                              style: const TextStyle(
+                                color: Color(0xFF16425B),
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            subtitle: Text(
+                              option.$3,
+                              style: const TextStyle(
+                                color: Color(0xFF527487),
+                                fontSize: 12,
+                              ),
+                            ),
+                            trailing: Icon(
+                              _role == option.$1
+                                  ? Icons.check_circle_rounded
+                                  : Icons.radio_button_unchecked,
+                              color: const Color(0xFF087E8B),
+                              size: 21,
+                            ),
+                            onTap: _busy
+                                ? null
+                                : () => setState(() => _role = option.$1),
+                          ),
+                        ),
+                      ),
+                    const SizedBox(height: 8),
+                    FilledButton.icon(
+                      onPressed: _busy ? null : _invite,
+                      icon: _busy
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.send_rounded, size: 19),
+                      label: Text(_busy ? 'Sending…' : 'Send invitation'),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(50),
+                        shape: const StadiumBorder(),
+                      ),
+                    ),
+                  ],
+                ),
               ),
               if (_error != null)
-                Padding(padding: const EdgeInsets.only(top: 10),
-                  child: Text(_error!, style: const TextStyle(color: Colors.red))),
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Text(
+                    _error!,
+                    style: const TextStyle(color: Colors.red),
+                  ),
+                ),
               const SizedBox(height: 20),
-              Text('Accepted travelmates · ${members.length}', style: const TextStyle(
-                color: Color(0xFF16425B), fontWeight: FontWeight.w800, fontSize: 16)),
+              Text(
+                'Accepted travelmates · ${members.length}',
+                style: const TextStyle(
+                  color: Color(0xFF16425B),
+                  fontWeight: FontWeight.w800,
+                  fontSize: 16,
+                ),
+              ),
               for (final entry in members.entries)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
@@ -322,41 +524,74 @@ class _TripCollaboratorsState extends State<_TripCollaborators> {
                     enabled: !_busy,
                     onSelected: (value) => _action(
                       value == 'remove' ? 'remove' : 'role',
-                      memberId: entry.key, role: value,
+                      memberId: entry.key,
+                      role: value,
                     ),
                     itemBuilder: (_) => const [
                       PopupMenuItem(value: 'view', child: Text('Can view')),
                       PopupMenuItem(value: 'edit', child: Text('Can edit')),
-                      PopupMenuItem(value: 'remove', child: Text('Remove access')),
+                      PopupMenuItem(
+                        value: 'remove',
+                        child: Text('Remove access'),
+                      ),
                     ],
-                    child: Text(entry.value['role'] == 'edit' ? 'Edit ▾' : 'View ▾'),
+                    child: Text(
+                      entry.value['role'] == 'edit' ? 'Edit ▾' : 'View ▾',
+                    ),
                   ),
                 ),
               if (members.isEmpty) const Text('No accepted tripmates yet.'),
               const SizedBox(height: 18),
-              const Text('Pending invitations', style: TextStyle(
-                color: Color(0xFF16425B), fontWeight: FontWeight.w800, fontSize: 16)),
+              const Text(
+                'Pending invitations',
+                style: TextStyle(
+                  color: Color(0xFF16425B),
+                  fontWeight: FontWeight.w800,
+                  fontSize: 16,
+                ),
+              ),
               if (!_invitations.any((item) => item['status'] == 'pending'))
-                const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('No pending invitations.')),
-              TextButton.icon(onPressed: _busy ? null : _refresh,
-                icon: const Icon(Icons.refresh), label: const Text('Refresh invitations')),
-              for (final invitation in _invitations.where((item) => item['status'] == 'pending'))
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 8),
+                  child: Text('No pending invitations.'),
+                ),
+              TextButton.icon(
+                onPressed: _busy ? null : _refresh,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Refresh invitations'),
+              ),
+              for (final invitation in _invitations.where(
+                (item) => item['status'] == 'pending',
+              ))
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text(invitation['email']?.toString() ?? ''),
-                  subtitle: Text(invitation['role'] == 'edit' ? 'Pending · Can edit' : 'Pending · Can view'),
+                  subtitle: Text(
+                    invitation['role'] == 'edit'
+                        ? 'Pending · Can edit'
+                        : 'Pending · Can view',
+                  ),
                   trailing: PopupMenuButton<String>(
                     enabled: !_busy,
                     onSelected: (value) {
                       if (value == 'email') {
                         _sendEmail(invitation['email'].toString());
                       } else {
-                        _action('cancel', invitationId: invitation['id'].toString());
+                        _action(
+                          'cancel',
+                          invitationId: invitation['id'].toString(),
+                        );
                       }
                     },
                     itemBuilder: (_) => const [
-                      PopupMenuItem(value: 'email', child: Text('Open invitation email')),
-                      PopupMenuItem(value: 'cancel', child: Text('Cancel invitation')),
+                      PopupMenuItem(
+                        value: 'email',
+                        child: Text('Open invitation email'),
+                      ),
+                      PopupMenuItem(
+                        value: 'cancel',
+                        child: Text('Cancel invitation'),
+                      ),
                     ],
                   ),
                 ),
@@ -399,10 +634,13 @@ class _TripInvitationBellState extends State<TripInvitationBell> {
           isLabelVisible: count > 0,
           smallSize: 9,
           backgroundColor: const Color(0xFFD83232),
-          child: Icon(count > 0
-            ? Icons.notifications_active_outlined
-            : Icons.notifications_none_rounded,
-            color: const Color(0xFF16425B), size: 25),
+          child: Icon(
+            count > 0
+                ? Icons.notifications_active_outlined
+                : Icons.notifications_none_rounded,
+            color: const Color(0xFF16425B),
+            size: 25,
+          ),
         ),
       );
     },
@@ -426,8 +664,10 @@ class _TripInvitationEntryState extends State<TripInvitationEntry> {
   void initState() {
     super.initState();
     _inbox = _service.watchInbox();
-    _profileStream = FirebaseFirestore.instance.collection('users')
-        .doc(FirebaseAuth.instance.currentUser!.uid).snapshots();
+    _profileStream = FirebaseFirestore.instance
+        .collection('users')
+        .doc(FirebaseAuth.instance.currentUser!.uid)
+        .snapshots();
   }
 
   Future<void> _open() async {
@@ -448,22 +688,31 @@ class _TripInvitationEntryState extends State<TripInvitationEntry> {
         return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
           stream: _profileStream,
           builder: (context, profile) {
-            final count = notificationEnabled(profile.data?.data()) ? pending : 0;
+            final count = notificationEnabled(profile.data?.data())
+                ? pending
+                : 0;
             return Card(
-          margin: EdgeInsets.zero,
-          color: count > 0 ? const Color(0xFFDFF0F3) : Colors.white,
-          child: ListTile(
-            leading: const Icon(Icons.mail_outline_rounded, color: Color(0xFF087E8B)),
-            title: Text(count > 0 ? 'Trip invitations ($count)' : 'Trip invitations',
-              style: const TextStyle(fontWeight: FontWeight.w700)),
-            subtitle: Text(snapshot.hasError
-                ? TripCollaborationService.errorMessage(snapshot.error!)
-                : count > 0
-                    ? 'You have a new trip invitation. Tap to respond.'
-                    : 'See invitations from your friends'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: _open,
-          ),
+              margin: EdgeInsets.zero,
+              color: count > 0 ? const Color(0xFFDFF0F3) : Colors.white,
+              child: ListTile(
+                leading: const Icon(
+                  Icons.mail_outline_rounded,
+                  color: Color(0xFF087E8B),
+                ),
+                title: Text(
+                  count > 0 ? 'Trip invitations ($count)' : 'Trip invitations',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text(
+                  snapshot.hasError
+                      ? TripCollaborationService.errorMessage(snapshot.error!)
+                      : count > 0
+                      ? 'You have a new trip invitation. Tap to respond.'
+                      : 'See invitations from your friends',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: _open,
+              ),
             );
           },
         );
@@ -474,13 +723,17 @@ class _TripInvitationEntryState extends State<TripInvitationEntry> {
 
 Future<void> showTripInvitations(BuildContext context) {
   return showModalBottomSheet<void>(
-    context: context, isScrollControlled: true, useSafeArea: true,
-    showDragHandle: true, builder: (_) => const _InvitationInbox(),
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    builder: (_) => const _InvitationInbox(),
   );
 }
 
 class _InvitationInbox extends StatefulWidget {
   const _InvitationInbox();
+
   @override
   State<_InvitationInbox> createState() => _InvitationInboxState();
 }
@@ -537,24 +790,38 @@ class _InvitationInboxState extends State<_InvitationInbox> {
         stream: _inbox,
         builder: (context, snapshot) {
           final items = (snapshot.data?['invitations'] as List? ?? [])
-              .whereType<Map<String, dynamic>>().toList();
+              .whereType<Map<String, dynamic>>()
+              .toList();
           return ListView(
             padding: const EdgeInsets.all(20),
             children: [
-              Row(children: [
-                Expanded(child: Text('Trip invitations', style: Theme.of(context).textTheme.titleLarge)),
-                IconButton(onPressed: _busy ? null : _reload, icon: const Icon(Icons.refresh)),
-              ]),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Trip invitations',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: _busy ? null : _reload,
+                    icon: const Icon(Icons.refresh),
+                  ),
+                ],
+              ),
               const SizedBox(height: 8),
               if (_message != null)
-                Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Text(_message!)),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Text(_message!),
+                ),
               const SizedBox(height: 12),
               if (snapshot.connectionState == ConnectionState.waiting)
                 const Center(child: CircularProgressIndicator())
               else if (snapshot.hasError)
                 Text(TripCollaborationService.errorMessage(snapshot.error!))
               else if (items.isEmpty)
-                const Text('No pending invitations for this email. Ask the trip owner to check Pending invitations and the exact email address.')
+                const Text('No pending invitations for this email.')
               else
                 for (final item in items)
                   Card(
@@ -585,10 +852,22 @@ class _InvitationInboxState extends State<_InvitationInbox> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.end,
                             children: [
-                              TextButton(onPressed: _busy ? null : () => _respond(item['id'].toString(), false),
-                                  child: const Text('Decline')),
-                              FilledButton(onPressed: _busy ? null : () => _respond(item['id'].toString(), true),
-                                  child: const Text('Accept')),
+                              TextButton(
+                                onPressed: _busy
+                                    ? null
+                                    : () => _respond(
+                                        item['id'].toString(),
+                                        false,
+                                      ),
+                                child: const Text('Decline'),
+                              ),
+                              FilledButton(
+                                onPressed: _busy
+                                    ? null
+                                    : () =>
+                                          _respond(item['id'].toString(), true),
+                                child: const Text('Accept'),
+                              ),
                             ],
                           ),
                         ],

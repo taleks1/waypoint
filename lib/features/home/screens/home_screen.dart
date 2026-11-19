@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+
 import '../../explore/services/google_top_places_service.dart';
 import '../../explore/widgets/live_place_preview.dart';
 
@@ -41,22 +42,77 @@ class _HomeScreenState extends State<HomeScreen> {
   late final Stream<List<Trip>> _tripsStream;
   late final Stream<Map<String, dynamic>> _invitationStream;
   late final Stream<bool> _paymentAttentionStream;
-  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _profileSubscription;
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>?
+  _profileSubscription;
   Map<String, dynamic>? _profileData;
 
   int _selectedTab = 0;
   Future<List<GoogleTopPlace>>? _popularPlaces;
 
   static const _destinations = [
-    Destination(city: 'Santorini', country: 'Greece', countryCode: 'GR', latitude: 36.3932, longitude: 25.4615),
-    Destination(city: 'Barcelona', country: 'Spain', countryCode: 'ES', latitude: 41.3874, longitude: 2.1686),
-    Destination(city: 'New York', country: 'United States', countryCode: 'US', latitude: 40.7128, longitude: -74.0060),
-    Destination(city: 'Paris', country: 'France', countryCode: 'FR', latitude: 48.8566, longitude: 2.3522),
-    Destination(city: 'Rome', country: 'Italy', countryCode: 'IT', latitude: 41.9028, longitude: 12.4964),
-    Destination(city: 'Tokyo', country: 'Japan', countryCode: 'JP', latitude: 35.6762, longitude: 139.6503),
-    Destination(city: 'London', country: 'United Kingdom', countryCode: 'GB', latitude: 51.5072, longitude: -0.1276),
-    Destination(city: 'Amsterdam', country: 'Netherlands', countryCode: 'NL', latitude: 52.3676, longitude: 4.9041),
-    Destination(city: 'Dubai', country: 'United Arab Emirates', countryCode: 'AE', latitude: 25.2048, longitude: 55.2708),
+    Destination(
+      city: 'Santorini',
+      country: 'Greece',
+      countryCode: 'GR',
+      latitude: 36.3932,
+      longitude: 25.4615,
+    ),
+    Destination(
+      city: 'Barcelona',
+      country: 'Spain',
+      countryCode: 'ES',
+      latitude: 41.3874,
+      longitude: 2.1686,
+    ),
+    Destination(
+      city: 'New York',
+      country: 'United States',
+      countryCode: 'US',
+      latitude: 40.7128,
+      longitude: -74.0060,
+    ),
+    Destination(
+      city: 'Paris',
+      country: 'France',
+      countryCode: 'FR',
+      latitude: 48.8566,
+      longitude: 2.3522,
+    ),
+    Destination(
+      city: 'Rome',
+      country: 'Italy',
+      countryCode: 'IT',
+      latitude: 41.9028,
+      longitude: 12.4964,
+    ),
+    Destination(
+      city: 'Tokyo',
+      country: 'Japan',
+      countryCode: 'JP',
+      latitude: 35.6762,
+      longitude: 139.6503,
+    ),
+    Destination(
+      city: 'London',
+      country: 'United Kingdom',
+      countryCode: 'GB',
+      latitude: 51.5072,
+      longitude: -0.1276,
+    ),
+    Destination(
+      city: 'Amsterdam',
+      country: 'Netherlands',
+      countryCode: 'NL',
+      latitude: 52.3676,
+      longitude: 4.9041,
+    ),
+    Destination(
+      city: 'Dubai',
+      country: 'United Arab Emirates',
+      countryCode: 'AE',
+      latitude: 25.2048,
+      longitude: 55.2708,
+    ),
   ];
 
   @override
@@ -65,15 +121,15 @@ class _HomeScreenState extends State<HomeScreen> {
     _tripsStream = _tripService.getMyTrips();
     _invitationStream = TripCollaborationService().watchInbox();
     _paymentAttentionStream = TripPaymentAttentionService().watch(_tripsStream);
-    // Keep one listener alive across tab changes; broadcast snapshots do not
-    // replay their last value to a newly mounted Home header.
-    _profileSubscription = ProfileService().profile.snapshots().listen((snapshot) {
-      if (!mounted) return;
-      setState(() => _profileData = snapshot.data());
-    }, onError: (Object error) {
-      // Keep the last known profile during temporary connection failures.
-      debugPrint('Profile listener unavailable: ${error.runtimeType}');
-    });
+    _profileSubscription = ProfileService().profile.snapshots().listen(
+      (snapshot) {
+        if (!mounted) return;
+        setState(() => _profileData = snapshot.data());
+      },
+      onError: (Object error) {
+        debugPrint('Profile listener unavailable: ${error.runtimeType}');
+      },
+    );
     _setupProfile();
     _repairSentInvitations();
     if (GoogleTopPlacesService.isConfigured) {
@@ -93,8 +149,9 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       await TripCollaborationService().repairPendingSender();
     } catch (error) {
-      // Do not interrupt Home if rules need updating or the network fails.
-      debugPrint('Could not update invitation sender details: ${error.runtimeType}');
+      debugPrint(
+        'Could not update invitation sender details: ${error.runtimeType}',
+      );
     }
   }
 
@@ -115,7 +172,9 @@ class _HomeScreenState extends State<HomeScreen> {
   void _openTrip(Trip trip, {int initialTab = 0}) {
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => TripDetailsScreen(trip: trip, initialTab: initialTab)),
+      MaterialPageRoute(
+        builder: (_) => TripDetailsScreen(trip: trip, initialTab: initialTab),
+      ),
     );
   }
 
@@ -215,15 +274,19 @@ class _HomeScreenState extends State<HomeScreen> {
       bottomNavigationBar: StreamBuilder<Map<String, dynamic>>(
         stream: _invitationStream,
         builder: (context, snapshot) {
-          final pendingCount = snapshot.hasError || !notificationEnabled(profile)
+          final pendingCount =
+              snapshot.hasError || !notificationEnabled(profile)
               ? 0
               : (snapshot.data?['invitations'] as List? ?? []).length;
           return StreamBuilder<bool>(
             stream: _paymentAttentionStream,
             builder: (context, paymentSnapshot) {
-              final hasPaymentAttention = notificationEnabled(profile) && paymentSnapshot.data == true;
+              final hasPaymentAttention =
+                  notificationEnabled(profile) && paymentSnapshot.data == true;
               return NavigationBar(
-                selectedIndex: _selectedTab >= 2 ? _selectedTab + 1 : _selectedTab,
+                selectedIndex: _selectedTab >= 2
+                    ? _selectedTab + 1
+                    : _selectedTab,
                 height: 76,
                 elevation: 0,
                 onDestinationSelected: (index) {
@@ -253,9 +316,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   const NavigationDestination(
                     icon: CircleAvatar(
-                      radius: 24,
+                      radius: 26,
                       backgroundColor: teal,
-                      child: Icon(Icons.add_rounded, color: Colors.white, size: 30),
+                      child: Icon(
+                        Icons.add_rounded,
+                        color: Colors.white,
+                        size: 30,
+                      ),
                     ),
                     label: 'Create',
                   ),
@@ -354,7 +421,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 4),
               const Text(
-                'Let your next adventure begin.',
+                'A world of possibilities awaits.',
                 style: TextStyle(color: Color(0xFF527487), fontSize: 12),
               ),
             ],
@@ -364,7 +431,9 @@ class _HomeScreenState extends State<HomeScreen> {
         GestureDetector(
           onTap: () => setState(() => _selectedTab = 3),
           child: ProfileAvatar(
-            profile: _profileData ?? {}, user: user, size: 46,
+            profile: _profileData ?? {},
+            user: user,
+            size: 46,
           ),
         ),
       ],
@@ -379,7 +448,11 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            const ColoredBox(color: Color(0xFF087E8B)),
+            Image.asset(
+              'assets/images/6.jpg',
+              fit: BoxFit.cover,
+              alignment: Alignment.center,
+            ),
             const DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
@@ -406,7 +479,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   const SizedBox(height: 8),
                   const Text(
-                    'All your places, routes and plans together.',
+                    'Every great journey begins with a plan.',
                     style: TextStyle(color: Colors.white70, fontSize: 12),
                   ),
                   const SizedBox(height: 16),
@@ -536,7 +609,8 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not open Google Maps.')));
+          const SnackBar(content: Text('Could not open Google Maps.')),
+        );
       }
     }
   }
@@ -545,8 +619,10 @@ class _HomeScreenState extends State<HomeScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('Recommended places from Google Maps',
-          style: TextStyle(color: darkTeal, fontSize: 12)),
+        const Text(
+          'Recommended places from Google Maps',
+          style: TextStyle(color: darkTeal, fontSize: 12),
+        ),
         const SizedBox(height: 10),
         SizedBox(
           height: 298,
@@ -556,8 +632,10 @@ class _HomeScreenState extends State<HomeScreen> {
             separatorBuilder: (_, _) => const SizedBox(width: 12),
             itemBuilder: (context, index) {
               final place = places[index];
-              final destination = [place.city, place.country]
-                  .where((value) => value.isNotEmpty).join(', ');
+              final destination = [
+                place.city,
+                place.country,
+              ].where((value) => value.isNotEmpty).join(', ');
               return SizedBox(
                 width: 184,
                 child: Card(
@@ -569,12 +647,21 @@ class _HomeScreenState extends State<HomeScreen> {
                       InkWell(
                         onTap: () => _openGoogleUrl(place.mapsUrl),
                         child: SizedBox(
-                          height: 125, width: double.infinity,
+                          height: 125,
+                          width: double.infinity,
                           child: place.photoUrl.startsWith('https://')
-                              ? Image.network(place.photoUrl, fit: BoxFit.cover,
-                                  errorBuilder: (_, _, _) => const Icon(Icons.place_outlined, size: 42))
-                              : const ColoredBox(color: Color(0xFFE4F1F4),
-                                  child: Icon(Icons.place_outlined, size: 42)),
+                              ? Image.network(
+                                  place.photoUrl,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) => const Icon(
+                                    Icons.place_outlined,
+                                    size: 42,
+                                  ),
+                                )
+                              : const ColoredBox(
+                                  color: Color(0xFFE4F1F4),
+                                  child: Icon(Icons.place_outlined, size: 42),
+                                ),
                         ),
                       ),
                       Expanded(
@@ -583,33 +670,57 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(destination.isEmpty ? place.name : destination,
-                                maxLines: 2, overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontWeight: FontWeight.w800, color: darkTeal)),
-                              Text(place.name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 11)),
+                              Text(
+                                destination.isEmpty ? place.name : destination,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  color: darkTeal,
+                                ),
+                              ),
+                              Text(
+                                place.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 11),
+                              ),
                               if (place.rating != null)
-                                Text('★ ${place.rating!.toStringAsFixed(1)}',
-                                  style: const TextStyle(fontSize: 11)),
+                                Text(
+                                  '★ ${place.rating!.toStringAsFixed(1)}',
+                                  style: const TextStyle(fontSize: 11),
+                                ),
                               Flexible(
                                 child: SingleChildScrollView(
                                   primary: false,
-                                  child: GoogleCreditStrip(data: {
-                                    'mapsUrl': place.mapsUrl,
-                                    'photoUrl': place.photoUrl,
-                                    'authors': [
-                                      for (final author in place.photoAuthors)
-                                        {'name': author.name, 'url': author.url},
-                                    ],
-                                    'credits': [
-                                      for (final credit in place.attributions)
-                                        {'name': credit.name, 'url': credit.url},
-                                    ],
-                                  }),
+                                  child: GoogleCreditStrip(
+                                    data: {
+                                      'mapsUrl': place.mapsUrl,
+                                      'photoUrl': place.photoUrl,
+                                      'authors': [
+                                        for (final author in place.photoAuthors)
+                                          {
+                                            'name': author.name,
+                                            'url': author.url,
+                                          },
+                                      ],
+                                      'credits': [
+                                        for (final credit in place.attributions)
+                                          {
+                                            'name': credit.name,
+                                            'url': credit.url,
+                                          },
+                                      ],
+                                    },
+                                  ),
                                 ),
                               ),
                               TextButton(
-                                onPressed: () => _openExplore(city: destination.isEmpty ? place.name : destination),
+                                onPressed: () => _openExplore(
+                                  city: destination.isEmpty
+                                      ? place.name
+                                      : destination,
+                                ),
                                 style: TextButton.styleFrom(
                                   visualDensity: VisualDensity.compact,
                                   padding: EdgeInsets.zero,
@@ -657,44 +768,47 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: DestinationCover(
                         destination: destination,
                         foreground: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          const DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [Color(0x00000000), Color(0xB516425B)],
+                          fit: StackFit.expand,
+                          children: [
+                            const DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [
+                                    Color(0x00000000),
+                                    Color(0xB516425B),
+                                  ],
+                                ),
                               ),
                             ),
-                          ),
-                          Positioned(
-                            left: 12,
-                            right: 12,
-                            bottom: 13,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  destination.city,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.w800,
+                            Positioned(
+                              left: 12,
+                              right: 12,
+                              bottom: 13,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    destination.city,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w800,
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  destination.country,
-                                  style: const TextStyle(
-                                    color: Colors.white70,
-                                    fontSize: 11,
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    destination.country,
+                                    style: const TextStyle(
+                                      color: Colors.white70,
+                                      fontSize: 11,
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
                         ),
                       ),
                     ),

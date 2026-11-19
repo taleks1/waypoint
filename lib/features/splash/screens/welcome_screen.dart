@@ -59,7 +59,7 @@ class WelcomeScreen extends StatelessWidget {
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
-                          Image.asset('assets/images/1.jpg', fit: BoxFit.cover),
+                          Image.asset('assets/images/6.jpg', fit: BoxFit.cover),
                           const DecoratedBox(
                             decoration: BoxDecoration(
                               gradient: LinearGradient(
@@ -82,7 +82,7 @@ class WelcomeScreen extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Every trip,\nbeautifully planned.',
+                                  'Explore the world.',
                                   style: TextStyle(
                                     color: Colors.white,
                                     fontSize: 31,
@@ -93,7 +93,7 @@ class WelcomeScreen extends StatelessWidget {
                                 ),
                                 SizedBox(height: 10),
                                 Text(
-                                  'Discover places, plan every day and keep your journey together.',
+                                  'With every trip, a new chapter of your story unfolds.',
                                   style: TextStyle(
                                     color: Colors.white,
                                     fontSize: 14,
@@ -119,7 +119,7 @@ class WelcomeScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   const Text(
-                    'Your itinerary, map, saved places and travel details — organized your way.',
+                    'From your first idea to your next adventure, everything you need is right here.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: Color(0xFF527487),
@@ -136,7 +136,9 @@ class WelcomeScreen extends StatelessWidget {
                   const SizedBox(height: 10),
                   OutlinedButton(
                     onPressed: () => _openLogin(context),
-                    style: OutlinedButton.styleFrom(shape: const StadiumBorder()),
+                    style: OutlinedButton.styleFrom(
+                      shape: const StadiumBorder(),
+                    ),
                     child: const Text('I already have an account'),
                   ),
                 ],
