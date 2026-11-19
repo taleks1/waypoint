@@ -20,7 +20,7 @@ class _AiTripPlannerScreenState extends State<AiTripPlannerScreen> {
   static const _teal = Color(0xFF087E8B);
   static const _dark = Color(0xFF16425B);
   static const _muted = Color(0xFF527487);
-  static const _background = Color(0xFFF0F7FA);
+  static const _background = Color(0xFFF8FAFB);
   static const _examples = [
     'A romantic weekend in Paris for two.',
     '5 days in Rome with a €600 budget, museums and Italian food.',

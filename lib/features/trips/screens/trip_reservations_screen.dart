@@ -24,7 +24,7 @@ import '../widgets/reservation_place_autocomplete_field.dart';
 const _teal = Color(0xFF087E8B);
 const _dark = Color(0xFF16425B);
 const _muted = Color(0xFF527487);
-const _background = Color(0xFFF0F7FA);
+const _background = Color(0xFFF8FAFB);
 const _border = Color(0xFFE0EBEF);
 
 IconData reservationIcon(ReservationType type) => switch (type) {

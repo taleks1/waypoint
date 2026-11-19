@@ -19,7 +19,7 @@ class _AiReplanningScreenState extends State<AiReplanningScreen> {
   static const teal = Color(0xFF087E8B);
   static const dark = Color(0xFF16425B);
   static const muted = Color(0xFF527487);
-  static const background = Color(0xFFF0F7FA);
+  static const background = Color(0xFFF8FAFB);
 
   final _controller = TextEditingController();
   final _service = AiReplanningService();

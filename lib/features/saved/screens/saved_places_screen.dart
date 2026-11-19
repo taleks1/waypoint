@@ -17,7 +17,7 @@ class _SavedPlacesScreenState extends State<SavedPlacesScreen> {
   static const teal = Color(0xFF087E8B);
   static const darkTeal = Color(0xFF16425B);
   static const muted = Color(0xFF527487);
-  static const canvas = Color(0xFFF0F7FA);
+  static const canvas = Color(0xFFF8FAFB);
   static const line = Color(0xFFDCE8ED);
 
   final _service = SavedPlaceService();

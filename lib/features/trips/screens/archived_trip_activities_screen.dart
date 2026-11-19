@@ -17,7 +17,7 @@ class ArchivedTripActivitiesScreen extends StatefulWidget {
 class _ArchivedTripActivitiesScreenState extends State<ArchivedTripActivitiesScreen> {
   static const _teal = Color(0xFF087E8B);
   static const _dark = Color(0xFF16425B);
-  static const _cream = Color(0xFFF0F7FA);
+  static const _cream = Color(0xFFF8FAFB);
   final _service = ItineraryService();
   late final Stream<List<ItineraryActivity>> _stream;
   String? _restoring;

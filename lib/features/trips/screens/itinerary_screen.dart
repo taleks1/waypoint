@@ -26,7 +26,7 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
   static const _teal = Color(0xFF087E8B);
   static const _dark = Color(0xFF16425B);
   static const _muted = Color(0xFF527487);
-  static const _bg = Color(0xFFF0F7FA);
+  static const _bg = Color(0xFFF8FAFB);
   final _places = ExplorePlaceService();
   final _google = NativeGooglePlacesService();
   final _match = GooglePlaceMatchService();
