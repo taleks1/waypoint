@@ -287,8 +287,6 @@ class _TripTravelSearchScreenState extends State<TripTravelSearchScreen> {
     _airportField(_origin, 'From', Icons.flight_takeoff_rounded),
     const SizedBox(height: 18),
     _airportField(_destination, 'To', Icons.flight_land_rounded),
-    Text('Trip destination: ${widget.trip.destination}. Choose any airport or metropolitan city from the worldwide list.',
-      style: const TextStyle(color: _muted, fontSize: 12, height: 1.4)),
   ]);
 
   @override
@@ -307,19 +305,31 @@ class _TripTravelSearchScreenState extends State<TripTravelSearchScreen> {
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           children: [
             Container(
-              padding: const EdgeInsets.all(16),
-              margin: const EdgeInsets.only(bottom: 20),
-              decoration: BoxDecoration(color: const Color(0xFFD7EDF1), borderRadius: BorderRadius.circular(18)),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Icon(_flights ? Icons.flight_outlined : Icons.hotel_outlined, color: _teal, size: 30),
-                const SizedBox(width: 12),
-                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(widget.trip.displayTitle, style: const TextStyle(color: _dark, fontWeight: FontWeight.w800, fontSize: 18)),
-                  const SizedBox(height: 5),
-                  Text('Search real offers on $_provider. Dates and travelers are prefilled from your trip. Confirm availability and prices with the provider.',
-                    style: const TextStyle(color: _muted, fontSize: 13, height: 1.45)),
-                ])),
-              ]),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              margin: const EdgeInsets.only(bottom: 12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFD7EDF1),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                children: [
+                  Icon(_flights ? Icons.flight_outlined : Icons.hotel_outlined,
+                    color: _teal, size: 22),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(widget.trip.displayTitle,
+                          style: const TextStyle(color: _dark, fontWeight: FontWeight.w800, fontSize: 15)),
+                        const SizedBox(height: 3),
+                        Text('Search on $_provider. Trip dates and travelers prefilled. Check prices and availability there.',
+                          style: const TextStyle(color: _muted, fontSize: 11, height: 1.3)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
             if (_flights) _flightFields()
             else _section('Destination', [
