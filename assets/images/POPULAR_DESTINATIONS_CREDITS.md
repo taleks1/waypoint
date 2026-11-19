@@ -1,18 +1,18 @@
 # Popular destination photos (version 2)
 
-Run `powershell -ExecutionPolicy Bypass -File .\scripts\download_destination_photos.ps1` from the repository root to download the new JPEGs. Existing files are preserved. New filenames ensure the earlier collection is not reused. Home prefers bundled assets; fixed URLs are a fallback. Inspect the images before distribution; third-party rights may apply independently of the photo license. Source and license links are also available in Profile.
+All nine current photos use Pexels image CDN URLs. Run `powershell -ExecutionPolicy Bypass -File .\scripts\download_destination_photos.ps1` from the repository root. The script preserves existing JPEGs (including Barcelona) and retries missing files. Home prefers local assets; fixed URLs are a fallback. Inspect images before distributing the app; independent third-party rights may apply. Source and license links are available in Profile.
 
 | Asset | Photographer | Source | License |
 |---|---|---|---|
-| destination_v2_santorini.jpg | Xuan Nguyen | [Santorini](https://unsplash.com/photos/santorini-dome-chapel-greece-E2XzMe-XmiE) | [Unsplash License](https://unsplash.com/license) |
+| destination_v2_santorini.jpg | AXP Photography | [Santorini](https://www.pexels.com/photo/domes-of-church-on-sea-shore-in-town-in-greece-18774909/) | [Pexels License](https://www.pexels.com/license/) |
 | destination_v2_barcelona.jpg | Valeriya Kobzar | [Barcelona](https://www.pexels.com/photo/low-angle-view-of-sagrada-familia-10467478/) | [Pexels License](https://www.pexels.com/license/) |
-| destination_v2_new_york.jpg | Yilei (Jerry) Bao | [New York](https://unsplash.com/photos/new-york-city-skyline-at-sunset-with-empire-state-building-Zmod14qJWws) | [Unsplash License](https://unsplash.com/license) |
-| destination_v2_paris.jpg | Unsplash contributor | [Paris](https://unsplash.com/photos/eiffel-tower-framed-by-blooming-cherry-blossom-trees-6XZd6BCEQpE) | [Unsplash License](https://unsplash.com/license) |
-| destination_v2_rome.jpg | Karina Syrotiuk | [Rome](https://unsplash.com/photos/colosseum-in-rome-at-golden-hour-VhGjLwi5l1k) | [Unsplash License](https://unsplash.com/license) |
-| destination_v2_tokyo.jpg | james chan | [Tokyo](https://unsplash.com/photos/tokyo-tower-is-framed-by-blooming-cherry-blossoms-g_fAndUiSMg) | [Unsplash License](https://unsplash.com/license) |
-| destination_v2_london.jpg | notreniev | [London](https://unsplash.com/photos/a-red-double-decker-bus-driving-past-a-tall-clock-tower-bwaHnl_AnN4) | [Unsplash License](https://unsplash.com/license) |
-| destination_v2_amsterdam.jpg | Sebastian Jacobsen | [Amsterdam](https://unsplash.com/photos/amsterdams-canals-with-buildings-and-flowers-in-the-foreground-N9gOzfplhO8) | [Unsplash License](https://unsplash.com/license) |
-| destination_v2_dubai.jpg | Unsplash contributor | [Dubai](https://unsplash.com/photos/burj-khalifa-towers-over-dubais-cityscape-at-sunset-kBhgMwDKyzc) | [Unsplash License](https://unsplash.com/license) |
+| destination_v2_new_york.jpg | Yura Forrat | [New York](https://www.pexels.com/photo/the-empire-state-building-and-skyline-of-new-york-city-at-sunset-20195759/) | [Pexels License](https://www.pexels.com/license/) |
+| destination_v2_paris.jpg | Aleksandr Fedorov | [Paris](https://www.pexels.com/photo/eiffel-tower-against-spring-blossoms-in-paris-31453063/) | [Pexels License](https://www.pexels.com/license/) |
+| destination_v2_rome.jpg | Can Çatı | [Rome](https://www.pexels.com/photo/historic-colosseum-in-rome-during-golden-hour-34768923/) | [Pexels License](https://www.pexels.com/license/) |
+| destination_v2_tokyo.jpg | WENCHENG JIANG | [Tokyo](https://www.pexels.com/photo/blooming-sakura-tree-near-observation-tower-on-sunny-day-6910969/) | [Pexels License](https://www.pexels.com/license/) |
+| destination_v2_london.jpg | Gonzalo Mendiola | [London](https://www.pexels.com/photo/red-buses-on-street-with-big-ben-behind-17649453/) | [Pexels License](https://www.pexels.com/license/) |
+| destination_v2_amsterdam.jpg | Abraham Ruiz | [Amsterdam](https://www.pexels.com/photo/canal-and-waterfront-houses-in-amsterdam-in-spring-6640768/) | [Pexels License](https://www.pexels.com/license/) |
+| destination_v2_dubai.jpg | Lloyd Alozie | [Dubai](https://www.pexels.com/photo/aerial-view-of-burj-khalifa-and-dubai-s-skyline-33687811/) | [Pexels License](https://www.pexels.com/license/) |
 
 ## Previous collection (retained assets)
 

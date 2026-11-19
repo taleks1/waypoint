@@ -3,15 +3,15 @@ $ErrorActionPreference = 'Stop'
 $assetDir = Join-Path (Split-Path -Parent $PSScriptRoot) 'assets/images'
 New-Item -ItemType Directory -Path $assetDir -Force | Out-Null
 $photos = @(
-  @{ Name = 'destination_v2_santorini.jpg'; Url = 'https://unsplash.com/photos/E2XzMe-XmiE/download?force=true&w=1000'; Original = 'https://unsplash.com/photos/E2XzMe-XmiE/download?force=true' },
+  @{ Name = 'destination_v2_santorini.jpg'; Url = 'https://images.pexels.com/photos/18774909/pexels-photo-18774909.jpeg?auto=compress&cs=tinysrgb&w=1000'; Original = 'https://images.pexels.com/photos/18774909/pexels-photo-18774909.jpeg' },
   @{ Name = 'destination_v2_barcelona.jpg'; Url = 'https://images.pexels.com/photos/10467478/pexels-photo-10467478.jpeg?auto=compress&cs=tinysrgb&w=1000'; Original = 'https://images.pexels.com/photos/10467478/pexels-photo-10467478.jpeg' },
-  @{ Name = 'destination_v2_new_york.jpg'; Url = 'https://unsplash.com/photos/Zmod14qJWws/download?force=true&w=1000'; Original = 'https://unsplash.com/photos/Zmod14qJWws/download?force=true' },
-  @{ Name = 'destination_v2_paris.jpg'; Url = 'https://unsplash.com/photos/6XZd6BCEQpE/download?force=true&w=1000'; Original = 'https://unsplash.com/photos/6XZd6BCEQpE/download?force=true' },
-  @{ Name = 'destination_v2_rome.jpg'; Url = 'https://unsplash.com/photos/VhGjLwi5l1k/download?force=true&w=1000'; Original = 'https://unsplash.com/photos/VhGjLwi5l1k/download?force=true' },
-  @{ Name = 'destination_v2_tokyo.jpg'; Url = 'https://unsplash.com/photos/g_fAndUiSMg/download?force=true&w=1000'; Original = 'https://unsplash.com/photos/g_fAndUiSMg/download?force=true' },
-  @{ Name = 'destination_v2_london.jpg'; Url = 'https://unsplash.com/photos/bwaHnl_AnN4/download?force=true&w=1000'; Original = 'https://unsplash.com/photos/bwaHnl_AnN4/download?force=true' },
-  @{ Name = 'destination_v2_amsterdam.jpg'; Url = 'https://unsplash.com/photos/N9gOzfplhO8/download?force=true&w=1000'; Original = 'https://unsplash.com/photos/N9gOzfplhO8/download?force=true' },
-  @{ Name = 'destination_v2_dubai.jpg'; Url = 'https://unsplash.com/photos/kBhgMwDKyzc/download?force=true&w=1000'; Original = 'https://unsplash.com/photos/kBhgMwDKyzc/download?force=true' }
+  @{ Name = 'destination_v2_new_york.jpg'; Url = 'https://images.pexels.com/photos/20195759/pexels-photo-20195759.jpeg?auto=compress&cs=tinysrgb&w=1000'; Original = 'https://images.pexels.com/photos/20195759/pexels-photo-20195759.jpeg' },
+  @{ Name = 'destination_v2_paris.jpg'; Url = 'https://images.pexels.com/photos/31453063/pexels-photo-31453063.jpeg?auto=compress&cs=tinysrgb&w=1000'; Original = 'https://images.pexels.com/photos/31453063/pexels-photo-31453063.jpeg' },
+  @{ Name = 'destination_v2_rome.jpg'; Url = 'https://images.pexels.com/photos/34768923/pexels-photo-34768923.jpeg?auto=compress&cs=tinysrgb&w=1000'; Original = 'https://images.pexels.com/photos/34768923/pexels-photo-34768923.jpeg' },
+  @{ Name = 'destination_v2_tokyo.jpg'; Url = 'https://images.pexels.com/photos/6910969/pexels-photo-6910969.jpeg?auto=compress&cs=tinysrgb&w=1000'; Original = 'https://images.pexels.com/photos/6910969/pexels-photo-6910969.jpeg' },
+  @{ Name = 'destination_v2_london.jpg'; Url = 'https://images.pexels.com/photos/17649453/pexels-photo-17649453.jpeg?auto=compress&cs=tinysrgb&w=1000'; Original = 'https://images.pexels.com/photos/17649453/pexels-photo-17649453.jpeg' },
+  @{ Name = 'destination_v2_amsterdam.jpg'; Url = 'https://images.pexels.com/photos/6640768/pexels-photo-6640768.jpeg?auto=compress&cs=tinysrgb&w=1000'; Original = 'https://images.pexels.com/photos/6640768/pexels-photo-6640768.jpeg' },
+  @{ Name = 'destination_v2_dubai.jpg'; Url = 'https://images.pexels.com/photos/33687811/pexels-photo-33687811.jpeg?auto=compress&cs=tinysrgb&w=1000'; Original = 'https://images.pexels.com/photos/33687811/pexels-photo-33687811.jpeg' }
 )
 $agent = 'WaypointDesktopAssetSetup/1.0 (https://github.com/taleks1/waypoint)'
 $failed = @()
