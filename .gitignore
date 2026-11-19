@@ -52,3 +52,15 @@ app.*.map.json
 /email-worker/.wrangler/
 /email-worker/.dev.vars*
 /email-worker/.env*
+
+# Local credentials and build-time API configuration
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+**/key.properties
+**/local.properties
+**/.secret.local
+**/service-account*.json
+**/serviceAccount*.json
