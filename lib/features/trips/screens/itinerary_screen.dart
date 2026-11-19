@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/waypoint_design.dart';
 
 import '../../explore/models/explore_place.dart';
 import '../../explore/services/explore_place_service.dart';
@@ -269,7 +270,7 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not add this place: $error')));
+        waypointNotice('Could not add this place: $error', kind: WaypointNoticeKind.error));
     } finally {
       if (mounted) setState(() => _adding = false);
     }
@@ -422,7 +423,7 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not add this place. Try again.')));
+        waypointNotice('Could not add this place. Try again.', kind: WaypointNoticeKind.error));
     } finally {
       if (mounted) setState(() => _adding = false);
     }
@@ -473,7 +474,7 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not add activity.')),
+          waypointNotice('Could not add activity.', kind: WaypointNoticeKind.error),
         );
       }
     } finally {
@@ -589,9 +590,6 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
               child: Row(children: [
                 Expanded(child: Text(_search.text.trim().isEmpty ? 'Suggested places' : 'Search results',
                   style: const TextStyle(color: _dark, fontWeight: FontWeight.w800))),
-                Text(_googleResults.isNotEmpty ? 'Google Maps' : 'Geoapify (backup)',
-                  style: const TextStyle(color: _muted, fontSize: 12)),
-                const SizedBox(width: 8),
                 if (_adding) const SizedBox(width: 18, height: 18,
                   child: CircularProgressIndicator(strokeWidth: 2)),
               ]),

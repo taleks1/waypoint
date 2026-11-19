@@ -416,12 +416,23 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
 
   Future<void> _openPlanner() async {
     if (!widget.trip.canEdit) return;
-    await Navigator.push(
+    final added = await Navigator.push<bool>(
       context,
-      MaterialPageRoute(
-        builder: (_) => ItineraryScreen(trip: widget.trip, initialDate: _selectedDate),
+      MaterialPageRoute<bool>(
+        builder: (_) => ItineraryScreen(
+          trip: widget.trip, initialDate: _selectedDate,
+        ),
       ),
     );
+    if (!mounted || added != true) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        waypointNotice(
+          'Place added to itinerary.',
+          kind: WaypointNoticeKind.success,
+        ),
+      );
   }
 
   void _openRouteMap() {

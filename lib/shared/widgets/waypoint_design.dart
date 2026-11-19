@@ -43,10 +43,6 @@ class WaypointEmptyIllustration extends StatelessWidget {
             ),
             child: Icon(icon, size: size * .44, color: accent),
           ),
-          Positioned(
-            right: 2, top: 4,
-            child: Icon(Icons.auto_awesome_rounded, size: 16, color: accent),
-          ),
         ],
       ),
     ),
