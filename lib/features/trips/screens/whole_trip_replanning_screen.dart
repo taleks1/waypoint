@@ -311,7 +311,7 @@ class _WholeTripReplanningScreenState extends State<WholeTripReplanningScreen> {
         )
       else ...[
         const Text(
-          'Any preferences? (optional)',
+          'Preferences',
           style: TextStyle(color: _dark, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 8),
@@ -319,14 +319,16 @@ class _WholeTripReplanningScreenState extends State<WholeTripReplanningScreen> {
           controller: _controller,
           enabled: !_busy,
           maxLength: 1000,
-          maxLines: 4,
+          minLines: 1,
+          maxLines: null,
+          keyboardType: TextInputType.multiline,
           onChanged: (_) => setState(() => _error = null),
           decoration: InputDecoration(
-            labelText: 'Preferences (optional)',
             filled: false,
-            fillColor: Colors.white,
             counterText: '',
-            border: UnderlineInputBorder(),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
           ),
         ),
       ],

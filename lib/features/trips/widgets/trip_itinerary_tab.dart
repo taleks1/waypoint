@@ -1169,7 +1169,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                         FloatingActionButton(
                           heroTag: null,
                           tooltip: 'Map and route optimization',
-                          backgroundColor: teal,
+                          backgroundColor: const Color(0xFF007C9C),
                           foregroundColor: Colors.white,
                           shape: const CircleBorder(),
                           onPressed: _openRouteMap,
@@ -1180,7 +1180,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                           FloatingActionButton.small(
                             heroTag: null,
                             tooltip: 'AI Trip Assistant',
-                            backgroundColor: teal,
+                            backgroundColor: const Color(0xFF7C3AED),
                             foregroundColor: Colors.white,
                             shape: const CircleBorder(),
                             onPressed: _openAiAssistant,
@@ -1192,7 +1192,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
                           FloatingActionButton.small(
                             heroTag: null,
                             tooltip: 'Add activity',
-                            backgroundColor: teal,
+                            backgroundColor: const Color(0xFFE64D76),
                             foregroundColor: Colors.white,
                             shape: const CircleBorder(),
                             onPressed: _openPlanner,

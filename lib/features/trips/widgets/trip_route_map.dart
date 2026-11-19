@@ -32,6 +32,24 @@ class _TripRouteMapState extends State<TripRouteMap> {
   static const Color darkTeal = Color(0xFF16425B);
   static const Color cream = Color(0xFFF0F7FA);
 
+  // Keep each day's color consistent between the pins and day selector.
+  static const _dayColors = <Color>[
+    Color(0xFFEC407A), // pink
+    Color(0xFFF5C518), // yellow
+    Color(0xFF00A896), // turquoise
+    Color(0xFF8B5CF6), // violet
+    Color(0xFFF97316), // orange
+    Color(0xFF2563EB), // blue
+    Color(0xFF65A30D), // green
+    Color(0xFFDC2626), // red
+    Color(0xFF0891B2), // cyan
+    Color(0xFFA21CAF), // magenta
+    Color(0xFF92400E), // brown
+    Color(0xFF475569), // slate
+  ];
+
+  Color _dayColor(int day) => _dayColors[(day - 1) % _dayColors.length];
+
   final RouteService _routeService = RouteService();
   final Map<String, Future<CalculatedRoute>> _timelineRoutes = {};
   late final TripRoutePreferences _routePreferences;
@@ -599,8 +617,10 @@ class _TripRouteMapState extends State<TripRouteMap> {
             return Padding(
               padding: const EdgeInsets.only(right: 8),
               child: ChoiceChip(
+                avatar: Icon(Icons.circle, color: _dayColor(day), size: 14),
                 label: Text('Day $day'),
                 selected: _selectedDay == day,
+                showCheckmark: false,
                 onSelected: (_) {
                   setState(() {
                     _selectedDay = day;
@@ -1058,38 +1078,21 @@ class _TripRouteMapState extends State<TripRouteMap> {
     return widgets;
   }
 
-  Marker _placeMarker(ItineraryActivity activity, int number) {
+  Marker _placeMarker(ItineraryActivity activity) {
+    final day = _dayNumber(activity.date);
     return Marker(
       point: LatLng(activity.latitude!, activity.longitude!),
-      width: 48,
-      height: 52,
+      width: 38,
+      height: 48,
       alignment: Alignment.bottomCenter,
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: () => _showPlaceDetails(activity),
         child: Tooltip(
-          message: activity.title,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 38,
-                height: 38,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: teal,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 3),
-                ),
-                child: Text(
-                  '$number',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-              const Icon(Icons.arrow_drop_down, color: teal, size: 14),
-            ],
+          message: 'Day $day · ${activity.title}',
+          child: CustomPaint(
+            painter: _TripPlacePinPainter(_dayColor(day)),
+            child: const SizedBox.expand(),
           ),
         ),
       ),
@@ -1220,8 +1223,7 @@ class _TripRouteMapState extends State<TripRouteMap> {
                   ),
                 ),
 
-              for (var i = 0; i < activities.length; i++)
-                _placeMarker(activities[i], i + 1),
+              for (final activity in activities) _placeMarker(activity),
             ];
 
             final visiblePoints = <LatLng>[
@@ -1446,4 +1448,38 @@ class _TripRouteMapState extends State<TripRouteMap> {
       ],
     );
   }
+}
+
+/// A classic map pin with a contrasting outline and a bottom tip.
+class _TripPlacePinPainter extends CustomPainter {
+  const _TripPlacePinPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, 18);
+    final pin = Path()
+      ..moveTo(center.dx, size.height - 2)
+      ..cubicTo(15, 39, 2, 27, 2, 18)
+      ..cubicTo(2, 8, 9, 2, center.dx, 2)
+      ..cubicTo(29, 2, size.width - 2, 8, size.width - 2, 18)
+      ..cubicTo(size.width - 2, 27, 23, 39, center.dx, size.height - 2)
+      ..close();
+    canvas.drawShadow(pin, Colors.black54, 3, false);
+    canvas.drawPath(pin, Paint()..color = color);
+    canvas.drawPath(
+      pin,
+      Paint()
+        ..color = Colors.white
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5
+        ..strokeJoin = StrokeJoin.round,
+    );
+    canvas.drawCircle(center, 6, Paint()..color = Colors.white);
+  }
+
+  @override
+  bool shouldRepaint(covariant _TripPlacePinPainter oldDelegate) =>
+      oldDelegate.color != color;
 }

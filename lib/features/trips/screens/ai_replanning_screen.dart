@@ -416,7 +416,7 @@ class _AiReplanningScreenState extends State<AiReplanningScreen> {
             Text(
               action == ReplanAction.custom
                   ? 'Your request'
-                  : 'Any preferences? (optional)',
+                  : 'Preferences',
               style: const TextStyle(color: dark, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 8),
@@ -424,30 +424,21 @@ class _AiReplanningScreenState extends State<AiReplanningScreen> {
               controller: _controller,
               enabled: !_busy,
               maxLength: 1000,
-              maxLines: 3,
+              minLines: 1,
+              maxLines: null,
+              keyboardType: TextInputType.multiline,
               onChanged: (_) => setState(() => _error = null),
               decoration: InputDecoration(
-                labelText: action == ReplanAction.custom
-                    ? 'Your request'
-                    : 'Preferences (optional)',
                 filled: false,
-                fillColor: Colors.white,
-                border: UnderlineInputBorder(),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
                 counterText: '',
               ),
             ),
           ],
           if (_error != null) _errorText(_error!),
-          const SizedBox(height: 22),
-          const Text(
-            'Only this day changes. You can go beyond your original interests and travel pace. Bookings and fixed times stay protected.',
-            style: TextStyle(color: muted, fontSize: 12, height: 1.4),
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Trip preferences, optional budget and place details are sent to AI. Prices and opening hours are not verified.',
-            style: TextStyle(color: muted, fontSize: 11, height: 1.4),
-          ),
+          const SizedBox(height: 12),
         ],
       ],
     );
@@ -703,6 +694,18 @@ class _AiReplanningScreenState extends State<AiReplanningScreen> {
               ),
             ),
           ),
+          if (preview == null &&
+              _suggestions == null &&
+              !_loadingDay &&
+              _dayError == null &&
+              MediaQuery.viewInsetsOf(context).bottom == 0) ...[
+            const SizedBox(height: 10),
+            const Text(
+              'Only this day changes. You can go beyond your original interests and travel pace. Bookings and fixed times stay protected.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: muted, fontSize: 12, height: 1.4),
+            ),
+          ],
           if (preview != null || _suggestions != null)
             TextButton(
               onPressed: _busy ? null : _discard,
