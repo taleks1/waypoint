@@ -2,6 +2,25 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:waypoint/features/saved/models/saved_place.dart';
 
 void main() {
+  test('saved Google identity survives a different Firestore document key', () {
+    final saved = SavedPlace.fromMap('old-key', {
+      'name': 'Saved place', 'googlePlaceId': 'ChIJ123', 'country': '',
+    });
+    expect(saved.matchesIdentity(placeId: 'google_ChIJ123',
+      googleId: 'ChIJ123'), isTrue);
+    expect(saved.matchesIdentity(placeId: 'google_ChIJ456',
+      googleId: 'ChIJ456'), isFalse);
+    expect(saved.matchesIdentity(placeId: 'old-key'), isTrue);
+  });
+
+  test('legacy Google keys and provider IDs identify the same saved place', () {
+    const legacy = SavedPlace(id: 'google_ChIJ123', name: 'Saved place', country: '');
+    const raw = SavedPlace(id: 'ChIJ123', name: 'Saved place', country: '');
+    expect(legacy.matchesIdentity(placeId: 'geo-1', googleId: 'ChIJ123'), isTrue);
+    expect(raw.matchesIdentity(placeId: 'google_ChIJ123', googleId: 'ChIJ123'), isTrue);
+    expect(raw.matchesIdentity(placeId: 'geo-2', googleId: ''), isFalse);
+  });
+
   test('new saved places retain city, country and map coordinates', () {
     const saved = SavedPlace(id: 'abc', name: 'Pantheon',
       city: 'Rome', country: 'Italy', address: 'Piazza della Rotonda',

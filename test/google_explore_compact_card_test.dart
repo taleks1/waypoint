@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:waypoint/features/explore/widgets/google_explore_card.dart';
+import 'package:waypoint/features/saved/widgets/saved_heart_style.dart';
 
 void main() {
   testWidgets('Google results expose Saved heart independently of trip add', (tester) async {
@@ -28,6 +29,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byTooltip('Save place'), findsOneWidget);
     expect(find.byIcon(Icons.favorite_border_rounded), findsOneWidget);
+    expect(tester.widget<Icon>(find.byIcon(Icons.favorite_border_rounded)).color,
+      SavedHeartStyle.color);
 
     await tester.tap(find.byTooltip('Save place'));
     await tester.pumpAndSettle();
@@ -36,6 +39,14 @@ void main() {
     await tester.pumpWidget(savedCard(isSaved: true));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Remove from Saved'), findsOneWidget);
+    expect(find.byIcon(Icons.favorite_rounded), findsOneWidget);
+    expect(tester.widget<Icon>(find.byIcon(Icons.favorite_rounded)).color,
+      const Color(0xFF800020));
+
+    // Recreate the card after navigating away; its parent restores the saved state.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(savedCard(isSaved: true));
+    await tester.pumpAndSettle();
     expect(find.byIcon(Icons.favorite_rounded), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
