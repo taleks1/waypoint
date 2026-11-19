@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/waypoint_design.dart';
 import 'package:country_picker/country_picker.dart';
 
 import '../services/profile_push_service.dart';
@@ -23,8 +24,10 @@ String _errorMessage(Object error) {
   return error is StateError ? error.message : 'Could not save changes. Please try again.';
 }
 
-void _message(BuildContext context, String message) {
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+void _message(BuildContext context, String message, {
+  WaypointNoticeKind kind = WaypointNoticeKind.error,
+}) {
+  ScaffoldMessenger.of(context).showSnackBar(waypointNotice(message, kind: kind));
 }
 
 class ContactDetailsScreen extends StatefulWidget {
@@ -84,7 +87,7 @@ class _ContactDetailsScreenState extends State<ContactDetailsScreen> {
       ),
     ));
     if (sent == true && mounted) {
-      _message(context, 'Verification link sent. Check your new email address.');
+      _message(context, 'Verification link sent. Check your new email address.', kind: WaypointNoticeKind.success);
     }
   }
 
@@ -204,7 +207,7 @@ class _SignInSecurityScreenState extends State<SignInSecurityScreen> {
         onSave: widget.service.changeUsername,
       ),
     ));
-    if (changed == true && mounted) _message(context, 'Username updated.');
+    if (changed == true && mounted) _message(context, 'Username updated.', kind: WaypointNoticeKind.success);
   }
 
   Future<void> _password() async {
@@ -217,7 +220,7 @@ class _SignInSecurityScreenState extends State<SignInSecurityScreen> {
     ));
     if (changed == true && mounted) {
       setState(() {});
-      _message(context, 'Password updated.');
+      _message(context, 'Password updated.', kind: WaypointNoticeKind.success);
     }
   }
 
@@ -297,8 +300,14 @@ class _AccountValueScreenState extends State<_AccountValueScreen> {
     } catch (error) {
       if (mounted) {
         final message = _errorMessage(error);
-        setState(() => _serverError = message);
-        _message(context, message);
+        if (error is FirebaseAuthException &&
+            (error.code == 'email-already-in-use' || error.code == 'invalid-email')) {
+          setState(() => _serverError = message);
+        } else if (error is StateError) {
+          setState(() => _serverError = message);
+        } else {
+          _message(context, message);
+        }
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -365,7 +374,14 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
             }
           });
         }
-        _message(context, message);
+        final inlineError = error is FirebaseAuthException &&
+            (error.code == 'weak-password' ||
+                (widget.hasPassword &&
+                    (error.code == 'wrong-password' ||
+                        error.code == 'invalid-credential')));
+        if (!inlineError) {
+          _message(context, message);
+        }
       }
     } finally {
       if (mounted) setState(() => _busy = false);

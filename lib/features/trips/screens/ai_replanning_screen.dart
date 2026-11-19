@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/waypoint_form_style.dart';
 
 import '../models/itinerary_activity.dart';
 import '../models/replan_order.dart';
@@ -428,13 +429,7 @@ class _AiReplanningScreenState extends State<AiReplanningScreen> {
               maxLines: null,
               keyboardType: TextInputType.multiline,
               onChanged: (_) => setState(() => _error = null),
-              decoration: InputDecoration(
-                filled: false,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                counterText: '',
-              ),
+              decoration: WaypointFormStyle.multiline(),
             ),
           ],
           if (_error != null) _errorText(_error!),

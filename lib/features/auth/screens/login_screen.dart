@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/waypoint_design.dart';
 
 import '../../../shared/widgets/waypoint_form_style.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -40,21 +41,13 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _showMessage(String message) {
+  void _showMessage(String message, {
+    WaypointNoticeKind kind = WaypointNoticeKind.error,
+  }) {
     if (!mounted) return;
-
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: darkTeal,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-        ),
-      );
+      ..showSnackBar(waypointNotice(message, kind: kind));
   }
 
   Future<void> _openHome() async {
@@ -96,7 +89,11 @@ class _LoginScreenState extends State<LoginScreen> {
           }
         });
       }
-      _showMessage(_firebaseErrorMessage(e));
+      if (!const {
+        'invalid-email', 'user-not-found', 'wrong-password', 'invalid-credential',
+      }.contains(e.code)) {
+        _showMessage(_firebaseErrorMessage(e));
+      }
     } catch (_) {
       _showMessage('Something went wrong. Please try again.');
     } finally {
@@ -135,7 +132,6 @@ class _LoginScreenState extends State<LoginScreen> {
     if (email.isEmpty ||
         !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
       setState(() => _emailError = 'Enter a valid email address.');
-      _showMessage('Enter your valid email address first.');
       return;
     }
 
@@ -143,7 +139,8 @@ class _LoginScreenState extends State<LoginScreen> {
 
     try {
       await _firebaseAuth.sendPasswordResetEmail(email: email);
-      _showMessage('Password reset link sent. Check your email.');
+      _showMessage('Password reset link sent. Check your email.',
+        kind: WaypointNoticeKind.success);
     } on FirebaseAuthException catch (e) {
       _showMessage(_firebaseErrorMessage(e));
     } catch (_) {

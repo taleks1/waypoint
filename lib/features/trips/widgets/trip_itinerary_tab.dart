@@ -347,11 +347,13 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
           : await TripService().buildEmptyScheduledDay(widget.trip.id, _selectedDate);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Your itinerary is ready · $count places')));
+        waypointNotice('Your itinerary is ready · $count places',
+          kind: WaypointNoticeKind.success));
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
-        error is StateError ? error.message : 'Could not build itinerary. Please try again.')));
+      ScaffoldMessenger.of(context).showSnackBar(waypointNotice(
+        error is StateError ? error.message : 'Could not build itinerary. Please try again.',
+        kind: WaypointNoticeKind.error));
     } finally {
       if (mounted) setState(() => _buildingItinerary = false);
     }
@@ -607,9 +609,10 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
               }
               if (!mounted) return;
               ScaffoldMessenger.of(this.context).showSnackBar(
-                SnackBar(content: Text(saved
-                    ? 'Removed from Saved Places'
-                    : 'Added to Saved Places')),
+                waypointNotice(
+                    saved ? 'Removed from Saved Places' : 'Added to Saved Places',
+                    kind: WaypointNoticeKind.success,
+                  ),
               );
             } catch (_) {
               if (!mounted) return;

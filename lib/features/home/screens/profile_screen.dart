@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/waypoint_design.dart';
 import '../../../shared/widgets/waypoint_action_dialog.dart';
 
 import '../../auth/screens/login_screen.dart';
@@ -38,8 +39,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     try { await _service.ensureProfile(); } catch (_) {}
   }
 
-  void _message(String message) {
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  void _message(String message, {
+    WaypointNoticeKind kind = WaypointNoticeKind.error,
+  }) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+      waypointNotice(message, kind: kind),
+    );
   }
 
   Future<void> _run(Future<void> Function() action, {String? success}) async {
@@ -47,7 +52,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     setState(() => _busy = true);
     try {
       await action();
-      if (success != null) _message(success);
+      if (success != null) _message(success, kind: WaypointNoticeKind.success);
     } on FirebaseAuthException catch (e) {
       _message(e.code == 'requires-recent-login'
           ? 'Please log out and sign in again before changing this setting.'
@@ -82,7 +87,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       onSave: _service.savePersonal,
     );
     if (result != null && mounted) {
-      _message('Personal details saved.');
+      _message('Personal details saved.', kind: WaypointNoticeKind.success);
     }
   }
 
@@ -91,7 +96,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       builder: (_) => ContactDetailsScreen(service: _service, phone: _string(data, 'phoneNumber'),
         phoneCountryCode: _string(data, 'phoneCountryCode')),
     ));
-    if (saved == true && mounted) _message('Contact details saved.');
+    if (saved == true && mounted) _message('Contact details saved.', kind: WaypointNoticeKind.success);
   }
 
   void _openNotifications() {
@@ -148,7 +153,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
     if (!mounted) return;
     if (username.isEmpty) {
-      _message('Set a username in Sign-in & security before deleting your account.');
+      _message('Set a username in Sign-in & security before deleting your account.',
+        kind: WaypointNoticeKind.warning);
       _openSecurity();
       return;
     }

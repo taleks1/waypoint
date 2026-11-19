@@ -308,7 +308,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
         amount <= 10000000;
   }
 
-  bool _queueInviteEmail({bool showError = true}) {
+  bool _queueInviteEmail() {
     final email = _inviteEmailController.text.trim().toLowerCase();
     if (email.isEmpty) return true;
     final valid =
@@ -319,7 +319,6 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
         _queuedInvitations.length < 19;
     if (!valid) {
       setState(() => _inviteEmailInvalid = true);
-      if (showError) _showMessage('Enter a valid, new email address.');
       return false;
     }
     setState(() {
@@ -388,7 +387,6 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
     if (_step == 2 && !_queueInviteEmail()) return;
     if (_step == 8 && !_validBudget) {
       setState(() => _budgetInvalid = true);
-      _showMessage('Enter a valid budget or leave the amount empty.');
       return;
     }
     if (_step == 0 && _destinations.isEmpty) {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/waypoint_form_style.dart';
 
 import '../models/replan_place_type.dart';
 import '../models/trip.dart';
@@ -323,13 +324,7 @@ class _WholeTripReplanningScreenState extends State<WholeTripReplanningScreen> {
           maxLines: null,
           keyboardType: TextInputType.multiline,
           onChanged: (_) => setState(() => _error = null),
-          decoration: InputDecoration(
-            filled: false,
-            counterText: '',
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-            ),
-          ),
+          decoration: WaypointFormStyle.multiline(),
         ),
       ],
       _errorText(),

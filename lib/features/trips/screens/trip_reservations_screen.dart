@@ -141,7 +141,7 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
       );
       if (!mounted || type == null) return;
     }
-    await Navigator.push<bool>(
+    final saved = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
         builder: (_) => ReservationEditorScreen(
@@ -152,6 +152,12 @@ class _TripReservationsScreenState extends State<TripReservationsScreen> {
         ),
       ),
     );
+    if (saved == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(waypointNotice(
+        widget.options ? 'Option saved.' : 'Reservation saved.',
+        kind: WaypointNoticeKind.success,
+      ));
+    }
   }
 
   Future<void> _confirm(Trip trip, TripReservation option) async {
@@ -1520,11 +1526,6 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
             _arrivalAirport.text.isEmpty ||
             _departureAirport.text == _arrivalAirport.text)) {
       setState(() => _airportsInvalid = true);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Choose different departure and arrival airports.'),
-        ),
-      );
       return;
     }
     final costText = _cost.text.trim();
@@ -1608,12 +1609,11 @@ class _ReservationEditorScreenState extends State<ReservationEditorScreen> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              widget.optionMode
-                  ? 'Could not save option. Check trip access and try again.'
-                  : 'Could not save reservation. Check trip access and try again.',
-            ),
+          waypointNotice(
+            widget.optionMode
+                ? 'Could not save option. Check trip access and try again.'
+                : 'Could not save reservation. Check trip access and try again.',
+            kind: WaypointNoticeKind.error,
           ),
         );
       }

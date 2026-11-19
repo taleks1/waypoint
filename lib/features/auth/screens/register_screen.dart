@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/waypoint_design.dart';
 
 import '../../../shared/widgets/waypoint_form_style.dart';
 
@@ -44,21 +45,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
     super.dispose();
   }
 
-  void _showMessage(String message) {
+  void _showMessage(String message, {
+    WaypointNoticeKind kind = WaypointNoticeKind.error,
+  }) {
     if (!mounted) return;
-
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: darkTeal,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-        ),
-      );
+      ..showSnackBar(waypointNotice(message, kind: kind));
   }
 
   Future<void> _register() async {
@@ -79,7 +72,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
       if (!mounted) return;
 
-      _showMessage('Account created successfully!');
+      _showMessage('Account created successfully!', kind: WaypointNoticeKind.success);
 
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(builder: (_) => const HomeScreen()),
@@ -115,7 +108,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
           }
         });
       }
-      _showMessage(message);
+      if (!const {'email-already-in-use', 'invalid-email', 'weak-password'}.contains(e.code)) {
+        _showMessage(message);
+      }
     } catch (e) {
       _showMessage('Something went wrong. Please try again.');
       debugPrint('Registration error: $e');

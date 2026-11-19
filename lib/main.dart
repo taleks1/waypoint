@@ -98,6 +98,8 @@ class WaypointApp extends StatelessWidget {
           style: FilledButton.styleFrom(
             backgroundColor: teal,
             foregroundColor: Colors.white,
+            disabledBackgroundColor: const Color(0xFFE8ECEF),
+            disabledForegroundColor: const Color(0xFF657681),
             minimumSize: const Size(0, 48),
             shape: const StadiumBorder(),
           ),
@@ -105,10 +107,23 @@ class WaypointApp extends StatelessWidget {
         outlinedButtonTheme: OutlinedButtonThemeData(
           style: OutlinedButton.styleFrom(
             foregroundColor: teal,
+            disabledForegroundColor: const Color(0xFF657681),
             side: const BorderSide(color: teal),
             minimumSize: const Size(0, 48),
             shape: const StadiumBorder(),
           ),
+        ),
+        progressIndicatorTheme: const ProgressIndicatorThemeData(
+          color: teal,
+          linearTrackColor: WaypointDesign.aqua,
+          circularTrackColor: WaypointDesign.aqua,
+        ),
+        bottomSheetTheme: const BottomSheetThemeData(
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          dragHandleColor: Color(0xFFC9D7DC),
         ),
         snackBarTheme: SnackBarThemeData(
           behavior: SnackBarBehavior.floating,
@@ -140,6 +155,8 @@ class WaypointApp extends StatelessWidget {
           style: ElevatedButton.styleFrom(
             backgroundColor: teal,
             foregroundColor: Colors.white,
+            disabledBackgroundColor: const Color(0xFFE8ECEF),
+            disabledForegroundColor: const Color(0xFF657681),
             elevation: 0,
             minimumSize: const Size(0, 48),
             shape: const StadiumBorder(),

@@ -46,6 +46,26 @@ abstract final class WaypointFormStyle {
     errorStyle: TextStyle(color: danger, fontSize: 12),
   );
 
+  /// Explicit state borders keep multiline fields outlined even when the
+  /// global input theme uses underlines for standard fields.
+  static InputDecoration multiline() => InputDecoration(
+    filled: false,
+    counterText: '',
+    contentPadding: const EdgeInsets.all(12),
+    border: _outline(line),
+    enabledBorder: _outline(line),
+    disabledBorder: _outline(line),
+    focusedBorder: _outline(accent, width: 1.6),
+    errorBorder: _outline(danger, width: 1.5),
+    focusedErrorBorder: _outline(danger, width: 2),
+  );
+
+  static OutlineInputBorder _outline(Color color, {double width = 1}) =>
+      OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: color, width: width),
+      );
+
   static InputDecoration field(String label, {
     String? hint,
     String? error,
