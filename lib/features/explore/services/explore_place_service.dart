@@ -16,7 +16,60 @@ class ExplorePlaceService {
   final http.Client _client;
   final String _apiKey;
 
-  final Map<String, Future<String?>> _imageCache = {};
+  // One details response supplies both the image and opening hours.
+  // Keep only a bounded, short-lived, in-memory cache for this service.
+  final _detailsCache = <String, ({Map<String, dynamic> data, DateTime expires})>{};
+  final _pendingDetails = <String, Future<Map<String, dynamic>?>>{};
+  bool _disposed = false;
+  static const _detailsTtl = Duration(minutes: 5);
+  static const _detailsLimit = 100;
+  
+  Future<Map<String, dynamic>?> _getDetails(String placeId) async {
+    if (_disposed || _apiKey.isEmpty || placeId.isEmpty) return null;
+    final cached = _detailsCache.remove(placeId);
+    if (cached != null && DateTime.now().isBefore(cached.expires)) {
+      _detailsCache[placeId] = cached;
+      return cached.data;
+    }
+    final pending = _pendingDetails[placeId];
+    if (pending != null) return pending;
+    final request = _fetchDetails(placeId);
+    _pendingDetails[placeId] = request;
+    try {
+      final data = await request;
+      if (!_disposed && data != null) {
+        _detailsCache[placeId] = (
+          data: data, expires: DateTime.now().add(_detailsTtl),
+        );
+        while (_detailsCache.length > _detailsLimit) {
+          _detailsCache.remove(_detailsCache.keys.first);
+        }
+      }
+      return data;
+    } finally {
+      _pendingDetails.remove(placeId);
+    }
+  }
+
+  Future<Map<String, dynamic>?> _fetchDetails(String placeId) async {
+    try {
+      final uri = Uri.parse(_detailsUrl).replace(queryParameters: {
+        'id': placeId,
+        'features': 'details',
+        'lang': 'en',
+        'apiKey': _apiKey,
+      });
+      final response = await _client.get(uri)
+          .timeout(const Duration(seconds: 20));
+      if (response.statusCode != 200) return null;
+      final decoded = jsonDecode(response.body);
+      return decoded is Map<String, dynamic> && decoded['features'] is List
+          ? decoded : null;
+    } catch (error) {
+      debugPrint('Place details unavailable: ${error.runtimeType}');
+      return null;
+    }
+  }
 
   ExplorePlaceService({http.Client? client, String? apiKey})
     : _client = client ?? http.Client(), _apiKey = apiKey ?? ApiKeys.geoapify;
@@ -167,13 +220,8 @@ class ExplorePlaceService {
         if (id.isEmpty || (type != 'amenity' && type != 'building' && type != 'unknown')) {
           continue;
         }
-        final detailUri = Uri.parse(_detailsUrl).replace(queryParameters: {
-          'id': id, 'features': 'details', 'lang': 'en', 'apiKey': _apiKey,
-        });
-        final detail = await _client.get(detailUri).timeout(const Duration(seconds: 12));
-        if (detail.statusCode != 200) continue;
-        final data = jsonDecode(detail.body);
-        final rows = data is Map ? data['features'] : null;
+        final data = await _getDetails(id);
+        final rows = data?['features'];
         if (rows is! List) continue;
         for (final row in rows) {
           if (!_matchesLocal(row, latitude, longitude, radius, countryCode, categories)) continue;
@@ -437,29 +485,10 @@ class ExplorePlaceService {
     }
   }
 
-  final Map<String, Future<String?>> _openingHoursCache = {};
-
-  Future<String?> getPlaceOpeningHours(String placeId) {
-    return _openingHoursCache.putIfAbsent(
-      placeId,
-      () => _fetchOpeningHours(placeId),
-    );
-  }
-
-  Future<String?> _fetchOpeningHours(String placeId) async {
-    if (_apiKey.isEmpty || placeId.isEmpty) return null;
+  Future<String?> getPlaceOpeningHours(String placeId) async {
     try {
-      final uri = Uri.parse(_detailsUrl).replace(queryParameters: {
-        'id': placeId,
-        'features': 'details',
-        'lang': 'en',
-        'apiKey': _apiKey,
-      });
-      final response = await _client.get(uri)
-          .timeout(const Duration(seconds: 20));
-      if (response.statusCode != 200) return null;
-      final json = jsonDecode(response.body) as Map<String, dynamic>;
-      final features = json['features'] as List<dynamic>? ?? [];
+      final data = await _getDetails(placeId);
+      final features = data?['features'] as List<dynamic>? ?? [];
       for (final feature in features) {
         if (feature is! Map<String, dynamic>) continue;
         final properties = feature['properties'];
@@ -483,39 +512,10 @@ class ExplorePlaceService {
     return null;
   }
 
-  Future<String?> getPlaceImage(String placeId) {
-    return _imageCache.putIfAbsent(placeId, () => _fetchPlaceImage(placeId));
-  }
-
-  Future<String?> _fetchPlaceImage(String placeId) async {
-    final apiKey = _apiKey;
-
-    if (apiKey.isEmpty) {
-      return null;
-    }
-
+  Future<String?> getPlaceImage(String placeId) async {
     try {
-      final uri = Uri.parse(_detailsUrl).replace(
-        queryParameters: {
-          'id': placeId,
-          'features': 'details',
-          'lang': 'en',
-          'apiKey': apiKey,
-        },
-      );
-
-      final response = await _client
-          .get(uri)
-          .timeout(const Duration(seconds: 20));
-
-      if (response.statusCode != 200) {
-        debugPrint('GEOAPIFY IMAGE ERROR: ${response.statusCode}');
-        return null;
-      }
-
-      final data = jsonDecode(response.body) as Map<String, dynamic>;
-
-      final features = data['features'] as List<dynamic>? ?? [];
+      final data = await _getDetails(placeId);
+      final features = data?['features'] as List<dynamic>? ?? [];
 
       for (final feature in features) {
         if (feature is! Map<String, dynamic>) {
@@ -557,8 +557,9 @@ class ExplorePlaceService {
   }
 
   void dispose() {
-    _imageCache.clear();
-    _openingHoursCache.clear();
+    _disposed = true;
+    _detailsCache.clear();
+    _pendingDetails.clear();
     _client.close();
   }
 }

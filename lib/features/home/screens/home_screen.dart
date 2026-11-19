@@ -247,7 +247,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (selected != null && mounted) _openTrip(selected);
   }
 
-  Widget _pageForTab() {
+  Widget _pageForTab(AsyncSnapshot<List<Trip>> trips) {
     switch (_selectedTab) {
       case 1:
         return const MyTripsScreen(embedded: true);
@@ -256,7 +256,7 @@ class _HomeScreenState extends State<HomeScreen> {
       case 3:
         return const ProfileScreen();
       default:
-        return _buildHome();
+        return _buildHome(trips);
     }
   }
 
@@ -271,7 +271,12 @@ class _HomeScreenState extends State<HomeScreen> {
     final profile = _profileData;
     return Scaffold(
       backgroundColor: cream,
-      body: SafeArea(child: _pageForTab()),
+      body: SafeArea(
+        child: StreamBuilder<List<Trip>>(
+          stream: _tripsStream,
+          builder: (context, snapshot) => _pageForTab(snapshot),
+        ),
+      ),
       floatingActionButtonLocation: const _CreateTripButtonLocation(),
       floatingActionButton: ExcludeSemantics(
         child: Material(
@@ -362,7 +367,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildHome() {
+  Widget _buildHome(AsyncSnapshot<List<Trip>> trips) {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 32),
       children: [
@@ -375,11 +380,11 @@ class _HomeScreenState extends State<HomeScreen> {
           onTap: () => setState(() => _selectedTab = 1),
         ),
         const SizedBox(height: 13),
-        _tripPreviews(),
+        _tripPreviews(trips),
         const SizedBox(height: 28),
         _sectionHeader('Popular destinations'),
         const SizedBox(height: 13),
-        _destinationPreviews(),
+        _destinationPreviews(trips.data ?? const <Trip>[]),
         FutureBuilder<List<GoogleTopPlace>>(
           future: _popularPlaces,
           builder: (context, snapshot) {
@@ -530,68 +535,63 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _tripPreviews() {
-    return StreamBuilder<List<Trip>>(
-      stream: _tripsStream,
-      builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          return const Text('Could not load trips.');
-        }
-        if (!snapshot.hasData) {
-          return const SizedBox(
-            height: 190,
-            child: Center(child: CircularProgressIndicator()),
+  Widget _tripPreviews(AsyncSnapshot<List<Trip>> snapshot) {
+    if (snapshot.hasError) {
+      return const Text('Could not load trips.');
+    }
+    if (!snapshot.hasData) {
+      return const SizedBox(
+        height: 190,
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    final trips = List<Trip>.of(snapshot.data!);
+    final today = DateUtils.dateOnly(DateTime.now());
+
+    trips.sort((a, b) {
+      final aPast = DateUtils.dateOnly(a.endDate).isBefore(today);
+      final bPast = DateUtils.dateOnly(b.endDate).isBefore(today);
+      if (aPast != bPast) return aPast ? 1 : -1;
+      return aPast
+          ? b.startDate.compareTo(a.startDate)
+          : a.startDate.compareTo(b.startDate);
+    });
+
+    if (trips.isEmpty) {
+      return Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        child: WaypointEmptyState(
+          icon: Icons.luggage_outlined,
+          title: 'Create your first trip',
+          description: 'Your next adventure starts here.',
+          actionLabel: 'Plan a trip',
+          onAction: _createTrip,
+          compact: true,
+        ),
+      );
+    }
+
+    final visibleTrips = trips.take(6).toList();
+
+    return SizedBox(
+      height: 226,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: visibleTrips.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 12),
+        itemBuilder: (context, index) {
+          final trip = visibleTrips[index];
+          return TripPreviewCard(
+            key: ValueKey(trip.id),
+            trip: trip,
+            width: 274,
+            height: 226,
+            onTap: () => _openTrip(trip),
           );
-        }
-
-        final trips = List<Trip>.of(snapshot.data!);
-        final today = DateUtils.dateOnly(DateTime.now());
-
-        trips.sort((a, b) {
-          final aPast = DateUtils.dateOnly(a.endDate).isBefore(today);
-          final bPast = DateUtils.dateOnly(b.endDate).isBefore(today);
-          if (aPast != bPast) return aPast ? 1 : -1;
-          return aPast
-              ? b.startDate.compareTo(a.startDate)
-              : a.startDate.compareTo(b.startDate);
-        });
-
-        if (trips.isEmpty) {
-          return Material(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(20),
-            child: WaypointEmptyState(
-              icon: Icons.luggage_outlined,
-              title: 'Create your first trip',
-              description: 'Your next adventure starts here.',
-              actionLabel: 'Plan a trip',
-              onAction: _createTrip,
-              compact: true,
-            ),
-          );
-        }
-
-        final visibleTrips = trips.take(6).toList();
-
-        return SizedBox(
-          height: 226,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: visibleTrips.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 12),
-            itemBuilder: (context, index) {
-              final trip = visibleTrips[index];
-              return TripPreviewCard(
-                key: ValueKey(trip.id),
-                trip: trip,
-                width: 274,
-                height: 226,
-                onTap: () => _openTrip(trip),
-              );
-            },
-          ),
-        );
-      },
+        },
+      ),
     );
   }
 
@@ -752,78 +752,71 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _destinationPreviews() {
-    return StreamBuilder<List<Trip>>(
-      stream: _tripsStream,
-      builder: (context, snapshot) {
-        final trips = snapshot.data ?? <Trip>[];
+  Widget _destinationPreviews(List<Trip> trips) {
+    return SizedBox(
+      height: 196,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: _destinations.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 12),
+        itemBuilder: (context, index) {
+          final destination = _destinations[index];
 
-        return SizedBox(
-          height: 196,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: _destinations.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 12),
-            itemBuilder: (context, index) {
-              final destination = _destinations[index];
-
-              return SizedBox(
-                width: 166,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(20),
-                  child: Material(
-                    color: darkTeal,
-                    child: InkWell(
-                      onTap: () => _openDestination(destination.city, trips),
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          _destinationPhoto(destination.city),
-                          const DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [Color(0x00000000), Color(0xB516425B)],
+          return SizedBox(
+            width: 166,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(20),
+              child: Material(
+                color: darkTeal,
+                child: InkWell(
+                  onTap: () => _openDestination(destination.city, trips),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      _destinationPhoto(destination.city),
+                      const DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [Color(0x00000000), Color(0xB516425B)],
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        left: 12,
+                        right: 12,
+                        bottom: 13,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              destination.city,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 17,
+                                fontWeight: FontWeight.w800,
                               ),
                             ),
-                          ),
-                          Positioned(
-                            left: 12,
-                            right: 12,
-                            bottom: 13,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  destination.city,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  destination.country,
-                                  style: const TextStyle(
-                                    color: Colors.white70,
-                                    fontSize: 11,
-                                  ),
-                                ),
-                              ],
+                            const SizedBox(height: 3),
+                            Text(
+                              destination.country,
+                              style: const TextStyle(
+                                color: Colors.white70,
+                                fontSize: 11,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
+                    ],
                   ),
                 ),
-              );
-            },
-          ),
-        );
-      },
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 }

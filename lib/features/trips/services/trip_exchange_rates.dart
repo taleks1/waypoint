@@ -10,6 +10,7 @@ class TripExchangeRates {
   static TripExchangeRates? _cached;
   static DateTime? _loadedAt;
   static Future<TripExchangeRates>? _pending;
+  static DateTime? _retryAfter;
 
   double? convert(double amount, String from, String to) {
     if (!amount.isFinite) return null;
@@ -41,6 +42,9 @@ class TripExchangeRates {
       return _cached!;
     }
     if (_pending != null) return _pending!;
+    if (_retryAfter != null && DateTime.now().isBefore(_retryAfter!)) {
+      return _approximateRates();
+    }
     final request = _fetch();
     _pending = request;
     try {
@@ -58,10 +62,16 @@ class TripExchangeRates {
       final result = fromJson(jsonDecode(response.body) as Map<String, dynamic>);
       _cached = result;
       _loadedAt = DateTime.now();
+      _retryAfter = null;
       return result;
     } catch (_) {
-      final cached = _cached;
-      return cached == null ? fallback : TripExchangeRates(cached.rates, approximate: true);
+      _retryAfter = DateTime.now().add(const Duration(minutes: 2));
+      return _approximateRates();
     }
+  }
+
+  static TripExchangeRates _approximateRates() {
+    final cached = _cached;
+    return cached == null ? fallback : TripExchangeRates(cached.rates, approximate: true);
   }
 }
