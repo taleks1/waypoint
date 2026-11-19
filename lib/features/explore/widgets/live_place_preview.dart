@@ -171,7 +171,9 @@ class GoogleCreditStrip extends StatelessWidget {
       final link = url?.toString().trim() ?? '';
       if (label.isEmpty) return;
       if (items.any((item) => item.name == label &&
-          (item.url == link || link.isEmpty))) return;
+          (item.url == link || link.isEmpty))) {
+        return;
+      }
       if (link.isNotEmpty) {
         items.removeWhere((item) => item.name == label && item.url.isEmpty);
       }
