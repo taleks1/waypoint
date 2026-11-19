@@ -1,6 +1,6 @@
-# Popular destination artwork (version 3)
+# Popular destination images
 
-The nine currently displayed, bundled `destination_v3_*.jpg` images are AI-generated travel illustrations created with OpenAI image generation, cropped for the Waypoint cards. They are not documentary photographs. No remote photo request is needed. The script `scripts/download_destination_photos.ps1` now checks that these local assets exist.
+The nine currently bundled images (`1.jpg`, `2.jpg`, `3.jpg`, `4.jpg`, `5.jpg`, `66.jpg`, `7.jpg`, `8.jpg`, `9.jpg`) were selected and supplied by the app developer. Their original sources, authenticity and usage licenses have not been verified. Confirm usage rights before distributing the app. The prior AI-generated artwork has been removed from the current bundle. The script `scripts/download_destination_photos.ps1` checks that the current bundled images exist.
 
 ## Historical photo credits (removed from current bundle)
 

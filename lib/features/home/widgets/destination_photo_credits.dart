@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-/// Bundled AI-generated destination artwork, cropped from the approved preview.
-/// These are illustrations, not verified photographs of current conditions.
+/// Bundled destination images selected by the app developer.
+/// Original sources and licenses have not yet been verified.
 const popularDestinationImages = <String, String>{
   'Santorini': 'assets/images/1.jpg',
   'Barcelona': 'assets/images/2.jpg',
@@ -10,7 +10,7 @@ const popularDestinationImages = <String, String>{
   'Rome': 'assets/images/5.jpg',
   'Tokyo': 'assets/images/66.jpg',
   'London': 'assets/images/8.jpg',
-  'Amsterdam': 'assets/images/9.jpg',
+  'Amsterdam': 'assets/images/7.jpg',
   'Dubai': 'assets/images/9.jpg',
 };
 
@@ -20,9 +20,8 @@ Future<void> showDestinationPhotoCredits(BuildContext context) async {
     builder: (dialogContext) => AlertDialog(
       title: const Text('Destination photo credits'),
       content: const Text(
-        'The nine Popular destinations images are AI-generated illustrations '
-        'created with ChatGPT and cropped for display in Waypoint. '
-        'They depict recognizable landmarks and are not documentary photographs.',
+        'The nine Popular destinations images were selected by the app developer. '
+        'Original sources, authenticity and usage licenses have not yet been verified.',
       ),
       actions: [
         TextButton(
