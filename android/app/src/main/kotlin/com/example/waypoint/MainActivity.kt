@@ -365,7 +365,7 @@ class MainActivity : FlutterActivity() {
     private fun destinationFields() = listOf(
         Place.Field.ID, Place.Field.DISPLAY_NAME, Place.Field.LOCATION,
         Place.Field.ADDRESS_COMPONENTS, Place.Field.PHOTO_METADATAS,
-        Place.Field.GOOGLE_MAPS_URI
+        Place.Field.GOOGLE_MAPS_URI, Place.Field.TYPES
     )
 
     private fun destinationPhoto(city: String, country: String, countryCode: String,
@@ -381,6 +381,12 @@ class MainActivity : FlutterActivity() {
             val location = place.location ?: return false
             if (place.id.isNullOrBlank() || distance(lat, lng, location) > 25000 ||
                 normalized(place.displayName.orEmpty()) !in cityNames) return false
+            // A similarly named restaurant or hotel is not a city cover.
+            if (place.placeTypes.orEmpty().none { type ->
+                type == "locality" || type == "postal_town" || type == "sublocality" ||
+                    type.startsWith("sublocality_level_") ||
+                    type.startsWith("administrative_area_level_")
+            }) return false
             val components = place.addressComponents?.asList() ?: return false
             val nation = components.firstOrNull { it.types.contains("country") } ?: return false
             if (countryCode.isNotBlank()) {

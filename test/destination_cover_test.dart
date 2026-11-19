@@ -1,0 +1,41 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:waypoint/features/trips/models/trip.dart';
+import 'package:waypoint/features/trips/services/destination_search_service.dart';
+import 'package:waypoint/features/trips/widgets/destination_cover.dart';
+
+void main() {
+  const milan = Destination(city: 'Milan', country: 'Italy',
+    countryCode: 'IT', latitude: 45.4642, longitude: 9.1900);
+  const verona = Destination(city: 'Verona', country: 'Italy',
+    countryCode: 'IT', latitude: 45.4384, longitude: 10.9916);
+
+  Trip trip({List<Destination> destinations = const [], double? lat, double? lng}) => Trip(
+    id: 'test', userId: 'owner', destination: 'Milan, Italy',
+    title: 'Summer holiday', destinations: destinations,
+    startDate: DateTime(2027, 1, 1), endDate: DateTime(2027, 1, 5),
+    travelers: 1, interests: const [], latitude: lat, longitude: lng,
+  );
+
+  test('multi-city cover follows the first real destination, not the title', () {
+    expect(tripCoverDestination(trip(destinations: [milan, verona])), milan);
+    expect(tripCoverDestination(trip(destinations: [verona, milan])), verona);
+  });
+
+  test('legacy trips require coordinates and use their own city', () {
+    expect(tripCoverDestination(trip()), isNull);
+    final destination = tripCoverDestination(trip(lat: 45.4642, lng: 9.1900));
+    expect(destination?.city, 'Milan');
+    expect(destination?.country, 'Italy');
+  });
+
+  testWidgets('missing destination displays a neutral placeholder, not a bundled image',
+      (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(body:
+      SizedBox(width: 250, height: 150,
+        child: DestinationCover(destination: null)))));
+    expect(find.byIcon(Icons.location_on_outlined), findsOneWidget);
+    expect(find.byType(Image), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+}
