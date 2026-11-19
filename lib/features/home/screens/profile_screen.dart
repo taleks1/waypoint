@@ -21,7 +21,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   static const teal = Color(0xFF087E8B);
   static const dark = Color(0xFF16425B);
   static const muted = Color(0xFF527487);
-  static const cream = Color(0xFFF0F7FA);
+  static const cream = Color(0xFFF8FAFB);
   final _service = ProfileService();
   late final Stream<DocumentSnapshot<Map<String, dynamic>>> _stream;
   bool _busy = false;

@@ -7,7 +7,7 @@ import '../../../shared/widgets/waypoint_form_style.dart';
 class TripUiStyle {
   const TripUiStyle._();
 
-  static const background = Color(0xFFF0F7FA);
+  static const background = Color(0xFFF8FAFB);
   static const surface = Colors.white;
   static const ink = Color(0xFF16425B);
   static const muted = Color(0xFF527487);

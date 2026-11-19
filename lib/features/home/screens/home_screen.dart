@@ -30,7 +30,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   static const Color teal = Color(0xFF087E8B);
   static const Color darkTeal = Color(0xFF16425B);
-  static const Color cream = Color(0xFFF0F7FA);
+  static const Color cream = Color(0xFFF8FAFB);
 
   final TripService _tripService = TripService();
   late final Stream<List<Trip>> _tripsStream;

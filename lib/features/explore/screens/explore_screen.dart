@@ -49,7 +49,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   static const Color teal = Color(0xFF087E8B);
   static const Color darkTeal = Color(0xFF16425B);
   static const Color muted = Color(0xFF527487);
-  static const Color cream = Color(0xFFF0F7FA);
+  static const Color cream = Color(0xFFF8FAFB);
   static const Color gold = Color(0xFFFFB86B);
 
   final ExplorePlaceService _placeService = ExplorePlaceService();

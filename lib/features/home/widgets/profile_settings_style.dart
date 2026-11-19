@@ -5,7 +5,7 @@ import '../../../shared/widgets/waypoint_form_style.dart';
 const profileTeal = Color(0xFF087E8B);
 const profileDark = Color(0xFF16425B);
 const profileMuted = Color(0xFF527487);
-const profileBackground = Color(0xFFF0F7FA);
+const profileBackground = Color(0xFFF8FAFB);
 
 String profileDate(DateTime? date) => date == null ? '' :
     '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';

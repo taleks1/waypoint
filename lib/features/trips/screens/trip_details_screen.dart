@@ -40,7 +40,7 @@ class TripDetailsScreen extends StatefulWidget {
 class _TripDetailsScreenState extends State<TripDetailsScreen> {
   static const teal = Color(0xFF087E8B);
   static const darkTeal = Color(0xFF16425B);
-  static const cream = Color(0xFFF0F7FA);
+  static const cream = Color(0xFFF8FAFB);
   static const muted = Color(0xFF527487);
 
   final _routePreferences = TripRoutePreferences();
