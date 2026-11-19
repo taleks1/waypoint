@@ -3,15 +3,15 @@ import 'package:flutter/material.dart';
 /// Bundled AI-generated destination artwork, cropped from the approved preview.
 /// These are illustrations, not verified photographs of current conditions.
 const popularDestinationImages = <String, String>{
-  'Santorini': 'assets/images/destination_v3_santorini.jpg',
-  'Barcelona': 'assets/images/destination_v3_barcelona.jpg',
-  'New York': 'assets/images/destination_v3_new_york.jpg',
-  'Paris': 'assets/images/destination_v3_paris.jpg',
-  'Rome': 'assets/images/destination_v3_rome.jpg',
-  'Tokyo': 'assets/images/destination_v3_tokyo.jpg',
-  'London': 'assets/images/destination_v3_london.jpg',
-  'Amsterdam': 'assets/images/destination_v3_amsterdam.jpg',
-  'Dubai': 'assets/images/destination_v3_dubai.jpg',
+  'Santorini': 'assets/images/1.jpg',
+  'Barcelona': 'assets/images/2.jpg',
+  'New York': 'assets/images/3.jpg',
+  'Paris': 'assets/images/4.jpg',
+  'Rome': 'assets/images/5.jpg',
+  'Tokyo': 'assets/images/66.jpg',
+  'London': 'assets/images/8.jpg',
+  'Amsterdam': 'assets/images/9.jpg',
+  'Dubai': 'assets/images/9.jpg',
 };
 
 Future<void> showDestinationPhotoCredits(BuildContext context) async {
