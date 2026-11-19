@@ -444,7 +444,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
                       child: Container(
                         padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF0F7FA),
+                          color: const Color(0xFFF8FAFB),
                           borderRadius: BorderRadius.circular(11),
                         ),
                         child: Column(
@@ -785,7 +785,7 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
 
 
   static const _muted = Color(0xFF527487);
-  static const _canvas = Color(0xFFF0F7FA);
+  static const _canvas = Color(0xFFF8FAFB);
   static const _line = Color(0xFFE0EBEF);
 
   InputDecoration _fieldDecoration(String label) => InputDecoration(

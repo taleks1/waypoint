@@ -17,7 +17,7 @@ class _WholeTripReplanningScreenState extends State<WholeTripReplanningScreen> {
   static const _teal = Color(0xFF087E8B);
   static const _dark = Color(0xFF16425B);
   static const _muted = Color(0xFF527487);
-  static const _background = Color(0xFFF0F7FA);
+  static const _background = Color(0xFFF8FAFB);
 
   final _service = AiReplanningService();
   final _controller = TextEditingController();

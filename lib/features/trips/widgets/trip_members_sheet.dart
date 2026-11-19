@@ -287,7 +287,7 @@ class _BudgetParticipantDialogState extends State<BudgetParticipantDialog> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF0F7FA), borderRadius: BorderRadius.circular(13)),
+                    color: const Color(0xFFF8FAFB), borderRadius: BorderRadius.circular(13)),
                   child: const Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [

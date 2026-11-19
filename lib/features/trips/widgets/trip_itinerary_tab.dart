@@ -44,7 +44,7 @@ class _TripItineraryTabState extends State<TripItineraryTab> {
   static const teal = Color(0xFF087E8B);
   static const darkTeal = Color(0xFF16425B);
   static const muted = Color(0xFF527487);
-  static const cream = Color(0xFFF0F7FA);
+  static const cream = Color(0xFFF8FAFB);
 
   final _itineraryService = ItineraryService();
   final _routeService = RouteService();
