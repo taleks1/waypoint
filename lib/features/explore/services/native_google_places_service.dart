@@ -11,6 +11,37 @@ class NativeGooglePlacesService {
   static final _pendingPhotos =
       <String, Future<Map<String, dynamic>?>>{};
 
+  static final _pendingDestinationPhotos = <String, Future<Map<String, dynamic>?>>{};
+
+  Future<Map<String, dynamic>?> destinationPhoto({
+    required String city, required String country, required String countryCode,
+    required double latitude, required double longitude,
+  }) {
+    if (!supported || city.trim().isEmpty || country.trim().isEmpty ||
+        !latitude.isFinite || !longitude.isFinite) return Future.value(null);
+    final key = '${city.trim().toLowerCase()}|${country.trim().toLowerCase()}|$latitude|$longitude';
+    final pending = _pendingDestinationPhotos[key];
+    if (pending != null) return pending;
+    late final Future<Map<String, dynamic>?> request;
+    request = (() async {
+      try {
+        return await _channel.invokeMapMethod<String, dynamic>('destinationPhoto', {
+          'city': city, 'country': country, 'countryCode': countryCode,
+          'latitude': latitude, 'longitude': longitude,
+        }).timeout(const Duration(seconds: 40));
+      } catch (error) {
+        debugPrint('Google destination photo unavailable: ${error.runtimeType}');
+        return null;
+      } finally {
+        if (identical(_pendingDestinationPhotos[key], request)) {
+          _pendingDestinationPhotos.remove(key);
+        }
+      }
+    })();
+    _pendingDestinationPhotos[key] = request;
+    return request;
+  }
+
   static bool get supported => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   Future<List<Map<String, dynamic>>> search({

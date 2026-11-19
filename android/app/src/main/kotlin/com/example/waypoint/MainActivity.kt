@@ -59,6 +59,22 @@ class MainActivity : FlutterActivity() {
                             }
                         }
                     }
+                    "destinationPhoto" -> {
+                        val city = call.argument<String>("city").orEmpty().trim()
+                        val country = call.argument<String>("country").orEmpty().trim()
+                        val countryCode = call.argument<String>("countryCode").orEmpty().trim()
+                        val lat = call.argument<Double>("latitude")
+                        val lng = call.argument<Double>("longitude")
+                        if (city.isBlank() || country.isBlank() || lat == null || lng == null ||
+                            !lat.isFinite() || !lng.isFinite() || lat !in -90.0..90.0 || lng !in -180.0..180.0) {
+                            result.success(null)
+                        } else try {
+                            destinationPhoto(city, country, countryCode, lat, lng, result)
+                        } catch (error: Exception) {
+                            logFailure("destination photo", error)
+                            result.success(null)
+                        }
+                    }
                     "detailsById" -> {
                         val id = call.argument<String>("id").orEmpty().trim()
                         val deferPhoto = call.argument<Boolean>("deferPhoto") == true
@@ -340,6 +356,95 @@ class MainActivity : FlutterActivity() {
             ))
         }.addOnFailureListener { error ->
             logFailure("photo", error)
+            result.success(null)
+        }
+    }
+
+    // City covers deliberately request only the fields needed to verify a
+    // geographical destination and fetch its photo, not ratings or opening hours.
+    private fun destinationFields() = listOf(
+        Place.Field.ID, Place.Field.DISPLAY_NAME, Place.Field.LOCATION,
+        Place.Field.ADDRESS_COMPONENTS, Place.Field.PHOTO_METADATAS,
+        Place.Field.GOOGLE_MAPS_URI
+    )
+
+    private fun destinationPhoto(city: String, country: String, countryCode: String,
+        lat: Double, lng: Double, result: MethodChannel.Result) {
+        val sdk = placesClient()
+        val key = "destination|${normalized(city)}|${normalized(country)}|$lat|$lng"
+        val cityNames = when (normalized(city)) {
+            "new york city", "new york" -> setOf("new york city", "new york")
+            "rome", "roma" -> setOf("rome", "roma")
+            else -> setOf(normalized(city))
+        }
+        fun matches(place: Place): Boolean {
+            val location = place.location ?: return false
+            if (place.id.isNullOrBlank() || distance(lat, lng, location) > 25000 ||
+                normalized(place.displayName.orEmpty()) !in cityNames) return false
+            val components = place.addressComponents?.asList() ?: return false
+            val nation = components.firstOrNull { it.types.contains("country") } ?: return false
+            if (countryCode.isNotBlank()) {
+                if (!nation.shortName.equals(countryCode, ignoreCase = true)) return false
+            } else if (normalized(nation.name) != normalized(country)) return false
+            return components.any { component ->
+                component.types.any { it == "locality" || it == "postal_town" ||
+                    it.startsWith("administrative_area_level_") ||
+                    it == "sublocality" } &&
+                    normalized(component.name) in cityNames
+            }
+        }
+        fun show(place: Place) {
+            val photo = place.photoMetadatas?.firstOrNull()
+            if (photo == null) {
+                result.success(null)
+                return
+            }
+            val request = FetchResolvedPhotoUriRequest.builder(photo)
+                .setMaxWidth(640).setMaxHeight(480).build()
+            sdk.fetchResolvedPhotoUri(request).addOnSuccessListener { image ->
+                result.success(mapOf(
+                    "photoUrl" to image.uri.toString(),
+                    "mapsUrl" to place.googleMapsUri?.toString(),
+                    "photoCredit" to credits(photo.attributions),
+                    "authors" to (photo.authorAttributions?.asList()?.map {
+                        mapOf("name" to it.name, "url" to it.uri)
+                    } ?: emptyList<Map<String, String?>>()),
+                    "credits" to (place.attributions ?: emptyList<String>()).map { credits(it) }
+                ))
+            }.addOnFailureListener { error ->
+                logFailure("destination photo", error)
+                result.success(null)
+            }
+        }
+        val knownId = matchedIds.getString(key, null)
+        if (!knownId.isNullOrBlank()) {
+            sdk.fetchPlace(FetchPlaceRequest.newInstance(knownId, destinationFields()))
+                .addOnSuccessListener { response ->
+                    if (matches(response.place)) show(response.place)
+                    else {
+                        matchedIds.edit().remove(key).apply()
+                        result.success(null)
+                    }
+                }.addOnFailureListener { error ->
+                    logFailure("destination details", error)
+                    result.success(null)
+                }
+            return
+        }
+        if (rejectBlockedSearch(result)) return
+        val request = SearchByTextRequest.builder("$city, $country", destinationFields())
+            .setMaxResultCount(5).build()
+        sdk.searchByText(request).addOnSuccessListener { response ->
+            val candidates = response.places.filter { matches(it) }.distinctBy { it.id }
+            if (candidates.size != 1) result.success(null)
+            else {
+                val place = candidates.first()
+                matchedIds.edit().putString(key, place.id!!).apply()
+                show(place)
+            }
+        }.addOnFailureListener { error ->
+            noteSearchFailure(error)
+            logFailure("destination search", error)
             result.success(null)
         }
     }
