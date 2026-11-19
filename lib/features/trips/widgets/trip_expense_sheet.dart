@@ -634,9 +634,6 @@ class _TripExpenseSheetState extends State<TripExpenseSheet> {
         _amountInvalid = amountInvalid;
         _descriptionInvalid = title.isEmpty;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        waypointNotice('Enter an expense and a valid amount.', kind: WaypointNoticeKind.warning),
-      );
       return;
     }
 
