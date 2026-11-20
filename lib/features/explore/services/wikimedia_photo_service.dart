@@ -64,7 +64,37 @@ class WikimediaPhotoService {
       {String category = '', bool city = false}) {
     if (licensedPhoto(info, filename) == null) return null;
     final title = normalize(filename.replaceFirst(
-      RegExp(r'\.jpe?g(String category) {
+      RegExp(r'\.jpe?g$', caseSensitive: false), ''));
+    if (_unsuitable.hasMatch(title)) return null;
+    final metadata = info['extmetadata'] as Map;
+    final rawDescription = metadata['ImageDescription'];
+    final description = normalize(_plain(rawDescription is Map
+      ? rawDescription['value']?.toString() ?? '' : ''));
+
+    bool containsSubject(String text, String name) {
+      final term = normalize(name.replaceFirst(RegExp(r'\s*\([^)]*\)$'), ''));
+      return term.length >= 3 && ' $text '.contains(' $term ');
+    }
+
+    final named = containsSubject(title, subject) ||
+      (category.isNotEmpty && containsSubject(title, category));
+    final described = containsSubject(description, subject) ||
+      (category.isNotEmpty && containsSubject(description, category));
+    if (!named && !described) return null;
+    final width = (info['width'] as num).toDouble();
+    final height = (info['height'] as num).toDouble();
+    final ratio = width / height;
+    final crop = ratio > 1.6 ? 1.6 / ratio : ratio / 1.6;
+    final resolution = (width / 2200).clamp(0.0, 1.0).toDouble();
+    final scenic = RegExp(city
+      ? r'\b(skyline|panorama|cityscape|view|aerial|historic center)\b'
+      : r'\b(exterior|facade|façade|front|panorama|view|sunset|night)\b')
+      .hasMatch(title);
+    return (named ? 8.0 : 0.0) + (described ? 3.0 : 0.0) +
+      crop * 3 + resolution * 2 + (scenic ? 2.0 : 0.0);
+  }
+
+  static bool eligibleCategory(String category) {
     final value = category.toLowerCase();
     if (RegExp(r'restaurant|cafe|café|coffee|bar\b|nightclub|hotel|shopping|food|accommodation|entertainment|photo spots').hasMatch(value)) {
       return false;
