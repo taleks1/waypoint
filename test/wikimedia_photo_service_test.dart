@@ -36,4 +36,38 @@ void main() {
     expect(WikimediaPhotoService.licensedPhoto({...data, 'extmetadata': {}}, 'Test.jpg'), isNull);
     expect(WikimediaPhotoService.licensedPhoto(data, 'Test.svg'), isNull);
   });
+  test('iconic covers are selected by the city, not a generic image', () {
+    expect(WikimediaPhotoService.iconicLandmark('Paris'), 'Eiffel Tower');
+    expect(WikimediaPhotoService.iconicLandmark('Verona'), 'Arena di Verona');
+    expect(WikimediaPhotoService.iconicLandmark('Unlisted city'), isNull);
+    final bridge = {'title': 'Stone Bridge (Skopje)',
+      'coordinates': [{'lat': 41.996, 'lon': 21.433}]};
+    expect(WikimediaPhotoService.matchesPage(bridge, 'Stone Bridge (Skopje)',
+      41.998, 21.425, city: true), isTrue);
+    expect(WikimediaPhotoService.matchesPage(bridge, 'Stone Bridge (Skopje)',
+      48.8566, 2.3522, city: true), isFalse);
+  });
+
+  test('photo ranking requires named subject and rejects maps and details', () {
+    final info = <String, dynamic>{
+      'mime': 'image/jpeg', 'width': 2400, 'height': 1500,
+      'thumburl': 'https://upload.wikimedia.org/test.jpg',
+      'descriptionurl': 'https://commons.wikimedia.org/wiki/File:Test.jpg',
+      'extmetadata': {
+        'Artist': {'value': 'Example photographer'},
+        'LicenseShortName': {'value': 'CC BY 4.0'},
+        'LicenseUrl': {'value': 'https://creativecommons.org/licenses/by/4.0/'},
+      },
+    };
+    final scenic = WikimediaPhotoService.candidateScore(
+      info, 'Colosseum exterior.jpg', 'Colosseum');
+    final ordinary = WikimediaPhotoService.candidateScore(
+      info, 'Colosseum 2020.jpg', 'Colosseum');
+    expect(scenic, isNotNull);
+    expect(scenic!, greaterThan(ordinary!));
+    expect(WikimediaPhotoService.candidateScore(
+      info, 'Colosseum floor plan.jpg', 'Colosseum'), isNull);
+    expect(WikimediaPhotoService.candidateScore(
+      info, 'Random restaurant.jpg', 'Colosseum'), isNull);
+  });
 }

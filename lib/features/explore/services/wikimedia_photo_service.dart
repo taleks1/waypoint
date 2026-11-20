@@ -7,6 +7,7 @@ import 'package:latlong2/latlong.dart';
 /// JPEG with a supported, explicitly identified license and author.
 class WikimediaPhotoService {
   static final _pending = <String, Future<Map<String, dynamic>?>>{};
+  static final _resolved = <String, Map<String, dynamic>>{};
   static const _distance = Distance();
   static const _headers = {
     'User-Agent': 'Waypoint/1.0 (https://github.com/taleks1/waypoint)',
@@ -16,7 +17,54 @@ class WikimediaPhotoService {
   static String normalize(String name) => name.toLowerCase()
       .replaceAll(RegExp(r'[^\p{L}\p{N}]+', unicode: true), ' ').trim();
 
-  static bool eligibleCategory(String category) {
+
+  // Known city covers prefer one iconic landmark. The landmark is still
+  // checked against the actual destination coordinates before it is used.
+  static const _cityLandmarks = {
+    'paris': 'Eiffel Tower',
+    'rome': 'Colosseum',
+    'barcelona': 'Sagrada Família',
+    'verona': 'Arena di Verona',
+    'milan': 'Milan Cathedral',
+    'venice': 'Rialto Bridge',
+    'florence': 'Florence Cathedral',
+    'athens': 'Parthenon',
+    'istanbul': 'Sultan Ahmed Mosque',
+    'london': 'Tower Bridge',
+    'prague': 'Charles Bridge',
+    'vienna': 'Schönbrunn Palace',
+    'budapest': 'Hungarian Parliament Building',
+    'berlin': 'Brandenburg Gate',
+    'lisbon': 'Belém Tower',
+    'madrid': 'Royal Palace of Madrid',
+    'skopje': 'Stone Bridge (Skopje)',
+    'amsterdam': 'Canals of Amsterdam',
+    'dubai': 'Burj Khalifa',
+    'new york': 'Empire State Building',
+    'new york city': 'Empire State Building',
+    'sydney': 'Sydney Opera House',
+    'cairo': 'Cairo Tower',
+    'belgrade': 'Church of Saint Sava',
+    'sarajevo': 'Sebilj',
+    'ohrid': 'Church of St. John at Kaneo',
+  };
+
+  static String? iconicLandmark(String city) => _cityLandmarks[normalize(city)];
+
+  static final _unsuitable = RegExp(
+    r'\b(map|diagram|plan|floorplan|logo|flag|coat of arms|collage|montage|'
+    r'poster|ticket|signage|plaque|stamp|coin|model|selfie|interior|'
+    r'construction|scaffolding|detail|close up|drawing|painting)\b',
+  );
+
+  /// Rank only photographs with explicit evidence of the subject. Commons
+  /// category membership alone is insufficient (categories may contain maps,
+  /// exhibits or unrelated context). Never infer identity from dimensions.
+  static double? candidateScore(Map info, String filename, String subject,
+      {String category = '', bool city = false}) {
+    if (licensedPhoto(info, filename) == null) return null;
+    final title = normalize(filename.replaceFirst(
+      RegExp(r'\.jpe?g(String category) {
     final value = category.toLowerCase();
     if (RegExp(r'restaurant|cafe|café|coffee|bar\b|nightclub|hotel|shopping|food|accommodation|entertainment|photo spots').hasMatch(value)) {
       return false;
@@ -28,7 +76,8 @@ class WikimediaPhotoService {
       double longitude, {required bool city}) {
     final title = page['title']?.toString() ?? '';
     final baseTitle = title.replaceFirst(RegExp(r'\s*\([^)]*\)$'), '');
-    if (normalize(baseTitle) != normalize(name) ||
+    if ((normalize(baseTitle) != normalize(name) &&
+        normalize(title) != normalize(name)) ||
         page.containsKey('missing') || (page['pageprops'] as Map?)?.containsKey('disambiguation') == true) {
       return false;
     }
@@ -110,9 +159,18 @@ class WikimediaPhotoService {
       return Future.value(null);
     }
     final key = '${normalize(name)}|$latitude|$longitude|$country|$city';
+    final cached = _resolved[key];
+    if (cached != null) return Future.value(cached);
     final existing = _pending[key];
     if (existing != null) return existing;
-    final request = _fetch(name, latitude, longitude, country, city);
+    final request = _fetch(name, latitude, longitude, country, city).then((photo) {
+      // Only Commons results, not Google content, are cached for this session.
+      if (photo != null) {
+        if (_resolved.length >= 128) _resolved.remove(_resolved.keys.first);
+        _resolved[key] = photo;
+      }
+      return photo;
+    });
     _pending[key] = request;
     return request.whenComplete(() {
       if (identical(_pending[key], request)) {
@@ -132,32 +190,129 @@ class WikimediaPhotoService {
     return (query['pages'] as List? ?? []).whereType<Map>().toList();
   }
 
+  static Future<String?> _commonsCategory(Map page) async {
+    final props = page['pageprops'];
+    final id = props is Map ? props['wikibase_item']?.toString() ?? '' : '';
+    if (!RegExp(r'^Q[0-9]+$').hasMatch(id)) return null;
+    try {
+      final response = await http.get(Uri.https('www.wikidata.org', '/w/api.php', {
+        'action': 'wbgetentities', 'format': 'json', 'ids': id,
+        'props': 'sitelinks|claims', 'sitefilter': 'commonswiki',
+      }), headers: _headers).timeout(const Duration(seconds: 4));
+      if (response.statusCode != 200) return null;
+      final entity = jsonDecode(response.body)['entities']?[id];
+      if (entity is! Map) return null;
+      final title = entity['sitelinks']?['commonswiki']?['title']?.toString();
+      if (title != null && title.startsWith('Category:')) {
+        return title.substring('Category:'.length);
+      }
+      final claims = entity['claims']?['P373'];
+      if (claims is List) {
+        for (final claim in claims.whereType<Map>()) {
+          if (claim['rank'] == 'deprecated') continue;
+          final value = claim['mainsnak']?['datavalue']?['value'];
+          if (value is String && value.trim().isNotEmpty) {
+            return value.replaceFirst(RegExp(r'^Category:'), '').trim();
+          }
+        }
+      }
+    } catch (_) {
+      // Continue with the encyclopedia's own candidate.
+    }
+    return null;
+  }
+
+  static Future<Map?> _verifiedPage(String name, double latitude,
+      double longitude, String country, {required bool city}) async {
+    final titles = [name.trim(),
+      if (city && country.trim().isNotEmpty) '$name, $country'];
+    final pages = await _query('en.wikipedia.org', {
+      'titles': titles.join('|'), 'redirects': '1',
+      'prop': 'coordinates|pageimages|pageprops',
+      'coprimary': 'primary', 'piprop': 'name', 'pilicense': 'free',
+      'ppprop': 'disambiguation|wikibase_item',
+    });
+    final matches = pages.where((page) =>
+      matchesPage(page, name, latitude, longitude, city: city) ||
+      (city && country.isNotEmpty && matchesPage(page, '$name, $country',
+        latitude, longitude, city: true))).toList();
+    return matches.length == 1 ? matches.single : null;
+  }
+
+  static Future<Map<String, dynamic>?> _choosePhoto(Map page, String subject,
+      {required bool cityCover, required bool citySubject}) async {
+    final category = await _commonsCategory(page);
+    final params = {
+      'prop': 'imageinfo', 'iiprop': 'url|size|mime|extmetadata',
+      'iiurlwidth': cityCover ? '1280' : '960',
+      'iiextmetadatafilter': 'Artist|Attribution|LicenseShortName|LicenseUrl|'
+        'NonFree|Restrictions|ImageDescription',
+    };
+    final files = <Map>[];
+    if (category != null && category.isNotEmpty) {
+      try {
+        // One bounded, free metadata request, not 20 image downloads.
+        files.addAll(await _query('commons.wikimedia.org', {
+          ...params, 'generator': 'categorymembers',
+          'gcmtitle': 'Category:$category', 'gcmtype': 'file',
+          'gcmlimit': '20', 'gcmsort': 'timestamp', 'gcmdir': 'desc',
+        }));
+      } catch (_) {
+        // The verified article image is still considered below.
+      }
+    }
+    final primary = page['pageimage']?.toString() ?? '';
+    if (RegExp(r'\.jpe?g$', caseSensitive: false).hasMatch(primary) &&
+        !files.any((file) => file['title'] == 'File:$primary')) {
+      try {
+        files.addAll(await _query('commons.wikimedia.org', {
+          ...params, 'titles': 'File:$primary',
+        }));
+      } catch (_) {
+        // Keep any usable category candidates.
+      }
+    }
+    Map<String, dynamic>? best;
+    var bestScore = -1.0;
+    for (final file in files) {
+      final filename = (file['title']?.toString() ?? '')
+        .replaceFirst(RegExp(r'^File:'), '');
+      final info = (file['imageinfo'] as List? ?? [])
+        .whereType<Map>().firstOrNull;
+      if (info == null) continue;
+      final score = candidateScore(info, filename, subject,
+        category: category ?? '', city: citySubject);
+      if (score == null) continue;
+      final ranked = score + (filename == primary ? 0.5 : 0.0);
+      if (ranked > bestScore) {
+        bestScore = ranked;
+        best = licensedPhoto(info, filename);
+      }
+    }
+    return best;
+  }
+
   static Future<Map<String, dynamic>?> _fetch(String name, double latitude,
       double longitude, String country, bool city) async {
     try {
-      final titles = [name.trim(),
-        if (city && country.trim().isNotEmpty) '${name.trim()}, ${country.trim()}'];
-      final pages = await _query('en.wikipedia.org', {
-        'titles': titles.join('|'), 'redirects': '1',
-        'prop': 'coordinates|pageimages|pageprops',
-        'coprimary': 'primary', 'piprop': 'name', 'pilicense': 'free',
-        'ppprop': 'disambiguation',
-      });
-      final matches = pages.where((page) =>
-        matchesPage(page, name, latitude, longitude, city: city) ||
-        (city && country.isNotEmpty && matchesPage(page, '$name, $country',
-          latitude, longitude, city: true))).toList();
-      if (matches.length != 1) return null;
-      final filename = matches.single['pageimage']?.toString() ?? '';
-      if (!RegExp(r'\.jpe?g$', caseSensitive: false).hasMatch(filename)) return null;
-      final files = await _query('commons.wikimedia.org', {
-        'titles': 'File:$filename', 'prop': 'imageinfo',
-        'iiprop': 'url|size|mime|extmetadata', 'iiurlwidth': city ? '1280' : '960',
-        'iiextmetadatafilter': 'Artist|Attribution|LicenseShortName|LicenseUrl|NonFree|Restrictions',
-      });
-      if (files.length != 1) return null;
-      final info = (files.single['imageinfo'] as List? ?? []).whereType<Map>().firstOrNull;
-      return info == null ? null : licensedPhoto(info, filename);
+      final page = await _verifiedPage(name, latitude, longitude, country,
+        city: city);
+      if (page == null) return null;
+      final landmark = city ? iconicLandmark(name) : null;
+      if (landmark != null) {
+        try {
+          final landmarkPage = await _verifiedPage(landmark, latitude,
+            longitude, '', city: true);
+          if (landmarkPage != null) {
+            final photo = await _choosePhoto(landmarkPage, landmark,
+              cityCover: true, citySubject: false);
+            if (photo != null) return photo;
+          }
+        } catch (_) {
+          // A missing landmark photo must not prevent a valid city cover.
+        }
+      }
+      return await _choosePhoto(page, name, cityCover: city, citySubject: city);
     } catch (_) {
       // Wikimedia is optional; quota, timeouts or uncertain matches fall back.
       return null;
