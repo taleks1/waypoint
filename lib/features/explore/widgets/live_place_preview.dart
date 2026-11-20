@@ -295,7 +295,14 @@ class GoogleCreditStrip extends StatelessWidget {
                   ],
                 ),
               ),
-              child: const Text('Photo credits', style: style),
+              child: const Tooltip(
+                message: 'Photo credits',
+                child: Padding(
+                  padding: EdgeInsets.all(2),
+                  child: Icon(Icons.info_outline, size: 17,
+                    color: Color(0xFF5E5E5E)),
+                ),
+              ),
             ),
           for (final credit in credits)
             InkWell(

@@ -40,7 +40,8 @@ void main() {
       GoogleCreditStrip(data: {...data, 'photoSource': 'wikimedia'},
         includeGoogle: false, includePlaceCredits: false))));
     expect(find.text('Photo Author'), findsNothing);
-    await tester.tap(find.text('Photo credits'));
+    expect(find.text('Photo credits'), findsNothing);
+    await tester.tap(find.byTooltip('Photo credits'));
     await tester.pumpAndSettle();
     expect(find.text('Photo Author'), findsOneWidget);
     expect(find.text('Another Author'), findsOneWidget);
