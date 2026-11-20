@@ -130,13 +130,13 @@ class LivePlacePreview extends StatelessWidget {
 
   Widget _fallback() {
     if (fallbackUrl.isNotEmpty) {
-      return Image.network(fallbackUrl, fit: BoxFit.cover,
+      return Image.network(fallbackUrl, headers: WikimediaPhotoService.imageHeaders(fallbackUrl), fit: BoxFit.cover,
         errorBuilder: (_, _, _) => _placeholder(false));
     }
     return FutureBuilder<String?>(future: fallbackImage?.call(), builder: (context, snapshot) {
       final url = snapshot.data ?? '';
       if (url.isEmpty) return _placeholder(snapshot.connectionState == ConnectionState.waiting);
-      return Image.network(url, fit: BoxFit.cover, errorBuilder: (_, _, _) => _placeholder(false));
+      return Image.network(url, headers: WikimediaPhotoService.imageHeaders(url), fit: BoxFit.cover, errorBuilder: (_, _, _) => _placeholder(false));
     });
   }
 
@@ -145,9 +145,12 @@ class LivePlacePreview extends StatelessWidget {
     borderRadius: BorderRadius.circular(13),
     child: SizedBox(width: width, height: height,
       child: FutureBuilder<Map<String, dynamic>?>(future: details, builder: (context, snapshot) {
+        if (details != null && snapshot.connectionState == ConnectionState.waiting) {
+          return _placeholder(true);
+        }
         final url = snapshot.data?['photoUrl']?.toString() ?? '';
         return url.startsWith('https://')
-            ? Image.network(url, fit: BoxFit.cover,
+            ? Image.network(url, headers: WikimediaPhotoService.imageHeaders(url), fit: BoxFit.cover,
                 errorBuilder: (_, _, _) => _fallback())
             : _fallback();
       }),

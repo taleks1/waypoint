@@ -147,6 +147,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
           borderRadius: BorderRadius.circular(15),
           child: Image.network(
             imageUrl,
+            headers: WikimediaPhotoService.imageHeaders(imageUrl),
             height: height,
             width: width,
             fit: BoxFit.cover,

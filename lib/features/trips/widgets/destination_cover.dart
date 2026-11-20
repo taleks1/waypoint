@@ -98,7 +98,7 @@ class _DestinationCoverState extends State<DestinationCover> {
             fit: StackFit.expand,
             children: [
               if (hasPhoto)
-                Image.network(url, fit: BoxFit.cover,
+                Image.network(url, headers: WikimediaPhotoService.imageHeaders(url), fit: BoxFit.cover,
                   errorBuilder: (_, _, _) => _placeholder())
               else
                 _placeholder(),

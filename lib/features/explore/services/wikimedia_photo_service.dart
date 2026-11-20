@@ -14,6 +14,12 @@ class WikimediaPhotoService {
     'Accept': 'application/json',
   };
 
+  /// Identify the application when downloading Commons images as well.
+  static Map<String, String>? imageHeaders(String url) =>
+      _host(url, 'upload.wikimedia.org')
+          ? const {'User-Agent': 'Waypoint/1.0 (https://github.com/taleks1/waypoint)'}
+          : null;
+
   static String normalize(String name) => name.toLowerCase()
       .replaceAll(RegExp(r'[^\p{L}\p{N}]+', unicode: true), ' ').trim();
 
@@ -59,9 +65,10 @@ class WikimediaPhotoService {
 
   /// Rank only photographs with explicit evidence of the subject. Commons
   /// category membership alone is insufficient (categories may contain maps,
-  /// exhibits or unrelated context). Never infer identity from dimensions.
+  /// exhibits or unrelated context). A geographically verified article's own
+  /// primary photograph is also evidence, even with a generic filename.
   static double? candidateScore(Map info, String filename, String subject,
-      {String category = '', bool city = false}) {
+      {String category = '', bool city = false, bool verifiedPrimary = false}) {
     if (licensedPhoto(info, filename) == null) return null;
     final title = normalize(filename.replaceFirst(
       RegExp(r'\.jpe?g$', caseSensitive: false), ''));
@@ -80,7 +87,7 @@ class WikimediaPhotoService {
       (category.isNotEmpty && containsSubject(title, category));
     final described = containsSubject(description, subject) ||
       (category.isNotEmpty && containsSubject(description, category));
-    if (!named && !described) return null;
+    if (!named && !described && !verifiedPrimary) return null;
     final width = (info['width'] as num).toDouble();
     final height = (info['height'] as num).toDouble();
     final ratio = width / height;
@@ -311,7 +318,8 @@ class WikimediaPhotoService {
         .whereType<Map>().firstOrNull;
       if (info == null) continue;
       final score = candidateScore(info, filename, subject,
-        category: category ?? '', city: citySubject);
+        category: category ?? '', city: citySubject,
+        verifiedPrimary: filename == primary);
       if (score == null) continue;
       final ranked = score + (filename == primary ? 0.5 : 0.0);
       if (ranked > bestScore) {

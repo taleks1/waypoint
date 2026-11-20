@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../services/native_google_places_service.dart';
+import '../services/wikimedia_photo_service.dart';
 import 'live_place_preview.dart';
 
 const _teal = Color(0xFF087E8B);
@@ -87,7 +88,7 @@ class _GooglePlaceDetailsState extends State<_GooglePlaceDetails> {
                 : 'No confidently matching Google place was found. Your original place remains available.'),
           if (data != null) ...[
             if (photo != null && photo.startsWith('https://')) ...[
-              ClipRRect(borderRadius: BorderRadius.circular(16), child: Image.network(photo,
+              ClipRRect(borderRadius: BorderRadius.circular(16), child: Image.network(photo, headers: WikimediaPhotoService.imageHeaders(photo),
                 height: 220, width: double.infinity, fit: BoxFit.cover,
                 errorBuilder: (_, _, _) => const SizedBox.shrink())),
             ],

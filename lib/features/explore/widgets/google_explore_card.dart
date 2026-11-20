@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../saved/widgets/saved_heart_style.dart';
 import 'google_place_details_sheet.dart';
+import '../services/wikimedia_photo_service.dart';
 import 'live_place_preview.dart';
 
 /// Live Google results only. The add callback must save independent data.
@@ -79,7 +80,7 @@ class _GoogleExploreCardState extends State<GoogleExploreCard> {
               InkWell(onTap: _details, child: SizedBox(
                 height: widget.compact ? 135 : 182, width: double.infinity,
                 child: url.startsWith('https://')
-                    ? Image.network(url, fit: BoxFit.cover,
+                    ? Image.network(url, headers: WikimediaPhotoService.imageHeaders(url), fit: BoxFit.cover,
                         errorBuilder: (_, _, _) => _placeholder(false))
                     : _placeholder(snapshot.connectionState == ConnectionState.waiting),
               )),

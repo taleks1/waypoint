@@ -48,6 +48,12 @@ void main() {
       48.8566, 2.3522, city: true), isFalse);
   });
 
+  test('Commons download headers are scoped to the image host', () {
+    expect(WikimediaPhotoService.imageHeaders('https://upload.wikimedia.org/test.jpg')?['User-Agent'],
+      contains('Waypoint'));
+    expect(WikimediaPhotoService.imageHeaders('https://example.com/test.jpg'), isNull);
+  });
+
   test('photo ranking requires named subject and rejects maps and details', () {
     final info = <String, dynamic>{
       'mime': 'image/jpeg', 'width': 2400, 'height': 1500,
@@ -69,5 +75,9 @@ void main() {
       info, 'Colosseum floor plan.jpg', 'Colosseum'), isNull);
     expect(WikimediaPhotoService.candidateScore(
       info, 'Random restaurant.jpg', 'Colosseum'), isNull);
+    expect(WikimediaPhotoService.candidateScore(
+      info, 'DSC 2020.jpg', 'Colosseum', verifiedPrimary: true), isNotNull);
+    expect(WikimediaPhotoService.candidateScore(
+      info, 'Colosseum floor plan.jpg', 'Colosseum', verifiedPrimary: true), isNull);
   });
 }
