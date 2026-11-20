@@ -18,7 +18,7 @@ void main() {
     expect(WikimediaPhotoService.eligibleCategory('Museums & Art'), isTrue);
   });
 
-  test('license, author, size and aspect ratio are checked before display', () {
+  test('license and supported image format are checked without size restrictions', () {
     final data = <String, dynamic>{
       'mime': 'image/jpeg',
       'width': 1600, 'height': 1000,
@@ -35,8 +35,14 @@ void main() {
     expect(WikimediaPhotoService.licensedPhoto(
       {...data, 'width': 800, 'height': 1100}, 'Test.jpg'), isNotNull);
     expect(WikimediaPhotoService.licensedPhoto(
-      {...data, 'width': 200, 'height': 1100}, 'Test.jpg'), isNull);
-    expect(WikimediaPhotoService.licensedPhoto({...data, 'width': 300}, 'Test.jpg'), isNull);
+      {...data, 'width': 200, 'height': 1100}, 'Test.jpg'), isNotNull);
+    expect(WikimediaPhotoService.licensedPhoto({...data, 'width': 300}, 'Test.jpg'), isNotNull);
+    expect(WikimediaPhotoService.licensedPhoto(
+      {...data, 'width': 5000, 'height': 100}, 'Test.jpg'), isNotNull);
+    expect(WikimediaPhotoService.licensedPhoto(
+      {...data, 'mime': 'image/png'}, 'Test.png'), isNotNull);
+    expect(WikimediaPhotoService.licensedPhoto(
+      {...data, 'mime': 'image/webp'}, 'Test.webp'), isNotNull);
     expect(WikimediaPhotoService.licensedPhoto({...data, 'extmetadata': {}}, 'Test.jpg'), isNull);
     expect(WikimediaPhotoService.licensedPhoto(data, 'Test.svg'), isNull);
   });
@@ -58,7 +64,7 @@ void main() {
     expect(WikimediaPhotoService.imageHeaders('https://example.com/test.jpg'), isNull);
   });
 
-  test('photo ranking requires named subject and rejects maps and details', () {
+  test('photo ranking requires named subject and excludes obvious non-photographs', () {
     final info = <String, dynamic>{
       'mime': 'image/jpeg', 'width': 2400, 'height': 1500,
       'thumburl': 'https://upload.wikimedia.org/test.jpg',
@@ -75,6 +81,11 @@ void main() {
       info, 'Colosseum 2020.jpg', 'Colosseum');
     expect(scenic, isNotNull);
     expect(scenic!, greaterThan(ordinary!));
+    expect(WikimediaPhotoService.candidateScore(
+      info, 'Colosseum interior.jpg', 'Colosseum'), isNotNull);
+    expect(WikimediaPhotoService.candidateScore(
+      {...info, 'width': 100, 'height': 500}, 'Colosseum 2020.jpg', 'Colosseum'),
+      ordinary);
     expect(WikimediaPhotoService.candidateScore(
       info, 'Colosseum floor plan.jpg', 'Colosseum'), isNull);
     expect(WikimediaPhotoService.candidateScore(

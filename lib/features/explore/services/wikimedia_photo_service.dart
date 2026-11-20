@@ -7,7 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 
 /// Only use a geographically verified encyclopedia subject and a Commons
-/// JPEG with a supported, explicitly identified license and author.
+/// raster photograph with a supported, explicitly identified license and author.
 class WikimediaPhotoService {
   static final _pending = <String, Future<Map<String, dynamic>?>>{};
   static final _resolved = <String, Map<String, dynamic>>{};
@@ -109,10 +109,15 @@ class WikimediaPhotoService {
 
   static String? iconicLandmark(String city) => _cityLandmarks[normalize(city)];
 
+  static final _rasterFile = RegExp(
+    r'\.(?:jpe?g|png|webp)$', caseSensitive: false,
+  );
+  static const _rasterMime = {'image/jpeg', 'image/png', 'image/webp'};
+
+  // Reject obvious non-photographs; interiors and close-ups are allowed.
   static final _unsuitable = RegExp(
-    r'\b(map|diagram|plan|floorplan|logo|flag|coat of arms|collage|montage|'
-    r'poster|ticket|signage|plaque|stamp|coin|model|selfie|interior|'
-    r'construction|scaffolding|detail|close up|drawing|painting)\b',
+    r'\b(map|diagram|floor plan|floorplan|logo|coat of arms|'
+    r'collage|montage|drawing|painting)\b',
   );
 
   /// Rank only photographs with explicit evidence of the subject. Commons
@@ -122,8 +127,7 @@ class WikimediaPhotoService {
   static double? candidateScore(Map info, String filename, String subject,
       {String category = '', bool city = false, bool verifiedPrimary = false}) {
     if (licensedPhoto(info, filename) == null) return null;
-    final title = normalize(filename.replaceFirst(
-      RegExp(r'\.jpe?g$', caseSensitive: false), ''));
+    final title = normalize(filename.replaceFirst(_rasterFile, ''));
     if (_unsuitable.hasMatch(title)) return null;
     final metadata = info['extmetadata'] as Map;
     final rawDescription = metadata['ImageDescription'];
@@ -140,17 +144,13 @@ class WikimediaPhotoService {
     final described = containsSubject(description, subject) ||
       (category.isNotEmpty && containsSubject(description, category));
     if (!named && !described && !verifiedPrimary) return null;
-    final width = (info['width'] as num).toDouble();
-    final height = (info['height'] as num).toDouble();
-    final ratio = width / height;
-    final crop = ratio > 1.6 ? 1.6 / ratio : ratio / 1.6;
-    final resolution = (width / 2200).clamp(0.0, 1.0).toDouble();
+    // Relevance matters; image size and shape do not affect selection.
     final scenic = RegExp(city
       ? r'\b(skyline|panorama|cityscape|view|aerial|historic center)\b'
       : r'\b(exterior|facade|façade|front|panorama|view|sunset|night)\b')
       .hasMatch(title);
     return (named ? 8.0 : 0.0) + (described ? 3.0 : 0.0) +
-      crop * 3 + resolution * 2 + (scenic ? 2.0 : 0.0);
+      (scenic ? 2.0 : 0.0);
   }
 
   static bool eligibleCategory(String category) {
@@ -212,16 +212,13 @@ class WikimediaPhotoService {
     if (!_host(licenseUrl, 'creativecommons.org')) return null;
     final author = _plain(field('Attribution').isNotEmpty
         ? field('Attribution') : field('Artist'));
-    final url = info['thumburl']?.toString() ?? '';
+    final url = (info['thumburl'] ?? info['url'])?.toString() ?? '';
     final source = info['descriptionurl']?.toString() ?? '';
-    final width = info['width'], height = info['height'];
     if (author.isEmpty || author.length > 180 || author.contains(RegExp(r'&[#a-zA-Z0-9]+;')) ||
         !_host(url, 'upload.wikimedia.org') ||
         !_host(source, 'commons.wikimedia.org') ||
-        !RegExp(r'\.jpe?g$', caseSensitive: false).hasMatch(filename) ||
-        info['mime'] != 'image/jpeg' ||
-        width is! num || height is! num || width < 600 || height < 500 ||
-        width / height < 0.65 || width / height > 3.0) {
+        !_rasterFile.hasMatch(filename) ||
+        !_rasterMime.contains(info['mime'])) {
       return null;
     }
     return {
@@ -351,7 +348,7 @@ class WikimediaPhotoService {
       }
     }
     final primary = page['pageimage']?.toString() ?? '';
-    if (RegExp(r'\.jpe?g$', caseSensitive: false).hasMatch(primary) &&
+    if (_rasterFile.hasMatch(primary) &&
         !files.any((file) => file['title'] == 'File:$primary')) {
       try {
         files.addAll(await _query('commons.wikimedia.org', {
