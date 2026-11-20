@@ -356,23 +356,10 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    // Rank metadata only: no extra photo requests or image downloads.
-    // Prefer a useful landscape crop at card resolution; keep provider order
-    // as a tie-breaker and tolerate photos whose dimensions are not supplied.
+    // Preserve Google's supplied photo order for this exact place ID.
+    // Do not prefer landscape orientation, resolution or image proportions.
     private fun selectPhoto(photos: List<PhotoMetadata>?): PhotoMetadata? {
-        return photos?.maxByOrNull { photo ->
-            val width = photo.width.toDouble()
-            val height = photo.height.toDouble()
-            if (width <= 0 || height <= 0) 0.0
-            else {
-                val usableWidth = minOf(width, height * 1.65)
-                val resolution = minOf(usableWidth / 1200.0, 1.0)
-                val ratio = width / height
-                val crop = minOf(ratio / 1.65, 1.65 / ratio)
-                resolution * 5.0 + crop * 3.0 +
-                    if (ratio >= 1.15) 1.0 else 0.0
-            }
-        }
+        return photos?.firstOrNull()
     }
 
     private fun fetchSearchPhoto(photo: PhotoMetadata, result: MethodChannel.Result) {
