@@ -57,6 +57,13 @@ class _LivePlaceDataState extends State<LivePlaceData> {
     final name = widget.name;
     final useWiki = WikimediaPhotoService.eligibleCategory(widget.category);
     _photoDetails = _details!.then((data) async {
+      final token = data?['photoToken']?.toString() ?? '';
+      if (token.isNotEmpty) {
+        final photo = await NativeGooglePlacesService().detailPhoto(token);
+        if ((photo?['photoUrl']?.toString() ?? '').startsWith('https://')) {
+          return <String, dynamic>{...?data, ...?photo};
+        }
+      }
       if (useWiki && lat != null && lon != null) {
         final wiki = await WikimediaPhotoService.photo(name: name,
           latitude: lat, longitude: lon);
@@ -64,11 +71,7 @@ class _LivePlaceDataState extends State<LivePlaceData> {
           return <String, dynamic>{...?data, ...wiki};
         }
       }
-      if (data == null) return null;
-      final token = data['photoToken']?.toString() ?? '';
-      if (token.isEmpty) return data;
-      final photo = await NativeGooglePlacesService().detailPhoto(token);
-      return <String, dynamic>{...data, ...?photo};
+      return data;
     });
   }
 
@@ -245,14 +248,55 @@ class GoogleCreditStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final compactCommons = includePhoto &&
+      data['photoSource'] == 'wikimedia' &&
+      (data['photoUrl']?.toString() ?? '').startsWith('https://');
     final credits = entries(data, includeGoogle: includeGoogle,
-      includePhoto: includePhoto, includePlaceCredits: includePlaceCredits);
-    if (credits.isEmpty) return const SizedBox.shrink();
+      includePhoto: includePhoto && !compactCommons,
+      includePlaceCredits: includePlaceCredits);
+    final photoCredits = compactCommons
+        ? entries(data, includeGoogle: false, includePlaceCredits: false)
+        : <({String name, String url})>[];
+    if (credits.isEmpty && photoCredits.isEmpty) return const SizedBox.shrink();
     return ColoredBox(
       color: const Color(0xFFF8FAFB),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         child: Wrap(spacing: 7, runSpacing: 3, children: [
+          if (photoCredits.isNotEmpty)
+            InkWell(
+              onTap: () => showDialog<void>(
+                context: context,
+                builder: (dialogContext) => AlertDialog(
+                  title: const Text('Photo credits'),
+                  content: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (final credit in photoCredits)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 5),
+                            child: InkWell(
+                              onTap: credit.url.startsWith('https://')
+                                  ? () => _open(credit.url) : null,
+                              child: Text(credit.name,
+                                style: style.copyWith(
+                                  decoration: credit.url.startsWith('https://')
+                                      ? TextDecoration.underline : null)),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  actions: [
+                    TextButton(onPressed: () => Navigator.pop(dialogContext),
+                      child: const Text('Close')),
+                  ],
+                ),
+              ),
+              child: const Text('Photo credits', style: style),
+            ),
           for (final credit in credits)
             InkWell(
               onTap: credit.url.startsWith('https://')

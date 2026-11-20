@@ -35,6 +35,17 @@ void main() {
     ]);
   });
 
+  testWidgets('Commons credit details open from a compact link', (tester) async {
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body:
+      GoogleCreditStrip(data: {...data, 'photoSource': 'wikimedia'},
+        includeGoogle: false, includePlaceCredits: false))));
+    expect(find.text('Photo Author'), findsNothing);
+    await tester.tap(find.text('Photo credits'));
+    await tester.pumpAndSettle();
+    expect(find.text('Photo Author'), findsOneWidget);
+    expect(find.text('Another Author'), findsOneWidget);
+  });
+
   testWidgets('credit strip wraps without clipping at small widths', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: Scaffold(body:
       Align(alignment: Alignment.topLeft, child: SizedBox(width: 180,

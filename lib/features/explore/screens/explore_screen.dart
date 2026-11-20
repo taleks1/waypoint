@@ -1620,6 +1620,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
     return _googlePhotos.putIfAbsent(id, () async {
       final lat = place['latitude'] as num?;
       final lon = place['longitude'] as num?;
+      // Prefer the photo attached to this exact Google Place ID.
+      if (place['hasPhoto'] == true && session == _googleSession) {
+        final photo = await _googleService.photo(session, id);
+        if ((photo?['photoUrl']?.toString() ?? '').startsWith('https://')) {
+          return photo;
+        }
+      }
       if (WikimediaPhotoService.eligibleCategory(label) &&
           lat != null &&
           lon != null) {
@@ -1630,8 +1637,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         );
         if (wiki != null) return wiki;
       }
-      if (place['hasPhoto'] != true || session != _googleSession) return null;
-      return _googleService.photo(session, id);
+      return null;
     });
   }
 

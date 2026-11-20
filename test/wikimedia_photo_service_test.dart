@@ -81,6 +81,12 @@ void main() {
       info, 'Colosseum 2020.jpg', 'Colosseum');
     expect(scenic, isNotNull);
     expect(scenic!, greaterThan(ordinary!));
+    final featured = {...info, 'extmetadata': {
+      ...info['extmetadata'] as Map,
+      'Assessments': {'value': 'featured'},
+    }};
+    expect(WikimediaPhotoService.candidateScore(
+      featured, 'Colosseum 2020.jpg', 'Colosseum'), greaterThan(scenic));
     expect(WikimediaPhotoService.candidateScore(
       info, 'Colosseum interior.jpg', 'Colosseum'), isNotNull);
     expect(WikimediaPhotoService.candidateScore(

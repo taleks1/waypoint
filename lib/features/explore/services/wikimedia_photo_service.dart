@@ -130,6 +130,13 @@ class WikimediaPhotoService {
     final title = normalize(filename.replaceFirst(_rasterFile, ''));
     if (_unsuitable.hasMatch(title)) return null;
     final metadata = info['extmetadata'] as Map;
+    final assessment = metadata['Assessments'];
+    final quality = assessment is Map
+        ? (assessment['value']?.toString() ?? '').toLowerCase()
+        : '';
+    final qualityBonus = quality.contains('featured') ? 12.0
+        : quality.contains('quality') ? 7.0
+        : quality.contains('valued') ? 3.0 : 0.0;
     final rawDescription = metadata['ImageDescription'];
     final description = normalize(_plain(rawDescription is Map
       ? rawDescription['value']?.toString() ?? '' : ''));
@@ -150,7 +157,7 @@ class WikimediaPhotoService {
       : r'\b(exterior|facade|façade|front|panorama|view|sunset|night)\b')
       .hasMatch(title);
     return (named ? 8.0 : 0.0) + (described ? 3.0 : 0.0) +
-      (scenic ? 2.0 : 0.0);
+      (scenic ? 2.0 : 0.0) + qualityBonus;
   }
 
   static bool eligibleCategory(String category) {
@@ -332,7 +339,7 @@ class WikimediaPhotoService {
       'prop': 'imageinfo', 'iiprop': 'url|size|mime|extmetadata',
       'iiurlwidth': cityCover ? '1280' : '960',
       'iiextmetadatafilter': 'Artist|Attribution|LicenseShortName|LicenseUrl|'
-        'NonFree|Restrictions|ImageDescription',
+        'NonFree|Restrictions|ImageDescription|Assessments',
     };
     final files = <Map>[];
     if (category != null && category.isNotEmpty) {
@@ -369,7 +376,7 @@ class WikimediaPhotoService {
         category: category ?? '', city: citySubject,
         verifiedPrimary: filename == primary);
       if (score == null) continue;
-      final ranked = score + (filename == primary ? 0.5 : 0.0);
+      final ranked = score + (filename == primary ? 4.0 : 0.0);
       final photo = licensedPhoto(info, filename);
       if (photo != null) rankedPhotos.add((score: ranked, photo: photo));
     }
