@@ -1,4 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
+
+import 'package:flutter/painting.dart';
 
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
@@ -9,6 +12,55 @@ class WikimediaPhotoService {
   static final _pending = <String, Future<Map<String, dynamic>?>>{};
   static final _resolved = <String, Map<String, dynamic>>{};
   static const _distance = Distance();
+
+  // Keep Commons discovery and image loading bounded when many cards appear.
+  static final _queue = <Completer<void>>[];
+  static int _active = 0;
+
+  static Future<T> _limited<T>(Future<T> Function() run) async {
+    if (_active >= 3) {
+      final turn = Completer<void>();
+      _queue.add(turn);
+      await turn.future;
+    } else {
+      _active++;
+    }
+    try {
+      return await run();
+    } finally {
+      if (_queue.isNotEmpty) {
+        _queue.removeAt(0).complete();
+      } else {
+        _active--;
+      }
+    }
+  }
+
+  /// Validate that the winning Commons candidate actually decodes. Flutter's
+  /// image cache reuses the same NetworkImage in the display widget.
+  static Future<bool> _imageAvailable(Map<String, dynamic> photo) async {
+    final url = photo['photoUrl']?.toString() ?? '';
+    if (!_host(url, 'upload.wikimedia.org')) return false;
+    final result = Completer<bool>();
+    final stream = NetworkImage(url, headers: imageHeaders(url))
+      .resolve(ImageConfiguration.empty);
+    final listener = ImageStreamListener(
+      (image, synchronousCall) {
+        image.dispose();
+        if (!result.isCompleted) result.complete(true);
+      },
+      onError: (error, stackTrace) {
+        if (!result.isCompleted) result.complete(false);
+      },
+    );
+    try {
+      stream.addListener(listener);
+      return await result.future.timeout(const Duration(seconds: 6),
+        onTimeout: () => false);
+    } finally {
+      stream.removeListener(listener);
+    }
+  }
   static const _headers = {
     'User-Agent': 'Waypoint/1.0 (https://github.com/taleks1/waypoint)',
     'Accept': 'application/json',
@@ -168,8 +220,8 @@ class WikimediaPhotoService {
         !_host(source, 'commons.wikimedia.org') ||
         !RegExp(r'\.jpe?g$', caseSensitive: false).hasMatch(filename) ||
         info['mime'] != 'image/jpeg' ||
-        width is! num || height is! num || width < 1000 || height < 500 ||
-        width / height < 1.15 || width / height > 3.0) {
+        width is! num || height is! num || width < 600 || height < 500 ||
+        width / height < 0.65 || width / height > 3.0) {
       return null;
     }
     return {
@@ -200,7 +252,7 @@ class WikimediaPhotoService {
     if (cached != null) return Future.value(cached);
     final existing = _pending[key];
     if (existing != null) return existing;
-    final request = _fetch(name, latitude, longitude, country, city).then((photo) {
+    final request = _limited(() => _fetch(name, latitude, longitude, country, city)).then((photo) {
       // Only Commons results, not Google content, are cached for this session.
       if (photo != null) {
         if (_resolved.length >= 128) _resolved.remove(_resolved.keys.first);
@@ -309,8 +361,7 @@ class WikimediaPhotoService {
         // Keep any usable category candidates.
       }
     }
-    Map<String, dynamic>? best;
-    var bestScore = -1.0;
+    final rankedPhotos = <({double score, Map<String, dynamic> photo})>[];
     for (final file in files) {
       final filename = (file['title']?.toString() ?? '')
         .replaceFirst(RegExp(r'^File:'), '');
@@ -322,12 +373,20 @@ class WikimediaPhotoService {
         verifiedPrimary: filename == primary);
       if (score == null) continue;
       final ranked = score + (filename == primary ? 0.5 : 0.0);
-      if (ranked > bestScore) {
-        bestScore = ranked;
-        best = licensedPhoto(info, filename);
+      final photo = licensedPhoto(info, filename);
+      if (photo != null) rankedPhotos.add((score: ranked, photo: photo));
+    }
+    rankedPhotos.sort((a, b) => b.score.compareTo(a.score));
+    // Only try one alternate Commons image if the highest-ranked URL fails.
+    // If neither decodes, existing callers can use their usual Google fallback.
+    for (final candidate in rankedPhotos.take(2)) {
+      try {
+        if (await _imageAvailable(candidate.photo)) return candidate.photo;
+      } catch (_) {
+        // An unavailable file must not block the other candidate.
       }
     }
-    return best;
+    return null;
   }
 
   static Future<Map<String, dynamic>?> _fetch(String name, double latitude,

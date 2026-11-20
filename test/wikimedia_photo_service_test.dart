@@ -32,6 +32,10 @@ void main() {
     };
     final photo = WikimediaPhotoService.licensedPhoto(data, 'Test.jpg');
     expect(photo?['photoSource'], 'wikimedia');
+    expect(WikimediaPhotoService.licensedPhoto(
+      {...data, 'width': 800, 'height': 1100}, 'Test.jpg'), isNotNull);
+    expect(WikimediaPhotoService.licensedPhoto(
+      {...data, 'width': 200, 'height': 1100}, 'Test.jpg'), isNull);
     expect(WikimediaPhotoService.licensedPhoto({...data, 'width': 300}, 'Test.jpg'), isNull);
     expect(WikimediaPhotoService.licensedPhoto({...data, 'extmetadata': {}}, 'Test.jpg'), isNull);
     expect(WikimediaPhotoService.licensedPhoto(data, 'Test.svg'), isNull);
