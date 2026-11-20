@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart' as gm;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
@@ -10,7 +12,9 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models/trip.dart';
 import '../models/itinerary_activity.dart';
 import '../services/itinerary_service.dart';
+import '../../../config/api_keys.dart';
 import '../services/route_service.dart';
+import '../services/google_route_service.dart';
 import '../services/trip_route_preferences.dart';
 import '../../explore/services/explore_place_service.dart';
 import 'trip_timeline_widgets.dart';
@@ -52,6 +56,12 @@ class _TripRouteMapState extends State<TripRouteMap> {
       _dayColors[(day - 1) % _dayColors.length];
 
   final RouteService _routeService = RouteService();
+  final GoogleRouteService _googleRouteService = GoogleRouteService();
+  static bool get _googleMapsAvailable => ApiKeys.googleMaps &&
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  bool _useGoogleMap = _googleMapsAvailable;
+  bool _routeFromGoogle = false;
+  String? _providerNotice;
   final Map<String, Future<CalculatedRoute>> _timelineRoutes = {};
   late final TripRoutePreferences _routePreferences;
   final _placesService = ExplorePlaceService();
@@ -97,6 +107,7 @@ class _TripRouteMapState extends State<TripRouteMap> {
     if (widget.routePreferences == null) _routePreferences.dispose();
     _placesService.dispose();
     _routeService.dispose();
+    _googleRouteService.dispose();
     super.dispose();
   }
 
@@ -494,11 +505,15 @@ class _TripRouteMapState extends State<TripRouteMap> {
     _requestNumber++;
     _route = null;
     _routeKey = null;
+    _routeFromGoogle = false;
+    _providerNotice = null;
     _error = null;
     _calculating = false;
   }
 
-  Future<void> _showRoute(List<ItineraryActivity> activities) async {
+  Future<void> _showRoute(List<ItineraryActivity> activities, {
+    bool explicitGoogleRequest = false,
+  }) async {
     final useOrigin = _useCurrentLocation && _currentLocation != null;
 
     if (_selectedDay == null ||
@@ -517,6 +532,8 @@ class _TripRouteMapState extends State<TripRouteMap> {
       _calculating = true;
       _route = null;
       _routeKey = null;
+      _routeFromGoogle = false;
+      _providerNotice = null;
       _error = null;
     });
 
@@ -529,13 +546,32 @@ class _TripRouteMapState extends State<TripRouteMap> {
 
       final modes = _modesFor(activities, useOrigin ? _currentLocation : null);
       if (retry) _forgetRoute(stops, modes);
-      final result = await _routeForModes(stops, modes);
+      CalculatedRoute? googleResult;
+      String? providerNotice;
+      if (explicitGoogleRequest && _useGoogleMap) {
+        if (GoogleRouteService.configured &&
+            GoogleRouteService.supports(stops, modes)) {
+          try {
+            googleResult = await _googleRouteService.calculateRoute(
+              stops: stops, mode: modes.first,
+            );
+          } catch (_) {
+            providerNotice = 'Google Routes unavailable. Using Geoapify.';
+          }
+        } else {
+          providerNotice = 'Using Geoapify for this route.';
+        }
+      }
+      if (!mounted || request != _requestNumber) return;
+      final result = googleResult ?? await _routeForModes(stops, modes);
 
       if (!mounted || request != _requestNumber) return;
 
       setState(() {
         _route = result;
         _routeKey = key;
+        _routeFromGoogle = googleResult != null;
+        _providerNotice = providerNotice;
         _calculating = false;
       });
     } catch (error) {
@@ -1108,6 +1144,89 @@ class _TripRouteMapState extends State<TripRouteMap> {
     );
   }
 
+  gm.LatLng _googlePoint(LatLng point) =>
+      gm.LatLng(point.latitude, point.longitude);
+
+  Widget _googleMap({
+    required String mapKey,
+    required LatLng center,
+    required List<LatLng> points,
+    required List<ItineraryActivity> activities,
+    required LatLng? destination,
+    required LatLng? origin,
+    required CalculatedRoute? route,
+  }) {
+    return gm.GoogleMap(
+      key: ValueKey('google:$mapKey'),
+      initialCameraPosition: gm.CameraPosition(
+        target: _googlePoint(center), zoom: 13,
+      ),
+      myLocationButtonEnabled: false,
+      mapToolbarEnabled: false,
+      zoomControlsEnabled: false,
+      compassEnabled: true,
+      markers: {
+        if (destination != null)
+          gm.Marker(
+            markerId: const gm.MarkerId('destination'),
+            position: _googlePoint(destination),
+            icon: gm.BitmapDescriptor.defaultMarkerWithHue(
+              gm.BitmapDescriptor.hueAzure,
+            ),
+            infoWindow: gm.InfoWindow(title: trip.destination),
+          ),
+        if (origin != null)
+          gm.Marker(
+            markerId: const gm.MarkerId('current-location'),
+            position: _googlePoint(origin),
+            icon: gm.BitmapDescriptor.defaultMarkerWithHue(
+              gm.BitmapDescriptor.hueOrange,
+            ),
+            infoWindow: const gm.InfoWindow(title: 'You are here'),
+          ),
+        for (final activity in activities)
+          gm.Marker(
+            markerId: gm.MarkerId('place:${activity.id}'),
+            position: gm.LatLng(activity.latitude!, activity.longitude!),
+            icon: gm.BitmapDescriptor.defaultMarkerWithHue(
+              HSVColor.fromColor(_dayColor(_dayNumber(activity.date))).hue,
+            ),
+            consumeTapEvents: true,
+            onTap: () => _showPlaceDetails(activity),
+          ),
+      },
+      polylines: {
+        if (route != null)
+          gm.Polyline(
+            polylineId: const gm.PolylineId('daily-route'),
+            points: route.coordinates.map(_googlePoint).toList(),
+            color: teal, width: 5,
+          ),
+      },
+      onMapCreated: (controller) async {
+        if (points.length < 2 || points.every((p) => p == points.first)) {
+          return;
+        }
+        final minLat = points.map((p) => p.latitude).reduce(math.min);
+        final maxLat = points.map((p) => p.latitude).reduce(math.max);
+        final minLng = points.map((p) => p.longitude).reduce(math.min);
+        final maxLng = points.map((p) => p.longitude).reduce(math.max);
+        final crossesDateline = maxLng - minLng > 180;
+        try {
+          await controller.moveCamera(gm.CameraUpdate.newLatLngBounds(
+            gm.LatLngBounds(
+              southwest: gm.LatLng(minLat, crossesDateline ? maxLng : minLng),
+              northeast: gm.LatLng(maxLat, crossesDateline ? minLng : maxLng),
+            ),
+            45,
+          ));
+        } catch (_) {
+          // The initial camera remains usable if layout or the map is not ready.
+        }
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -1193,9 +1312,8 @@ class _TripRouteMapState extends State<TripRouteMap> {
               );
             }
 
-            final visibleRoute = _routeKey == _keyFor(activities)
-                ? _route
-                : null;
+            final visibleRoute = _routeKey == _keyFor(activities) &&
+                (!_routeFromGoogle || _useGoogleMap) ? _route : null;
 
             final fromHere = origin != null;
 
@@ -1274,12 +1392,32 @@ class _TripRouteMapState extends State<TripRouteMap> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (_googleMapsAvailable)
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Google Maps'),
+                    subtitle: Text(_useGoogleMap
+                      ? 'Switch off to use OpenStreetMap'
+                      : 'Using OpenStreetMap'),
+                    value: _useGoogleMap,
+                    onChanged: (value) => setState(() {
+                      _useGoogleMap = value;
+                      _clearRoute();
+                    }),
+                  ),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(20),
                   child: SizedBox(
                     width: double.infinity,
                     height: 340,
-                    child: FlutterMap(
+                    child: _useGoogleMap
+                        ? _googleMap(
+                            mapKey: mapKey, center: center,
+                            points: visiblePoints, activities: activities,
+                            destination: destination, origin: origin,
+                            route: visibleRoute,
+                          )
+                        : FlutterMap(
                       key: ValueKey(mapKey),
                       options: MapOptions(
                         initialCenter: center,
@@ -1344,7 +1482,9 @@ class _TripRouteMapState extends State<TripRouteMap> {
                     width: double.infinity,
                     child: FilledButton.icon(
                       style: FilledButton.styleFrom(backgroundColor: teal),
-                      onPressed: canRoute ? () => _showRoute(activities) : null,
+                      onPressed: canRoute
+                           ? () => _showRoute(activities, explicitGoogleRequest: true)
+                           : null,
                       icon: _calculating
                           ? const SizedBox(
                               height: 17,
@@ -1378,6 +1518,11 @@ class _TripRouteMapState extends State<TripRouteMap> {
                         style: const TextStyle(color: Colors.redAccent),
                       ),
                     ),
+                  if (_providerNotice != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(_providerNotice!, style: const TextStyle(fontSize: 12)),
+                    ),
                   if (visibleRoute != null)
                     Container(
                       margin: const EdgeInsets.only(top: 12),
@@ -1401,6 +1546,23 @@ class _TripRouteMapState extends State<TripRouteMap> {
                             ),
                           ),
                         ],
+                      ),
+                    ),
+                  if (visibleRoute != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(
+                        _routeFromGoogle ? 'Route data: Google Maps' : 'Route data: Geoapify',
+                        style: const TextStyle(fontSize: 11, color: Colors.black54),
+                      ),
+                    ),
+                  if (visibleRoute != null && _routeFromGoogle &&
+                      _modesFor(activities, origin).contains(RouteTransportMode.walking))
+                    const Padding(
+                      padding: EdgeInsets.only(top: 6),
+                      child: Text(
+                        'Walking routes are in beta. Use caution; sidewalks or pedestrian paths may be missing.',
+                        style: TextStyle(fontSize: 12, color: Colors.black54),
                       ),
                     ),
                   if (_modesFor(
