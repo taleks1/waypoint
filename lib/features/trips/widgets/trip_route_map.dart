@@ -59,7 +59,7 @@ class _TripRouteMapState extends State<TripRouteMap> {
   final GoogleRouteService _googleRouteService = GoogleRouteService();
   static bool get _googleMapsAvailable => ApiKeys.googleMaps &&
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
-  bool _useGoogleMap = _googleMapsAvailable;
+  bool get _useGoogleMap => _googleMapsAvailable;
   bool _routeFromGoogle = false;
   String? _providerNotice;
   final Map<String, Future<CalculatedRoute>> _timelineRoutes = {};
@@ -1392,19 +1392,6 @@ class _TripRouteMapState extends State<TripRouteMap> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (_googleMapsAvailable)
-                  SwitchListTile.adaptive(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Google Maps'),
-                    subtitle: Text(_useGoogleMap
-                      ? 'Switch off to use OpenStreetMap'
-                      : 'Using OpenStreetMap'),
-                    value: _useGoogleMap,
-                    onChanged: (value) => setState(() {
-                      _useGoogleMap = value;
-                      _clearRoute();
-                    }),
-                  ),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(20),
                   child: SizedBox(

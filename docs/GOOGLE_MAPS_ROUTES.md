@@ -43,8 +43,10 @@ flutter run --dart-define=WAYPOINT_GOOGLE_MAPS=true --dart-define=WAYPOINT_GOOGL
 ```
 
 Preserve any other dart-defines you already use. Restart the app to change flags.
-Google Maps is Android-only in this prototype; choose OpenStreetMap in the map
-switch if the SDK cannot load. The Google route is cleared when changing maps.
+Google Maps is Android-only in this prototype. The map provider is selected by
+build configuration, without a visible switch. To use OpenStreetMap instead,
+restart with WAYPOINT_GOOGLE_MAPS=false and WAYPOINT_GOOGLE_ROUTES=false.
+This is a manual build-time fallback, not automatic detection of SDK failures.
 
 ## Routes requests
 
@@ -69,7 +71,7 @@ Official documentation:
 
 Run flutter analyze and flutter test; then test default build, Google map,
 walking/driving routes, pin tap, day changes, current location, mixed-mode
-fallback, and switching back to OpenStreetMap. Confirm Google Cloud usage
+fallback, and the OpenStreetMap build with both Google flags disabled. Confirm Google Cloud usage
 increments only on explicit requests and only the intended SKU is billed.
 No production deployment until terms/privacy notices, key security, quota
 restrictions and device tests are verified.
