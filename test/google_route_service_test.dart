@@ -15,10 +15,13 @@ void main() {
     expect(body['travelMode'], 'DRIVE');
     expect(body['routingPreference'], 'TRAFFIC_UNAWARE');
     expect(body.containsKey('optimizeWaypointOrder'), isFalse);
+    expect(body['computeAlternativeRoutes'], isFalse);
     expect(body['intermediates'], hasLength(1));
     final walk = GoogleRouteService.requestBody([a, b], RouteTransportMode.walking);
     expect(walk['travelMode'], 'WALK');
     expect(walk.containsKey('routingPreference'), isFalse);
+    expect(walk.containsKey('optimizeWaypointOrder'), isFalse);
+    expect(walk['computeAlternativeRoutes'], isFalse);
   });
 
   test('only uniform walking and driving with up to ten intermediates', () {

@@ -48,6 +48,40 @@ build configuration, without a visible switch. To use OpenStreetMap instead,
 restart with WAYPOINT_GOOGLE_MAPS=false and WAYPOINT_GOOGLE_ROUTES=false.
 This is a manual build-time fallback, not automatic detection of SDK failures.
 
+## No-additional-charge demo strategy (verify current pricing)
+
+- Creating an untimed daily plan improves the nearest-neighbor order with a
+  **local Dart 2-opt algorithm**. It does not call any map/routing API.
+- The route map's **Optimize nearby places** option starts enabled. Its local
+  straight-line optimization is for **displayed routes only**, keeps timed
+  stops/bookings in place, and doesn't silently rewrite the saved itinerary.
+- Google Routes is **optional**, debug-only, and invoked only when the user
+  presses **Show Route** with a Google map configured. An unchanged, successful
+  Google route is reused while that map stays open instead of requested twice.
+- Requests use **Compute Routes Essentials**: max 10 intermediate waypoints,
+  uniform walking/driving modes, no live traffic, no route matrix, and no
+  Google waypoint optimization. Do not enable `optimizeWaypointOrder` or
+  traffic-aware features without rechecking their billing tier.
+- As of November 2026, the regular Compute Routes Essentials SKU has
+  **10,000 monthly free billable events**. If Cloud enforces a daily quota
+  of **100 ComputeRoutes requests**, the maximum for a 31-day month is
+  3,100 requests from that quota, below 10,000. Check the exact **project
+  quota**, billing-account usage, SKU and current pricing before relying on
+  this example; don't assume any remaining free allowance if other clients
+  use the same SKU.
+- The **Cloud Console quota** is the relevant server-side safeguard.
+  The in-app 20 attempts/process is **not** a spending cap and can reset.
+  Google Cloud budget alerts notify only; they **do not stop billing**.
+  Neither this app nor its code can promise a zero bill.
+- Only Google route geometry is drawn on Google Maps; alternatives remain
+  Geoapify. If quotas or authentication fail, the route falls back safely.
+
+Official references:
+- https://developers.google.com/maps/billing-and-pricing/pricing
+- https://developers.google.com/maps/billing-and-pricing/manage-costs
+- https://developers.google.com/maps/documentation/routes/usage-and-billing
+- https://developers.google.com/maps/documentation/routes/opt-way
+
 ## Routes requests
 
 Only a deliberate Show Route action on Google Maps in a debug build makes a
