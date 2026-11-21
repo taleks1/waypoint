@@ -14,12 +14,12 @@ Wikimedia/Google fallback.
 | Florence | Fixed Wikimedia Commons CC0 photo (online) |
 
 For the first four, replace the matching JPEG in this directory to change
-only the trip-cover photo. Venice and Florence are **fixed remote photographs**,
-not bundled offline assets yet. To replace either one, put your own
-`venice.jpg`/`florence.jpg` in this directory and change the city's
-`StaticTripCityCover.network(...)` to
-`StaticTripCityCover.asset('assets/city_covers/venice.jpg')` (or Florence).
-The directory is already registered in `pubspec.yaml`.
+only the trip-cover photo. Venice and Florence are **fixed remote photographs**, not bundled offline
+assets yet. To replace either one, simply add a JPEG called
+`venice.jpg` or `florence.jpg` to this folder and rebuild the app.
+The new local file is automatically preferred over the fixed remote photo.
+No Dart edits are needed. The folder is already registered in
+`pubspec.yaml`.
 
 Source details for the two CC0 examples, not presented in the card:
 - Venice, *Cruising the Grand Canal, Venice (28310053295)*,

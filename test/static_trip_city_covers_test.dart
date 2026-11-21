@@ -13,8 +13,12 @@ void main() {
       'assets/city_covers/new_york.jpg');
     expect(staticTripCityCover('Firenze', 'Italy')?.imageUrl,
       contains('Florence%2C_Italy'));
+    expect(staticTripCityCover('Firenze', 'Italy')?.assetPath,
+      'assets/city_covers/florence.jpg');
     expect(staticTripCityCover('Venezia', 'Italia')?.imageUrl,
       contains('Grand_Canal'));
+    expect(staticTripCityCover('Venezia', 'Italia')?.assetPath,
+      'assets/city_covers/venice.jpg');
   });
 
   test('other destinations and similarly named cities remain dynamic', () {

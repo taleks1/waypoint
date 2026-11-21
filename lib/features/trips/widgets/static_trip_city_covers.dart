@@ -2,7 +2,7 @@
 /// itinerary activities and never trigger a Places API lookup.
 class StaticTripCityCover {
   const StaticTripCityCover.asset(this.assetPath) : imageUrl = null;
-  const StaticTripCityCover.network(this.imageUrl) : assetPath = null;
+  const StaticTripCityCover.network(this.imageUrl, {this.assetPath});
 
   final String? assetPath;
   final String? imageUrl;
@@ -31,13 +31,15 @@ StaticTripCityCover? staticTripCityCover(String city, String country) {
       inCountry(const ['italy', 'italia', 'италија', 'it'])) {
     return const StaticTripCityCover.network(
       'https://commons.wikimedia.org/wiki/Special:FilePath/'
-      'Cruising_the_Grand_Canal%2C_Venice_%2828310053295%29.jpg?width=1280');
+      'Cruising_the_Grand_Canal%2C_Venice_%2828310053295%29.jpg?width=1280',
+      assetPath: 'assets/city_covers/venice.jpg');
   }
   if (const {'florence', 'firenze', 'фиренца'}.contains(name) &&
       inCountry(const ['italy', 'italia', 'италија', 'it'])) {
     return const StaticTripCityCover.network(
       'https://commons.wikimedia.org/wiki/Special:FilePath/'
-      'Florence%2C_Italy_%28Unsplash_pRU-VnBVJMQ%29.jpg?width=1280');
+      'Florence%2C_Italy_%28Unsplash_pRU-VnBVJMQ%29.jpg?width=1280',
+      assetPath: 'assets/city_covers/florence.jpg');
   }
   if (const {'paris', 'париз'}.contains(name) &&
       inCountry(const ['france', 'франција', 'fr'])) {
