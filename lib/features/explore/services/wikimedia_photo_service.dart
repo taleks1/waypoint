@@ -213,7 +213,8 @@ class WikimediaPhotoService {
     final licenseUrl = field('LicenseUrl');
     // Use a conservative subset of free licenses with explicit URLs.
     final attributionFree = license == 'CC0' || license == 'CC0 1.0';
-    if (!RegExp(r'^CC BY(?:-SA)? (?:2\.0|2\.5|3\.0|4\.0)
+    if (!RegExp(r'^CC BY(?:-SA)? (?:2\.0|2\.5|3\.0|4\.0)$')
+            .hasMatch(license) && !attributionFree) {
       return null;
     }
     if (!_host(licenseUrl, 'creativecommons.org')) return null;
