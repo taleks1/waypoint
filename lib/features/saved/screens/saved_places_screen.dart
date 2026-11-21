@@ -184,12 +184,23 @@ class _SavedPlacesScreenState extends State<SavedPlacesScreen> {
                     children: [
                       Row(
                         children: [
-                          LivePlacePreview(
-                            details: googlePhoto,
-                            fallbackUrl: place.imageUrl,
-                            fallbackImage: () => _image(place),
-                            width: 72,
-                            height: 72,
+                          Stack(
+                            children: [
+                              LivePlacePreview(
+                                details: googlePhoto,
+                                fallbackUrl: place.imageUrl,
+                                fallbackImage: () => _image(place),
+                                width: 72,
+                                height: 72,
+                              ),
+                              Positioned(
+                                bottom: 0, right: 0,
+                                child: LivePlaceCompactCredit(
+                                  details: googleDetails,
+                                  photoDetails: googlePhoto,
+                                ),
+                              ),
+                            ],
                           ),
                           const SizedBox(width: 10),
                           Expanded(
@@ -228,6 +239,7 @@ class _SavedPlacesScreenState extends State<SavedPlacesScreen> {
                                     ),
                                   ],
                                 ),
+
                               ],
                             ),
                           ),
@@ -243,10 +255,7 @@ class _SavedPlacesScreenState extends State<SavedPlacesScreen> {
                           ),
                         ],
                       ),
-                      LivePlaceCredits(
-                        details: googleDetails,
-                        photoDetails: googlePhoto,
-                      ),
+
                     ],
                   ),
                 ),

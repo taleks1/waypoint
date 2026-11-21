@@ -57,6 +57,13 @@ class _LivePlaceDataState extends State<LivePlaceData> {
     final name = widget.name;
     final useWiki = WikimediaPhotoService.eligibleCategory(widget.category);
     _photoDetails = _details!.then((data) async {
+      final token = data?['photoToken']?.toString() ?? '';
+      if (token.isNotEmpty) {
+        final photo = await NativeGooglePlacesService().detailPhoto(token);
+        if ((photo?['photoUrl']?.toString() ?? '').startsWith('https://')) {
+          return <String, dynamic>{...?data, ...?photo};
+        }
+      }
       if (useWiki && lat != null && lon != null) {
         final wiki = await WikimediaPhotoService.photo(name: name,
           latitude: lat, longitude: lon);
@@ -64,11 +71,7 @@ class _LivePlaceDataState extends State<LivePlaceData> {
           return <String, dynamic>{...?data, ...wiki};
         }
       }
-      if (data == null) return null;
-      final token = data['photoToken']?.toString() ?? '';
-      if (token.isEmpty) return data;
-      final photo = await NativeGooglePlacesService().detailPhoto(token);
-      return <String, dynamic>{...data, ...?photo};
+      return data;
     });
   }
 
@@ -130,13 +133,13 @@ class LivePlacePreview extends StatelessWidget {
 
   Widget _fallback() {
     if (fallbackUrl.isNotEmpty) {
-      return Image.network(fallbackUrl, fit: BoxFit.cover,
+      return Image.network(fallbackUrl, headers: WikimediaPhotoService.imageHeaders(fallbackUrl), fit: BoxFit.cover,
         errorBuilder: (_, _, _) => _placeholder(false));
     }
     return FutureBuilder<String?>(future: fallbackImage?.call(), builder: (context, snapshot) {
       final url = snapshot.data ?? '';
       if (url.isEmpty) return _placeholder(snapshot.connectionState == ConnectionState.waiting);
-      return Image.network(url, fit: BoxFit.cover, errorBuilder: (_, _, _) => _placeholder(false));
+      return Image.network(url, headers: WikimediaPhotoService.imageHeaders(url), fit: BoxFit.cover, errorBuilder: (_, _, _) => _placeholder(false));
     });
   }
 
@@ -145,9 +148,12 @@ class LivePlacePreview extends StatelessWidget {
     borderRadius: BorderRadius.circular(13),
     child: SizedBox(width: width, height: height,
       child: FutureBuilder<Map<String, dynamic>?>(future: details, builder: (context, snapshot) {
+        if (details != null && snapshot.connectionState == ConnectionState.waiting) {
+          return _placeholder(true);
+        }
         final url = snapshot.data?['photoUrl']?.toString() ?? '';
         return url.startsWith('https://')
-            ? Image.network(url, fit: BoxFit.cover,
+            ? Image.network(url, headers: WikimediaPhotoService.imageHeaders(url), fit: BoxFit.cover,
                 errorBuilder: (_, _, _) => _fallback())
             : _fallback();
       }),
@@ -179,9 +185,9 @@ class LivePlaceRating extends StatelessWidget {
 class GoogleCreditStrip extends StatelessWidget {
   const GoogleCreditStrip({super.key, required this.data,
     this.includeGoogle = true, this.includePhoto = true,
-    this.includePlaceCredits = true});
+    this.includePlaceCredits = true, this.overlay = false});
   final Map<String, dynamic> data;
-  final bool includeGoogle, includePhoto, includePlaceCredits;
+  final bool includeGoogle, includePhoto, includePlaceCredits, overlay;
 
   static const style = TextStyle(fontSize: 12, color: Color(0xFF5E5E5E),
     fontWeight: FontWeight.w400, fontStyle: FontStyle.normal,
@@ -242,21 +248,76 @@ class GoogleCreditStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final compactCommons = includePhoto &&
+      data['photoSource'] == 'wikimedia' &&
+      (data['photoUrl']?.toString() ?? '').startsWith('https://');
     final credits = entries(data, includeGoogle: includeGoogle,
-      includePhoto: includePhoto, includePlaceCredits: includePlaceCredits);
-    if (credits.isEmpty) return const SizedBox.shrink();
-    return ColoredBox(
-      color: const Color(0xFFF8FAFB),
+      includePhoto: includePhoto && !compactCommons,
+      includePlaceCredits: includePlaceCredits);
+    final photoCredits = compactCommons
+        ? entries(data, includeGoogle: false, includePlaceCredits: false)
+        : <({String name, String url})>[];
+    if (credits.isEmpty && photoCredits.isEmpty) return const SizedBox.shrink();
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: overlay ? const Color(0xC0000000) : const Color(0xFFF8FAFB),
+        borderRadius: overlay ? BorderRadius.circular(8) : null,
+      ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        padding: overlay
+          ? const EdgeInsets.symmetric(horizontal: 6, vertical: 3)
+          : const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         child: Wrap(spacing: 7, runSpacing: 3, children: [
+          if (photoCredits.isNotEmpty)
+            InkWell(
+              onTap: () => showDialog<void>(
+                context: context,
+                builder: (dialogContext) => AlertDialog(
+                  title: const Text('Photo credits'),
+                  content: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (final credit in photoCredits)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 5),
+                            child: InkWell(
+                              onTap: credit.url.startsWith('https://')
+                                  ? () => _open(credit.url) : null,
+                              child: Text(credit.name,
+                                style: style.copyWith(
+                                  decoration: credit.url.startsWith('https://')
+                                      ? TextDecoration.underline : null)),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  actions: [
+                    TextButton(onPressed: () => Navigator.pop(dialogContext),
+                      child: const Text('Close')),
+                  ],
+                ),
+              ),
+              child: const Tooltip(
+                message: 'Photo credits',
+                child: Padding(
+                  padding: EdgeInsets.all(2),
+                  child: Icon(Icons.info_outline, size: 17,
+                    color: Color(0xFF5E5E5E)),
+                ),
+              ),
+            ),
           for (final credit in credits)
             InkWell(
               onTap: credit.url.startsWith('https://')
                   ? () => _open(credit.url) : null,
               child: Text(credit.name,
                 softWrap: credit.name != 'Google Maps',
-                style: style.copyWith(
+                style: (overlay
+                  ? style.copyWith(fontSize: 10, color: Colors.white)
+                  : style).copyWith(
                   decoration: credit.name != 'Google Maps' &&
                     credit.url.startsWith('https://')
                     ? TextDecoration.underline : TextDecoration.none)),
@@ -265,6 +326,74 @@ class GoogleCreditStrip extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Small attribution on the *photo*, not another row beside the itinerary
+/// title. Tapping it reveals all actual provider/photo attributions.
+class LivePlaceCompactCredit extends StatelessWidget {
+  const LivePlaceCompactCredit({
+    super.key, required this.details, required this.photoDetails,
+  });
+
+  final Future<Map<String, dynamic>?>? details;
+  final Future<Map<String, dynamic>?>? photoDetails;
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Map<String, dynamic>?>(
+    future: details,
+    builder: (context, detailSnapshot) => FutureBuilder<Map<String, dynamic>?>(
+      future: photoDetails,
+      builder: (context, photoSnapshot) {
+        final base = detailSnapshot.data;
+        final photo = photoSnapshot.data;
+        if (base == null && photo == null) return const SizedBox.shrink();
+        final data = <String, dynamic>{...?base, ...?photo};
+        final fullCredits = GoogleCreditStrip.entries(
+          data, includeGoogle: base != null);
+        if (fullCredits.isEmpty) return const SizedBox.shrink();
+        return Material(
+          color: const Color(0xCC16425B),
+          borderRadius: BorderRadius.circular(5),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(5),
+            onTap: () => showModalBottomSheet<void>(
+              context: context,
+              showDragHandle: true,
+              builder: (_) => SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 6, 18, 18),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Photo and place credits',
+                        style: TextStyle(fontSize: 16,
+                          fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 12),
+                      GoogleCreditStrip(data: data,
+                        includeGoogle: base != null),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 4, vertical: 3),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 68),
+                child: Text(base != null ? 'Google Maps' : 'ⓘ',
+                  maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 10,
+                    height: 1.2, fontWeight: FontWeight.w600,
+                    color: Colors.white)),
+              ),
+            ),
+          ),
+        );
+      },
+    ),
+  );
 }
 
 /// Live data credit footer, shared by itinerary, saved places and AI previews.

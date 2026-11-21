@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+
 /// Live, user-requested Google enrichment. Never persisted to Firestore.
 class NativeGooglePlacesService {
   static const _channel = MethodChannel('waypoint/google_places');
@@ -56,8 +57,13 @@ class NativeGooglePlacesService {
       'query': query, 'latitude': latitude, 'longitude': longitude, 'session': session,
       'countryCode': countryCode, 'includedType': includedType, 'categorical': categorical,
     }).timeout(const Duration(seconds: 30));
-    return (rows ?? []).whereType<Map>().map((row) =>
+    final places = (rows ?? []).whereType<Map>().map((row) =>
         Map<String, dynamic>.from(row)).toList();
+    // Preserve the Google Places Text Search response ranking for both
+    // categories and direct searches. Filtered results are already in
+    // provider relevance order; do not re-rank by ratings or review counts.
+    // Restrict the UI to its existing 15 items without another API call.
+    return places.take(15).toList();
   }
 
   Future<Map<String, dynamic>?> photo(String session, String id) async {

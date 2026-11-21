@@ -11,6 +11,7 @@ import '../models/trip.dart';
 import '../models/trip_pace.dart';
 import 'destination_search_service.dart';
 import 'popular_place_discovery.dart';
+import 'local_route_optimizer.dart';
 import '../models/itinerary_activity.dart';
 
 class SmartItineraryService {
@@ -71,6 +72,7 @@ class SmartItineraryService {
         math.max(1, (remaining.length / daysLeft).ceil()),
       );
       var currentLocation = center;
+      final dailyPlaces = <ExplorePlace>[];
 
       for (var stopIndex = 0;
           stopIndex < placesToday && remaining.isNotEmpty;
@@ -97,12 +99,25 @@ class SmartItineraryService {
         }
 
         final place = remaining.removeAt(bestIndex);
+        dailyPlaces.add(place);
+        currentLocation = LatLng(place.latitude, place.longitude);
+      }
+
+      // The initial nearest-neighbor route is fast but not always shortest.
+      // Improve only these untimed suggested activities, using a local
+      // straight-line 2-opt pass. No Google Routes or Geoapify call is made.
+      final ordered = LocalRouteOptimizer.optimize<ExplorePlace>(
+        dailyPlaces,
+        start: center,
+        location: (place) => LatLng(place.latitude, place.longitude),
+      );
+      for (var stopIndex = 0; stopIndex < ordered.length; stopIndex++) {
+        final place = ordered[stopIndex];
         final day = DateTime(
           startDate.year,
           startDate.month,
           startDate.day + dayIndex,
         );
-
         result.add(
           ItineraryActivity(
             id: '',
@@ -120,8 +135,6 @@ class SmartItineraryService {
             imageUrl: place.imageUrl,
           ),
         );
-
-        currentLocation = LatLng(place.latitude, place.longitude);
       }
     }
 

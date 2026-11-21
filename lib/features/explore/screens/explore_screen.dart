@@ -147,6 +147,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
           borderRadius: BorderRadius.circular(15),
           child: Image.network(
             imageUrl,
+            headers: WikimediaPhotoService.imageHeaders(imageUrl),
             height: height,
             width: width,
             fit: BoxFit.cover,
@@ -1571,7 +1572,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('About these results'),
         content: const Text(
-          'When you search for businesses or places near a location, Google Maps will show you local results. Several factors — primarily relevance, distance and prominence — are combined to help find the best results for your search.',
+          'Explore shows places in the order returned by Google Places '
+          'Text Search for the selected city and category. Results are '
+          'limited to the chosen country and nearby area, and places that '
+          'are permanently closed are excluded. Google Places API results '
+          'may differ from rankings in the Google Maps or Google Search apps.',
         ),
         actions: [
           TextButton(
@@ -1619,6 +1624,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
     return _googlePhotos.putIfAbsent(id, () async {
       final lat = place['latitude'] as num?;
       final lon = place['longitude'] as num?;
+      // Prefer the photo attached to this exact Google Place ID.
+      if (place['hasPhoto'] == true && session == _googleSession) {
+        final photo = await _googleService.photo(session, id);
+        if ((photo?['photoUrl']?.toString() ?? '').startsWith('https://')) {
+          return photo;
+        }
+      }
       if (WikimediaPhotoService.eligibleCategory(label) &&
           lat != null &&
           lon != null) {
@@ -1629,8 +1641,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         );
         if (wiki != null) return wiki;
       }
-      if (place['hasPhoto'] != true || session != _googleSession) return null;
-      return _googleService.photo(session, id);
+      return null;
     });
   }
 

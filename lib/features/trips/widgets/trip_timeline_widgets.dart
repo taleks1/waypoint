@@ -88,6 +88,11 @@ class TripTimelinePlaceCard extends StatelessWidget {
                           width: 76, height: 76,
                         ),
                       ),
+                      Positioned(
+                        right: 0, bottom: 0,
+                        child: LivePlaceCompactCredit(
+                          details: details, photoDetails: photoDetails),
+                      ),
                       if (activity.visited)
                         Positioned(
                           left: 3, bottom: 3,
@@ -149,7 +154,6 @@ class TripTimelinePlaceCard extends StatelessWidget {
                   ],
                 ),
               ),
-              LivePlaceCredits(details: details, photoDetails: photoDetails),
               if (expanded) ...[
                 const SizedBox(height: 9),
                 const Divider(height: 1, color: Color(0xFFE0E8EC)),

@@ -1,6 +1,9 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart' as gm;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
@@ -10,10 +13,13 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models/trip.dart';
 import '../models/itinerary_activity.dart';
 import '../services/itinerary_service.dart';
+import '../../../config/api_keys.dart';
 import '../services/route_service.dart';
+import '../services/google_route_service.dart';
 import '../services/trip_route_preferences.dart';
 import '../../explore/services/explore_place_service.dart';
 import 'trip_timeline_widgets.dart';
+import 'trip_route_marker.dart';
 import 'trip_expense_sheet.dart';
 
 class TripRouteMap extends StatefulWidget {
@@ -51,7 +57,137 @@ class _TripRouteMapState extends State<TripRouteMap> {
   MaterialColor _dayColor(int day) =>
       _dayColors[(day - 1) % _dayColors.length];
 
+  final MapController _osmController = MapController();
+  gm.GoogleMapController? _googleController;
+  bool _osmReady = false;
+  final _googleMarkerIcons = <String, gm.BitmapDescriptor>{};
+  final _pendingMarkerIcons = <String>{};
+
+  static String _markerKey(String label, Color color) =>
+      '$label-${color.toARGB32()}';
+
+  void _changeZoom(bool zoomIn) {
+    if (_useGoogleMap) {
+      final controller = _googleController;
+      if (controller == null) return;
+      controller.animateCamera(
+        zoomIn ? gm.CameraUpdate.zoomIn() : gm.CameraUpdate.zoomOut(),
+      ).catchError((Object error) {
+        debugPrint('Map zoom unavailable: ${error.runtimeType}');
+      });
+      return;
+    }
+    if (!_osmReady) return;
+    try {
+      final camera = _osmController.camera;
+      final next = (camera.zoom + (zoomIn ? 1 : -1))
+          .clamp(3.0, 18.0).toDouble();
+      _osmController.move(camera.center, next);
+    } catch (error) {
+      debugPrint('Map zoom unavailable: ${error.runtimeType}');
+    }
+  }
+
+  Widget _zoomControls() => Positioned(
+    top: 12, right: 12,
+    child: Material(
+      color: Colors.white,
+      elevation: 3,
+      shadowColor: Colors.black26,
+      borderRadius: BorderRadius.circular(10),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            key: const ValueKey('trip-map-zoom-in'),
+            tooltip: 'Zoom in',
+            onPressed: () => _changeZoom(true),
+            icon: const Icon(Icons.add_rounded, color: darkTeal),
+            iconSize: 18,
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(width: 38, height: 38),
+          ),
+          const SizedBox(width: 30, child: Divider(height: 1)),
+          IconButton(
+            key: const ValueKey('trip-map-zoom-out'),
+            tooltip: 'Zoom out',
+            onPressed: () => _changeZoom(false),
+            icon: const Icon(Icons.remove_rounded, color: darkTeal),
+            iconSize: 18,
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(width: 38, height: 38),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Color _stopColor(ItineraryActivity place) =>
+      _dayColor(_dayNumber(place.date)).shade700;
+
+  TripRouteStopLabel _labelForStop(
+      int index, int count, bool startsAtGps) =>
+      TripRouteMarkerLabels.forStop(
+        index: index, count: count,
+        selectedDay: _selectedDay != null,
+        startsAtGps: startsAtGps,
+      );
+
+  gm.BitmapDescriptor _googleIcon(
+      TripRouteStopLabel label, Color fallbackColor) {
+    final color = TripRouteMarkerLabels.color(label.role, fallbackColor);
+    return _googleMarkerIcons[_markerKey(label.text, color)] ??
+        gm.BitmapDescriptor.defaultMarkerWithHue(
+          HSVColor.fromColor(color).hue);
+  }
+
+  Future<void> _prepareGoogleIcons(
+      List<ItineraryActivity> places, bool startsAtGps) async {
+    final entries = <({String text, Color color})>[
+      if (startsAtGps)
+        (text: TripRouteMarkerLabels.gps.text,
+          color: TripRouteMarkerLabels.color(
+            TripRouteStopRole.gps, teal)),
+      for (var i = 0; i < places.length; i++)
+        (
+          text: _labelForStop(i, places.length, startsAtGps).text,
+          color: TripRouteMarkerLabels.color(
+            _labelForStop(i, places.length, startsAtGps).role,
+            _stopColor(places[i]),
+          ),
+        ),
+    ];
+    var changed = false;
+    for (final entry in entries) {
+      final key = _markerKey(entry.text, entry.color);
+      if (_googleMarkerIcons.containsKey(key) ||
+          !_pendingMarkerIcons.add(key)) {
+        continue;
+      }
+      try {
+        final icon = await TripRouteMarkerGraphic.googleBitmap(
+          label: entry.text, color: entry.color);
+        if (!mounted) return;
+        _googleMarkerIcons[key] = icon;
+        changed = true;
+      } catch (error) {
+        debugPrint('Custom map marker unavailable: ${error.runtimeType}');
+      } finally {
+        _pendingMarkerIcons.remove(key);
+      }
+    }
+    if (changed && mounted) setState(() {});
+  }
+
   final RouteService _routeService = RouteService();
+  final GoogleRouteService _googleRouteService = GoogleRouteService();
+  static bool get _googleMapsAvailable => ApiKeys.googleMaps &&
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  bool get _useGoogleMap => _googleMapsAvailable;
+  bool _routeFromGoogle = false;
+  String? _providerNotice;
   final Map<String, Future<CalculatedRoute>> _timelineRoutes = {};
   late final TripRoutePreferences _routePreferences;
   final _placesService = ExplorePlaceService();
@@ -60,10 +196,11 @@ class _TripRouteMapState extends State<TripRouteMap> {
 
   late final Stream<List<ItineraryActivity>> _activitiesStream;
 
-  int? _selectedDay;
+  // Open the route on Day 1; All Days remains available in the selector.
+  int? _selectedDay = 1;
   int _requestNumber = 0;
 
-  bool _optimizeByDistance = false;
+  bool _optimizeByDistance = true;
   bool _calculating = false;
   bool _findingLocation = false;
   bool _useCurrentLocation = false;
@@ -97,6 +234,8 @@ class _TripRouteMapState extends State<TripRouteMap> {
     if (widget.routePreferences == null) _routePreferences.dispose();
     _placesService.dispose();
     _routeService.dispose();
+    _googleRouteService.dispose();
+    _osmController.dispose();
     super.dispose();
   }
 
@@ -458,30 +597,41 @@ class _TripRouteMapState extends State<TripRouteMap> {
     var index = 0;
 
     while (index < scheduled.length) {
-      final day = _dayOnly(scheduled[index].date);
-      final time = _parseTime(scheduled[index].time);
-      final raw = scheduled[index].time;
-      final group = <ItineraryActivity>[];
+      final current = scheduled[index];
+      final day = _dayOnly(current.date);
 
+      // Reservations never move, even when no manual time was provided.
+      // Likewise, a manually timed stop stays in its saved position.
+      if (current.reservationId != null ||
+          _parseTime(current.time) != null) {
+        result.add(current);
+        index++;
+        continue;
+      }
+
+      // Only a continuous block of untimed, unreserved places is flexible.
+      // This keeps bookings and manual time windows in their original order.
+      final group = <ItineraryActivity>[];
       while (index < scheduled.length) {
         final candidate = scheduled[index];
-
-        final same = time != null
-            ? _parseTime(candidate.time) == time
-            : candidate.time == raw;
-
-        if (!same || _dayOnly(candidate.date) != day) break;
-
+        if (_dayOnly(candidate.date) != day ||
+            candidate.reservationId != null ||
+            _parseTime(candidate.time) != null) {
+          break;
+        }
         group.add(candidate);
         index++;
       }
 
-      final start = result.isNotEmpty
+      final start = result.isNotEmpty &&
+              _dayOnly(result.last.date) == day
           ? LatLng(result.last.latitude!, result.last.longitude!)
           : origin;
 
-      final end = index < scheduled.length
-          ? LatLng(scheduled[index].latitude!, scheduled[index].longitude!)
+      final end = index < scheduled.length &&
+              _dayOnly(scheduled[index].date) == day
+          ? LatLng(scheduled[index].latitude!,
+              scheduled[index].longitude!)
           : null;
 
       result.addAll(_bestGroup(group, start, end));
@@ -494,11 +644,15 @@ class _TripRouteMapState extends State<TripRouteMap> {
     _requestNumber++;
     _route = null;
     _routeKey = null;
+    _routeFromGoogle = false;
+    _providerNotice = null;
     _error = null;
     _calculating = false;
   }
 
-  Future<void> _showRoute(List<ItineraryActivity> activities) async {
+  Future<void> _showRoute(List<ItineraryActivity> activities, {
+    bool explicitGoogleRequest = false,
+  }) async {
     final useOrigin = _useCurrentLocation && _currentLocation != null;
 
     if (_selectedDay == null ||
@@ -509,14 +663,22 @@ class _TripRouteMapState extends State<TripRouteMap> {
       return;
     }
 
-    final request = ++_requestNumber;
     final key = _keyFor(activities);
+    // Keep the already displayed response when the same Google route is
+    // requested again. Never charge the user for a redundant button press.
+    if (explicitGoogleRequest && _routeFromGoogle &&
+        _route != null && _routeKey == key && _error == null) {
+      return;
+    }
+    final request = ++_requestNumber;
     final retry = _error != null;
 
     setState(() {
       _calculating = true;
       _route = null;
       _routeKey = null;
+      _routeFromGoogle = false;
+      _providerNotice = null;
       _error = null;
     });
 
@@ -529,13 +691,32 @@ class _TripRouteMapState extends State<TripRouteMap> {
 
       final modes = _modesFor(activities, useOrigin ? _currentLocation : null);
       if (retry) _forgetRoute(stops, modes);
-      final result = await _routeForModes(stops, modes);
+      CalculatedRoute? googleResult;
+      String? providerNotice;
+      if (explicitGoogleRequest && _useGoogleMap) {
+        if (GoogleRouteService.configured &&
+            GoogleRouteService.supports(stops, modes)) {
+          try {
+            googleResult = await _googleRouteService.calculateRoute(
+              stops: stops, mode: modes.first,
+            );
+          } catch (_) {
+            providerNotice = 'Google Routes unavailable. Using Geoapify.';
+          }
+        } else {
+          providerNotice = 'Using Geoapify for this route.';
+        }
+      }
+      if (!mounted || request != _requestNumber) return;
+      final result = googleResult ?? await _routeForModes(stops, modes);
 
       if (!mounted || request != _requestNumber) return;
 
       setState(() {
         _route = result;
         _routeKey = key;
+        _routeFromGoogle = googleResult != null;
+        _providerNotice = providerNotice;
         _calculating = false;
       });
     } catch (error) {
@@ -687,7 +868,7 @@ class _TripRouteMapState extends State<TripRouteMap> {
       contentPadding: EdgeInsets.zero,
       title: const Text('Optimize nearby places'),
       subtitle: const Text(
-        'Reorders nearby places without a time, while keeping manually timed stops in place.',
+        'Locally improves the displayed route using coordinates, without API calls. Timed stops and bookings stay fixed.',
         style: TextStyle(fontSize: 12),
       ),
       value: _optimizeByDistance,
@@ -1087,24 +1268,124 @@ class _TripRouteMapState extends State<TripRouteMap> {
     return widgets;
   }
 
-  Marker _placeMarker(ItineraryActivity activity) {
+  Marker _placeMarker(
+      ItineraryActivity activity, int index, int count, bool startsAtGps) {
     final day = _dayNumber(activity.date);
+    final label = _labelForStop(index, count, startsAtGps);
+    final color = TripRouteMarkerLabels.color(label.role, _stopColor(activity));
     return Marker(
       point: LatLng(activity.latitude!, activity.longitude!),
-      width: 28,
-      height: 35,
+      width: TripRouteMarkerLabels.width(label.text),
+      height: TripRouteMarkerGraphic.height,
       alignment: Alignment.bottomCenter,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () => _showPlaceDetails(activity),
         child: Tooltip(
-          message: 'Day $day · ${activity.title}',
-          child: CustomPaint(
-            painter: _TripPlacePinPainter(_dayColor(day)),
-            child: const SizedBox.expand(),
-          ),
+          message: _selectedDay == null
+              ? 'Day $day · Stop ${label.text} · ${activity.title}'
+              : 'Stop ${label.text} · ${activity.title}',
+          child: TripRouteMarkerGraphic(label: label.text, color: color),
         ),
       ),
+    );
+  }
+
+  gm.LatLng _googlePoint(LatLng point) =>
+      gm.LatLng(point.latitude, point.longitude);
+
+  Widget _googleMap({
+    required String mapKey,
+    required LatLng center,
+    required List<LatLng> points,
+    required List<ItineraryActivity> activities,
+    required LatLng? destination,
+    required LatLng? origin,
+    required CalculatedRoute? route,
+  }) {
+    return gm.GoogleMap(
+      key: ValueKey('google:$mapKey'),
+      initialCameraPosition: gm.CameraPosition(
+        target: _googlePoint(center), zoom: 13,
+      ),
+      myLocationButtonEnabled: false,
+      mapToolbarEnabled: false,
+      zoomControlsEnabled: false,
+      zoomGesturesEnabled: true,
+      scrollGesturesEnabled: true,
+      rotateGesturesEnabled: true,
+      // Map gestures should win over the surrounding itinerary scroll.
+      gestureRecognizers: <Factory<OneSequenceGestureRecognizer>>{
+        Factory<OneSequenceGestureRecognizer>(
+          () => EagerGestureRecognizer()),
+      },
+      compassEnabled: true,
+      markers: {
+        if (destination != null && activities.isEmpty)
+          gm.Marker(
+            markerId: const gm.MarkerId('destination'),
+            position: _googlePoint(destination),
+            icon: gm.BitmapDescriptor.defaultMarkerWithHue(
+              gm.BitmapDescriptor.hueAzure,
+            ),
+            infoWindow: gm.InfoWindow(title: trip.destination),
+          ),
+        if (origin != null)
+          gm.Marker(
+            markerId: const gm.MarkerId('current-location'),
+            position: _googlePoint(origin),
+            icon: _googleIcon(TripRouteMarkerLabels.gps, teal),
+            infoWindow: const gm.InfoWindow(title: 'Your current location'),
+          ),
+        for (var index = 0; index < activities.length; index++)
+          gm.Marker(
+            markerId: gm.MarkerId('place:${activities[index].id}'),
+            position: gm.LatLng(
+              activities[index].latitude!, activities[index].longitude!),
+            icon: _googleIcon(
+              _labelForStop(index, activities.length, origin != null),
+              _stopColor(activities[index]),
+            ),
+            infoWindow: gm.InfoWindow(
+              title: _selectedDay == null
+                  ? 'Day ${_dayNumber(activities[index].date)} · Stop ${index + 1} · ${activities[index].title}'
+                  : 'Stop ${index + 1} · ${activities[index].title}',
+            ),
+            consumeTapEvents: true,
+            onTap: () => _showPlaceDetails(activities[index]),
+          ),
+      },
+      polylines: {
+        if (route != null)
+          gm.Polyline(
+            polylineId: const gm.PolylineId('daily-route'),
+            points: route.coordinates.map(_googlePoint).toList(),
+            color: teal, width: 5,
+          ),
+      },
+      onMapCreated: (controller) async {
+        _googleController = controller;
+        _prepareGoogleIcons(activities, origin != null);
+        if (points.length < 2 || points.every((p) => p == points.first)) {
+          return;
+        }
+        final minLat = points.map((p) => p.latitude).reduce(math.min);
+        final maxLat = points.map((p) => p.latitude).reduce(math.max);
+        final minLng = points.map((p) => p.longitude).reduce(math.min);
+        final maxLng = points.map((p) => p.longitude).reduce(math.max);
+        final crossesDateline = maxLng - minLng > 180;
+        try {
+          await controller.moveCamera(gm.CameraUpdate.newLatLngBounds(
+            gm.LatLngBounds(
+              southwest: gm.LatLng(minLat, crossesDateline ? maxLng : minLng),
+              northeast: gm.LatLng(maxLat, crossesDateline ? minLng : maxLng),
+            ),
+            45,
+          ));
+        } catch (_) {
+          // The initial camera remains usable if layout or the map is not ready.
+        }
+      },
     );
   }
 
@@ -1193,14 +1474,13 @@ class _TripRouteMapState extends State<TripRouteMap> {
               );
             }
 
-            final visibleRoute = _routeKey == _keyFor(activities)
-                ? _route
-                : null;
+            final visibleRoute = _routeKey == _keyFor(activities) &&
+                (!_routeFromGoogle || _useGoogleMap) ? _route : null;
 
             final fromHere = origin != null;
 
             final markers = <Marker>[
-              if (destination != null)
+              if (destination != null && activities.isEmpty)
                 Marker(
                   point: destination,
                   width: 44,
@@ -1209,30 +1489,24 @@ class _TripRouteMapState extends State<TripRouteMap> {
                   child: Tooltip(
                     message: trip.destination,
                     child: const Icon(
-                      Icons.location_on,
-                      color: Colors.blueAccent,
-                      size: 44,
-                    ),
+                      Icons.location_on, color: Colors.blueAccent, size: 44),
                   ),
                 ),
-
               if (origin != null)
                 Marker(
                   point: origin,
-                  width: 48,
-                  height: 48,
-                  alignment: Alignment.center,
+                  width: TripRouteMarkerLabels.width('START'),
+                  height: TripRouteMarkerGraphic.height,
+                  alignment: Alignment.bottomCenter,
                   child: const Tooltip(
-                    message: 'You are here',
-                    child: Icon(
-                      Icons.my_location,
-                      size: 37,
-                      color: Colors.deepOrange,
-                    ),
+                    message: 'Your current location',
+                    child: TripRouteMarkerGraphic(
+                      label: 'START', color: Color(0xFF18845D)),
                   ),
                 ),
-
-              for (final activity in activities) _placeMarker(activity),
+              for (var index = 0; index < activities.length; index++)
+                _placeMarker(
+                  activities[index], index, activities.length, origin != null),
             ];
 
             final visiblePoints = <LatLng>[
@@ -1258,11 +1532,11 @@ class _TripRouteMapState extends State<TripRouteMap> {
                   )
                 : null;
 
+            // Do not remount the map when route calculations finish: that
+            // previously reset user-controlled pinch and button zoom.
             final mapKey =
-                '${_selectedDay ?? 'all'}:'
-                '${activities.map((a) => '${a.id}:${a.latitude}:${a.longitude}').join('|')}:'
-                '${visibleRoute?.distanceMeters ?? 0}:'
-                '${_keyFor(activities)}:$origin';
+                '${trip.id}:${_selectedDay ?? 'all'}:'
+                '${activities.map((a) => '${a.id}:${a.latitude}:${a.longitude}').join('|')}:$origin';
 
             final canRoute =
                 _selectedDay != null &&
@@ -1279,47 +1553,67 @@ class _TripRouteMapState extends State<TripRouteMap> {
                   child: SizedBox(
                     width: double.infinity,
                     height: 340,
-                    child: FlutterMap(
-                      key: ValueKey(mapKey),
-                      options: MapOptions(
-                        initialCenter: center,
-                        initialZoom: 13,
-                        initialCameraFit: cameraFit,
-                        minZoom: 3,
-                        maxZoom: 18,
-                      ),
+                    child: Stack(
                       children: [
-                        TileLayer(
-                          urlTemplate:
-                              'https://tile.openstreetmap.org/'
-                              '{z}/{x}/{y}.png',
-                          userAgentPackageName: 'com.example.waypoint',
+                        Positioned.fill(
+                          child: _useGoogleMap
+                              ? _googleMap(
+                                  mapKey: mapKey,
+                                  center: center,
+                                  points: visiblePoints,
+                                  activities: activities,
+                                  destination: destination,
+                                  origin: origin,
+                                  route: visibleRoute,
+                                )
+                              : FlutterMap(
+                                  key: ValueKey(mapKey),
+                                  mapController: _osmController,
+                                  options: MapOptions(
+                                    onMapReady: () => _osmReady = true,
+                                    initialCenter: center,
+                                    initialZoom: 13,
+                                    initialCameraFit: cameraFit,
+                                    minZoom: 3,
+                                    maxZoom: 18,
+                                    interactionOptions: const InteractionOptions(
+                                      flags: InteractiveFlag.all,
+                                    ),
+                                  ),
+                                  children: [
+                                    TileLayer(
+                                      urlTemplate:
+                                          'https://tile.openstreetmap.org/'
+                                          '{z}/{x}/{y}.png',
+                                      userAgentPackageName:
+                                          'com.example.waypoint',
+                                    ),
+                                    if (visibleRoute != null)
+                                      PolylineLayer(
+                                        polylines: [
+                                          Polyline(
+                                            points: visibleRoute.coordinates,
+                                            color: teal,
+                                            strokeWidth: 5,
+                                          ),
+                                        ],
+                                      ),
+                                    MarkerLayer(markers: markers),
+                                    SimpleAttributionWidget(
+                                      source: const Text(
+                                        'OpenStreetMap contributors',
+                                        style: TextStyle(fontSize: 10),
+                                      ),
+                                      onTap: () => launchUrl(
+                                        Uri.parse(
+                                          'https://www.openstreetmap.org/copyright',
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                         ),
-
-                        if (visibleRoute != null)
-                          PolylineLayer(
-                            polylines: [
-                              Polyline(
-                                points: visibleRoute.coordinates,
-                                color: teal,
-                                strokeWidth: 5,
-                              ),
-                            ],
-                          ),
-
-                        MarkerLayer(markers: markers),
-
-                        SimpleAttributionWidget(
-                          source: const Text(
-                            'OpenStreetMap contributors',
-                            style: TextStyle(fontSize: 10),
-                          ),
-                          onTap: () => launchUrl(
-                            Uri.parse(
-                              'https://www.openstreetmap.org/copyright',
-                            ),
-                          ),
-                        ),
+                        _zoomControls(),
                       ],
                     ),
                   ),
@@ -1344,7 +1638,9 @@ class _TripRouteMapState extends State<TripRouteMap> {
                     width: double.infinity,
                     child: FilledButton.icon(
                       style: FilledButton.styleFrom(backgroundColor: teal),
-                      onPressed: canRoute ? () => _showRoute(activities) : null,
+                      onPressed: canRoute
+                           ? () => _showRoute(activities, explicitGoogleRequest: true)
+                           : null,
                       icon: _calculating
                           ? const SizedBox(
                               height: 17,
@@ -1378,6 +1674,11 @@ class _TripRouteMapState extends State<TripRouteMap> {
                         style: const TextStyle(color: Colors.redAccent),
                       ),
                     ),
+                  if (_providerNotice != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(_providerNotice!, style: const TextStyle(fontSize: 12)),
+                    ),
                   if (visibleRoute != null)
                     Container(
                       margin: const EdgeInsets.only(top: 12),
@@ -1401,6 +1702,23 @@ class _TripRouteMapState extends State<TripRouteMap> {
                             ),
                           ),
                         ],
+                      ),
+                    ),
+                  if (visibleRoute != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(
+                        _routeFromGoogle ? 'Route data: Google Maps' : 'Route data: Geoapify',
+                        style: const TextStyle(fontSize: 11, color: Colors.black54),
+                      ),
+                    ),
+                  if (visibleRoute != null && _routeFromGoogle &&
+                      _modesFor(activities, origin).contains(RouteTransportMode.walking))
+                    const Padding(
+                      padding: EdgeInsets.only(top: 6),
+                      child: Text(
+                        'Walking routes are in beta. Use caution; sidewalks or pedestrian paths may be missing.',
+                        style: TextStyle(fontSize: 12, color: Colors.black54),
                       ),
                     ),
                   if (_modesFor(
@@ -1460,38 +1778,3 @@ class _TripRouteMapState extends State<TripRouteMap> {
 }
 
 /// A classic map pin with a contrasting outline and a bottom tip.
-class _TripPlacePinPainter extends CustomPainter {
-  const _TripPlacePinPainter(this.color);
-
-  final MaterialColor color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.save();
-    canvas.scale(size.width / 38, size.height / 48);
-    const center = Offset(19, 18);
-    final pin = Path()
-      ..moveTo(center.dx, 46)
-      ..cubicTo(15, 39, 2, 27, 2, 18)
-      ..cubicTo(2, 8, 9, 2, center.dx, 2)
-      ..cubicTo(29, 2, 36, 8, 36, 18)
-      ..cubicTo(36, 27, 23, 39, center.dx, 46)
-      ..close();
-    canvas.drawShadow(pin, Colors.black26, 2, false);
-    canvas.drawPath(pin, Paint()..color = color.shade100);
-    canvas.drawPath(
-      pin,
-      Paint()
-        ..color = color.shade600
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.8
-        ..strokeJoin = StrokeJoin.round,
-    );
-    canvas.drawCircle(center, 6, Paint()..color = color.shade600);
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant _TripPlacePinPainter oldDelegate) =>
-      oldDelegate.color != color;
-}

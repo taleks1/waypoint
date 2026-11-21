@@ -29,6 +29,54 @@ void main() {
     expect(destination?.country, 'Italy');
   });
 
+  testWidgets('known city cover uses bundled asset without requesting Google photos',
+      (tester) async {
+    const rome = Destination(city: 'Rome', country: 'Italy',
+      countryCode: 'IT', latitude: 41.9028, longitude: 12.4964);
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(body:
+      SizedBox(width: 250, height: 150,
+        child: DestinationCover(destination: rome)))));
+    expect(find.byType(Image), findsOneWidget);
+    final image = tester.widget<Image>(find.byType(Image));
+    expect((image.image as AssetImage).assetName,
+      'assets/city_covers/rome.jpg');
+    expect(tester.takeException(), isNull);
+  });
+
+  test('legacy city with a bundled cover works without coordinates', () {
+    final legacy = Trip(
+      id: 'legacy-rome', userId: 'owner', destination: 'Rome, Italy',
+      startDate: DateTime(2027, 1, 1), endDate: DateTime(2027, 1, 2),
+      travelers: 1, interests: const [],
+    );
+    final cover = tripCoverDestination(legacy);
+    expect(cover?.city, 'Rome');
+    expect(cover?.country, 'Italy');
+  });
+
+  testWidgets('all six static city covers never require live photo credits',
+      (tester) async {
+    const covers = [
+      ('Rome', 'Italy', 'rome.jpg'),
+      ('Venice', 'Italy', 'venice.jpg'),
+      ('Florence', 'Italy', 'florence.jpg'),
+      ('Paris', 'France', 'paris.jpg'),
+      ('Barcelona', 'Spain', 'barcelona.jpg'),
+      ('New York', 'United States', 'new_york.jpg'),
+    ];
+    for (final (city, country, file) in covers) {
+      final destination = Destination(city: city, country: country,
+        latitude: 0, longitude: 0);
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body:
+        SizedBox(width: 250, height: 150,
+          child: DestinationCover(destination: destination)))));
+      final image = tester.widget<Image>(find.byType(Image));
+      expect((image.image as AssetImage).assetName,
+        'assets/city_covers/$file');
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets('missing destination displays a neutral placeholder, not a bundled image',
       (tester) async {
     await tester.pumpWidget(const MaterialApp(home: Scaffold(body:

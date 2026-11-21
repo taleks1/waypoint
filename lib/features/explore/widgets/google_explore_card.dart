@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../saved/widgets/saved_heart_style.dart';
 import 'google_place_details_sheet.dart';
+import '../services/wikimedia_photo_service.dart';
 import 'live_place_preview.dart';
 
 /// Live Google results only. The add callback must save independent data.
@@ -75,17 +76,29 @@ class _GoogleExploreCardState extends State<GoogleExploreCard> {
           builder: (context, snapshot) {
             final data = snapshot.data;
             final url = data?['photoUrl']?.toString() ?? '';
-            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              InkWell(onTap: _details, child: SizedBox(
-                height: widget.compact ? 135 : 182, width: double.infinity,
-                child: url.startsWith('https://')
-                    ? Image.network(url, fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => _placeholder(false))
-                    : _placeholder(snapshot.connectionState == ConnectionState.waiting),
-              )),
-              GoogleCreditStrip(data: {...p, ...?data},
-                includeGoogle: false),
-            ]);
+            return SizedBox(
+              height: widget.compact ? 135 : 182,
+              width: double.infinity,
+              child: Stack(fit: StackFit.expand, children: [
+                InkWell(
+                  onTap: _details,
+                  child: url.startsWith('https://')
+                      ? Image.network(url,
+                          headers: WikimediaPhotoService.imageHeaders(url),
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => _placeholder(false))
+                      : _placeholder(snapshot.connectionState == ConnectionState.waiting),
+                ),
+                // Required photo attributions sit on the photo rather than
+                // adding a separate full-width footer beneath every card.
+                if (url.startsWith('https://'))
+                  Align(
+                    alignment: Alignment.bottomRight,
+                    child: GoogleCreditStrip(data: {...p, ...?data},
+                      includeGoogle: false, overlay: true),
+                  ),
+              ]),
+            );
           },
         ),
         Padding(padding: EdgeInsets.all(widget.compact ? 11 : 15), child: Column(
