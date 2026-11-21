@@ -17,7 +17,7 @@ class TripRouteMarkerLabels {
   const TripRouteMarkerLabels._();
 
   // GPS is a separate origin pin; places are always numbered 1, 2, 3...
-  static const gps = TripRouteStopLabel('GPS', TripRouteStopRole.gps);
+  static const gps = TripRouteStopLabel('ME', TripRouteStopRole.gps);
 
   static TripRouteStopLabel forStop({
     required int index,
