@@ -17,8 +17,8 @@ void main() {
       TripRouteStopRole.finish);
   });
 
-  test('GPS origin is separate; place numbering still starts at one', () {
-    expect(TripRouteMarkerLabels.gps.text, 'GPS');
+  test('ME origin is separate; place numbering still starts at one', () {
+    expect(TripRouteMarkerLabels.gps.text, 'ME');
     expect(TripRouteMarkerLabels.forStop(
       index: 0, count: 3, selectedDay: true, startsAtGps: true).text,
       '1');
@@ -47,9 +47,9 @@ void main() {
     expect(TripRouteMarkerGraphic.height, 42);
   });
 
-  testWidgets('numbered and GPS map pins paint without exception',
+  testWidgets('numbered and ME map pins paint without exception',
       (tester) async {
-    for (final label in ['1', '12', 'GPS']) {
+    for (final label in ['1', '12', 'ME']) {
       await tester.pumpWidget(MaterialApp(home: Scaffold(
         body: Center(child: TripRouteMarkerGraphic(
           label: label, color: Colors.teal)),
