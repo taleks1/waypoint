@@ -81,7 +81,7 @@ class _TripRouteMapState extends State<TripRouteMap> {
     try {
       final camera = _osmController.camera;
       final next = (camera.zoom + (zoomIn ? 1 : -1))
-          .clamp(3.0, 19.0).toDouble();
+          .clamp(3.0, 18.0).toDouble();
       _osmController.move(camera.center, next);
     } catch (error) {
       debugPrint('Map zoom unavailable: ${error.runtimeType}');
@@ -189,7 +189,8 @@ class _TripRouteMapState extends State<TripRouteMap> {
 
   late final Stream<List<ItineraryActivity>> _activitiesStream;
 
-  int? _selectedDay;
+  // Open the route on Day 1; All Days remains available in the selector.
+  int? _selectedDay = 1;
   int _requestNumber = 0;
 
   bool _optimizeByDistance = true;
@@ -1481,7 +1482,7 @@ class _TripRouteMapState extends State<TripRouteMap> {
             final fromHere = origin != null;
 
             final markers = <Marker>[
-              if (destination != null)
+              if (destination != null && activities.isEmpty)
                 Marker(
                   point: destination,
                   width: 44,
@@ -1490,30 +1491,24 @@ class _TripRouteMapState extends State<TripRouteMap> {
                   child: Tooltip(
                     message: trip.destination,
                     child: const Icon(
-                      Icons.location_on,
-                      color: Colors.blueAccent,
-                      size: 44,
-                    ),
+                      Icons.location_on, color: Colors.blueAccent, size: 44),
                   ),
                 ),
-
               if (origin != null)
                 Marker(
                   point: origin,
-                  width: 48,
-                  height: 48,
-                  alignment: Alignment.center,
+                  width: TripRouteMarkerLabels.width('START'),
+                  height: TripRouteMarkerGraphic.height,
+                  alignment: Alignment.bottomCenter,
                   child: const Tooltip(
-                    message: 'You are here',
-                    child: Icon(
-                      Icons.my_location,
-                      size: 37,
-                      color: Colors.deepOrange,
-                    ),
+                    message: 'START · Your current location',
+                    child: TripRouteMarkerGraphic(
+                      label: 'START', color: Color(0xFF18845D)),
                   ),
                 ),
-
-              for (final activity in activities) _placeMarker(activity),
+              for (var index = 0; index < activities.length; index++)
+                _placeMarker(
+                  activities[index], index, activities.length, origin != null),
             ];
 
             final visiblePoints = <LatLng>[
@@ -1539,11 +1534,11 @@ class _TripRouteMapState extends State<TripRouteMap> {
                   )
                 : null;
 
+            // Do not remount the map when route calculations finish: that
+            // previously reset user-controlled pinch and button zoom.
             final mapKey =
-                '${_selectedDay ?? 'all'}:'
-                '${activities.map((a) => '${a.id}:${a.latitude}:${a.longitude}').join('|')}:'
-                '${visibleRoute?.distanceMeters ?? 0}:'
-                '${_keyFor(activities)}:$origin';
+                '${trip.id}:${_selectedDay ?? 'all'}:'
+                '${activities.map((a) => '${a.id}:${a.latitude}:${a.longitude}').join('|')}:$origin';
 
             final canRoute =
                 _selectedDay != null &&
@@ -1560,58 +1555,100 @@ class _TripRouteMapState extends State<TripRouteMap> {
                   child: SizedBox(
                     width: double.infinity,
                     height: 340,
-                    child: _useGoogleMap
-                        ? _googleMap(
-                            mapKey: mapKey, center: center,
-                            points: visiblePoints, activities: activities,
-                            destination: destination, origin: origin,
-                            route: visibleRoute,
-                          )
-                        : FlutterMap(
-                      key: ValueKey(mapKey),
-                      options: MapOptions(
-                        initialCenter: center,
-                        initialZoom: 13,
-                        initialCameraFit: cameraFit,
-                        minZoom: 3,
-                        maxZoom: 18,
-                      ),
+                    child: Stack(
                       children: [
-                        TileLayer(
-                          urlTemplate:
-                              'https://tile.openstreetmap.org/'
-                              '{z}/{x}/{y}.png',
-                          userAgentPackageName: 'com.example.waypoint',
+                        Positioned.fill(
+                          child: _useGoogleMap
+                              ? _googleMap(
+                                  mapKey: mapKey,
+                                  center: center,
+                                  points: visiblePoints,
+                                  activities: activities,
+                                  destination: destination,
+                                  origin: origin,
+                                  route: visibleRoute,
+                                )
+                              : FlutterMap(
+                                  key: ValueKey(mapKey),
+                                  mapController: _osmController,
+                                  options: MapOptions(
+                                    onMapReady: () => _osmReady = true,
+                                    initialCenter: center,
+                                    initialZoom: 13,
+                                    initialCameraFit: cameraFit,
+                                    minZoom: 3,
+                                    maxZoom: 18,
+                                    interactionOptions: const InteractionOptions(
+                                      flags: InteractiveFlag.all,
+                                    ),
+                                  ),
+                                  children: [
+                                    TileLayer(
+                                      urlTemplate:
+                                          'https://tile.openstreetmap.org/'
+                                          '{z}/{x}/{y}.png',
+                                      userAgentPackageName:
+                                          'com.example.waypoint',
+                                    ),
+                                    if (visibleRoute != null)
+                                      PolylineLayer(
+                                        polylines: [
+                                          Polyline(
+                                            points: visibleRoute.coordinates,
+                                            color: teal,
+                                            strokeWidth: 5,
+                                          ),
+                                        ],
+                                      ),
+                                    MarkerLayer(markers: markers),
+                                    SimpleAttributionWidget(
+                                      source: const Text(
+                                        'OpenStreetMap contributors',
+                                        style: TextStyle(fontSize: 10),
+                                      ),
+                                      onTap: () => launchUrl(
+                                        Uri.parse(
+                                          'https://www.openstreetmap.org/copyright',
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                         ),
-
-                        if (visibleRoute != null)
-                          PolylineLayer(
-                            polylines: [
-                              Polyline(
-                                points: visibleRoute.coordinates,
-                                color: teal,
-                                strokeWidth: 5,
-                              ),
-                            ],
+                        _zoomControls(),
+                      ],
+                    ),
+                  ),
+                ),
+                if (_selectedDay != null && activities.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 9),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'START · ${origin != null ? 'Your GPS location' : activities.first.title}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Color(0xFF18845D),
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12,
                           ),
-
-                        MarkerLayer(markers: markers),
-
-                        SimpleAttributionWidget(
-                          source: const Text(
-                            'OpenStreetMap contributors',
-                            style: TextStyle(fontSize: 10),
-                          ),
-                          onTap: () => launchUrl(
-                            Uri.parse(
-                              'https://www.openstreetmap.org/copyright',
-                            ),
+                        ),
+                        Text(
+                          'FINISH · ${activities.last.title}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: darkTeal,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12,
                           ),
                         ),
                       ],
                     ),
                   ),
-                ),
 
                 const SizedBox(height: 16),
                 if (_selectedDay != null) ...[
