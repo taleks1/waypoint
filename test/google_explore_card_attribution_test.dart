@@ -37,9 +37,7 @@ void main() {
       final creditTop = tester.getTopLeft(find.text('Google Maps')).dy;
       final titleTop = tester.getTopLeft(find.text('Example Attraction')).dy;
       expect(creditTop, lessThan(titleTop));
-      if (!compact) {
-        expect(find.text('View details'), findsOneWidget);
-      }
+      expect(find.text('View details'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
