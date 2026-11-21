@@ -95,7 +95,7 @@ class _GoogleExploreCardState extends State<GoogleExploreCard> {
                   Align(
                     alignment: Alignment.bottomRight,
                     child: GoogleCreditStrip(data: {...p, ...?data},
-                      includeGoogle: false),
+                      includeGoogle: false, overlay: true),
                   ),
               ]),
             );

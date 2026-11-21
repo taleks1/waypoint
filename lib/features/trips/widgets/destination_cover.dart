@@ -95,7 +95,9 @@ class _DestinationCoverState extends State<DestinationCover> {
             Image.asset(fixed.assetPath!, fit: BoxFit.cover,
               errorBuilder: (_, _, _) => _placeholder())
           else if (fixed.imageUrl != null)
-            Image.network(fixed.imageUrl!, fit: BoxFit.cover,
+            Image.network(fixed.imageUrl!,
+              headers: const {'User-Agent': 'Waypoint/1.0 (https://github.com/taleks1/waypoint)'},
+              fit: BoxFit.cover,
               errorBuilder: (_, _, _) => _placeholder())
           else
             _placeholder(),
@@ -129,7 +131,8 @@ class _DestinationCoverState extends State<DestinationCover> {
               Align(
                 alignment: Alignment.bottomRight,
                 child: GoogleCreditStrip(data: data,
-                  includeGoogle: data['photoSource'] != 'wikimedia'),
+                  includeGoogle: data['photoSource'] != 'wikimedia',
+                  overlay: true),
               ),
           ],
         );

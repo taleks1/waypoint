@@ -185,9 +185,9 @@ class LivePlaceRating extends StatelessWidget {
 class GoogleCreditStrip extends StatelessWidget {
   const GoogleCreditStrip({super.key, required this.data,
     this.includeGoogle = true, this.includePhoto = true,
-    this.includePlaceCredits = true});
+    this.includePlaceCredits = true, this.overlay = false});
   final Map<String, dynamic> data;
-  final bool includeGoogle, includePhoto, includePlaceCredits;
+  final bool includeGoogle, includePhoto, includePlaceCredits, overlay;
 
   static const style = TextStyle(fontSize: 12, color: Color(0xFF5E5E5E),
     fontWeight: FontWeight.w400, fontStyle: FontStyle.normal,
@@ -258,10 +258,15 @@ class GoogleCreditStrip extends StatelessWidget {
         ? entries(data, includeGoogle: false, includePlaceCredits: false)
         : <({String name, String url})>[];
     if (credits.isEmpty && photoCredits.isEmpty) return const SizedBox.shrink();
-    return ColoredBox(
-      color: const Color(0xFFF8FAFB),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: overlay ? const Color(0xC0000000) : const Color(0xFFF8FAFB),
+        borderRadius: overlay ? BorderRadius.circular(8) : null,
+      ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        padding: overlay
+          ? const EdgeInsets.symmetric(horizontal: 6, vertical: 3)
+          : const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         child: Wrap(spacing: 7, runSpacing: 3, children: [
           if (photoCredits.isNotEmpty)
             InkWell(
@@ -310,7 +315,9 @@ class GoogleCreditStrip extends StatelessWidget {
                   ? () => _open(credit.url) : null,
               child: Text(credit.name,
                 softWrap: credit.name != 'Google Maps',
-                style: style.copyWith(
+                style: (overlay
+                  ? style.copyWith(fontSize: 10, color: Colors.white)
+                  : style).copyWith(
                   decoration: credit.name != 'Google Maps' &&
                     credit.url.startsWith('https://')
                     ? TextDecoration.underline : TextDecoration.none)),

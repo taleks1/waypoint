@@ -100,7 +100,7 @@ class _GooglePlaceDetailsState extends State<_GooglePlaceDetails> {
                       errorBuilder: (_, _, _) => const SizedBox.shrink()),
                     Align(
                       alignment: Alignment.bottomRight,
-                      child: GoogleCreditStrip(data: data),
+                      child: GoogleCreditStrip(data: data, overlay: true),
                     ),
                   ]),
                 ),
