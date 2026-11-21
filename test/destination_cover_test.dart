@@ -54,7 +54,7 @@ void main() {
     expect(cover?.country, 'Italy');
   });
 
-  testWidgets('all six static city covers never require live photo credits',
+  testWidgets('all bundled cities use local images without requesting live photos',
       (tester) async {
     const covers = [
       ('Rome', 'Italy', 'rome.jpg'),
@@ -63,6 +63,11 @@ void main() {
       ('Paris', 'France', 'paris.jpg'),
       ('Barcelona', 'Spain', 'barcelona.jpg'),
       ('New York', 'United States', 'new_york.jpg'),
+      ('Santorini', 'Greece', '1.jpg'),
+      ('Tokyo', 'Japan', '66.jpg'),
+      ('London', 'United Kingdom', '8.jpg'),
+      ('Amsterdam', 'Netherlands', '7.jpg'),
+      ('Dubai', 'United Arab Emirates', '9.jpg'),
     ];
     for (final (city, country, file) in covers) {
       final destination = Destination(city: city, country: country,
@@ -71,8 +76,9 @@ void main() {
         SizedBox(width: 250, height: 150,
           child: DestinationCover(destination: destination)))));
       final image = tester.widget<Image>(find.byType(Image));
-      expect((image.image as AssetImage).assetName,
-        'assets/city_covers/$file');
+      final directory = ['1.jpg', '66.jpg', '8.jpg', '7.jpg', '9.jpg']
+          .contains(file) ? 'assets/images' : 'assets/city_covers';
+      expect((image.image as AssetImage).assetName, '$directory/$file');
       expect(tester.takeException(), isNull);
     }
   });
