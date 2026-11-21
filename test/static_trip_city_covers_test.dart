@@ -2,23 +2,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:waypoint/features/trips/widgets/static_trip_city_covers.dart';
 
 void main() {
-  test('six requested trip cities use stable covers', () {
-    expect(staticTripCityCover('Rome', 'Italy')?.assetPath,
-      'assets/city_covers/rome.jpg');
-    expect(staticTripCityCover('Paris', 'France')?.assetPath,
-      'assets/city_covers/paris.jpg');
-    expect(staticTripCityCover('Barcelona', 'Spain')?.assetPath,
-      'assets/city_covers/barcelona.jpg');
-    expect(staticTripCityCover('New York City', 'United States')?.assetPath,
-      'assets/city_covers/new_york.jpg');
-    expect(staticTripCityCover('Firenze', 'Italy')?.imageUrl,
-      contains('Florence%2C_Italy'));
-    expect(staticTripCityCover('Firenze', 'Italy')?.assetPath,
-      'assets/city_covers/florence.jpg');
-    expect(staticTripCityCover('Venezia', 'Italia')?.imageUrl,
-      contains('Grand_Canal'));
-    expect(staticTripCityCover('Venezia', 'Italia')?.assetPath,
-      'assets/city_covers/venice.jpg');
+  test('all six requested trip cities use bundled, named photos', () {
+    final expected = <(String, String, String)>[
+      ('Rome', 'Italy', 'rome.jpg'),
+      ('Venice', 'Italy', 'venice.jpg'),
+      ('Firenze', 'Italia', 'florence.jpg'),
+      ('Paris', 'France', 'paris.jpg'),
+      ('Barcelona', 'Spain', 'barcelona.jpg'),
+      ('New York City', 'United States', 'new_york.jpg'),
+    ];
+    for (final (city, country, file) in expected) {
+      expect(staticTripCityCover(city, country)?.assetPath,
+        'assets/city_covers/$file');
+    }
   });
 
   test('other destinations and similarly named cities remain dynamic', () {

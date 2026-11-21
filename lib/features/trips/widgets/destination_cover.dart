@@ -72,18 +72,6 @@ class _DestinationCoverState extends State<DestinationCover> {
     }
   }
 
-  Widget _fixedNetworkFallback(String? url) =>
-      url == null
-          ? _placeholder()
-          : Image.network(
-              url,
-              headers: const {
-                'User-Agent': 'Waypoint/1.0 (https://github.com/taleks1/waypoint)',
-              },
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => _placeholder(),
-            );
-
   Widget _placeholder() => const DecoratedBox(
     decoration: BoxDecoration(
       gradient: LinearGradient(
@@ -103,11 +91,11 @@ class _DestinationCoverState extends State<DestinationCover> {
       return Stack(
         fit: StackFit.expand,
         children: [
-          if (fixed.assetPath != null)
-            Image.asset(fixed.assetPath!, fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => _fixedNetworkFallback(fixed.imageUrl))
-          else
-            _fixedNetworkFallback(fixed.imageUrl),
+          Image.asset(
+            fixed.assetPath,
+            fit: BoxFit.cover,
+            errorBuilder: (_, _, _) => _placeholder(),
+          ),
           if (widget.foreground != null) widget.foreground!,
         ],
       );

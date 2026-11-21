@@ -76,7 +76,7 @@ flutter:
 
   assets:
     - assets/images/
-    - assets/
+    - assets/city_covers/
     - assets/data/airports.json
     - assets/data/airports-README.md
     - assets/data/airports-LICENSE.md
