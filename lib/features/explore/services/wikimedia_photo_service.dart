@@ -222,7 +222,8 @@ class WikimediaPhotoService {
         ? field('Attribution') : field('Artist'));
     final url = (info['thumburl'] ?? info['url'])?.toString() ?? '';
     final source = info['descriptionurl']?.toString() ?? '';
-    if (author.isEmpty || author.length > 180 || author.contains(RegExp(r'&[#a-zA-Z0-9]+;')) ||
+    if ((author.isEmpty && !attributionFree) || author.length > 180 ||
+        author.contains(RegExp(r'&[#a-zA-Z0-9]+;')) ||
         !_host(url, 'upload.wikimedia.org') ||
         !_host(source, 'commons.wikimedia.org') ||
         !_rasterFile.hasMatch(filename) ||
@@ -237,7 +238,7 @@ class WikimediaPhotoService {
         'links': [
           {'name': 'Wikimedia Commons', 'url': source},
           {'name': filename, 'url': source},
-          {'name': author, 'url': source},
+          if (author.isNotEmpty) {'name': author, 'url': source},
           {'name': license, 'url': licenseUrl},
         ],
         'text': 'Displayed with crop',
