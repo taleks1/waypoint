@@ -31,13 +31,13 @@ StaticTripCityCover? staticTripCityCover(String city, String country) {
       inCountry(const ['italy', 'italia', 'италија', 'it'])) {
     return const StaticTripCityCover.network(
       'https://commons.wikimedia.org/wiki/Special:FilePath/'
-      'Grand_Canal%2C_Venice%2C_Italy_%28Unsplash%29.jpg?width=1280');
+      'Cruising_the_Grand_Canal%2C_Venice_%2828310053295%29.jpg?width=1280');
   }
   if (const {'florence', 'firenze', 'фиренца'}.contains(name) &&
       inCountry(const ['italy', 'italia', 'италија', 'it'])) {
     return const StaticTripCityCover.network(
       'https://commons.wikimedia.org/wiki/Special:FilePath/'
-      'Florence%2C_Italy_%28Unsplash%29.jpg?width=1280');
+      'Florence%2C_Italy_%28Unsplash_pRU-VnBVJMQ%29.jpg?width=1280');
   }
   if (const {'paris', 'париз'}.contains(name) &&
       inCountry(const ['france', 'франција', 'fr'])) {

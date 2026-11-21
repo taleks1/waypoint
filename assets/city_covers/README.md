@@ -22,10 +22,10 @@ not bundled offline assets yet. To replace either one, put your own
 The directory is already registered in `pubspec.yaml`.
 
 Source details for the two CC0 examples, not presented in the card:
-- Venice, Joshua Newton, *Grand Canal, Venice, Italy (Unsplash)*,
-  https://commons.wikimedia.org/wiki/File:Grand_Canal,_Venice,_Italy_(Unsplash).jpg
-- Florence, Tolga Kilinc, *Florence, Italy (Unsplash)*,
-  https://commons.wikimedia.org/wiki/File:Florence,_Italy_(Unsplash).jpg
+- Venice, *Cruising the Grand Canal, Venice (28310053295)*,
+  https://commons.wikimedia.org/wiki/File:Cruising_the_Grand_Canal,_Venice_(28310053295).jpg
+- Florence, Jonathan Körner, *Florence, Italy (Unsplash pRU-VnBVJMQ)*,
+  https://commons.wikimedia.org/wiki/File:Florence,_Italy_(Unsplash_pRU-VnBVJMQ).jpg
 
 The original four preexisting bundled photographs came from developer-provided
 assets; licenses have **not** been verified. Check them before distribution.
