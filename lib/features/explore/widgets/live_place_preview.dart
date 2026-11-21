@@ -260,14 +260,15 @@ class GoogleCreditStrip extends StatelessWidget {
     if (credits.isEmpty && photoCredits.isEmpty) return const SizedBox.shrink();
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: overlay ? const Color(0xC0000000) : const Color(0xFFF8FAFB),
-        borderRadius: overlay ? BorderRadius.circular(8) : null,
+        color: overlay ? Colors.transparent : const Color(0xFFF8FAFB),
+        borderRadius: overlay ? BorderRadius.zero : null,
       ),
       child: Padding(
         padding: overlay
-          ? const EdgeInsets.symmetric(horizontal: 6, vertical: 3)
+          ? const EdgeInsets.symmetric(horizontal: 3, vertical: 2)
           : const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        child: Wrap(spacing: 7, runSpacing: 3, children: [
+        child: Wrap(spacing: overlay ? 4 : 7,
+          runSpacing: overlay ? 1 : 3, children: [
           if (photoCredits.isNotEmpty)
             InkWell(
               onTap: () => showDialog<void>(
@@ -304,7 +305,7 @@ class GoogleCreditStrip extends StatelessWidget {
                 message: 'Photo credits',
                 child: Padding(
                   padding: EdgeInsets.all(2),
-                  child: Icon(Icons.info_outline, size: 17,
+                  child: Icon(Icons.info_outline, size: 13,
                     color: Color(0xFF5E5E5E)),
                 ),
               ),
@@ -316,7 +317,9 @@ class GoogleCreditStrip extends StatelessWidget {
               child: Text(credit.name,
                 softWrap: credit.name != 'Google Maps',
                 style: (overlay
-                  ? style.copyWith(fontSize: 10, color: Colors.white)
+                  ? style.copyWith(fontSize: 9.5, color: Colors.white,
+                       shadows: const [Shadow(color: Colors.black87,
+                         blurRadius: 3, offset: Offset(0, 1))])
                   : style).copyWith(
                   decoration: credit.name != 'Google Maps' &&
                     credit.url.startsWith('https://')
@@ -352,10 +355,10 @@ class LivePlaceCompactCredit extends StatelessWidget {
           data, includeGoogle: base != null);
         if (fullCredits.isEmpty) return const SizedBox.shrink();
         return Material(
-          color: const Color(0xCC16425B),
-          borderRadius: BorderRadius.circular(5),
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(3),
           child: InkWell(
-            borderRadius: BorderRadius.circular(5),
+            borderRadius: BorderRadius.circular(3),
             onTap: () => showModalBottomSheet<void>(
               context: context,
               showDragHandle: true,
@@ -379,14 +382,16 @@ class LivePlaceCompactCredit extends StatelessWidget {
             ),
             child: Padding(
               padding: const EdgeInsets.symmetric(
-                horizontal: 4, vertical: 3),
+                horizontal: 2, vertical: 1),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 68),
+                constraints: const BoxConstraints(maxWidth: 62),
                 child: Text(base != null ? 'Google Maps' : 'ⓘ',
                   maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 10,
-                    height: 1.2, fontWeight: FontWeight.w600,
-                    color: Colors.white)),
+                  style: const TextStyle(fontSize: 9,
+                    height: 1.15, fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                    shadows: [Shadow(color: Colors.black87,
+                      blurRadius: 3, offset: Offset(0, 1))])),
               ),
             ),
           ),
