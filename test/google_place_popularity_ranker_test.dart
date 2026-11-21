@@ -4,8 +4,8 @@ import 'package:waypoint/features/explore/services/google_place_popularity_ranke
 Map<String, dynamic> place(String id, int? count, double? rating) => {
   'id': id,
   'name': id,
-  if (count != null) 'ratingCount': count,
-  if (rating != null) 'rating': rating,
+  'ratingCount': ?count,
+  'rating': ?rating,
 };
 
 void main() {
