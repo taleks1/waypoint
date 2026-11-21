@@ -19,7 +19,8 @@ Destination? tripCoverDestination(Trip trip) {
       ? trip.country!.trim() : (parts.length > 1 ? parts.last.trim() : '');
   final validCoordinates = lat != null && lng != null &&
       lat.isFinite && lng.isFinite;
-  final hasBundledCover = staticTripCityCover(city, country) != null;
+  final hasBundledCover = staticTripCityCover(city, country,
+    countryCode: trip.countryCode ?? '') != null;
   if (city.isEmpty || (!hasBundledCover &&
       (!validCoordinates || country.isEmpty))) {
     return null;
@@ -51,7 +52,8 @@ class _DestinationCoverState extends State<DestinationCover> {
 
   void _load() {
     final d = widget.destination;
-    _photo = d == null || staticTripCityCover(d.city, d.country) != null
+    _photo = d == null || staticTripCityCover(d.city, d.country,
+        countryCode: d.countryCode) != null
         ? null : _loadCover(d);
   }
 
@@ -93,7 +95,8 @@ class _DestinationCoverState extends State<DestinationCover> {
   @override
   Widget build(BuildContext context) {
     final d = widget.destination;
-    final fixed = d == null ? null : staticTripCityCover(d.city, d.country);
+    final fixed = d == null ? null : staticTripCityCover(d.city, d.country,
+        countryCode: d.countryCode);
     if (fixed != null) {
       return Stack(
         fit: StackFit.expand,
