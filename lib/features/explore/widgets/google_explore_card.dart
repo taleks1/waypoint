@@ -159,10 +159,8 @@ class _GoogleExploreCardState extends State<GoogleExploreCard> {
                 Expanded(child: Text(hours.first, style: const TextStyle(color: _teal))),
               ])),
             ],
-            if (!widget.compact) ...[
-              const SizedBox(height: 8),
-              _detailsLink(),
-            ],
+            const SizedBox(height: 8),
+            _detailsLink(),
           ],
         )),
       ]);
