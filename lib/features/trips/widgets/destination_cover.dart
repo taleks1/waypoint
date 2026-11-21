@@ -4,6 +4,7 @@ import '../../explore/services/native_google_places_service.dart';
 import '../../explore/services/wikimedia_photo_service.dart';
 import '../../explore/widgets/live_place_preview.dart';
 import '../models/trip.dart';
+import 'static_trip_city_covers.dart';
 import '../services/destination_search_service.dart';
 
 /// Multi-city trips use their first actual destination as the cover.
@@ -82,43 +83,56 @@ class _DestinationCoverState extends State<DestinationCover> {
   );
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<Map<String, dynamic>?>(
-    future: _photo,
-    builder: (context, snapshot) {
-      // FutureBuilder can retain old data when the destination changes.
-      final data = snapshot.connectionState == ConnectionState.done
-          ? snapshot.data
-          : null;
-      final url = data?['photoUrl']?.toString() ?? '';
-      final hasPhoto = url.startsWith('https://');
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+  Widget build(BuildContext context) {
+    final d = widget.destination;
+    final fixed = d == null ? null : staticTripCityCover(d.city, d.country);
+    if (fixed != null) {
+      return Stack(
+        fit: StackFit.expand,
         children: [
-          Expanded(child: Stack(
-            fit: StackFit.expand,
-            children: [
-              if (hasPhoto)
-                Image.network(url, headers: WikimediaPhotoService.imageHeaders(url), fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => _placeholder())
-              else
-                _placeholder(),
-              if (widget.foreground != null) widget.foreground!,
-            ],
-          )),
-          if (data != null && hasPhoto)
-            ColoredBox(
-              color: Colors.white,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 54),
-                child: SingleChildScrollView(
-                  primary: false,
-                  child: GoogleCreditStrip(data: data,
-                    includeGoogle: data['photoSource'] != 'wikimedia'),
-                ),
-              ),
-            ),
+          if (fixed.assetPath case final asset?)
+            Image.asset(asset, fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => _placeholder())
+          else if (fixed.imageUrl case final url?)
+            Image.network(url, fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => _placeholder())
+          else
+            _placeholder(),
+          if (widget.foreground != null) widget.foreground!,
         ],
       );
-    },
-  );
+    }
+
+    // Other cities use the existing live Wikimedia / Google provider logic.
+    return FutureBuilder<Map<String, dynamic>?>(
+      future: _photo,
+      builder: (context, snapshot) {
+        final data = snapshot.connectionState == ConnectionState.done
+          ? snapshot.data : null;
+        final url = data?['photoUrl']?.toString() ?? '';
+        final hasPhoto = url.startsWith('https://');
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            if (hasPhoto)
+              Image.network(url,
+                headers: WikimediaPhotoService.imageHeaders(url),
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => _placeholder())
+            else
+              _placeholder(),
+            if (widget.foreground != null) widget.foreground!,
+            // Keep legally required provider credits with the live photograph,
+            // but never reserve a separate row underneath the trip cover.
+            if (data != null && hasPhoto)
+              Align(
+                alignment: Alignment.bottomRight,
+                child: GoogleCreditStrip(data: data,
+                  includeGoogle: data['photoSource'] != 'wikimedia'),
+              ),
+          ],
+        );
+      },
+    );
+  }
 }
