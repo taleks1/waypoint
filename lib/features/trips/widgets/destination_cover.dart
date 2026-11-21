@@ -44,7 +44,8 @@ class _DestinationCoverState extends State<DestinationCover> {
 
   void _load() {
     final d = widget.destination;
-    _photo = d == null ? null : _loadCover(d);
+    _photo = d == null || staticTripCityCover(d.city, d.country) != null
+        ? null : _loadCover(d);
   }
 
   Future<Map<String, dynamic>?> _loadCover(Destination d) async {
@@ -90,11 +91,11 @@ class _DestinationCoverState extends State<DestinationCover> {
       return Stack(
         fit: StackFit.expand,
         children: [
-          if (fixed.assetPath case final asset?)
-            Image.asset(asset, fit: BoxFit.cover,
+          if (fixed.assetPath != null)
+            Image.asset(fixed.assetPath!, fit: BoxFit.cover,
               errorBuilder: (_, _, _) => _placeholder())
-          else if (fixed.imageUrl case final url?)
-            Image.network(url, fit: BoxFit.cover,
+          else if (fixed.imageUrl != null)
+            Image.network(fixed.imageUrl!, fit: BoxFit.cover,
               errorBuilder: (_, _, _) => _placeholder())
           else
             _placeholder(),

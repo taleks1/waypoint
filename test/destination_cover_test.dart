@@ -29,6 +29,20 @@ void main() {
     expect(destination?.country, 'Italy');
   });
 
+  testWidgets('known city cover uses bundled asset without requesting Google photos',
+      (tester) async {
+    const rome = Destination(city: 'Rome', country: 'Italy',
+      countryCode: 'IT', latitude: 41.9028, longitude: 12.4964);
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(body:
+      SizedBox(width: 250, height: 150,
+        child: DestinationCover(destination: rome)))));
+    expect(find.byType(Image), findsOneWidget);
+    final image = tester.widget<Image>(find.byType(Image));
+    expect((image.image as AssetImage).assetName,
+      'assets/city_covers/rome.jpg');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('missing destination displays a neutral placeholder, not a bundled image',
       (tester) async {
     await tester.pumpWidget(const MaterialApp(home: Scaffold(body:

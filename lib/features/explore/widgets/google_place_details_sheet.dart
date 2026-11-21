@@ -88,11 +88,25 @@ class _GooglePlaceDetailsState extends State<_GooglePlaceDetails> {
                 : 'No confidently matching Google place was found. Your original place remains available.'),
           if (data != null) ...[
             if (photo != null && photo.startsWith('https://')) ...[
-              ClipRRect(borderRadius: BorderRadius.circular(16), child: Image.network(photo, headers: WikimediaPhotoService.imageHeaders(photo),
-                height: 220, width: double.infinity, fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => const SizedBox.shrink())),
-            ],
-            GoogleCreditStrip(data: data),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: SizedBox(
+                  height: 220,
+                  width: double.infinity,
+                  child: Stack(fit: StackFit.expand, children: [
+                    Image.network(photo,
+                      headers: WikimediaPhotoService.imageHeaders(photo),
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => const SizedBox.shrink()),
+                    Align(
+                      alignment: Alignment.bottomRight,
+                      child: GoogleCreditStrip(data: data),
+                    ),
+                  ]),
+                ),
+              ),
+            ] else
+              GoogleCreditStrip(data: data),
             const SizedBox(height: 6),
             if (rating != null) Row(children: [
               const Icon(Icons.star_rounded, color: Colors.amber),
