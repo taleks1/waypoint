@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import 'google_place_popularity_ranker.dart';
+
 /// Live, user-requested Google enrichment. Never persisted to Firestore.
 class NativeGooglePlacesService {
   static const _channel = MethodChannel('waypoint/google_places');
@@ -56,8 +58,11 @@ class NativeGooglePlacesService {
       'query': query, 'latitude': latitude, 'longitude': longitude, 'session': session,
       'countryCode': countryCode, 'includedType': includedType, 'categorical': categorical,
     }).timeout(const Duration(seconds: 30));
-    return (rows ?? []).whereType<Map>().map((row) =>
+    final places = (rows ?? []).whereType<Map>().map((row) =>
         Map<String, dynamic>.from(row)).toList();
+    // Browse categories favor widely reviewed, well-rated places. Explicit
+    // name searches retain the provider's relevance order.
+    return categorical ? GooglePlacePopularityRanker.rank(places) : places;
   }
 
   Future<Map<String, dynamic>?> photo(String session, String id) async {
