@@ -36,7 +36,7 @@ void main() {
 
   test('other destinations and similarly named cities remain dynamic', () {
     expect(staticTripCityCover('Milan', 'Italy'), isNull);
-    expect(staticTripCityCover('Tokyo', 'Japan'), isNull);
+    expect(staticTripCityCover('Skopje', 'North Macedonia'), isNull);
     expect(staticTripCityCover('Paris', 'United States'), isNull);
     expect(staticTripCityCover('Rome', 'Georgia'), isNull);
     expect(staticTripCityCover('Venice', 'United States'), isNull);
