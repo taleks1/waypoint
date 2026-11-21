@@ -643,19 +643,43 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: SizedBox(
                           height: 125,
                           width: double.infinity,
-                          child: place.photoUrl.startsWith('https://')
-                              ? Image.network(
-                                  place.photoUrl,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, _, _) => const Icon(
-                                    Icons.place_outlined,
-                                    size: 42,
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              place.photoUrl.startsWith('https://')
+                                  ? Image.network(
+                                      place.photoUrl,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, _, _) => const Icon(
+                                        Icons.place_outlined, size: 42),
+                                    )
+                                  : const ColoredBox(
+                                      color: Color(0xFFE4F1F4),
+                                      child: Icon(Icons.place_outlined, size: 42),
+                                    ),
+                              // Live Google photos need attributions; keep them
+                              // on the photo, never in a separate row below it.
+                              if (place.photoUrl.startsWith('https://'))
+                                Align(
+                                  alignment: Alignment.bottomRight,
+                                  child: GoogleCreditStrip(
+                                    overlay: true,
+                                    data: {
+                                      'mapsUrl': place.mapsUrl,
+                                      'photoUrl': place.photoUrl,
+                                      'authors': [
+                                        for (final author in place.photoAuthors)
+                                          {'name': author.name, 'url': author.url},
+                                      ],
+                                      'credits': [
+                                        for (final credit in place.attributions)
+                                          {'name': credit.name, 'url': credit.url},
+                                      ],
+                                    },
                                   ),
-                                )
-                              : const ColoredBox(
-                                  color: Color(0xFFE4F1F4),
-                                  child: Icon(Icons.place_outlined, size: 42),
                                 ),
+                            ],
+                          ),
                         ),
                       ),
                       Expanded(
@@ -684,31 +708,6 @@ class _HomeScreenState extends State<HomeScreen> {
                                   '★ ${place.rating!.toStringAsFixed(1)}',
                                   style: const TextStyle(fontSize: 11),
                                 ),
-                              Flexible(
-                                child: SingleChildScrollView(
-                                  primary: false,
-                                  child: GoogleCreditStrip(
-                                    data: {
-                                      'mapsUrl': place.mapsUrl,
-                                      'photoUrl': place.photoUrl,
-                                      'authors': [
-                                        for (final author in place.photoAuthors)
-                                          {
-                                            'name': author.name,
-                                            'url': author.url,
-                                          },
-                                      ],
-                                      'credits': [
-                                        for (final credit in place.attributions)
-                                          {
-                                            'name': credit.name,
-                                            'url': credit.url,
-                                          },
-                                      ],
-                                    },
-                                  ),
-                                ),
-                              ),
                               TextButton(
                                 onPressed: () => _openExplore(
                                   city: destination.isEmpty
