@@ -94,7 +94,7 @@ class _TripRouteMapState extends State<TripRouteMap> {
       color: Colors.white,
       elevation: 3,
       shadowColor: Colors.black26,
-      borderRadius: BorderRadius.circular(13),
+      borderRadius: BorderRadius.circular(10),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -103,13 +103,21 @@ class _TripRouteMapState extends State<TripRouteMap> {
             tooltip: 'Zoom in',
             onPressed: () => _changeZoom(true),
             icon: const Icon(Icons.add_rounded, color: darkTeal),
+            iconSize: 18,
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(width: 38, height: 38),
           ),
-          const SizedBox(width: 42, child: Divider(height: 1)),
+          const SizedBox(width: 30, child: Divider(height: 1)),
           IconButton(
             key: const ValueKey('trip-map-zoom-out'),
             tooltip: 'Zoom out',
             onPressed: () => _changeZoom(false),
             icon: const Icon(Icons.remove_rounded, color: darkTeal),
+            iconSize: 18,
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(width: 38, height: 38),
           ),
         ],
       ),
@@ -137,7 +145,6 @@ class _TripRouteMapState extends State<TripRouteMap> {
 
   Future<void> _prepareGoogleIcons(
       List<ItineraryActivity> places, bool startsAtGps) async {
-    if (_selectedDay == null) return;
     final entries = <({String text, Color color})>[
       if (startsAtGps)
         (text: TripRouteMarkerLabels.gps.text,
@@ -1264,25 +1271,6 @@ class _TripRouteMapState extends State<TripRouteMap> {
   Marker _placeMarker(
       ItineraryActivity activity, int index, int count, bool startsAtGps) {
     final day = _dayNumber(activity.date);
-    if (_selectedDay == null) {
-      // All Days is an overview, not a continuous route.
-      return Marker(
-        point: LatLng(activity.latitude!, activity.longitude!),
-        width: 28, height: 35,
-        alignment: Alignment.bottomCenter,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => _showPlaceDetails(activity),
-          child: Tooltip(
-            message: 'Day $day · ${activity.title}',
-            child: CustomPaint(
-              painter: _TripPlacePinPainter(_dayColor(day)),
-              child: const SizedBox.expand(),
-            ),
-          ),
-        ),
-      );
-    }
     final label = _labelForStop(index, count, startsAtGps);
     final color = TripRouteMarkerLabels.color(label.role, _stopColor(activity));
     return Marker(
@@ -1294,7 +1282,9 @@ class _TripRouteMapState extends State<TripRouteMap> {
         behavior: HitTestBehavior.opaque,
         onTap: () => _showPlaceDetails(activity),
         child: Tooltip(
-          message: '${label.text} · ${activity.title}',
+          message: _selectedDay == null
+              ? 'Day $day · Stop ${label.text} · ${activity.title}'
+              : 'Stop ${label.text} · ${activity.title}',
           child: TripRouteMarkerGraphic(label: label.text, color: color),
         ),
       ),
@@ -1345,24 +1335,21 @@ class _TripRouteMapState extends State<TripRouteMap> {
             markerId: const gm.MarkerId('current-location'),
             position: _googlePoint(origin),
             icon: _googleIcon(TripRouteMarkerLabels.gps, teal),
-            infoWindow: const gm.InfoWindow(title: 'START · You are here'),
+            infoWindow: const gm.InfoWindow(title: 'Your current location'),
           ),
         for (var index = 0; index < activities.length; index++)
           gm.Marker(
             markerId: gm.MarkerId('place:${activities[index].id}'),
             position: gm.LatLng(
               activities[index].latitude!, activities[index].longitude!),
-            icon: _selectedDay != null
-                ? _googleIcon(
-                    _labelForStop(index, activities.length, origin != null),
-                    _stopColor(activities[index]))
-                : gm.BitmapDescriptor.defaultMarkerWithHue(
-                    HSVColor.fromColor(
-                      _dayColor(_dayNumber(activities[index].date))).hue),
+            icon: _googleIcon(
+              _labelForStop(index, activities.length, origin != null),
+              _stopColor(activities[index]),
+            ),
             infoWindow: gm.InfoWindow(
               title: _selectedDay == null
-                  ? 'Day ${_dayNumber(activities[index].date)} · ${activities[index].title}'
-                  : '${_labelForStop(index, activities.length, origin != null).text} · ${activities[index].title}',
+                  ? 'Day ${_dayNumber(activities[index].date)} · Stop ${index + 1} · ${activities[index].title}'
+                  : 'Stop ${index + 1} · ${activities[index].title}',
             ),
             consumeTapEvents: true,
             onTap: () => _showPlaceDetails(activities[index]),
@@ -1512,7 +1499,7 @@ class _TripRouteMapState extends State<TripRouteMap> {
                   height: TripRouteMarkerGraphic.height,
                   alignment: Alignment.bottomCenter,
                   child: const Tooltip(
-                    message: 'START · Your current location',
+                    message: 'Your current location',
                     child: TripRouteMarkerGraphic(
                       label: 'START', color: Color(0xFF18845D)),
                   ),
@@ -1631,35 +1618,6 @@ class _TripRouteMapState extends State<TripRouteMap> {
                     ),
                   ),
                 ),
-                if (_selectedDay != null && activities.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 9),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'START · ${origin != null ? 'Your GPS location' : activities.first.title}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Color(0xFF18845D),
-                            fontWeight: FontWeight.w700,
-                            fontSize: 12,
-                          ),
-                        ),
-                        Text(
-                          'FINISH · ${activities.last.title}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: darkTeal,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
 
                 const SizedBox(height: 16),
                 if (_selectedDay != null) ...[
@@ -1820,38 +1778,3 @@ class _TripRouteMapState extends State<TripRouteMap> {
 }
 
 /// A classic map pin with a contrasting outline and a bottom tip.
-class _TripPlacePinPainter extends CustomPainter {
-  const _TripPlacePinPainter(this.color);
-
-  final MaterialColor color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.save();
-    canvas.scale(size.width / 38, size.height / 48);
-    const center = Offset(19, 18);
-    final pin = Path()
-      ..moveTo(center.dx, 46)
-      ..cubicTo(15, 39, 2, 27, 2, 18)
-      ..cubicTo(2, 8, 9, 2, center.dx, 2)
-      ..cubicTo(29, 2, 36, 8, 36, 18)
-      ..cubicTo(36, 27, 23, 39, center.dx, 46)
-      ..close();
-    canvas.drawShadow(pin, Colors.black26, 2, false);
-    canvas.drawPath(pin, Paint()..color = color.shade100);
-    canvas.drawPath(
-      pin,
-      Paint()
-        ..color = color.shade600
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.8
-        ..strokeJoin = StrokeJoin.round,
-    );
-    canvas.drawCircle(center, 6, Paint()..color = color.shade600);
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant _TripPlacePinPainter oldDelegate) =>
-      oldDelegate.color != color;
-}
