@@ -62,7 +62,10 @@ class NativeGooglePlacesService {
         Map<String, dynamic>.from(row)).toList();
     // Browse categories favor widely reviewed, well-rated places. Explicit
     // name searches retain the provider's relevance order.
-    return categorical ? GooglePlacePopularityRanker.rank(places) : places;
+    // Rank all 20 existing search responses before showing up to 15.
+    // This is the same single Google search request and the same UI size.
+    return (categorical ? GooglePlacePopularityRanker.rank(places) : places)
+        .take(15).toList();
   }
 
   Future<Map<String, dynamic>?> photo(String session, String id) async {

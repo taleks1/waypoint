@@ -333,7 +333,7 @@ class MainActivity : FlutterActivity() {
                         distance(lat, lng, location) <= 12000 &&
                         !it.id.isNullOrBlank() && !it.displayName.isNullOrBlank() &&
                         it.businessStatus?.name != "CLOSED_PERMANENTLY"
-                }.distinctBy { it.id }.take(15).map { place ->
+                }.distinctBy { it.id }.map { place ->
                     val id = place.id!!
                     val photo = selectPhoto(place.photoMetadatas)
                     if (photo != null) searchPhotosBySession[session]?.put(id, photo)

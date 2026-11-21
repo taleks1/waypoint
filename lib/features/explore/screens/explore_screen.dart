@@ -1572,7 +1572,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('About these results'),
         content: const Text(
-          'When you search for businesses or places near a location, Google Maps will show you local results. Several factors — primarily relevance, distance and prominence — are combined to help find the best results for your search.',
+          'Google Maps provides relevant results for this category. '
+          'Waypoint then uses the available number of Google reviews and '
+          'ratings to give popular, well-reviewed places more prominence, '
+          'while retaining the original search relevance as a safeguard. '
+          'This is an estimate of popularity, not a verified visitor ranking.',
         ),
         actions: [
           TextButton(
