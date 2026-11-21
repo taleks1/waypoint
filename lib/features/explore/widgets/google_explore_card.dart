@@ -90,7 +90,8 @@ class _GoogleExploreCardState extends State<GoogleExploreCard> {
                       : _placeholder(snapshot.connectionState == ConnectionState.waiting),
                 ),
                 // Required photo attributions sit on the photo rather than
-                // adding a separate full-width footer beneath every card.                  Align(
+                // adding a separate full-width footer beneath every card.
+                Align(
                     alignment: Alignment.bottomRight,
                     child: GoogleCreditStrip(data: {...p, ...?data},
                       includeGoogle: true, overlay: true),
