@@ -16,7 +16,8 @@ class TripRouteStopLabel {
 class TripRouteMarkerLabels {
   const TripRouteMarkerLabels._();
 
-  static const gps = TripRouteStopLabel('START', TripRouteStopRole.gps);
+  // GPS is a separate origin pin; places are always numbered 1, 2, 3...
+  static const gps = TripRouteStopLabel('GPS', TripRouteStopRole.gps);
 
   static TripRouteStopLabel forStop({
     required int index,
@@ -25,21 +26,17 @@ class TripRouteMarkerLabels {
     required bool startsAtGps,
   }) {
     assert(index >= 0 && index < count);
-    final number = index + 1;
-    if (!selectedDay) {
-      return TripRouteStopLabel('$number', TripRouteStopRole.stop);
-    }
-    if (count == 1 && !startsAtGps) {
-      return const TripRouteStopLabel(
-        'START · FINISH', TripRouteStopRole.single);
-    }
-    if (index == 0 && !startsAtGps) {
-      return TripRouteStopLabel('START $number', TripRouteStopRole.start);
-    }
-    if (index == count - 1) {
-      return TripRouteStopLabel('$number FINISH', TripRouteStopRole.finish);
-    }
-    return TripRouteStopLabel('$number', TripRouteStopRole.stop);
+    // Keep route endpoint colors without adding START/FINISH text to the pins.
+    final role = !selectedDay
+        ? TripRouteStopRole.stop
+        : count == 1 && !startsAtGps
+            ? TripRouteStopRole.single
+            : index == 0 && !startsAtGps
+                ? TripRouteStopRole.start
+                : index == count - 1
+                    ? TripRouteStopRole.finish
+                    : TripRouteStopRole.stop;
+    return TripRouteStopLabel('${index + 1}', role);
   }
 
   static Color color(TripRouteStopRole role, Color stopColor) => switch (role) {
@@ -50,7 +47,7 @@ class TripRouteMarkerLabels {
   };
 
   static double width(String label) =>
-      (label.length * 8.0 + 22).clamp(38.0, 152.0).toDouble();
+      (label.length * 9.0 + 20).clamp(36.0, 58.0).toDouble();
 }
 
 class TripRouteMarkerGraphic extends StatelessWidget {
@@ -63,7 +60,7 @@ class TripRouteMarkerGraphic extends StatelessWidget {
   final String label;
   final Color color;
 
-  static const double height = 46;
+  static const double height = 42;
 
   @override
   Widget build(BuildContext context) => CustomPaint(
@@ -107,12 +104,12 @@ class _RoutePinPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final body = RRect.fromRectAndRadius(
       Rect.fromLTWH(1.5, 1.5, size.width - 3, size.height - 12),
-      const Radius.circular(12),
+      const Radius.circular(17),
     );
     final pointer = Path()
-      ..moveTo(size.width / 2 - 6, size.height - 13)
+      ..moveTo(size.width / 2 - 5, size.height - 13)
       ..lineTo(size.width / 2, size.height - 2)
-      ..lineTo(size.width / 2 + 6, size.height - 13)
+      ..lineTo(size.width / 2 + 5, size.height - 13)
       ..close();
     canvas.drawShadow(pointer, Colors.black38, 2.5, false);
     canvas.drawRRect(body, Paint()..color = color);
@@ -126,7 +123,8 @@ class _RoutePinPainter extends CustomPainter {
     final text = TextPainter(
       text: TextSpan(text: label,
         style: const TextStyle(color: Colors.white,
-          fontSize: 12, fontWeight: FontWeight.w800)),
+          fontSize: label.length <= 2 ? 14 : 11,
+          fontWeight: FontWeight.w800)),
       textDirection: TextDirection.ltr,
       maxLines: 1,
       ellipsis: '…',
