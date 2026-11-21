@@ -17,12 +17,19 @@ Destination? tripCoverDestination(Trip trip) {
       ? trip.city!.trim() : parts.first.trim();
   final country = trip.country?.trim().isNotEmpty == true
       ? trip.country!.trim() : (parts.length > 1 ? parts.last.trim() : '');
-  if (lat == null || lng == null || !lat.isFinite || !lng.isFinite ||
-      city.isEmpty || country.isEmpty) {
+  final validCoordinates = lat != null && lng != null &&
+      lat.isFinite && lng.isFinite;
+  final hasBundledCover = staticTripCityCover(city, country) != null;
+  if (city.isEmpty || (!hasBundledCover &&
+      (!validCoordinates || country.isEmpty))) {
     return null;
   }
+  // Legacy trips may lack coordinates. A bundled cover does not need them;
+  // never request an online image for a known static city.
   return Destination(city: city, country: country,
-    countryCode: trip.countryCode ?? '', latitude: lat, longitude: lng);
+    countryCode: trip.countryCode ?? '',
+    latitude: validCoordinates ? lat : 0,
+    longitude: validCoordinates ? lng : 0);
 }
 
 /// A destination-specific image; never substitute a photograph of another city.
