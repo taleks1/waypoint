@@ -590,30 +590,41 @@ class _TripRouteMapState extends State<TripRouteMap> {
     var index = 0;
 
     while (index < scheduled.length) {
-      final day = _dayOnly(scheduled[index].date);
-      final time = _parseTime(scheduled[index].time);
-      final raw = scheduled[index].time;
-      final group = <ItineraryActivity>[];
+      final current = scheduled[index];
+      final day = _dayOnly(current.date);
 
+      // Reservations never move, even when no manual time was provided.
+      // Likewise, a manually timed stop stays in its saved position.
+      if (current.reservationId != null ||
+          _parseTime(current.time) != null) {
+        result.add(current);
+        index++;
+        continue;
+      }
+
+      // Only a continuous block of untimed, unreserved places is flexible.
+      // This keeps bookings and manual time windows in their original order.
+      final group = <ItineraryActivity>[];
       while (index < scheduled.length) {
         final candidate = scheduled[index];
-
-        final same = time != null
-            ? _parseTime(candidate.time) == time
-            : candidate.time == raw;
-
-        if (!same || _dayOnly(candidate.date) != day) break;
-
+        if (_dayOnly(candidate.date) != day ||
+            candidate.reservationId != null ||
+            _parseTime(candidate.time) != null) {
+          break;
+        }
         group.add(candidate);
         index++;
       }
 
-      final start = result.isNotEmpty
+      final start = result.isNotEmpty &&
+              _dayOnly(result.last.date) == day
           ? LatLng(result.last.latitude!, result.last.longitude!)
           : origin;
 
-      final end = index < scheduled.length
-          ? LatLng(scheduled[index].latitude!, scheduled[index].longitude!)
+      final end = index < scheduled.length &&
+              _dayOnly(scheduled[index].date) == day
+          ? LatLng(scheduled[index].latitude!,
+              scheduled[index].longitude!)
           : null;
 
       result.addAll(_bestGroup(group, start, end));
