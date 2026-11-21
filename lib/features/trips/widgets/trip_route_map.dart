@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart' as gm;
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -18,6 +19,7 @@ import '../services/google_route_service.dart';
 import '../services/trip_route_preferences.dart';
 import '../../explore/services/explore_place_service.dart';
 import 'trip_timeline_widgets.dart';
+import 'trip_route_marker.dart';
 import 'trip_expense_sheet.dart';
 
 class TripRouteMap extends StatefulWidget {
@@ -54,6 +56,123 @@ class _TripRouteMapState extends State<TripRouteMap> {
 
   MaterialColor _dayColor(int day) =>
       _dayColors[(day - 1) % _dayColors.length];
+
+  final MapController _osmController = MapController();
+  gm.GoogleMapController? _googleController;
+  bool _osmReady = false;
+  final _googleMarkerIcons = <String, gm.BitmapDescriptor>{};
+  final _pendingMarkerIcons = <String>{};
+
+  static String _markerKey(String label, Color color) =>
+      '$label-${color.toARGB32()}';
+
+  void _changeZoom(bool zoomIn) {
+    if (_useGoogleMap) {
+      final controller = _googleController;
+      if (controller == null) return;
+      controller.animateCamera(
+        zoomIn ? gm.CameraUpdate.zoomIn() : gm.CameraUpdate.zoomOut(),
+      ).catchError((Object error) {
+        debugPrint('Map zoom unavailable: ${error.runtimeType}');
+      });
+      return;
+    }
+    if (!_osmReady) return;
+    try {
+      final camera = _osmController.camera;
+      final next = (camera.zoom + (zoomIn ? 1 : -1))
+          .clamp(3.0, 19.0).toDouble();
+      _osmController.move(camera.center, next);
+    } catch (error) {
+      debugPrint('Map zoom unavailable: ${error.runtimeType}');
+    }
+  }
+
+  Widget _zoomControls() => Positioned(
+    top: 12, right: 12,
+    child: Material(
+      color: Colors.white,
+      elevation: 3,
+      shadowColor: Colors.black26,
+      borderRadius: BorderRadius.circular(13),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            key: const ValueKey('trip-map-zoom-in'),
+            tooltip: 'Zoom in',
+            onPressed: () => _changeZoom(true),
+            icon: const Icon(Icons.add_rounded, color: darkTeal),
+          ),
+          const SizedBox(width: 42, child: Divider(height: 1)),
+          IconButton(
+            key: const ValueKey('trip-map-zoom-out'),
+            tooltip: 'Zoom out',
+            onPressed: () => _changeZoom(false),
+            icon: const Icon(Icons.remove_rounded, color: darkTeal),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Color _stopColor(ItineraryActivity place) =>
+      _dayColor(_dayNumber(place.date)).shade700;
+
+  TripRouteStopLabel _labelForStop(
+      int index, int count, bool startsAtGps) =>
+      TripRouteMarkerLabels.forStop(
+        index: index, count: count,
+        selectedDay: _selectedDay != null,
+        startsAtGps: startsAtGps,
+      );
+
+  gm.BitmapDescriptor _googleIcon(
+      TripRouteStopLabel label, Color fallbackColor) {
+    final color = TripRouteMarkerLabels.color(label.role, fallbackColor);
+    return _googleMarkerIcons[_markerKey(label.text, color)] ??
+        gm.BitmapDescriptor.defaultMarkerWithHue(
+          HSVColor.fromColor(color).hue);
+  }
+
+  Future<void> _prepareGoogleIcons(
+      List<ItineraryActivity> places, bool startsAtGps) async {
+    if (_selectedDay == null) return;
+    final entries = <({String text, Color color})>[
+      if (startsAtGps)
+        (text: TripRouteMarkerLabels.gps.text,
+          color: TripRouteMarkerLabels.color(
+            TripRouteStopRole.gps, teal)),
+      for (var i = 0; i < places.length; i++)
+        (
+          text: _labelForStop(i, places.length, startsAtGps).text,
+          color: TripRouteMarkerLabels.color(
+            _labelForStop(i, places.length, startsAtGps).role,
+            _stopColor(places[i]),
+          ),
+        ),
+    ];
+    var changed = false;
+    for (final entry in entries) {
+      final key = _markerKey(entry.text, entry.color);
+      if (_googleMarkerIcons.containsKey(key) ||
+          !_pendingMarkerIcons.add(key)) {
+        continue;
+      }
+      try {
+        final icon = await TripRouteMarkerGraphic.googleBitmap(
+          label: entry.text, color: entry.color);
+        if (!mounted) return;
+        _googleMarkerIcons[key] = icon;
+        changed = true;
+      } catch (error) {
+        debugPrint('Custom map marker unavailable: ${error.runtimeType}');
+      } finally {
+        _pendingMarkerIcons.remove(key);
+      }
+    }
+    if (changed && mounted) setState(() {});
+  }
 
   final RouteService _routeService = RouteService();
   final GoogleRouteService _googleRouteService = GoogleRouteService();
@@ -108,6 +227,7 @@ class _TripRouteMapState extends State<TripRouteMap> {
     _placesService.dispose();
     _routeService.dispose();
     _googleRouteService.dispose();
+    _osmController.dispose();
     super.dispose();
   }
 
@@ -1129,22 +1249,41 @@ class _TripRouteMapState extends State<TripRouteMap> {
     return widgets;
   }
 
-  Marker _placeMarker(ItineraryActivity activity) {
+  Marker _placeMarker(
+      ItineraryActivity activity, int index, int count, bool startsAtGps) {
     final day = _dayNumber(activity.date);
+    if (_selectedDay == null) {
+      // All Days is an overview, not a continuous route.
+      return Marker(
+        point: LatLng(activity.latitude!, activity.longitude!),
+        width: 28, height: 35,
+        alignment: Alignment.bottomCenter,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => _showPlaceDetails(activity),
+          child: Tooltip(
+            message: 'Day $day · ${activity.title}',
+            child: CustomPaint(
+              painter: _TripPlacePinPainter(_dayColor(day)),
+              child: const SizedBox.expand(),
+            ),
+          ),
+        ),
+      );
+    }
+    final label = _labelForStop(index, count, startsAtGps);
+    final color = TripRouteMarkerLabels.color(label.role, _stopColor(activity));
     return Marker(
       point: LatLng(activity.latitude!, activity.longitude!),
-      width: 28,
-      height: 35,
+      width: TripRouteMarkerLabels.width(label.text),
+      height: TripRouteMarkerGraphic.height,
       alignment: Alignment.bottomCenter,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () => _showPlaceDetails(activity),
         child: Tooltip(
-          message: 'Day $day · ${activity.title}',
-          child: CustomPaint(
-            painter: _TripPlacePinPainter(_dayColor(day)),
-            child: const SizedBox.expand(),
-          ),
+          message: '${label.text} · ${activity.title}',
+          child: TripRouteMarkerGraphic(label: label.text, color: color),
         ),
       ),
     );
@@ -1170,9 +1309,17 @@ class _TripRouteMapState extends State<TripRouteMap> {
       myLocationButtonEnabled: false,
       mapToolbarEnabled: false,
       zoomControlsEnabled: false,
+      zoomGesturesEnabled: true,
+      scrollGesturesEnabled: true,
+      rotateGesturesEnabled: true,
+      // Map gestures should win over the surrounding itinerary scroll.
+      gestureRecognizers: <Factory<OneSequenceGestureRecognizer>>{
+        Factory<OneSequenceGestureRecognizer>(
+          () => EagerGestureRecognizer()),
+      },
       compassEnabled: true,
       markers: {
-        if (destination != null)
+        if (destination != null && activities.isEmpty)
           gm.Marker(
             markerId: const gm.MarkerId('destination'),
             position: _googlePoint(destination),
@@ -1185,20 +1332,28 @@ class _TripRouteMapState extends State<TripRouteMap> {
           gm.Marker(
             markerId: const gm.MarkerId('current-location'),
             position: _googlePoint(origin),
-            icon: gm.BitmapDescriptor.defaultMarkerWithHue(
-              gm.BitmapDescriptor.hueOrange,
-            ),
-            infoWindow: const gm.InfoWindow(title: 'You are here'),
+            icon: _googleIcon(TripRouteMarkerLabels.gps, teal),
+            infoWindow: const gm.InfoWindow(title: 'START · You are here'),
           ),
-        for (final activity in activities)
+        for (var index = 0; index < activities.length; index++)
           gm.Marker(
-            markerId: gm.MarkerId('place:${activity.id}'),
-            position: gm.LatLng(activity.latitude!, activity.longitude!),
-            icon: gm.BitmapDescriptor.defaultMarkerWithHue(
-              HSVColor.fromColor(_dayColor(_dayNumber(activity.date))).hue,
+            markerId: gm.MarkerId('place:${activities[index].id}'),
+            position: gm.LatLng(
+              activities[index].latitude!, activities[index].longitude!),
+            icon: _selectedDay != null
+                ? _googleIcon(
+                    _labelForStop(index, activities.length, origin != null),
+                    _stopColor(activities[index]))
+                : gm.BitmapDescriptor.defaultMarkerWithHue(
+                    HSVColor.fromColor(
+                      _dayColor(_dayNumber(activities[index].date))).hue),
+            infoWindow: gm.InfoWindow(
+              title: _selectedDay == null
+                  ? 'Day ${_dayNumber(activities[index].date)} · ${activities[index].title}'
+                  : '${_labelForStop(index, activities.length, origin != null).text} · ${activities[index].title}',
             ),
             consumeTapEvents: true,
-            onTap: () => _showPlaceDetails(activity),
+            onTap: () => _showPlaceDetails(activities[index]),
           ),
       },
       polylines: {
@@ -1210,6 +1365,8 @@ class _TripRouteMapState extends State<TripRouteMap> {
           ),
       },
       onMapCreated: (controller) async {
+        _googleController = controller;
+        _prepareGoogleIcons(activities, origin != null);
         if (points.length < 2 || points.every((p) => p == points.first)) {
           return;
         }
