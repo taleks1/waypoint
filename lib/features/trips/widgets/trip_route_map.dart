@@ -73,7 +73,7 @@ class _TripRouteMapState extends State<TripRouteMap> {
   int? _selectedDay;
   int _requestNumber = 0;
 
-  bool _optimizeByDistance = false;
+  bool _optimizeByDistance = true;
   bool _calculating = false;
   bool _findingLocation = false;
   bool _useCurrentLocation = false;
@@ -524,8 +524,14 @@ class _TripRouteMapState extends State<TripRouteMap> {
       return;
     }
 
-    final request = ++_requestNumber;
     final key = _keyFor(activities);
+    // Keep the already displayed response when the same Google route is
+    // requested again. Never charge the user for a redundant button press.
+    if (explicitGoogleRequest && _routeFromGoogle &&
+        _route != null && _routeKey == key && _error == null) {
+      return;
+    }
+    final request = ++_requestNumber;
     final retry = _error != null;
 
     setState(() {
@@ -723,7 +729,7 @@ class _TripRouteMapState extends State<TripRouteMap> {
       contentPadding: EdgeInsets.zero,
       title: const Text('Optimize nearby places'),
       subtitle: const Text(
-        'Reorders nearby places without a time, while keeping manually timed stops in place.',
+        'Locally improves the displayed route using coordinates, without API calls. Timed stops and bookings stay fixed.',
         style: TextStyle(fontSize: 12),
       ),
       value: _optimizeByDistance,
