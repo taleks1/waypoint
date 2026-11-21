@@ -35,10 +35,15 @@ Destination? tripCoverDestination(Trip trip) {
 
 /// A destination-specific image; never substitute a photograph of another city.
 class DestinationCover extends StatefulWidget {
-  const DestinationCover({super.key, required this.destination, this.foreground});
+  const DestinationCover({
+    super.key, required this.destination, this.foreground,
+    this.photoLoader,
+  });
 
   final Destination? destination;
   final Widget? foreground;
+  /// Optional photo loader for deterministic tests; bundled covers never call it.
+  final Future<Map<String, dynamic>?> Function(Destination)? photoLoader;
 
   @override
   State<DestinationCover> createState() => _DestinationCoverState();
@@ -54,7 +59,7 @@ class _DestinationCoverState extends State<DestinationCover> {
     final d = widget.destination;
     _photo = d == null || staticTripCityCover(d.city, d.country,
         countryCode: d.countryCode) != null
-        ? null : _loadCover(d);
+        ? null : (widget.photoLoader?.call(d) ?? _loadCover(d));
   }
 
   Future<Map<String, dynamic>?> _loadCover(Destination d) async {
@@ -77,7 +82,8 @@ class _DestinationCoverState extends State<DestinationCover> {
   @override
   void didUpdateWidget(covariant DestinationCover oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (_key(oldWidget.destination) != _key(widget.destination)) {
+    if (_key(oldWidget.destination) != _key(widget.destination) ||
+        oldWidget.photoLoader != widget.photoLoader) {
       _load();
     }
   }
