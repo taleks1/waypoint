@@ -47,6 +47,30 @@ void main() {
     expect(find.text('Another Author'), findsOneWidget);
   });
 
+  testWidgets('itinerary photo shows compact attribution instead of a footer',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: Center(
+      child: SizedBox(width: 76, height: 76,
+        child: Stack(children: [
+          LivePlaceCompactCredit(
+            details: Future.value({'mapsUrl': 'https://maps.google.com/test'}),
+            photoDetails: Future.value({
+              'photoUrl': 'https://example.com/photo.jpg',
+              'photoCredit': {'text': 'Test Photographer'},
+            }),
+          ),
+        ]),
+      ),
+    ))));
+    await tester.pumpAndSettle();
+    expect(find.text('Google Maps'), findsOneWidget);
+    expect(find.text('Test Photographer'), findsNothing);
+    await tester.tap(find.text('Google Maps'));
+    await tester.pumpAndSettle();
+    expect(find.text('Photo and place credits'), findsOneWidget);
+    expect(find.text('Test Photographer'), findsOneWidget);
+  });
+
   testWidgets('credit strip wraps without clipping at small widths', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: Scaffold(body:
       Align(alignment: Alignment.topLeft, child: SizedBox(width: 180,

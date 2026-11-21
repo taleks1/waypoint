@@ -88,6 +88,11 @@ class TripTimelinePlaceCard extends StatelessWidget {
                           width: 76, height: 76,
                         ),
                       ),
+                      Positioned(
+                        right: 0, bottom: 0,
+                        child: LivePlaceCompactCredit(
+                          details: details, photoDetails: photoDetails),
+                      ),
                       if (activity.visited)
                         Positioned(
                           left: 3, bottom: 3,
@@ -140,9 +145,6 @@ class TripTimelinePlaceCard extends StatelessWidget {
                             color: teal, fontSize: 11,
                             fontWeight: FontWeight.w700)),
                         ],
-                        // Keep required third-party credits within the card
-                        // but no longer add a strip beneath the thumbnail.
-                        LivePlaceCredits(details: details, photoDetails: photoDetails),
                       ],
                     )),
                     const SizedBox(width: 6),

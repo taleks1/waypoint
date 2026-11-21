@@ -328,6 +328,71 @@ class GoogleCreditStrip extends StatelessWidget {
   }
 }
 
+/// Small attribution on the *photo*, not another row beside the itinerary
+/// title. Tapping it reveals all actual provider/photo attributions.
+class LivePlaceCompactCredit extends StatelessWidget {
+  const LivePlaceCompactCredit({
+    super.key, required this.details, required this.photoDetails,
+  });
+
+  final Future<Map<String, dynamic>?>? details;
+  final Future<Map<String, dynamic>?>? photoDetails;
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Map<String, dynamic>?>(
+    future: details,
+    builder: (context, detailSnapshot) => FutureBuilder<Map<String, dynamic>?>(
+      future: photoDetails,
+      builder: (context, photoSnapshot) {
+        final base = detailSnapshot.data;
+        final photo = photoSnapshot.data;
+        if (base == null && photo == null) return const SizedBox.shrink();
+        final data = <String, dynamic>{...?base, ...?photo};
+        final fullCredits = GoogleCreditStrip.entries(
+          data, includeGoogle: base != null);
+        if (fullCredits.isEmpty) return const SizedBox.shrink();
+        return Material(
+          color: const Color(0xCC16425B),
+          borderRadius: BorderRadius.circular(5),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(5),
+            onTap: () => showModalBottomSheet<void>(
+              context: context,
+              showDragHandle: true,
+              builder: (_) => SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 6, 18, 18),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Photo and place credits',
+                        style: TextStyle(fontSize: 16,
+                          fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 12),
+                      GoogleCreditStrip(data: data,
+                        includeGoogle: base != null),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 4, vertical: 3),
+              child: Text(base != null ? 'Google Maps' : 'ⓘ',
+                maxLines: 1,
+                style: const TextStyle(fontSize: 8,
+                  height: 1, fontWeight: FontWeight.w600,
+                  color: Colors.white)),
+            ),
+          ),
+        );
+      },
+    ),
+  );
+}
+
 /// Live data credit footer, shared by itinerary, saved places and AI previews.
 class LivePlaceCredits extends StatelessWidget {
   const LivePlaceCredits({super.key, required this.details, this.photoDetails});
