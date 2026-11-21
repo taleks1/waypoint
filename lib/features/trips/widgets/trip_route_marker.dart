@@ -50,7 +50,7 @@ class TripRouteMarkerLabels {
   };
 
   static double width(String label) =>
-      (label.length * 8.0 + 22).clamp(38.0, 152.0);
+      (label.length * 8.0 + 22).clamp(38.0, 152.0).toDouble();
 }
 
 class TripRouteMarkerGraphic extends StatelessWidget {
@@ -135,6 +135,7 @@ class _RoutePinPainter extends CustomPainter {
       (size.width - text.width) / 2,
       (size.height - 12 - text.height) / 2,
     ));
+    text.dispose();
   }
 
   @override
