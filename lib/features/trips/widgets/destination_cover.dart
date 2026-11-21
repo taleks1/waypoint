@@ -59,7 +59,8 @@ class _DestinationCoverState extends State<DestinationCover> {
 
   Future<Map<String, dynamic>?> _loadCover(Destination d) async {
     final wiki = await WikimediaPhotoService.photo(name: d.city,
-      latitude: d.latitude, longitude: d.longitude, country: d.country, city: true);
+      latitude: d.latitude, longitude: d.longitude, country: d.country,
+      city: true, preferAttributionFree: true);
     if (wiki != null) return wiki;
     return NativeGooglePlacesService().destinationPhoto(
       city: d.city, country: d.country, countryCode: d.countryCode,
@@ -132,7 +133,8 @@ class _DestinationCoverState extends State<DestinationCover> {
             if (widget.foreground != null) widget.foreground!,
             // Keep legally required provider credits with the live photograph,
             // but never reserve a separate row underneath the trip cover.
-            if (data != null && hasPhoto)
+            if (data != null && hasPhoto &&
+                data['attributionRequired'] != false)
               Align(
                 alignment: Alignment.bottomRight,
                 child: GoogleCreditStrip(data: data,
