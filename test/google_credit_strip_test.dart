@@ -56,6 +56,38 @@ void main() {
     expect(find.text('Test Photographer'), findsOneWidget);
   });
 
+  testWidgets('image credit overlay uses transparent background and small text',
+      (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(body:
+      GoogleCreditStrip(data: data, overlay: true))));
+    final strip = find.byType(GoogleCreditStrip);
+    final decorated = tester.widget<DecoratedBox>(
+      find.descendant(of: strip, matching: find.byType(DecoratedBox)).first);
+    expect((decorated.decoration as BoxDecoration).color, Colors.transparent);
+    final googleLabel = tester.widget<Text>(find.text('Google Maps'));
+    expect(googleLabel.style?.fontSize, 9.5);
+    expect(googleLabel.style?.shadows, isNotEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('compact place attribution has no colored label background',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body:
+      LivePlaceCompactCredit(
+        details: Future.value({'mapsUrl': 'https://maps.google.com/test'}),
+        photoDetails: Future.value({'photoUrl': 'https://example.com/photo.jpg'}),
+      ))));
+    await tester.pumpAndSettle();
+    final label = tester.widget<Text>(find.text('Google Maps'));
+    expect(label.style?.fontSize, 9);
+    expect(label.style?.shadows, isNotEmpty);
+    final material = tester.widget<Material>(find.descendant(
+      of: find.byType(LivePlaceCompactCredit),
+      matching: find.byType(Material)).first);
+    expect(material.color, Colors.transparent);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('credit strip wraps without clipping at small widths', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: Scaffold(body:
       Align(alignment: Alignment.topLeft, child: SizedBox(width: 180,
