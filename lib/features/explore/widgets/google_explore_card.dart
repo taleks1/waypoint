@@ -91,11 +91,10 @@ class _GoogleExploreCardState extends State<GoogleExploreCard> {
                 ),
                 // Required photo attributions sit on the photo rather than
                 // adding a separate full-width footer beneath every card.
-                if (url.startsWith('https://'))
-                  Align(
+                Align(
                     alignment: Alignment.bottomRight,
                     child: GoogleCreditStrip(data: {...p, ...?data},
-                      includeGoogle: false, overlay: true),
+                      includeGoogle: true, overlay: true),
                   ),
               ]),
             );
@@ -160,10 +159,8 @@ class _GoogleExploreCardState extends State<GoogleExploreCard> {
                 Expanded(child: Text(hours.first, style: const TextStyle(color: _teal))),
               ])),
             ],
-            if (!widget.compact) ...[
-              const SizedBox(height: 8),
-              _footer(),
-            ],
+            const SizedBox(height: 8),
+            _detailsLink(),
           ],
         )),
       ]);
@@ -172,33 +169,17 @@ class _GoogleExploreCardState extends State<GoogleExploreCard> {
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18),
         side: const BorderSide(color: Color(0xFFDCE9EE))),
-      child: widget.compact
-        ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Expanded(child: SingleChildScrollView(child: content)),
-            Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: _footer()),
-          ])
-        : content,
+      child: widget.compact ? SingleChildScrollView(child: content) : content,
     );
   }
 
-  Widget _footer() {
-    const attribution = Text('Google Maps',
-      style: TextStyle(color: Color(0xFF5E5E5E),
-        fontSize: 12, fontWeight: FontWeight.w400));
-    final details = TextButton(
-      onPressed: _details,
-      style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6)),
-      child: const Text('View details', textAlign: TextAlign.center),
-    );
-    // Keep attribution and the action readable even on narrow carousel cards
-    // or with larger accessibility text. Wrap instead of overflowing a Row.
-    return Wrap(
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 4,
-      children: [attribution, details],
-    );
-  }
+  Widget _detailsLink() => TextButton(
+    onPressed: _details,
+    style: TextButton.styleFrom(
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      visualDensity: VisualDensity.compact),
+    child: const Text('View details'),
+  );
 
   Widget _placeholder(bool loading) => ColoredBox(
     color: const Color(0xFFE4F1F4),

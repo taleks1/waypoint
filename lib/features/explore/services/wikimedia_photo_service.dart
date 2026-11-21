@@ -212,8 +212,9 @@ class WikimediaPhotoService {
     final license = field('LicenseShortName');
     final licenseUrl = field('LicenseUrl');
     // Use a conservative subset of free licenses with explicit URLs.
-    if (!RegExp(r'^CC BY(?:-SA)? (?:2\.0|2\.5|3\.0|4\.0)$').hasMatch(license) &&
-        license != 'CC0') {
+    final attributionFree = license == 'CC0' || license == 'CC0 1.0';
+    if (!RegExp(r'^CC BY(?:-SA)? (?:2\.0|2\.5|3\.0|4\.0)$')
+            .hasMatch(license) && !attributionFree) {
       return null;
     }
     if (!_host(licenseUrl, 'creativecommons.org')) return null;
@@ -221,7 +222,8 @@ class WikimediaPhotoService {
         ? field('Attribution') : field('Artist'));
     final url = (info['thumburl'] ?? info['url'])?.toString() ?? '';
     final source = info['descriptionurl']?.toString() ?? '';
-    if (author.isEmpty || author.length > 180 || author.contains(RegExp(r'&[#a-zA-Z0-9]+;')) ||
+    if ((author.isEmpty && !attributionFree) || author.length > 180 ||
+        author.contains(RegExp(r'&[#a-zA-Z0-9]+;')) ||
         !_host(url, 'upload.wikimedia.org') ||
         !_host(source, 'commons.wikimedia.org') ||
         !_rasterFile.hasMatch(filename) ||
@@ -230,12 +232,13 @@ class WikimediaPhotoService {
     }
     return {
       'photoSource': 'wikimedia',
+      'attributionRequired': !attributionFree,
       'photoUrl': url,
       'photoCredit': {
         'links': [
           {'name': 'Wikimedia Commons', 'url': source},
           {'name': filename, 'url': source},
-          {'name': author, 'url': source},
+          if (author.isNotEmpty) {'name': author, 'url': source},
           {'name': license, 'url': licenseUrl},
         ],
         'text': 'Displayed with crop',
@@ -246,17 +249,19 @@ class WikimediaPhotoService {
   static Future<Map<String, dynamic>?> photo({
     required String name, required double latitude, required double longitude,
     String country = '', bool city = false,
+    bool preferAttributionFree = false,
   }) {
     if (name.trim().isEmpty || !latitude.isFinite || !longitude.isFinite ||
         latitude.abs() > 90 || longitude.abs() > 180) {
       return Future.value(null);
     }
-    final key = '${normalize(name)}|$latitude|$longitude|$country|$city';
+    final key = '${normalize(name)}|$latitude|$longitude|$country|$city|$preferAttributionFree';
     final cached = _resolved[key];
     if (cached != null) return Future.value(cached);
     final existing = _pending[key];
     if (existing != null) return existing;
-    final request = _limited(() => _fetch(name, latitude, longitude, country, city)).then((photo) {
+    final request = _limited(() => _fetch(name, latitude, longitude, country, city,
+      preferAttributionFree: preferAttributionFree)).then((photo) {
       // Only Commons results, not Google content, are cached for this session.
       if (photo != null) {
         if (_resolved.length >= 128) _resolved.remove(_resolved.keys.first);
@@ -333,7 +338,8 @@ class WikimediaPhotoService {
   }
 
   static Future<Map<String, dynamic>?> _choosePhoto(Map page, String subject,
-      {required bool cityCover, required bool citySubject}) async {
+      {required bool cityCover, required bool citySubject,
+       bool preferAttributionFree = false}) async {
     final category = await _commonsCategory(page);
     final params = {
       'prop': 'imageinfo', 'iiprop': 'url|size|mime|extmetadata',
@@ -380,7 +386,14 @@ class WikimediaPhotoService {
       final photo = licensedPhoto(info, filename);
       if (photo != null) rankedPhotos.add((score: ranked, photo: photo));
     }
-    rankedPhotos.sort((a, b) => b.score.compareTo(a.score));
+    rankedPhotos.sort((a, b) {
+      if (preferAttributionFree) {
+        final aFree = a.photo['attributionRequired'] == false;
+        final bFree = b.photo['attributionRequired'] == false;
+        if (aFree != bFree) return aFree ? -1 : 1;
+      }
+      return b.score.compareTo(a.score);
+    });
     // Only try one alternate Commons image if the highest-ranked URL fails.
     // If neither decodes, existing callers can use their usual Google fallback.
     for (final candidate in rankedPhotos.take(2)) {
@@ -394,7 +407,8 @@ class WikimediaPhotoService {
   }
 
   static Future<Map<String, dynamic>?> _fetch(String name, double latitude,
-      double longitude, String country, bool city) async {
+      double longitude, String country, bool city,
+      {bool preferAttributionFree = false}) async {
     try {
       final page = await _verifiedPage(name, latitude, longitude, country,
         city: city);
@@ -406,14 +420,16 @@ class WikimediaPhotoService {
             longitude, '', city: true);
           if (landmarkPage != null) {
             final photo = await _choosePhoto(landmarkPage, landmark,
-              cityCover: true, citySubject: false);
+              cityCover: true, citySubject: false,
+              preferAttributionFree: preferAttributionFree);
             if (photo != null) return photo;
           }
         } catch (_) {
           // A missing landmark photo must not prevent a valid city cover.
         }
       }
-      return await _choosePhoto(page, name, cityCover: city, citySubject: city);
+      return await _choosePhoto(page, name, cityCover: city, citySubject: city,
+        preferAttributionFree: preferAttributionFree);
     } catch (_) {
       // Wikimedia is optional; quota, timeouts or uncertain matches fall back.
       return null;

@@ -46,6 +46,34 @@ void main() {
     expect(WikimediaPhotoService.licensedPhoto({...data, 'extmetadata': {}}, 'Test.jpg'), isNull);
     expect(WikimediaPhotoService.licensedPhoto(data, 'Test.svg'), isNull);
   });
+  test('CC0 photographs do not require attribution while CC BY photos do', () {
+    final base = <String, dynamic>{
+      'mime': 'image/jpeg',
+      'thumburl': 'https://upload.wikimedia.org/test.jpg',
+      'descriptionurl': 'https://commons.wikimedia.org/wiki/File:Test.jpg',
+      'extmetadata': {
+        'Artist': {'value': 'Photographer'},
+        'LicenseShortName': {'value': 'CC0 1.0'},
+        'LicenseUrl': {
+          'value': 'https://creativecommons.org/publicdomain/zero/1.0/'
+        },
+      },
+    };
+    final cc0 = WikimediaPhotoService.licensedPhoto(base, 'Test.jpg');
+    expect(cc0?['attributionRequired'], isFalse);
+    final ccBy = WikimediaPhotoService.licensedPhoto({
+      ...base,
+      'extmetadata': {
+        ...base['extmetadata'] as Map,
+        'LicenseShortName': {'value': 'CC BY 4.0'},
+        'LicenseUrl': {
+          'value': 'https://creativecommons.org/licenses/by/4.0/'
+        },
+      },
+    }, 'Test.jpg');
+    expect(ccBy?['attributionRequired'], isTrue);
+  });
+
   test('iconic covers are selected by the city, not a generic image', () {
     expect(WikimediaPhotoService.iconicLandmark('Paris'), 'Eiffel Tower');
     expect(WikimediaPhotoService.iconicLandmark('Verona'), 'Arena di Verona');
