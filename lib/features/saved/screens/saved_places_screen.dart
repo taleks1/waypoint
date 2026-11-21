@@ -228,6 +228,10 @@ class _SavedPlacesScreenState extends State<SavedPlacesScreen> {
                                     ),
                                   ],
                                 ),
+                                LivePlaceCredits(
+                                  details: googleDetails,
+                                  photoDetails: googlePhoto,
+                                ),
                               ],
                             ),
                           ),
@@ -243,10 +247,7 @@ class _SavedPlacesScreenState extends State<SavedPlacesScreen> {
                           ),
                         ],
                       ),
-                      LivePlaceCredits(
-                        details: googleDetails,
-                        photoDetails: googlePhoto,
-                      ),
+
                     ],
                   ),
                 ),
