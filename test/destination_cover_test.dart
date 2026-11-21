@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:waypoint/features/trips/models/trip.dart';
 import 'package:waypoint/features/trips/services/destination_search_service.dart';
 import 'package:waypoint/features/trips/widgets/destination_cover.dart';
+import 'package:waypoint/features/explore/widgets/live_place_preview.dart';
 
 void main() {
   const milan = Destination(city: 'Milan', country: 'Italy',
@@ -71,7 +72,7 @@ void main() {
     ];
     for (final (city, country, file) in covers) {
       final destination = Destination(city: city, country: country,
-        latitude: 0, longitude: 0);
+        countryCode: '', latitude: 0, longitude: 0);
       await tester.pumpWidget(MaterialApp(home: Scaffold(body:
         SizedBox(width: 250, height: 150,
           child: DestinationCover(destination: destination)))));
@@ -79,6 +80,7 @@ void main() {
       final directory = ['1.jpg', '66.jpg', '8.jpg', '7.jpg', '9.jpg']
           .contains(file) ? 'assets/images' : 'assets/city_covers';
       expect((image.image as AssetImage).assetName, '$directory/$file');
+      expect(find.byType(GoogleCreditStrip), findsNothing);
       expect(tester.takeException(), isNull);
     }
   });
