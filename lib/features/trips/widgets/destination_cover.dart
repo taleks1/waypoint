@@ -29,8 +29,8 @@ Destination? tripCoverDestination(Trip trip) {
   // never request an online image for a known static city.
   return Destination(city: city, country: country,
     countryCode: trip.countryCode ?? '',
-    latitude: validCoordinates ? lat! : 0.0,
-    longitude: validCoordinates ? lng! : 0.0);
+    latitude: validCoordinates ? lat : 0.0,
+    longitude: validCoordinates ? lng : 0.0);
 }
 
 /// A destination-specific image; never substitute a photograph of another city.
