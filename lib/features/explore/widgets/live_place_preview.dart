@@ -380,11 +380,14 @@ class LivePlaceCompactCredit extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: 4, vertical: 3),
-              child: Text(base != null ? 'Google Maps' : 'ⓘ',
-                maxLines: 1,
-                style: const TextStyle(fontSize: 8,
-                  height: 1, fontWeight: FontWeight.w600,
-                  color: Colors.white)),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 68),
+                child: Text(base != null ? 'Google Maps' : 'ⓘ',
+                  maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 10,
+                    height: 1.2, fontWeight: FontWeight.w600,
+                    color: Colors.white)),
+              ),
             ),
           ),
         );
