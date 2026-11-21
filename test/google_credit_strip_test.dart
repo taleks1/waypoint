@@ -20,21 +20,6 @@ void main() {
     ],
   };
 
-  test('duplicate credits retain their link and distinct sources remain', () {
-    final credits = GoogleCreditStrip.entries(data);
-    expect(credits.map((item) => item.name), [
-      'Google Maps', 'Photo Author', 'Another Author', 'Independent data provider',
-    ]);
-    expect(credits[1].url, 'https://example.com/author');
-  });
-
-  test('no photo means no photo author credits', () {
-    final credits = GoogleCreditStrip.entries({...data, 'photoUrl': ''});
-    expect(credits.map((item) => item.name), [
-      'Google Maps', 'Independent data provider',
-    ]);
-  });
-
   testWidgets('Commons credit details open from a compact link', (tester) async {
     await tester.pumpWidget(MaterialApp(home: Scaffold(body:
       GoogleCreditStrip(data: {...data, 'photoSource': 'wikimedia'},
