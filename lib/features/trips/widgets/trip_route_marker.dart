@@ -122,7 +122,7 @@ class _RoutePinPainter extends CustomPainter {
     );
     final text = TextPainter(
       text: TextSpan(text: label,
-        style: const TextStyle(color: Colors.white,
+        style: TextStyle(color: Colors.white,
           fontSize: label.length <= 2 ? 14 : 11,
           fontWeight: FontWeight.w800)),
       textDirection: TextDirection.ltr,
