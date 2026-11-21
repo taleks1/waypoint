@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-import 'google_place_popularity_ranker.dart';
 
 /// Live, user-requested Google enrichment. Never persisted to Firestore.
 class NativeGooglePlacesService {
@@ -60,12 +59,11 @@ class NativeGooglePlacesService {
     }).timeout(const Duration(seconds: 30));
     final places = (rows ?? []).whereType<Map>().map((row) =>
         Map<String, dynamic>.from(row)).toList();
-    // Browse categories favor widely reviewed, well-rated places. Explicit
-    // name searches retain the provider's relevance order.
-    // Rank all 20 existing search responses before showing up to 15.
-    // This is the same single Google search request and the same UI size.
-    return (categorical ? GooglePlacePopularityRanker.rank(places) : places)
-        .take(15).toList();
+    // Preserve the Google Places Text Search response ranking for both
+    // categories and direct searches. Filtered results are already in
+    // provider relevance order; do not re-rank by ratings or review counts.
+    // Restrict the UI to its existing 15 items without another API call.
+    return places.take(15).toList();
   }
 
   Future<Map<String, dynamic>?> photo(String session, String id) async {

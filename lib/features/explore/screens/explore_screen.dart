@@ -1572,11 +1572,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('About these results'),
         content: const Text(
-          'Google Maps provides relevant results for this category. '
-          'Waypoint then uses the available number of Google reviews and '
-          'ratings to give popular, well-reviewed places more prominence, '
-          'while retaining the original search relevance as a safeguard. '
-          'This is an estimate of popularity, not a verified visitor ranking.',
+          'Explore shows places in the order returned by Google Places '
+          'Text Search for the selected city and category. Results are '
+          'limited to the chosen country and nearby area, and places that '
+          'are permanently closed are excluded. Google Places API results '
+          'may differ from rankings in the Google Maps or Google Search apps.',
         ),
         actions: [
           TextButton(
