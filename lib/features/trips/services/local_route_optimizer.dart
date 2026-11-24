@@ -21,11 +21,9 @@ class LocalRouteOptimizer {
     }
     const calculator = Distance();
     final order = List<T>.of(places);
-    double meters(LatLng a, LatLng b) =>
-        calculator.as(LengthUnit.Meter, a, b);
+    double meters(LatLng a, LatLng b) => calculator.as(LengthUnit.Meter, a, b);
     double totalLength(List<T> values) {
-      var length = start == null ? 0.0
-          : meters(start, location(values.first));
+      var length = start == null ? 0.0 : meters(start, location(values.first));
       for (var i = 1; i < values.length; i++) {
         length += meters(location(values[i - 1]), location(values[i]));
       }
@@ -45,7 +43,9 @@ class LocalRouteOptimizer {
           ];
           final distance = totalLength(candidate);
           if (distance + 0.01 < best) {
-            order..clear()..addAll(candidate);
+            order
+              ..clear()
+              ..addAll(candidate);
             best = distance;
             improved = true;
           }
