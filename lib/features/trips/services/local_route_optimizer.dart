@@ -34,8 +34,6 @@ class LocalRouteOptimizer {
     }
 
     var best = totalLength(order);
-    // Stop quickly when nothing improves. For the usual 3-9 daily stops,
-    // this is a tiny amount of local work compared with any API request.
     for (var pass = 0; pass < maxPasses; pass++) {
       var improved = false;
       for (var first = 0; first < order.length - 1; first++) {
